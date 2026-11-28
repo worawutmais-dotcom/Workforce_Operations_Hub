@@ -2991,9 +2991,8 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .cc>.cc-head{order:1!important}
 :root:not([data-theme="dark"]) #page-dashboard .cc>.cc-command-alert{order:2!important}
 :root:not([data-theme="dark"]) #page-dashboard .cc>.cc-summary-tiles{order:3!important}
-:root:not([data-theme="dark"]) #page-dashboard .cc>.cc-split{order:5!important}
-:root:not([data-theme="dark"]) #page-dashboard .cc>.cc-work{order:6!important}
-:root:not([data-theme="dark"]) #page-dashboard .cc>.dashboard-team-calendar{order:9!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc>.cc-main{order:4!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc>.dashboard-team-calendar{order:5!important}
 
 /* Timesheet table: "save all" toolbar */
 #page-owner .pm-ts-toolbar{display:flex;align-items:center;gap:10px;margin:0 0 8px}
@@ -3178,8 +3177,15 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) .badge.good,:root:not([data-theme="dark"]) .badge.ok{background:#dcf5e4!important;color:#15803d!important}
 
 /* ---- Attendance donut + Recent activity (ref components) ---- */
-:root:not([data-theme="dark"]) #page-dashboard .cc>.cc-insights{order:4!important}
-#page-dashboard .cc-insights{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:14px}
+/* Image-2 layout: stat cards → main table (left) + summary rail (right) ----
+   dense, minimal, everything in one tidy grid; calendar sits full-width below. */
+#page-dashboard .cc-main{display:grid!important;grid-template-columns:minmax(0,1.62fr) minmax(300px,1fr)!important;gap:14px!important;align-items:start!important}
+#page-dashboard .cc-main-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+#page-dashboard .cc-rail{display:flex;flex-direction:column;gap:14px;min-width:0}
+@media(max-width:1040px){#page-dashboard .cc-main{grid-template-columns:1fr!important}}
+/* the leave side next to the month: drop the tinted empty box so a short list
+   doesn't read as a big blank panel (user pointed this out). */
+:root:not([data-theme="dark"]) #page-dashboard .team-leave-side{background:transparent!important;align-self:start!important}
 #page-dashboard .att-summary-body{display:flex!important;align-items:center;gap:20px;padding:18px!important}
 #page-dashboard .att-donut{width:132px;height:132px;border-radius:50%;flex:none;display:grid;place-items:center}
 #page-dashboard .att-hole{width:94px;height:94px;border-radius:50%;background:#fff;display:grid;place-items:center;text-align:center;box-shadow:inset 0 0 0 1px #eef1f6}

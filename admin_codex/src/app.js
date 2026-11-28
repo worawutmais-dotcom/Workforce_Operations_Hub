@@ -777,13 +777,11 @@ async function renderDashboard(data, preloaded={}){
       team.filter(e=>_leaveSet.has(e.id)).forEach(e=>_acts.push({time:"",name:e.name,label:"ลางานวันนี้",tone:"leave"}));
       _acts.sort((a,b)=>pmHM(b.time||"00:00")-pmHM(a.time||"00:00"));
       const _actHtml=_acts.slice(0,6).map(a=>`<li class="act-row act-${a.tone}"><span class="act-time">${a.time?esc(a.time):"—"}</span><span class="act-dot"></span><span class="act-copy"><b>${esc(a.name)}</b><small>${a.label}</small></span></li>`).join("")||`<li class="act-empty">ยังไม่มีกิจกรรมวันนี้</li>`;
-      const insightsHtml=`<section class="cc-insights">
-          <div class="panel att-summary"><div class="head"><b>สรุปการเข้างานวันนี้</b></div><div class="body att-summary-body">
+      const insightsHtml=`<div class="panel att-summary"><div class="head"><b>สรุปการเข้างานวันนี้</b></div><div class="body att-summary-body">
             <div class="att-donut" style="background:conic-gradient(${_stops})"><div class="att-hole"><b>${_presentPct}%</b><span>เข้างานแล้ว</span></div></div>
             <ul class="att-legend"><li><i style="background:#16a34a"></i><span>เข้างาน</span><b>${fmtInt(_nPresent)}</b></li><li><i style="background:#f59e0b"></i><span>สาย</span><b>${fmtInt(_nLate)}</b></li><li><i style="background:#8b5cf6"></i><span>ลา</span><b>${fmtInt(_nLeave)}</b></li><li><i style="background:#cbd5e1"></i><span>ยังไม่เข้า</span><b>${fmtInt(_nAbsent)}</b></li></ul>
           </div></div>
-          <div class="panel act-panel"><div class="head"><b>กิจกรรมล่าสุด</b><span class="sub" style="margin-left:8px">เข้า–ออกงานวันนี้</span></div><div class="body flush"><ul class="act-list">${_actHtml}</ul></div></div>
-        </section>`;
+          <div class="panel act-panel"><div class="head"><b>กิจกรรมล่าสุด</b><span class="sub" style="margin-left:8px">เข้า–ออกงานวันนี้</span></div><div class="body flush"><ul class="act-list">${_actHtml}</ul></div></div>`;
       const teamGroupMeta=[
         {key:"out",label:"ยังไม่เข้างาน",tone:"out"},
         {key:"late",label:"เข้างานสาย",tone:"late"},
@@ -892,15 +890,15 @@ async function renderDashboard(data, preloaded={}){
             <button class="cc-stat s-rose" data-nav="owner"><span class="cc-stat-ic">${SVG.search}</span><span class="cc-stat-l">ต้องตรวจเวลา</span><b>${fmtInt(data.exceptions)}</b><small>${Number(data.exceptions)?"ตรวจให้ครบก่อนปิดรอบ":"ไม่มีรายการค้างตรวจ"}</small></button>
             ${canFinance?`<button class="cc-stat s-green" data-nav="payroll"><span class="cc-stat-ic">${SVG.wallet}</span><span class="cc-stat-l">พร้อมตรวจสลิป</span><b>${fmtInt(payrollEligible)}</b><small>${payrollIncomplete?`ค้างตรวจเวลา ${fmtInt(payrollIncomplete)} รายการ`:"Timesheet พร้อมคำนวณ"}</small></button>`:`<button class="cc-stat s-indigo" data-nav="approvals"><span class="cc-stat-ic">${SVG.inbox}</span><span class="cc-stat-l">รออนุมัติ</span><b>${fmtInt(mPend)}</b><small>ลา ${fmtInt(mLeave)} · OT ${fmtInt(mOt)} · ${_thMon}</small></button>`}
           </section>
-          ${insightsHtml}
           ${commandAlert}
-          ${canOperations?dashboardTeamCalendarHtml(calendarMonth, team, calendarDays, String(dashSettings.workdays||"1,2,3,4,5"), leaves):""}
-          <section class="cc-work">
+          <section class="cc-main">
+            <div class="cc-main-col cc-work">
             <div class="panel team-register hr-team"><div class="head"><div><b>ทีมวันนี้</b><span class="sub" style="margin-left:8px">คลิกเพื่อดูประวัติ · คลิกขวาเพื่อแก้ไขข้อมูล</span></div><div class="spacer"></div><div class="team-status-summary" aria-label="สรุปสถานะทีม"><span class="not-in">ยังไม่เข้า <b>${fmtInt(cOut)}</b></span><span class="working">ทำงาน <b>${fmtInt(cOn+cLate)}</b></span><span class="finished">ออกแล้ว <b>${fmtInt(cDone)}</b></span></div><button class="btn sub sm" data-nav="owner">บันทึกเวลาแทน</button></div><div class="body"><div class="team-register-head"><span></span><span>พนักงาน</span><span>เข้างาน</span><span>ออกงาน</span><span>สถานะ</span><span>การทำงาน</span></div><div class="team-grid">${teamHtml}</div></div></div>
-            <div class="cc-left-stack">
               <div class="panel cc-decide"><div class="head"><div class="wq-title"><b>งานที่ต้องจัดการ</b><span>${fmtInt(actionQueue.length)} รายการ</span></div><div class="spacer"></div><button class="btn ok sm" type="button" data-act="ot">+ บันทึก OT</button></div><div class="body flush work-queue">${workQueueHtml}</div></div>
             </div>
+            <aside class="cc-rail">${insightsHtml}</aside>
           </section>
+          ${canOperations?dashboardTeamCalendarHtml(calendarMonth, team, calendarDays, String(dashSettings.workdays||"1,2,3,4,5"), leaves):""}
         </div>`;
     } else {
       // Finance-only account: focused financial summary (unchanged layout).
