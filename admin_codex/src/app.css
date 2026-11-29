@@ -3435,3 +3435,31 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-settings .site-policy-note{margin:0!important;padding:0 0 12px!important;color:#526b84!important;background:transparent!important;border:0!important;font-size:12px!important}
 :root:not([data-theme="dark"]) #page-settings .site-policy table{border-bottom:1px solid #dbe4ed!important}
 @media(max-width:820px){:root:not([data-theme="dark"]) #page-settings .settings-policy-console-head{align-items:stretch;flex-direction:column}:root:not([data-theme="dark"]) #page-settings .settings-policy-console-head .btn{align-self:flex-start}:root:not([data-theme="dark"]) #page-settings .settings-policy-grid{grid-template-columns:1fr!important;gap:18px!important}:root:not([data-theme="dark"]) #page-settings .settings-policy-item+.settings-policy-item{padding-left:0!important;border-left:0!important;border-top:1px solid #dbe4ed!important;padding-top:18px!important}}
+
+/* settings-admin-simple / settings-system-simple: quieter support and system tabs. */
+:root:not([data-theme="dark"]) #page-settings .settings-admin-simple,
+:root:not([data-theme="dark"]) #page-settings .settings-calendar-simple,
+:root:not([data-theme="dark"]) #page-settings .settings-system-simple{display:grid;gap:20px;padding-top:2px}
+:root:not([data-theme="dark"]) #page-settings .settings-admin-simple .settings-fold{border-top:2px solid #1d4e89!important;border-radius:0!important}
+:root:not([data-theme="dark"]) #page-settings .settings-admin-simple .settings-fold summary{padding:13px 0!important;background:transparent!important}
+:root:not([data-theme="dark"]) #page-settings .settings-admin-simple .settings-fold-toolbar{justify-content:flex-start!important;padding:10px 0!important;border-top:1px solid #edf1f5!important}
+:root:not([data-theme="dark"]) #page-settings .settings-admin-simple .body.flush{margin-top:2px;border-bottom:1px solid #dbe4ed!important}
+:root:not([data-theme="dark"]) #page-settings .settings-calendar-simple .settings-support-grid{grid-template-columns:minmax(260px,.8fr) minmax(0,1.2fr)!important;gap:28px!important}
+:root:not([data-theme="dark"]) #page-settings .settings-calendar-simple .settings-support-grid>.panel{border-top:2px solid #1d4e89!important;border-radius:0!important}
+:root:not([data-theme="dark"]) #page-settings .settings-calendar-simple .settings-app-panel{padding-left:28px!important;border-left:1px solid #dbe4ed!important}
+:root:not([data-theme="dark"]) #page-settings .settings-calendar-simple .settings-holiday-panel .body.flush{max-height:250px!important;border-bottom:1px solid #dbe4ed!important}
+:root:not([data-theme="dark"]) #page-settings .settings-calendar-simple .settings-app-panel .body{padding-top:12px!important}
+:root:not([data-theme="dark"]) #page-settings .settings-calendar-simple .settings-app-actions{margin:14px 0 8px!important;padding-top:12px;border-top:1px solid #e5ebf1!important}
+:root:not([data-theme="dark"]) #page-settings .settings-calendar-simple .notice{border-radius:5px!important;box-shadow:none!important}
+:root:not([data-theme="dark"]) #page-settings .settings-system-simple .settings-fold{border-top:2px solid #1d4e89!important;border-radius:0!important}
+:root:not([data-theme="dark"]) #page-settings .settings-system-simple .settings-fold summary{padding:13px 0!important;background:transparent!important}
+:root:not([data-theme="dark"]) #page-settings .settings-system-simple>.panel{padding:14px 0 0!important;border-color:#dbe4ed!important}
+:root:not([data-theme="dark"]) #page-settings .settings-system-simple>.panel>.head{min-height:44px!important}
+:root:not([data-theme="dark"]) #page-settings .settings-system-simple>.panel>.body{padding-top:12px!important;padding-bottom:4px!important}
+:root:not([data-theme="dark"]) #page-settings .settings-system-simple>.panel:has(#purgeOldAttendance),
+:root:not([data-theme="dark"]) #page-settings .settings-system-simple>.panel:has(#factoryResetBtn){border-top:2px solid #d97706!important}
+:root:not([data-theme="dark"]) #page-settings .settings-system-simple>.panel:has(#factoryResetBtn){border-top-color:#c2414f!important}
+:root:not([data-theme="dark"]) #page-settings .settings-system-simple .toolbar{margin-top:12px!important;padding-top:12px;border-top:1px solid #e5ebf1!important}
+:root:not([data-theme="dark"]) #page-settings .settings-system-simple .advanced-settings{border-top:1px solid #dbe4ed!important;border-radius:0!important}
+:root:not([data-theme="dark"]) #page-settings .settings-system-simple .advanced-settings summary{padding:13px 0!important;background:transparent!important}
+@media(max-width:900px){:root:not([data-theme="dark"]) #page-settings .settings-calendar-simple .settings-support-grid{grid-template-columns:1fr!important;gap:22px!important}:root:not([data-theme="dark"]) #page-settings .settings-calendar-simple .settings-app-panel{padding-left:0!important;border-left:0!important;border-top:1px solid #dbe4ed!important;padding-top:18px!important}}

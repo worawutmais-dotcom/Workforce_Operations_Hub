@@ -3721,7 +3721,7 @@ async function renderSettings(){
     <div class="setting-group-label">จุดเช็กอินที่อนุญาต</div>
     <section class="panel site-policy" aria-label="จุดเช็กอินที่อนุญาต"><div class="head"><div><b>จุดเช็กอินที่อนุญาต</b><span class="sub" style="margin-left:8px">นโยบายพื้นที่สำหรับการลงเวลา</span></div><div class="spacer"></div><button class="btn ok sm" id="siteAddBtn">เพิ่มจุด</button></div><div class="site-policy-note">พนักงานเช็กอินและเช็กเอาต์ได้เมื่ออยู่ในรัศมีของจุดที่เปิดใช้งาน</div><div class="body flush"><table id="siteTable"><thead><tr><th>พื้นที่</th><th class="num">รัศมี</th><th>สถานะ</th><th data-nosort></th></tr></thead><tbody id="siteRows"><tr><td colspan="4"><div class="empty">กำลังโหลดจุดเช็กอิน…</div></td></tr></tbody></table></div></section>
     </div>
-    <div class="set-tab" data-tabpanel="admins">
+    <div class="set-tab settings-admin-simple" data-tabpanel="admins">
     <div class="setting-group-label">ทีมผู้ดูแล</div>
     <details class="panel settings-fold" open><summary><span><b>บัญชีผู้ดูแลระบบ</b><small>จัดการผู้เข้าถึงและสิทธิ์การใช้งาน</small></span><span aria-hidden="true">⌄</span></summary><div class="body settings-fold-toolbar"><button class="btn ok sm" id="addAdmin">เพิ่มบัญชี</button></div>
       <div class="body flush"><table>
@@ -3730,7 +3730,7 @@ async function renderSettings(){
       </table></div>
     </details>
     </div>
-    <div class="set-tab" data-tabpanel="calendar">
+    <div class="set-tab settings-calendar-simple" data-tabpanel="calendar">
     <div class="setting-group-label">ปฏิทิน · แอปพนักงาน</div>
     <section class="settings-support-grid" aria-label="ปฏิทินและแอปพนักงาน">
     <div class="panel settings-holiday-panel"><div class="head"><h2>วันหยุดบริษัท</h2><div class="spacer"></div><button class="btn sub sm" id="importHoliday">เติมปีนี้</button><button class="btn ok sm" id="addHoliday">เพิ่ม</button></div>
@@ -3750,7 +3750,7 @@ async function renderSettings(){
       </div>
     </div></section>
     </div>
-    <div class="set-tab" data-tabpanel="system">
+    <div class="set-tab settings-system-simple" data-tabpanel="system">
     <div class="setting-group-label">ข้อมูลสำรอง</div>
     <details class="panel settings-fold"><summary><span><b>สำรองข้อมูล</b><small>ดาวน์โหลดข้อมูลตั้งค่าและพนักงานเป็น JSON</small></span><span aria-hidden="true">⌄</span></summary>
       <div class="body">

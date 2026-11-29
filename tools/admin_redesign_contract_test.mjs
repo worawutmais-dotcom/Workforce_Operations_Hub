@@ -92,6 +92,8 @@ const required = [
   'cross-route-flat-surface',
   'settings-policy-console',
   'settings-simple-layout',
+  'settings-admin-simple',
+  'settings-system-simple',
   'Unified admin surface',
   'id="systemStatus"',
   'id="systemHealthText"',
