@@ -76,6 +76,7 @@ const required = [
   'cc-hero-rail',
   'ยอดจ่ายสุทธิประมาณการ',
   'cc-summary-tiles',
+  'cc-work-queue-rail',
   'สรุปงานประจำวัน',
   'ลงเวลาแล้ว',
   'ยังไม่เข้างาน',

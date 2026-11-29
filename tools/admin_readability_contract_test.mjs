@@ -20,6 +20,10 @@ const required = [
   '--font-mono:"IBM Plex Mono"',
   'font-variant-numeric:tabular-nums slashed-zero',
   '@media(max-width:760px)',
+  'Team-first dashboard hierarchy',
+  'grid-template-columns:minmax(0,1.8fr) minmax(280px,.92fr)',
+  'width:38px!important;height:38px!important',
+  'padding:15px 16px 15px 70px!important',
 ];
 
 const missing = required.filter((token) => !css.includes(token));

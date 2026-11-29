@@ -3222,6 +3222,27 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 #page-dashboard .act-copy small{font-size:11px;color:#667085}
 #page-dashboard .act-empty{list-style:none;padding:28px;text-align:center;color:#94a0b2;font-size:12px}
 @media(max-width:900px){#page-dashboard .cc-insights{grid-template-columns:1fr}}
+
+/* ---- Team-first dashboard hierarchy --------------------------------------
+   The team register is the operational surface.  Keep it visually dominant
+   and let the daily summary/activity panels stay as a compact decision rail. */
+:root:not([data-theme="dark"]) #page-dashboard .cc-main{grid-template-columns:minmax(0,1.8fr) minmax(280px,.92fr)!important;gap:16px!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-main-col{gap:12px!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-rail{gap:12px!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-work .team-register>.head{min-height:50px!important;padding:11px 14px!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-work .team-register-head{padding:8px 14px!important;background:#f5f8fc!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-work .team-row{min-height:54px!important;padding:8px 14px!important}
+
+/* Status icons are cues, not the primary metric.  Numbers and labels lead. */
+:root:not([data-theme="dark"]) #page-dashboard .cc-summary-tiles .cc-stat{min-height:88px!important;padding:15px 16px 15px 70px!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-summary-tiles .cc-stat-ic{width:38px!important;height:38px!important;left:16px!important;border-radius:11px!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-summary-tiles .cc-stat-ic svg{width:19px!important;height:19px!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-summary-tiles .cc-stat b{font-size:25px!important}
+
+/* Empty activity should be an explicit compact state, never a blank card. */
+:root:not([data-theme="dark"]) #page-dashboard .cc-rail .act-panel:has(.act-empty) .body{min-height:94px!important;display:grid!important;place-items:center!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-rail .act-empty{padding:12px 16px!important;color:#667085!important}
+@media(max-width:1040px){:root:not([data-theme="dark"]) #page-dashboard .cc-main{grid-template-columns:1fr!important}}
 </style>
 </head>
 <body>
@@ -4208,9 +4229,8 @@ async function renderDashboard(data, preloaded={}){
           <section class="cc-main">
             <div class="cc-main-col cc-work">
             <div class="panel team-register hr-team"><div class="head"><div><b>ทีมวันนี้</b><span class="sub" style="margin-left:8px">คลิกเพื่อดูประวัติ · คลิกขวาเพื่อแก้ไขข้อมูล</span></div><div class="spacer"></div><div class="team-status-summary" aria-label="สรุปสถานะทีม"><span class="not-in">ยังไม่เข้า <b>${fmtInt(cOut)}</b></span><span class="working">ทำงาน <b>${fmtInt(cOn+cLate)}</b></span><span class="finished">ออกแล้ว <b>${fmtInt(cDone)}</b></span></div><button class="btn sub sm" data-nav="owner">บันทึกเวลาแทน</button></div><div class="body"><div class="team-register-head"><span></span><span>พนักงาน</span><span>เข้างาน</span><span>ออกงาน</span><span>สถานะ</span><span>การทำงาน</span></div><div class="team-grid">${teamHtml}</div></div></div>
-              <div class="panel cc-decide"><div class="head"><div class="wq-title"><b>งานที่ต้องจัดการ</b><span>${fmtInt(actionQueue.length)} รายการ</span></div><div class="spacer"></div><button class="btn ok sm" type="button" data-act="ot">+ บันทึก OT</button></div><div class="body flush work-queue">${workQueueHtml}</div></div>
             </div>
-            <aside class="cc-rail">${insightsHtml}</aside>
+            <aside class="cc-rail">${insightsHtml}<div class="panel cc-decide cc-work-queue-rail"><div class="head"><div class="wq-title"><b>งานที่ต้องจัดการ</b><span>${fmtInt(actionQueue.length)} รายการ</span></div><div class="spacer"></div><button class="btn ok sm" type="button" data-act="ot">+ บันทึก OT</button></div><div class="body flush work-queue">${workQueueHtml}</div></div></aside>
           </section>
           ${canOperations?dashboardTeamCalendarHtml(calendarMonth, team, calendarDays, String(dashSettings.workdays||"1,2,3,4,5"), leaves):""}
         </div>`;
