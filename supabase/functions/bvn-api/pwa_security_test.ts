@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -37,4 +38,17 @@ test("requires the GPS geofence for both check-in and check-out", () => {
   assert.equal(shouldValidateAttendanceLocation("check_in", true), true);
   assert.equal(shouldValidateAttendanceLocation("check_out", true), true);
   assert.equal(shouldValidateAttendanceLocation("check_out", false), false);
+});
+
+test("attendance handler applies the shared GPS rule to check-out", () => {
+  const source = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+
+  assert.match(
+    source,
+    /import\s*\{[^}]*shouldValidateAttendanceLocation[^}]*\}\s*from\s*["']\.\/edge_security\.ts["']/,
+  );
+  assert.match(
+    source,
+    /if\s*\(shouldValidateAttendanceLocation\(eventType,\s*e\.location_required\s*!==\s*false\)\)/,
+  );
 });

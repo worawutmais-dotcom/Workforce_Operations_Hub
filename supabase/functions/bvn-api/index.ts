@@ -23,7 +23,7 @@
 // ============================================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { corsHeadersFor, isRetiredMobileAction } from "./edge_security.ts";
+import { corsHeadersFor, isRetiredMobileAction, shouldValidateAttendanceLocation } from "./edge_security.ts";
 import { mobileSessionExpiresAt, mobileTokenDigest } from "./mobile_session_security.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -1259,9 +1259,9 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!["check_in", "check_out"].includes(eventType)) return reply(false, "Invalid attendance event");
     const lat = Number(p.latitude), lng = Number(p.longitude), acc = Number(p.accuracy);
     let matched: any = null, distance: number | null = null, accepted = true;
-    if (eventType === "check_in" && e.location_required !== false) {
-      if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(acc) || acc < 0) return reply(false, "ต้องระบุตำแหน่ง GPS สำหรับการเช็กอิน");
-      if (p.mocked === true) return reply(false, "ตรวจพบการปลอมตำแหน่ง (Mock location) — ปิดแอปจำลองตำแหน่งก่อนเช็กอิน");
+    if (shouldValidateAttendanceLocation(eventType, e.location_required !== false)) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(acc) || acc < 0) return reply(false, "ต้องระบุตำแหน่ง GPS สำหรับการลงเวลา");
+      if (p.mocked === true) return reply(false, "ตรวจพบการปลอมตำแหน่ง (Mock location) — ปิดแอปจำลองตำแหน่งก่อนลงเวลา");
       const sites = await activeSites();
       if (!sites.length) return reply(false, "ยังไม่ได้ตั้งจุดเช็กอิน กรุณาติดต่อแอดมิน");
       sites.forEach((s) => { const d = metres(lat, lng, s.lat, s.lng); if (distance === null || d < distance) { distance = d; matched = s; } });
