@@ -86,6 +86,7 @@ const required = [
   'calendar-team-side-by-side',
   'วันนี้มาเข้างาน',
   'team-cal-presence',
+  'dashboard-flat-workspace',
   'Unified admin surface',
   'id="systemStatus"',
   'id="systemHealthText"',

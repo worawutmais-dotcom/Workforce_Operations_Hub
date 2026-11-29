@@ -3377,6 +3377,23 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-day .tcd-meta{font-size:8px!important}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-day .tcd-chip{font-size:7px!important;padding:1px 3px!important}
 @media(max-width:1180px){:root:not([data-theme="dark"]) #page-dashboard .calendar-team-side-by-side{grid-template-columns:1fr!important}:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .dashboard-team-calendar{height:auto!important}}
+
+/* Dashboard flat workspace: group operational data as one canvas, not cards. */
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace{align-items:stretch!important;column-gap:28px!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .cc-team-primary{gap:20px!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .team-register,
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .cc-work-queue-left,
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .dashboard-team-calendar{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .team-register{border-top:2px solid #1d4e89!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .team-register>.head{padding-inline:0!important;border-bottom:1px solid #dbe4ed!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .team-register-head{padding-inline:0!important;background:transparent!important;border-top:0!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .team-row{padding-inline:0!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .cc-work-queue-left{padding-top:18px!important;border-top:1px solid #dbe4ed!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .cc-work-queue-left>.head{padding-inline:0!important;background:transparent!important;border-bottom:1px solid #dbe4ed!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .dashboard-calendar-rail{display:flex!important;align-self:stretch!important;padding-left:24px!important;border-left:1px solid #dbe4ed!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .dashboard-calendar-rail .dashboard-team-calendar{flex:1!important;height:auto!important;border-top:2px solid #1d4e89!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .dashboard-calendar-rail .dashboard-team-calendar>.head{padding-inline:0!important;background:transparent!important;border-bottom:1px solid #dbe4ed!important}
+@media(max-width:1180px){:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace{row-gap:24px!important}:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .dashboard-calendar-rail{display:block!important;padding:18px 0 0!important;border-left:0!important;border-top:1px solid #dbe4ed!important}}
 </style>
 </head>
 <body>
@@ -4381,7 +4398,7 @@ async function renderDashboard(data, preloaded={}){
               <div class="focused-attendance-shift"><span>กะงานวันนี้</span><b>${esc(dashShiftStart)}–${esc(shiftEnd)} น.</b><small>ผ่อนผันสาย ${fmtInt(dashGrace)} นาที</small></div>
             </div>
           </section>
-          <section class="cc-main cc-team-first focused-team-layout calendar-team-side-by-side">
+          <section class="cc-main cc-team-first focused-team-layout calendar-team-side-by-side dashboard-flat-workspace">
             <div class="cc-main-col cc-work cc-team-primary">
             <div class="panel team-register hr-team"><div class="head"><div><b>ทีมวันนี้</b><span class="sub" style="margin-left:8px">คลิกเพื่อดูประวัติ · คลิกขวาเพื่อแก้ไขข้อมูล</span></div><div class="spacer"></div><div class="team-status-summary" aria-label="สรุปสถานะทีม"><span class="not-in">ยังไม่เข้า <b>${fmtInt(cOut)}</b></span><span class="working">ทำงาน <b>${fmtInt(cOn+cLate)}</b></span><span class="finished">ออกแล้ว <b>${fmtInt(cDone)}</b></span></div></div><div class="body"><div class="team-register-head"><span></span><span>พนักงาน</span><span>เข้างาน</span><span>ออกงาน</span><span>สถานะ</span><span>การทำงาน</span></div><div class="team-grid">${teamHtml}</div></div></div>
             <div class="panel cc-decide cc-work-queue-left"><div class="head"><div class="wq-title"><b>งานที่ต้องจัดการ</b><span>${fmtInt(actionQueue.length)} รายการ</span></div><div class="spacer"></div><button class="btn ok sm" type="button" data-act="ot">+ บันทึก OT</button></div><div class="body flush work-queue">${workQueueHtml}</div></div>
