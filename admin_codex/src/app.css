@@ -3228,5 +3228,11 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 
 /* Empty activity should be an explicit compact state, never a blank card. */
 :root:not([data-theme="dark"]) #page-dashboard .cc-rail .act-panel:has(.act-empty) .body{min-height:94px!important;display:grid!important;place-items:center!important}
+
+/* Adaptive desktop canvas contract: use the available work area without
+   forcing short real-data lists into a tall empty container. */
+:root:not([data-theme="dark"]) #page-people .employee-table-wrap{min-height:0!important}
+:root:not([data-theme="dark"]) .bvn-route,.ledger-dashboard,.hr-command-center,.owner-time-workspace{max-width:none!important}
+:root:not([data-theme="dark"]) #page-settings .settings-workspace{max-width:none!important}
 :root:not([data-theme="dark"]) #page-dashboard .cc-rail .act-empty{padding:12px 16px!important;color:#667085!important}
 @media(max-width:1040px){:root:not([data-theme="dark"]) #page-dashboard .cc-main{grid-template-columns:1fr!important}}

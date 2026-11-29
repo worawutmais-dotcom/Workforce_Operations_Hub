@@ -24,6 +24,10 @@ const required = [
   'grid-template-columns:minmax(0,1.8fr) minmax(280px,.92fr)',
   'width:38px!important;height:38px!important',
   'padding:15px 16px 15px 70px!important',
+  'Adaptive desktop canvas contract',
+  '#page-people .employee-table-wrap{min-height:0!important}',
+  '.bvn-route,.ledger-dashboard,.hr-command-center,.owner-time-workspace{max-width:none!important}',
+  '#page-settings .settings-workspace{max-width:none!important}',
 ];
 
 const missing = required.filter((token) => !css.includes(token));
