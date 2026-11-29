@@ -3394,6 +3394,8 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .calendar-detail-metrics b{margin-left:3px;color:#132d46;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-day .tcd-foot{display:flex!important;align-items:center!important;justify-content:space-between!important;min-height:13px!important;margin-top:3px!important}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-day .tcd-presence-count{display:block!important;color:#263f57!important;font-size:9px!important;font-weight:650!important;font-variant-numeric:tabular-nums!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-day .tcd-day-count{display:block!important;margin-top:4px!important;color:#173b62!important;font-family:var(--font-mono)!important;font-size:12px!important;font-weight:700!important;font-variant-numeric:tabular-nums!important;letter-spacing:-.04em!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-day.future .tcd-day-count{color:#9aa7b6!important}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-day .tcd-dots{display:flex!important;align-items:center!important;gap:3px!important;min-height:6px!important}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-day .tcd-dot{display:block!important;width:5px!important;height:5px!important;border-radius:50%!important;padding:0!important;background:#c6d2dc!important}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-day .tcd-dot.is-complete{background:#169657!important}
@@ -3416,6 +3418,13 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .cal-event.ot{background:#fff1dc;color:#9a610e}
 :root:not([data-theme="dark"]) #page-dashboard .cal-event.leave{background:#f2ecff;color:#6843a2}
 :root:not([data-theme="dark"]) #page-dashboard .calendar-event-empty{padding:9px 0;color:#718398;font-size:10px}
+:root:not([data-theme="dark"]) #page-dashboard .calendar-owner-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 0 8px}
+:root:not([data-theme="dark"]) #page-dashboard .calendar-owner-summary span{min-width:0;padding:5px 6px;border-left:2px solid #dbe4ed;background:#f8fafc;color:#61758a;font-size:8.5px}
+:root:not([data-theme="dark"]) #page-dashboard .calendar-owner-summary span:nth-child(1){border-left-color:#169657}
+:root:not([data-theme="dark"]) #page-dashboard .calendar-owner-summary span:nth-child(2){border-left-color:#8754d5}
+:root:not([data-theme="dark"]) #page-dashboard .calendar-owner-summary span:nth-child(3){border-left-color:#b06c0e}
+:root:not([data-theme="dark"]) #page-dashboard .calendar-owner-summary b{display:block;margin-top:2px;color:#173b62;font-family:var(--font-mono);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+:root:not([data-theme="dark"]) #page-dashboard .calendar-owner-summary small{font-size:8px;color:#718398}
 @media(max-width:620px){:root:not([data-theme="dark"]) #page-dashboard .calendar-detail-summary{grid-template-columns:1fr auto;gap:9px}:root:not([data-theme="dark"]) #page-dashboard .calendar-detail-metrics{grid-column:1/-1;justify-content:space-between}}
 
 /* cross-route-flat-surface: page panels are sectioned workspace, not nested cards. */
