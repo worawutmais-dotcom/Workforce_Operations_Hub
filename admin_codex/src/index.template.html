@@ -76,11 +76,13 @@
         <div class="page-sub" id="pageSub">ภาพรวมทีมและงานที่ต้องตัดสินใจ</div>
       </div>
       <div class="spacer"></div>
-      <span id="beBadge" class="be-badge" title="หลังบ้านที่กำลังเชื่อมต่อ"></span>
-      <span id="liveBadge" class="live-badge" style="display:none"><i></i>อัปเดตสด</span>
+      <div id="systemStatus" class="system-status" role="status" aria-live="polite" title="กำลังตรวจสอบสถานะระบบ">
+        <span class="system-health"><i class="system-health-dot"></i><b id="systemHealthText">กำลังตรวจระบบ</b></span>
+        <span class="system-status-meta" id="systemSyncText">ยังไม่ยืนยันการเชื่อมต่อ</span>
+        <button class="system-refresh" id="systemRefresh" type="button" aria-label="รีเฟรชข้อมูลและตรวจสถานะระบบ">↻ <span>รีเฟรช</span></button>
+      </div>
       <div class="asof" id="asof"></div>
       <button class="btn sm" id="quickBtn">+ สร้าง</button>
-      <button class="btn sub sm" id="refreshBtn">↻ รีเฟรช</button>
     </div>
 
     <main class="content" id="mainContent" tabindex="-1">

@@ -66,6 +66,8 @@ const state = {
   invoiceSettings: {},
   backendCapabilities: {},
   backendRevision: "",
+  backendHealth: "checking",
+  backendHealthyAt: 0,
   realtimeStatus: "off",
   realtimePending: false,
   page: "dashboard",
@@ -173,14 +175,16 @@ async function api(action, fields={}, timeoutMs=15000){
       signal:controller.signal,
     });
   }catch(err){
+    setBackendHealth("offline");
     if(err?.name==="AbortError") throw new Error("การเชื่อมต่อใช้เวลานานเกิน 15 วินาที กรุณาลองใหม่");
     throw err;
   }finally{ clearTimeout(timer); }
   let body;
   try { body = await res.json(); }
   catch(e){ throw new Error("เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON (ตรวจสอบ endpoint และการ deploy)"); }
-  if(!body || typeof body!=="object") throw new Error("รูปแบบคำตอบไม่ถูกต้อง");
+  if(!body || typeof body!=="object"){ setBackendHealth("offline"); throw new Error("รูปแบบคำตอบไม่ถูกต้อง"); }
   if(!body.ok) throw new Error(body.message || "คำขอไม่สำเร็จ");
+  setBackendHealth("online");
   const data=body.data || {};
   if(ttl) apiReadCache.set(cacheKey,{at:Date.now(),data:cloneApiData(data)});
   else clearApiReadCache();
@@ -427,7 +431,13 @@ $("#nav").querySelectorAll("button[data-page]").forEach(b=>b.setAttribute("aria-
 $("#nav").addEventListener("click", e=>{ const b=e.target.closest("button[data-page]"); if(b) go(b.dataset.page); });
 document.addEventListener("click", e=>{ const b=e.target.closest("[data-grp]"); if(b){ e.preventDefault(); go(b.dataset.grp); } });
 window.addEventListener("popstate", ()=>{ if(!state.token) return; const requested=(location.hash||"").replace(/^#/,""); const p=LEGACY_ROUTE_REDIRECT[requested]||requested; if(p && PAGES[p] && allowedPages().includes(p) && p!==state.page){ _navFromPop=true; try{ go(p); } finally { _navFromPop=false; } } });
-$("#refreshBtn").addEventListener("click", ()=>{ clearApiReadCache(); withBtn($("#refreshBtn"), async()=>{ await PAGES[state.page].load(); refreshApprovalBadge(); }); });
+async function refreshConsole(btn){
+  clearApiReadCache();
+  state.backendHealth="checking";
+  syncSystemStatus();
+  await withBtn(btn, async()=>{ await PAGES[state.page].load(); refreshApprovalBadge(); });
+}
+$("#systemRefresh").addEventListener("click", ()=>refreshConsole($("#systemRefresh")));
 $("#menuBtn").addEventListener("click", ()=>{
   const opened=$("#side").classList.toggle("open");
   $("#menuBtn").setAttribute("aria-expanded",String(opened));
@@ -446,14 +456,43 @@ var silentRefresh=false, _arTimer=null;
 let _realtimeClient=null, _realtimeChannel=null, _realtimeTimer=null;
 function modalOpen(){ const s=$("#scrim"); return !!(s && s.classList.contains("show")); }
 function syncLiveBadge(){
-  const b=$("#liveBadge"); if(!b) return;
+  const b=$("#liveBadge");
   const realtime=state.realtimeStatus==="connected", polling=!!AUTO_REFRESH_MS[state.page];
-  b.style.display=(state.token && (realtime||polling))?"":"none";
-  b.innerHTML=realtime?"<i></i>Realtime":polling?"<i></i>อัปเดตอัตโนมัติ":"";
-  b.title=realtime?"เชื่อมต่อ Supabase Realtime แล้ว":"กำลังตรวจข้อมูลเป็นระยะ";
-  b.classList.toggle("is-realtime",realtime);
+  if(b){
+    b.style.display=(state.token && (realtime||polling))?"":"none";
+    b.innerHTML=realtime?"<i></i>Realtime":polling?"<i></i>อัปเดตอัตโนมัติ":"";
+    b.title=realtime?"เชื่อมต่อ Supabase Realtime แล้ว":"กำลังตรวจข้อมูลเป็นระยะ";
+    b.classList.toggle("is-realtime",realtime);
+  }
+  syncSystemStatus();
 }
-function syncBackendBadge(){ const b=$("#beBadge"); if(!b) return; const sup=isSupabaseEndpoint(state.endpoint||LS.getItem("bvn_endpoint")||""); b.textContent=sup?"Supabase":"Apps Script"; b.className="be-badge "+(sup?"be-sup":"be-legacy"); }
+function setBackendHealth(status){
+  state.backendHealth=status;
+  if(status==="online") state.backendHealthyAt=Date.now();
+  syncSystemStatus();
+}
+function syncSystemStatus(){
+  const host=$("#systemStatus"), label=$("#systemHealthText"), meta=$("#systemSyncText");
+  if(!host || !label || !meta) return;
+  const health=state.backendHealth||"checking";
+  const realtime=state.realtimeStatus==="connected";
+  host.dataset.health=health;
+  if(health==="online"){
+    label.textContent="ระบบออนไลน์";
+    const time=state.backendHealthyAt ? new Date(state.backendHealthyAt).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"}) : "—";
+    meta.textContent=`${realtime?"Realtime เชื่อมต่อ":"ซิงก์สำเร็จ"} · ${time}`;
+    host.title="ยืนยันจากการตอบกลับของระบบล่าสุด";
+  }else if(health==="offline"){
+    label.textContent="ตรวจระบบไม่สำเร็จ";
+    meta.textContent="ลองรีเฟรช หรือตรวจสอบการเชื่อมต่อ";
+    host.title="การเรียก API ล่าสุดไม่สำเร็จ";
+  }else{
+    label.textContent="กำลังตรวจระบบ";
+    meta.textContent="รอยืนยันการเชื่อมต่อ";
+    host.title="กำลังตรวจสอบการตอบกลับของระบบ";
+  }
+}
+function syncBackendBadge(){ syncSystemStatus(); }
 function scheduleAutoRefresh(){
   clearTimeout(_arTimer);
   syncLiveBadge();

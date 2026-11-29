@@ -3285,6 +3285,19 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .cc-summary-rail .act-panel:has(.act-empty) .body{min-height:112px!important}
 @media(max-width:1040px){:root:not([data-theme="dark"]) #page-dashboard .cc-team-first{grid-template-columns:1fr!important}}
 @media(max-width:680px){:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip{grid-template-columns:repeat(2,minmax(0,1fr))!important}:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .cc-stat:nth-child(odd){border-left:0!important}:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .cc-stat:nth-child(n+3){border-top:1px solid #e5ebf1!important}:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .team-register .head .sub{display:none!important}}
+
+/* Server health control — option 6: one verified status, sync time and refresh. */
+:root:not([data-theme="dark"]) .topbar .system-status{display:inline-flex!important;align-items:center!important;min-height:36px!important;border:1px solid #d6e0ea!important;border-radius:9px!important;background:#fff!important;color:#203448!important;overflow:hidden!important;white-space:nowrap!important}
+:root:not([data-theme="dark"]) .system-health{display:inline-flex!important;align-items:center!important;gap:7px!important;padding:0 11px!important;font-size:12px!important}
+:root:not([data-theme="dark"]) .system-health b{font-weight:600!important;color:#17324e!important}
+:root:not([data-theme="dark"]) .system-health-dot{width:9px!important;height:9px!important;border-radius:50%!important;background:#9aa9b8!important;box-shadow:0 0 0 3px #edf2f6!important;flex:none!important}
+:root:not([data-theme="dark"]) .system-status[data-health="online"] .system-health-dot{background:#16a34a!important;box-shadow:0 0 0 3px #dcfce7!important}
+:root:not([data-theme="dark"]) .system-status[data-health="offline"] .system-health-dot{background:#dc2626!important;box-shadow:0 0 0 3px #fee2e2!important}
+:root:not([data-theme="dark"]) .system-status-meta{padding:0 11px!important;border-left:1px solid #e3e9f0!important;font-size:10px!important;color:#587087!important}
+:root:not([data-theme="dark"]) .system-refresh{align-self:stretch!important;display:inline-flex!important;align-items:center!important;gap:5px!important;padding:0 10px!important;border:0!important;border-left:1px solid #e3e9f0!important;background:#f8fafc!important;color:#244b72!important;font:inherit!important;font-size:11px!important;font-weight:600!important;cursor:pointer!important}
+:root:not([data-theme="dark"]) .system-refresh:hover{background:#eef5fb!important}
+:root:not([data-theme="dark"]) .system-refresh:focus-visible{outline:2px solid #2563eb!important;outline-offset:-2px!important}
+@media(max-width:760px){:root:not([data-theme="dark"]) .topbar .system-status{order:5!important}:root:not([data-theme="dark"]) .system-status-meta{display:none!important}:root:not([data-theme="dark"]) .system-refresh span{display:none!important}:root:not([data-theme="dark"]) .system-refresh{padding:0 9px!important}}
 </style>
 </head>
 <body>
@@ -3350,11 +3363,13 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
         <div class="page-sub" id="pageSub">ภาพรวมทีมและงานที่ต้องตัดสินใจ</div>
       </div>
       <div class="spacer"></div>
-      <span id="beBadge" class="be-badge" title="หลังบ้านที่กำลังเชื่อมต่อ"></span>
-      <span id="liveBadge" class="live-badge" style="display:none"><i></i>อัปเดตสด</span>
+      <div id="systemStatus" class="system-status" role="status" aria-live="polite" title="กำลังตรวจสอบสถานะระบบ">
+        <span class="system-health"><i class="system-health-dot"></i><b id="systemHealthText">กำลังตรวจระบบ</b></span>
+        <span class="system-status-meta" id="systemSyncText">ยังไม่ยืนยันการเชื่อมต่อ</span>
+        <button class="system-refresh" id="systemRefresh" type="button" aria-label="รีเฟรชข้อมูลและตรวจสถานะระบบ">↻ <span>รีเฟรช</span></button>
+      </div>
       <div class="asof" id="asof"></div>
       <button class="btn sm" id="quickBtn">+ สร้าง</button>
-      <button class="btn sub sm" id="refreshBtn">↻ รีเฟรช</button>
     </div>
 
     <main class="content" id="mainContent" tabindex="-1">
@@ -3443,6 +3458,8 @@ const state = {
   invoiceSettings: {},
   backendCapabilities: {},
   backendRevision: "",
+  backendHealth: "checking",
+  backendHealthyAt: 0,
   realtimeStatus: "off",
   realtimePending: false,
   page: "dashboard",
@@ -3550,14 +3567,16 @@ async function api(action, fields={}, timeoutMs=15000){
       signal:controller.signal,
     });
   }catch(err){
+    setBackendHealth("offline");
     if(err?.name==="AbortError") throw new Error("การเชื่อมต่อใช้เวลานานเกิน 15 วินาที กรุณาลองใหม่");
     throw err;
   }finally{ clearTimeout(timer); }
   let body;
   try { body = await res.json(); }
   catch(e){ throw new Error("เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON (ตรวจสอบ endpoint และการ deploy)"); }
-  if(!body || typeof body!=="object") throw new Error("รูปแบบคำตอบไม่ถูกต้อง");
+  if(!body || typeof body!=="object"){ setBackendHealth("offline"); throw new Error("รูปแบบคำตอบไม่ถูกต้อง"); }
   if(!body.ok) throw new Error(body.message || "คำขอไม่สำเร็จ");
+  setBackendHealth("online");
   const data=body.data || {};
   if(ttl) apiReadCache.set(cacheKey,{at:Date.now(),data:cloneApiData(data)});
   else clearApiReadCache();
@@ -3804,7 +3823,13 @@ $("#nav").querySelectorAll("button[data-page]").forEach(b=>b.setAttribute("aria-
 $("#nav").addEventListener("click", e=>{ const b=e.target.closest("button[data-page]"); if(b) go(b.dataset.page); });
 document.addEventListener("click", e=>{ const b=e.target.closest("[data-grp]"); if(b){ e.preventDefault(); go(b.dataset.grp); } });
 window.addEventListener("popstate", ()=>{ if(!state.token) return; const requested=(location.hash||"").replace(/^#/,""); const p=LEGACY_ROUTE_REDIRECT[requested]||requested; if(p && PAGES[p] && allowedPages().includes(p) && p!==state.page){ _navFromPop=true; try{ go(p); } finally { _navFromPop=false; } } });
-$("#refreshBtn").addEventListener("click", ()=>{ clearApiReadCache(); withBtn($("#refreshBtn"), async()=>{ await PAGES[state.page].load(); refreshApprovalBadge(); }); });
+async function refreshConsole(btn){
+  clearApiReadCache();
+  state.backendHealth="checking";
+  syncSystemStatus();
+  await withBtn(btn, async()=>{ await PAGES[state.page].load(); refreshApprovalBadge(); });
+}
+$("#systemRefresh").addEventListener("click", ()=>refreshConsole($("#systemRefresh")));
 $("#menuBtn").addEventListener("click", ()=>{
   const opened=$("#side").classList.toggle("open");
   $("#menuBtn").setAttribute("aria-expanded",String(opened));
@@ -3823,14 +3848,43 @@ var silentRefresh=false, _arTimer=null;
 let _realtimeClient=null, _realtimeChannel=null, _realtimeTimer=null;
 function modalOpen(){ const s=$("#scrim"); return !!(s && s.classList.contains("show")); }
 function syncLiveBadge(){
-  const b=$("#liveBadge"); if(!b) return;
+  const b=$("#liveBadge");
   const realtime=state.realtimeStatus==="connected", polling=!!AUTO_REFRESH_MS[state.page];
-  b.style.display=(state.token && (realtime||polling))?"":"none";
-  b.innerHTML=realtime?"<i></i>Realtime":polling?"<i></i>อัปเดตอัตโนมัติ":"";
-  b.title=realtime?"เชื่อมต่อ Supabase Realtime แล้ว":"กำลังตรวจข้อมูลเป็นระยะ";
-  b.classList.toggle("is-realtime",realtime);
+  if(b){
+    b.style.display=(state.token && (realtime||polling))?"":"none";
+    b.innerHTML=realtime?"<i></i>Realtime":polling?"<i></i>อัปเดตอัตโนมัติ":"";
+    b.title=realtime?"เชื่อมต่อ Supabase Realtime แล้ว":"กำลังตรวจข้อมูลเป็นระยะ";
+    b.classList.toggle("is-realtime",realtime);
+  }
+  syncSystemStatus();
 }
-function syncBackendBadge(){ const b=$("#beBadge"); if(!b) return; const sup=isSupabaseEndpoint(state.endpoint||LS.getItem("bvn_endpoint")||""); b.textContent=sup?"Supabase":"Apps Script"; b.className="be-badge "+(sup?"be-sup":"be-legacy"); }
+function setBackendHealth(status){
+  state.backendHealth=status;
+  if(status==="online") state.backendHealthyAt=Date.now();
+  syncSystemStatus();
+}
+function syncSystemStatus(){
+  const host=$("#systemStatus"), label=$("#systemHealthText"), meta=$("#systemSyncText");
+  if(!host || !label || !meta) return;
+  const health=state.backendHealth||"checking";
+  const realtime=state.realtimeStatus==="connected";
+  host.dataset.health=health;
+  if(health==="online"){
+    label.textContent="ระบบออนไลน์";
+    const time=state.backendHealthyAt ? new Date(state.backendHealthyAt).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"}) : "—";
+    meta.textContent=`${realtime?"Realtime เชื่อมต่อ":"ซิงก์สำเร็จ"} · ${time}`;
+    host.title="ยืนยันจากการตอบกลับของระบบล่าสุด";
+  }else if(health==="offline"){
+    label.textContent="ตรวจระบบไม่สำเร็จ";
+    meta.textContent="ลองรีเฟรช หรือตรวจสอบการเชื่อมต่อ";
+    host.title="การเรียก API ล่าสุดไม่สำเร็จ";
+  }else{
+    label.textContent="กำลังตรวจระบบ";
+    meta.textContent="รอยืนยันการเชื่อมต่อ";
+    host.title="กำลังตรวจสอบการตอบกลับของระบบ";
+  }
+}
+function syncBackendBadge(){ syncSystemStatus(); }
 function scheduleAutoRefresh(){
   clearTimeout(_arTimer);
   syncLiveBadge();

@@ -3272,3 +3272,16 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .cc-summary-rail .act-panel:has(.act-empty) .body{min-height:112px!important}
 @media(max-width:1040px){:root:not([data-theme="dark"]) #page-dashboard .cc-team-first{grid-template-columns:1fr!important}}
 @media(max-width:680px){:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip{grid-template-columns:repeat(2,minmax(0,1fr))!important}:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .cc-stat:nth-child(odd){border-left:0!important}:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .cc-stat:nth-child(n+3){border-top:1px solid #e5ebf1!important}:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .team-register .head .sub{display:none!important}}
+
+/* Server health control — option 6: one verified status, sync time and refresh. */
+:root:not([data-theme="dark"]) .topbar .system-status{display:inline-flex!important;align-items:center!important;min-height:36px!important;border:1px solid #d6e0ea!important;border-radius:9px!important;background:#fff!important;color:#203448!important;overflow:hidden!important;white-space:nowrap!important}
+:root:not([data-theme="dark"]) .system-health{display:inline-flex!important;align-items:center!important;gap:7px!important;padding:0 11px!important;font-size:12px!important}
+:root:not([data-theme="dark"]) .system-health b{font-weight:600!important;color:#17324e!important}
+:root:not([data-theme="dark"]) .system-health-dot{width:9px!important;height:9px!important;border-radius:50%!important;background:#9aa9b8!important;box-shadow:0 0 0 3px #edf2f6!important;flex:none!important}
+:root:not([data-theme="dark"]) .system-status[data-health="online"] .system-health-dot{background:#16a34a!important;box-shadow:0 0 0 3px #dcfce7!important}
+:root:not([data-theme="dark"]) .system-status[data-health="offline"] .system-health-dot{background:#dc2626!important;box-shadow:0 0 0 3px #fee2e2!important}
+:root:not([data-theme="dark"]) .system-status-meta{padding:0 11px!important;border-left:1px solid #e3e9f0!important;font-size:10px!important;color:#587087!important}
+:root:not([data-theme="dark"]) .system-refresh{align-self:stretch!important;display:inline-flex!important;align-items:center!important;gap:5px!important;padding:0 10px!important;border:0!important;border-left:1px solid #e3e9f0!important;background:#f8fafc!important;color:#244b72!important;font:inherit!important;font-size:11px!important;font-weight:600!important;cursor:pointer!important}
+:root:not([data-theme="dark"]) .system-refresh:hover{background:#eef5fb!important}
+:root:not([data-theme="dark"]) .system-refresh:focus-visible{outline:2px solid #2563eb!important;outline-offset:-2px!important}
+@media(max-width:760px){:root:not([data-theme="dark"]) .topbar .system-status{order:5!important}:root:not([data-theme="dark"]) .system-status-meta{display:none!important}:root:not([data-theme="dark"]) .system-refresh span{display:none!important}:root:not([data-theme="dark"]) .system-refresh{padding:0 9px!important}}
