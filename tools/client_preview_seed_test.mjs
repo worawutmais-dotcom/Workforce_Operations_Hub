@@ -12,6 +12,7 @@ const checks = [
   ['invoice lifecycle samples', ['DRAFT','ISSUED','OVERDUE','PAID'].every((state) => seed.includes(`DEMO-INV-${state}-001`))],
   ['compact calendar presence', app.includes('tcd-presence-count') && app.includes('tcd-dot')],
   ['today leave status', app.includes('วันนี้มีคนลา')],
+  ['calendar monthly detail copy', app.includes('เดือนนี้มีใครลาวันไหน') && !app.includes('สรุปวันที่เลือก')],
   ['calendar compact height', css.includes('min-height:56px')],
 ];
 let failed = 0;
