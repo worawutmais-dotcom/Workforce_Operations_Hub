@@ -87,6 +87,7 @@ const required = [
   'วันนี้มาเข้างาน',
   'team-cal-presence',
   'dashboard-flat-workspace',
+  'dashboard-expanded-workspace',
   'calendar-detail-summary',
   'cross-route-flat-surface',
   'Unified admin surface',

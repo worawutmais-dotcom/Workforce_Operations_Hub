@@ -3410,6 +3410,19 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) :is(#page-owner,#page-people,#page-payroll,#page-invoices,#page-settings) .panel>.head{padding-inline:0!important;background:transparent!important;border-bottom:1px solid #dbe4ed!important}
 :root:not([data-theme="dark"]) :is(#page-owner,#page-people,#page-payroll,#page-invoices,#page-settings) .panel>.body{padding-inline:0!important;background:transparent!important}
 :root:not([data-theme="dark"]) :is(#page-owner,#page-people,#page-payroll,#page-invoices,#page-settings) .panel .panel{margin-inline:0!important}
+
+/* Expanded dashboard columns: the queue and calendar consume their whole lanes. */
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace{grid-template-columns:minmax(0,1.12fr) minmax(520px,.88fr)!important;column-gap:30px!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .cc-team-primary{display:flex!important;flex-direction:column!important;align-self:stretch!important;min-width:0!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .cc-work-queue-left,:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .work-queue,:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .wq-group,:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .wq-rows{width:100%!important;max-width:none!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .work-queue{padding-inline:0!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .wq-group-head{padding-inline:0!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .wq-row{padding-inline:10px!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .dashboard-calendar-rail .dashboard-team-calendar{display:flex!important;flex-direction:column!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .team-cal-split-body{display:flex!important;flex:1!important;flex-direction:column!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .team-cal-month{display:flex!important;flex:1!important;flex-direction:column!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .calendar-detail-summary{margin-top:auto!important}
+@media(max-width:1180px){:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace{grid-template-columns:1fr!important}:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .dashboard-calendar-rail .dashboard-team-calendar{display:block!important}:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .team-cal-split-body,:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .team-cal-month{display:block!important}}
 </style>
 </head>
 <body>
@@ -4417,7 +4430,7 @@ async function renderDashboard(data, preloaded={}){
               <div class="focused-attendance-shift"><span>กะงานวันนี้</span><b>${esc(dashShiftStart)}–${esc(shiftEnd)} น.</b><small>ผ่อนผันสาย ${fmtInt(dashGrace)} นาที</small></div>
             </div>
           </section>
-          <section class="cc-main cc-team-first focused-team-layout calendar-team-side-by-side dashboard-flat-workspace">
+          <section class="cc-main cc-team-first focused-team-layout calendar-team-side-by-side dashboard-flat-workspace dashboard-expanded-workspace">
             <div class="cc-main-col cc-work cc-team-primary">
             <div class="panel team-register hr-team"><div class="head"><div><b>ทีมวันนี้</b><span class="sub" style="margin-left:8px">คลิกเพื่อดูประวัติ · คลิกขวาเพื่อแก้ไขข้อมูล</span></div><div class="spacer"></div><div class="team-status-summary" aria-label="สรุปสถานะทีม"><span class="not-in">ยังไม่เข้า <b>${fmtInt(cOut)}</b></span><span class="working">ทำงาน <b>${fmtInt(cOn+cLate)}</b></span><span class="finished">ออกแล้ว <b>${fmtInt(cDone)}</b></span></div></div><div class="body"><div class="team-register-head"><span></span><span>พนักงาน</span><span>เข้างาน</span><span>ออกงาน</span><span>สถานะ</span><span>การทำงาน</span></div><div class="team-grid">${teamHtml}</div></div></div>
             <div class="panel cc-decide cc-work-queue-left"><div class="head"><div class="wq-title"><b>งานที่ต้องจัดการ</b><span>${fmtInt(actionQueue.length)} รายการ</span></div><div class="spacer"></div><button class="btn ok sm" type="button" data-act="ot">+ บันทึก OT</button></div><div class="body flush work-queue">${workQueueHtml}</div></div>

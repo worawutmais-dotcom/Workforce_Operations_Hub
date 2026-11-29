@@ -3397,3 +3397,16 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) :is(#page-owner,#page-people,#page-payroll,#page-invoices,#page-settings) .panel>.head{padding-inline:0!important;background:transparent!important;border-bottom:1px solid #dbe4ed!important}
 :root:not([data-theme="dark"]) :is(#page-owner,#page-people,#page-payroll,#page-invoices,#page-settings) .panel>.body{padding-inline:0!important;background:transparent!important}
 :root:not([data-theme="dark"]) :is(#page-owner,#page-people,#page-payroll,#page-invoices,#page-settings) .panel .panel{margin-inline:0!important}
+
+/* Expanded dashboard columns: the queue and calendar consume their whole lanes. */
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace{grid-template-columns:minmax(0,1.12fr) minmax(520px,.88fr)!important;column-gap:30px!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .cc-team-primary{display:flex!important;flex-direction:column!important;align-self:stretch!important;min-width:0!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .cc-work-queue-left,:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .work-queue,:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .wq-group,:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .wq-rows{width:100%!important;max-width:none!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .work-queue{padding-inline:0!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .wq-group-head{padding-inline:0!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .wq-row{padding-inline:10px!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .dashboard-calendar-rail .dashboard-team-calendar{display:flex!important;flex-direction:column!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .team-cal-split-body{display:flex!important;flex:1!important;flex-direction:column!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .team-cal-month{display:flex!important;flex:1!important;flex-direction:column!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .calendar-detail-summary{margin-top:auto!important}
+@media(max-width:1180px){:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace{grid-template-columns:1fr!important}:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .dashboard-calendar-rail .dashboard-team-calendar{display:block!important}:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .team-cal-split-body,:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .team-cal-month{display:block!important}}
