@@ -26,6 +26,7 @@ const required = [
   'cc-team-primary',
   'cc-summary-rail',
   'Server health control — option 6',
+  'Unified admin surface',
   '.system-status',
   '.system-health-dot',
   'grid-template-columns:minmax(0,1.8fr) minmax(280px,.92fr)',

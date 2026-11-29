@@ -595,6 +595,7 @@ function lineIcon(kind){
   const paths={
     pulse:'<path d="M3 12h4l2.2-5 4 10 2.1-5H21"/><path d="M3 19h18"/>',
     clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+    calendar:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
     approve:'<path d="m4 12 4.2 4.2L20 5"/><path d="M20 12v7H4V5h11"/>',
     alert:'<path d="M12 3 21 20H3L12 3Z"/><path d="M12 9v4"/><path d="M12 16h.01"/>',
     users:'<circle cx="9" cy="8" r="3"/><path d="M3.5 20c.5-3.4 2.4-5.2 5.5-5.2s5 1.8 5.5 5.2"/><path d="M16 5.5a3 3 0 0 1 0 5"/><path d="M17 14.7c2.2.2 3.4 2 3.8 4.3"/>',
@@ -895,47 +896,23 @@ async function renderDashboard(data, preloaded={}){
       const SVG={clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',late:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 4.3 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z"/></svg>',inbox:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M4 7h16v12H4z"/></svg>',search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',wallet:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12"/><circle cx="17" cy="13" r="1.3"/></svg>'};
       node.innerHTML=`
         <div class="cc dashboard-operations-canvas">
-          ${paydayAlertHtml}
-          <header class="cc-head">
-            <div class="cc-head-l"><div class="cc-eyebrow"><i></i>ศูนย์ปฏิบัติการกำลังคน · ${fmtDate(todayISO())}</div><h2>ภาพรวมวันนี้</h2></div>
-            <div class="cc-head-r"><div class="cc-clock" id="ccClock" aria-label="เวลาปัจจุบัน">--:--</div><button class="btn hr-primary" data-act="clock">${SVG.clock} บันทึกเวลาแทน</button></div>
+          <header class="focused-command" aria-label="คำสั่งภาพรวมวันนี้">
+            <div><div class="cc-eyebrow"><i></i>ศูนย์ปฏิบัติการกำลังคน · ${fmtDate(todayISO())}</div><h2>ภาพรวมวันนี้</h2></div>
+            <div class="focused-command-actions"><span>${lineIcon("calendar")} ${fmtDate(todayISO())}</span><span id="ccClock" aria-label="เวลาปัจจุบัน">--:--</span><span>กะ ${esc(dashShiftStart)}–${esc(shiftEnd)} น.</span><button class="btn dashboard-time-entry" data-act="clock">${SVG.clock} บันทึกเวลาแทน</button></div>
           </header>
-          <section class="cc-hero cc-command-bar" aria-label="สถานะทีมวันนี้">
-            <div class="cc-ring-panel">
-              <div class="cc-shift-live"><i></i>สถานะกะงานแบบเรียลไทม์</div>
-              <div class="cc-staffing-core">
-                <div class="cc-staffing-figure"><span class="cc-staffing-icon">${lineIcon("users")}</span><div><span>กำลังทำงาน</span><b>${fmtInt(cOn+cLate)} <small>/ ${fmtInt(team.length)} คน</small></b></div></div>
-                <div class="cc-staffing-rows">${staffingRows}</div>
-              </div>
-              <div class="cc-staffing-bar" aria-label="สัดส่วนสถานะทีม">${staffingBar}</div>
-              <div class="cc-shift-stats"><div><span>เริ่มกะ</span><b>${esc(dashShiftStart)} น.</b></div><div><span>ติดตามเวลา</span><b>${fmtInt(data.exceptions)} รายการ</b></div></div>
-            </div>
-            <div class="cc-hero-main">
-              <div class="cc-kicker">สถานะทีม ณ ปัจจุบัน</div>
-              <h3>${heroHeadline}</h3>
-              <p>${heroSub}</p>
-              <div class="cc-chips"><span class="cc-chip ok"><i></i>ออนไลน์ ${fmtInt(cOn+cLate)}</span><span class="cc-chip amber"><i></i>สาย ${fmtInt(cLate)}</span><span class="cc-chip rose"><i></i>ต้องตรวจ ${fmtInt(data.exceptions)}</span></div>
-              <div class="cc-hero-foot"><div><span>กะงาน</span><b>${esc(dashShiftStart)}–${esc(shiftEnd)} น.</b></div><div><span>ผ่อนผันสาย</span><b>${fmtInt(dashGrace)} นาที</b></div><div><span>วันทำงาน</span><b>${fmtInt(workdaysCount)} วัน/สัปดาห์</b></div></div>
-            </div>
-            <div class="cc-hero-rail" aria-label="สรุปงานและเงินเดือน">
-              <button class="cc-hero-metric live" data-nav="owner"><span>ลงเวลาแล้ววันนี้</span><b>${fmtInt(cOn+cLate+cDone)} คน</b><small>ออนไลน์ ${fmtInt(cOn+cLate)} · ออกแล้ว ${fmtInt(cDone)}</small></button>
-              ${canFinance?`<button class="cc-hero-metric money" data-nav="payroll"><span>ยอดจ่ายสุทธิประมาณการ</span><b>${fmtBaht(totalNet)}</b><small>พร้อมตรวจสลิป ${fmtInt(payrollEligible)} คน</small></button>`:""}
+          <section class="focused-attendance-overview" aria-label="สรุปการลงเวลาวันนี้">
+            <div class="focused-attendance-title"><b>ภาพรวมการลงเวลา</b><span>${heroHeadline}</span></div>
+            <div class="focused-attendance-body">
+              <div class="focused-attendance-donut" style="background:conic-gradient(${_stops})"><div><b>${_presentPct}%</b><span>เข้างานแล้ว</span></div></div>
+              <div class="focused-attendance-legend"><span><i class="ok"></i>ลงเวลาแล้ว <b>${fmtInt(cOn+cLate+cDone)}</b></span><span><i class="out"></i>ยังไม่เข้า <b>${fmtInt(cOut)}</b></span><span><i class="review"></i>ต้องตรวจ <b>${fmtInt(data.exceptions)}</b></span></div>
+              <div class="focused-attendance-shift"><span>กะงานวันนี้</span><b>${esc(dashShiftStart)}–${esc(shiftEnd)} น.</b><small>ผ่อนผันสาย ${fmtInt(dashGrace)} นาที</small></div>
             </div>
           </section>
-          <section class="cc-metrics cc-summary-tiles cc-metric-strip" aria-label="สรุปงานประจำวัน">
-            <div class="cc-summary-label"><span>สรุปงานวันนี้</span><small>กดดูรายละเอียด</small></div>
-            <button class="cc-stat s-blue" data-nav="owner"><span class="cc-stat-ic">${SVG.clock}</span><span class="cc-stat-l">ลงเวลาแล้ว</span><b>${fmtInt(cOn+cLate+cDone)}</b><small>จาก ${fmtInt(team.length)} คนในทีม</small></button>
-            <button class="cc-stat s-amber" data-nav="owner"><span class="cc-stat-ic">${SVG.late}</span><span class="cc-stat-l">ยังไม่เข้างาน</span><b>${fmtInt(cOut)}</b><small>${cLate?`มาสาย ${fmtInt(cLate)} คน`:"ติดตามก่อนเริ่มกะ"}</small></button>
-            <button class="cc-stat s-rose" data-nav="owner"><span class="cc-stat-ic">${SVG.search}</span><span class="cc-stat-l">ต้องตรวจเวลา</span><b>${fmtInt(data.exceptions)}</b><small>${Number(data.exceptions)?"ตรวจให้ครบก่อนปิดรอบ":"ไม่มีรายการค้างตรวจ"}</small></button>
-            ${canFinance?`<button class="cc-stat s-green" data-nav="payroll"><span class="cc-stat-ic">${SVG.wallet}</span><span class="cc-stat-l">พร้อมตรวจสลิป</span><b>${fmtInt(payrollEligible)}</b><small>${payrollIncomplete?`ค้างตรวจเวลา ${fmtInt(payrollIncomplete)} รายการ`:"Timesheet พร้อมคำนวณ"}</small></button>`:`<button class="cc-stat s-indigo" data-nav="approvals"><span class="cc-stat-ic">${SVG.inbox}</span><span class="cc-stat-l">รออนุมัติ</span><b>${fmtInt(mPend)}</b><small>ลา ${fmtInt(mLeave)} · OT ${fmtInt(mOt)} · ${_thMon}</small></button>`}
-          </section>
-          ${commandAlert}
-          <section class="cc-main cc-team-first">
+          <section class="cc-main cc-team-first focused-team-layout">
             <div class="cc-main-col cc-work cc-team-primary">
-            <div class="panel team-register hr-team"><div class="head"><div><b>ทีมวันนี้</b><span class="sub" style="margin-left:8px">คลิกเพื่อดูประวัติ · คลิกขวาเพื่อแก้ไขข้อมูล</span></div><div class="spacer"></div><div class="team-status-summary" aria-label="สรุปสถานะทีม"><span class="not-in">ยังไม่เข้า <b>${fmtInt(cOut)}</b></span><span class="working">ทำงาน <b>${fmtInt(cOn+cLate)}</b></span><span class="finished">ออกแล้ว <b>${fmtInt(cDone)}</b></span></div><button class="btn sub sm" data-nav="owner">บันทึกเวลาแทน</button></div><div class="body"><div class="team-register-head"><span></span><span>พนักงาน</span><span>เข้างาน</span><span>ออกงาน</span><span>สถานะ</span><span>การทำงาน</span></div><div class="team-grid">${teamHtml}</div></div></div>
+            <div class="panel team-register hr-team"><div class="head"><div><b>ทีมวันนี้</b><span class="sub" style="margin-left:8px">คลิกเพื่อดูประวัติ · คลิกขวาเพื่อแก้ไขข้อมูล</span></div><div class="spacer"></div><div class="team-status-summary" aria-label="สรุปสถานะทีม"><span class="not-in">ยังไม่เข้า <b>${fmtInt(cOut)}</b></span><span class="working">ทำงาน <b>${fmtInt(cOn+cLate)}</b></span><span class="finished">ออกแล้ว <b>${fmtInt(cDone)}</b></span></div></div><div class="body"><div class="team-register-head"><span></span><span>พนักงาน</span><span>เข้างาน</span><span>ออกงาน</span><span>สถานะ</span><span>การทำงาน</span></div><div class="team-grid">${teamHtml}</div></div></div>
             <div class="panel cc-decide cc-work-queue-left"><div class="head"><div class="wq-title"><b>งานที่ต้องจัดการ</b><span>${fmtInt(actionQueue.length)} รายการ</span></div><div class="spacer"></div><button class="btn ok sm" type="button" data-act="ot">+ บันทึก OT</button></div><div class="body flush work-queue">${workQueueHtml}</div></div>
             </div>
-            <aside class="cc-rail cc-summary-rail">${insightsHtml}</aside>
           </section>
           ${canOperations?dashboardTeamCalendarHtml(calendarMonth, team, calendarDays, String(dashSettings.workdays||"1,2,3,4,5"), leaves):""}
         </div>`;
