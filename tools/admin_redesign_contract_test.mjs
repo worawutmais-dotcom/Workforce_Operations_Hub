@@ -90,6 +90,8 @@ const required = [
   'dashboard-expanded-workspace',
   'calendar-detail-summary',
   'cross-route-flat-surface',
+  'settings-policy-console',
+  'settings-simple-layout',
   'Unified admin surface',
   'id="systemStatus"',
   'id="systemHealthText"',

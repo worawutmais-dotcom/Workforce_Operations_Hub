@@ -3423,6 +3423,31 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .team-cal-month{display:flex!important;flex:1!important;flex-direction:column!important}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .calendar-detail-summary{margin-top:auto!important}
 @media(max-width:1180px){:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace{grid-template-columns:1fr!important}:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .dashboard-calendar-rail .dashboard-team-calendar{display:block!important}:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .team-cal-split-body,:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .team-cal-month{display:block!important}}
+
+/* settings-simple-layout: one policy workspace, not duplicated action cards. */
+:root:not([data-theme="dark"]) #page-settings .settings-workspace{gap:24px!important}
+:root:not([data-theme="dark"]) #page-settings .settings-page-head{margin-bottom:4px!important;padding-bottom:18px!important;border-bottom:1px solid #dbe4ed!important}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-console{padding:0!important;background:transparent!important;border:0!important}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-console-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:14px 0 16px;border-top:2px solid #1d4e89;border-bottom:1px solid #dbe4ed}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-console-head h3{margin:2px 0 3px;color:#132d46;font-size:17px;font-weight:650}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-console-head p{margin:0;color:#526b84;font-size:12px}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)!important;gap:28px!important;margin-top:2px}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-item{min-width:0;padding:16px 0 0!important;border-top:0!important}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-item+.settings-policy-item{border-left:1px solid #dbe4ed!important;padding-left:28px!important}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-item>.head{min-height:auto!important;padding:0 0 12px!important;gap:10px!important}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-item>.head>div:first-child{display:flex;align-items:center;gap:9px}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-item>.head h2{margin:0;color:#132d46;font-size:14px;font-weight:650}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;background:#edf4ff;color:#1d63d9}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-icon svg{width:15px;height:15px}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-item.is-social .settings-policy-icon{background:#edf9f3;color:#08704e}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-item>.body{padding:0!important}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-status{display:block;min-height:18px;margin:0 0 10px;color:#61758a;font-size:11px}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-item .policy-brief{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+:root:not([data-theme="dark"]) #page-settings .site-policy{padding-top:0!important}
+:root:not([data-theme="dark"]) #page-settings .site-policy>.head{padding:13px 0!important}
+:root:not([data-theme="dark"]) #page-settings .site-policy-note{margin:0!important;padding:0 0 12px!important;color:#526b84!important;background:transparent!important;border:0!important;font-size:12px!important}
+:root:not([data-theme="dark"]) #page-settings .site-policy table{border-bottom:1px solid #dbe4ed!important}
+@media(max-width:820px){:root:not([data-theme="dark"]) #page-settings .settings-policy-console-head{align-items:stretch;flex-direction:column}:root:not([data-theme="dark"]) #page-settings .settings-policy-console-head .btn{align-self:flex-start}:root:not([data-theme="dark"]) #page-settings .settings-policy-grid{grid-template-columns:1fr!important;gap:18px!important}:root:not([data-theme="dark"]) #page-settings .settings-policy-item+.settings-policy-item{padding-left:0!important;border-left:0!important;border-top:1px solid #dbe4ed!important;padding-top:18px!important}}
 </style>
 </head>
 <body>
@@ -7234,15 +7259,7 @@ async function renderSettings(){
     <div class="directory-page-head bvn-page-head settings-page-head"><div><div class="route-eyebrow">การควบคุมระบบ</div><h2>ตั้งค่าบริษัทและนโยบาย</h2><p>กำหนดเอกสาร กะงาน และสิทธิ์ที่ใช้ทั้งบริษัท</p></div><div class="directory-count">สิทธิ์<br><b>${esc(ROLE_LABEL[state.role]||"ผู้ดูแล")}</b></div></div>
     <div class="set-tab active" data-tabpanel="policy">
     <div class="setting-group-label">นโยบายและเวลา</div>
-    <section class="settings-command settings-command-compact" aria-label="การตั้งค่าหลัก"><div class="settings-command-head"><div><span class="settings-kicker">ตั้งค่าหลัก</span><h3>สิ่งที่มีผลต่อเวลาและสลิป</h3></div><span class="settings-command-status"><i></i> ตรวจสอบก่อนออกสลิป</span></div><div class="settings-command-grid"><button type="button" class="settings-command-card" data-settings-action="document"><span class="settings-command-icon" aria-hidden="true">${lineIcon("file")}</span><span><b>ข้อมูลบริษัทและเอกสาร</b><small>ชื่อบริษัท โลโก้ ผู้ลงนาม</small></span><em>แก้ไข ›</em></button><button type="button" class="settings-command-card is-time" data-settings-action="work"><span class="settings-command-icon" aria-hidden="true">${lineIcon("clock")}</span><span><b>กะงานและการลงเวลา</b><small id="settingsWorkStatus">กำลังโหลดนโยบาย…</small></span><em>ตั้งค่า ›</em></button><button type="button" class="settings-command-card is-payroll" data-settings-action="social"><span class="settings-command-icon" aria-hidden="true">${lineIcon("bill")}</span><span><b>ประกันสังคม</b><small id="settingsSsoStatus">กำลังโหลดนโยบาย…</small></span><em>ตั้งค่า ›</em></button></div></section>
-    <div class="setting-group-label">ภาพรวมนโยบายที่ใช้งาน</div>
-    <section class="settings-core-grid" aria-label="ภาพรวมนโยบาย">
-    <div class="panel"><div class="head"><h2>ประกันสังคม</h2><div class="spacer"></div><button class="btn sub sm" id="editSocialSecurity">แก้ไข</button></div>
-      <div class="body" id="socialSecuritySummary"><div class="empty">กำลังโหลดนโยบายประกันสังคม…</div></div>
-    </div>
-    <div class="panel"><div class="head"><h2>กะงานและเวลา</h2><div class="spacer"></div><button class="btn sub sm" id="editWorkRules">แก้ไข</button></div>
-      <div class="body" id="workRulesSummary"><div class="empty">กำลังโหลดการตั้งค่าเวลาทำงาน…</div></div>
-    </div></section>
+    <section class="settings-command settings-policy-console settings-simple-layout" aria-label="สิ่งที่มีผลต่อเวลาและสลิป"><header class="settings-policy-console-head"><div><span class="settings-kicker">ตั้งค่าหลัก</span><h3>สิ่งที่มีผลต่อเวลาและสลิป</h3><p>ตรวจสอบค่าที่ใช้งานจริงและแก้ไขเฉพาะรายการที่ต้องการ</p></div><button type="button" class="btn sub sm" data-settings-action="document">ข้อมูลบริษัทและเอกสาร</button></header><div class="settings-core-grid settings-policy-grid" aria-label="ภาพรวมนโยบาย"><article class="panel settings-policy-item is-work"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("clock")}</span><h2>กะงานและเวลา</h2></div><div class="spacer"></div><button class="btn sub sm" id="editWorkRules" data-settings-action="work">แก้ไข</button></div><div class="body"><span class="settings-policy-status" id="settingsWorkStatus">กำลังโหลดนโยบาย…</span><div id="workRulesSummary"><div class="empty">กำลังโหลดการตั้งค่าเวลาทำงาน…</div></div></div></article><article class="panel settings-policy-item is-social"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("bill")}</span><h2>ประกันสังคม</h2></div><div class="spacer"></div><button class="btn sub sm" id="editSocialSecurity" data-settings-action="social">แก้ไข</button></div><div class="body"><span class="settings-policy-status" id="settingsSsoStatus">กำลังโหลดนโยบาย…</span><div id="socialSecuritySummary"><div class="empty">กำลังโหลดนโยบายประกันสังคม…</div></div></div></article></div></section>
     <div class="setting-group-label">จุดเช็กอินที่อนุญาต</div>
     <section class="panel site-policy" aria-label="จุดเช็กอินที่อนุญาต"><div class="head"><div><b>จุดเช็กอินที่อนุญาต</b><span class="sub" style="margin-left:8px">นโยบายพื้นที่สำหรับการลงเวลา</span></div><div class="spacer"></div><button class="btn ok sm" id="siteAddBtn">เพิ่มจุด</button></div><div class="site-policy-note">พนักงานเช็กอินและเช็กเอาต์ได้เมื่ออยู่ในรัศมีของจุดที่เปิดใช้งาน</div><div class="body flush"><table id="siteTable"><thead><tr><th>พื้นที่</th><th class="num">รัศมี</th><th>สถานะ</th><th data-nosort></th></tr></thead><tbody id="siteRows"><tr><td colspan="4"><div class="empty">กำลังโหลดจุดเช็กอิน…</div></td></tr></tbody></table></div></section>
     </div>
