@@ -3470,3 +3470,10 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-settings .set-tab .settings-command,
 :root:not([data-theme="dark"]) #page-settings .set-tab .settings-policy-grid,
 :root:not([data-theme="dark"]) #page-settings .set-tab .site-policy{background:transparent!important}
+
+/* Timesheet review: resolve an incomplete day from the payroll evidence itself. */
+:root:not([data-theme="dark"]) .ts-review-table-wrap{max-height:34vh;overflow:auto;border:1px solid #dbe4ed;border-radius:7px;background:#fff}
+:root:not([data-theme="dark"]) .ts-review-table-note{padding:9px 11px;border-bottom:1px solid #e5ebf1;color:#526b84;background:#f8fafc;font-size:11px}
+:root:not([data-theme="dark"]) .ts-review-table-wrap table{margin:0}
+:root:not([data-theme="dark"]) .ts-incomplete-row{background:#fffaf2!important}
+:root:not([data-theme="dark"]) .ts-review-actions{display:flex;justify-content:flex-end;gap:5px;white-space:nowrap}
