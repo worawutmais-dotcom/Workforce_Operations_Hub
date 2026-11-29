@@ -1059,6 +1059,7 @@
   .bvn-route .notice.amber,.modal .notice.amber{border-color:#efdfb5;border-left-color:#b7791f;background:#fffaf0;color:#6d501c}
   .bvn-route .notice.red,.modal .notice.red{border-color:#edcaca;border-left-color:#b54444;background:#fff7f7;color:#7c3030}
   .toast{min-width:0;max-width:360px;padding:10px 12px;border:1px solid rgba(255,255,255,.14);background:#17324e;color:#fff;border-radius:8px;font-size:12px;line-height:1.4;box-shadow:0 10px 24px rgba(20,49,63,.16)}
+
   .toast.good{background:#176b4b}.toast.bad{background:#8e3636}
   .bvn-route .empty{padding:24px 12px;color:#64748b;font-size:12px}
   /* Dashboard surface hierarchy: the application canvas, work panels and
@@ -3236,3 +3237,38 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-settings .settings-workspace{max-width:none!important}
 :root:not([data-theme="dark"]) #page-dashboard .cc-rail .act-empty{padding:12px 16px!important;color:#667085!important}
 @media(max-width:1040px){:root:not([data-theme="dark"]) #page-dashboard .cc-main{grid-template-columns:1fr!important}}
+
+/* Operations-first dashboard final pass: final cascade layer. */
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-operations-canvas{gap:12px!important;max-width:none!important;padding:0 0 28px!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:0!important;margin:0!important;border:1px solid #d9e2ec!important;border-radius:10px!important;background:#fff!important;overflow:hidden!important;box-shadow:none!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .cc-stat{min-height:76px!important;padding:13px 14px 12px 56px!important;border:0!important;border-left:1px solid #e5ebf1!important;border-radius:0!important;background:#fff!important;box-shadow:none!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .cc-stat:first-of-type{border-left:0!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .cc-stat:hover{transform:none!important;background:#f8fafc!important;box-shadow:none!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .cc-stat:before{width:3px!important;left:0!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .cc-stat-ic{left:14px!important;top:16px!important;width:28px!important;height:28px!important;border-radius:7px!important;transform:none!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .cc-stat-ic svg{width:15px!important;height:15px!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .cc-stat-l{font-size:11px!important;font-weight:500!important;color:#4e647a!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .cc-stat b{font-size:24px!important;font-weight:600!important;letter-spacing:-.5px!important;color:#132d46!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .cc-stat small{font-size:10px!important;color:#6b7f93!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .s-blue .cc-stat-ic{background:#e9f1ff!important;color:#2563eb!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .s-amber .cc-stat-ic{background:#fff3dd!important;color:#b45309!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .s-rose .cc-stat-ic{background:#feecef!important;color:#be123c!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .s-green .cc-stat-ic{background:#e8f7ee!important;color:#15803d!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-first{grid-template-columns:minmax(0,1.92fr) minmax(300px,.78fr)!important;gap:12px!important;align-items:start!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary{gap:12px!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .team-register{border-top:3px solid #1d4e89!important;box-shadow:none!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .team-register .head{min-height:48px!important;padding:10px 14px!important;background:#fff!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .team-register .head b{font-size:15px!important;color:#132d46!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .team-register .head .sub{font-size:10px!important;color:#61758a!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .team-register .body{padding:0!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .team-register-head{min-height:34px!important;padding:7px 14px!important;background:#f5f8fb!important;border-top:1px solid #e2e9f0!important;border-bottom:1px solid #e2e9f0!important;color:#526b84!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .team-row{min-height:52px!important;padding:7px 14px!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .tc-name{font-size:12px!important;font-weight:600!important;color:#152d45!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .tc-role{font-size:10px!important;color:#62778c!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-summary-rail{gap:12px!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-summary-rail .panel{box-shadow:none!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-summary-rail .panel>.head{min-height:42px!important;padding:10px 13px!important;background:#fff!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-summary-rail .att-summary-body{min-height:184px!important;padding:14px!important;gap:14px!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-summary-rail .act-panel:has(.act-empty) .body{min-height:112px!important}
+@media(max-width:1040px){:root:not([data-theme="dark"]) #page-dashboard .cc-team-first{grid-template-columns:1fr!important}}
+@media(max-width:680px){:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip{grid-template-columns:repeat(2,minmax(0,1fr))!important}:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .cc-stat:nth-child(odd){border-left:0!important}:root:not([data-theme="dark"]) #page-dashboard .cc-metric-strip .cc-stat:nth-child(n+3){border-top:1px solid #e5ebf1!important}:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .team-register .head .sub{display:none!important}}
