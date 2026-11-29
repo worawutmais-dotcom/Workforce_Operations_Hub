@@ -183,6 +183,13 @@ void main() {
     expect(find.text('ดูแผนที่และพื้นที่อนุญาต'), findsNothing);
   });
 
+  test('uses spare tall-screen space for the live check-in map', () {
+    expect(todayMapHeightForViewport(640), 228);
+    expect(todayMapHeightForViewport(844), 228);
+    expect(todayMapHeightForViewport(990), 340);
+    expect(todayMapHeightForViewport(1400), 340);
+  });
+
   testWidgets('renders the PWA install guide and lets the user dismiss it', (
     tester,
   ) async {

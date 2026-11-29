@@ -865,6 +865,13 @@ class _EmployeeShellState extends State<EmployeeShell>
   }
 }
 
+/// Keeps the primary action above the persistent bottom navigation while using
+/// otherwise-empty space on taller phones for the live GPS map.  A short
+/// viewport keeps the proven compact height so the action remains reachable
+/// without a cramped map or horizontal layout change.
+double todayMapHeightForViewport(double viewportHeight) =>
+    (viewportHeight - 650).clamp(228.0, 340.0).toDouble();
+
 class _Today extends StatelessWidget {
   const _Today({
     required this.name,
@@ -959,6 +966,9 @@ class _Today extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mapHeight = todayMapHeightForViewport(
+      MediaQuery.sizeOf(context).height,
+    );
     final nowStr = TimeOfDay.now().format(context);
     final color = Theme.of(context).colorScheme;
     final hasStarted = checkIn != null;
@@ -1152,7 +1162,7 @@ class _Today extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 228,
+            height: mapHeight,
             child: _CheckInMap(
               token: token,
               hasCompletedAttendance: hasFinished,
