@@ -3323,7 +3323,11 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend{display:grid;gap:10px;min-width:190px}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend span{display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:9px;color:#344d65;font-size:12px}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend i{width:9px;height:9px;border-radius:50%}
-:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend .ok{background:#16a34a}.focused-attendance-legend .out{background:#f59e0b}.focused-attendance-legend .review{background:#dc2626}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend .ok i{background:#16a34a}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend .out i{background:#f59e0b}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend .leave i{background:#8b5cf6}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend .review i{background:#dc2626}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend .is-alert{padding-top:2px;border-top:1px solid #eef2f6}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend b{color:#132d46;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-shift{margin-left:auto;min-width:180px;padding-left:20px;border-left:1px solid #dbe4ed;display:flex;flex-direction:column;color:#61758a;font-size:11px}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-shift b{margin:5px 0 2px;color:#132d46;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}

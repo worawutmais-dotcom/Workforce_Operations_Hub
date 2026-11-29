@@ -818,8 +818,19 @@ async function renderDashboard(data, preloaded={}){
       const _nLeave=team.filter(e=>_leaveSet.has(e.id)).length;
       const _nPresent=cOn+cDone, _nLate=cLate, _nAbsent=Math.max(0,cOut-_nLeave);
       const _present=cOn+cLate+cDone, _presentPct=Math.round(_present/tot*100);
-      const _segs=[["#16a34a",_nPresent],["#f59e0b",_nLate],["#8b5cf6",_nLeave],["#cbd5e1",_nAbsent]];
-      let _acc=0; const _stops=_segs.filter(s=>s[1]>0).map(([c,v])=>{const a0=_acc/tot*360;_acc+=v;const a1=_acc/tot*360;return `${c} ${a0.toFixed(1)}deg ${a1.toFixed(1)}deg`;}).join(",")||"#e5e9f0 0deg 360deg";
+      // A dashboard ring must never introduce an unlabelled colour.  Review is
+      // an overlapping work queue, not a mutually exclusive attendance state,
+      // so it remains a red alert in the legend and does not distort the ring.
+      const _overviewLegend=[
+        {tone:"ok",label:"ลงเวลาแล้ว",value:_present,color:"#16a34a"},
+        {tone:"out",label:"ยังไม่เข้า",value:_nAbsent,color:"#f59e0b"},
+        ...( _nLeave?[{tone:"leave",label:"ลา",value:_nLeave,color:"#8b5cf6"}]:[] ),
+        {tone:"review",label:"ต้องตรวจ",value:Number(data.exceptions)||0,color:"#dc2626",alert:true}
+      ];
+      const _attendanceTotal=Math.max(1,_present+_nAbsent+_nLeave);
+      const _segs=_overviewLegend.filter(item=>!item.alert).map(item=>[item.color,item.value]);
+      let _acc=0; const _stops=_segs.filter(s=>s[1]>0).map(([c,v])=>{const a0=_acc/_attendanceTotal*360;_acc+=v;const a1=_acc/_attendanceTotal*360;return `${c} ${a0.toFixed(1)}deg ${a1.toFixed(1)}deg`;}).join(",")||"#e5e9f0 0deg 360deg";
+      const overviewLegendHtml=_overviewLegend.map(item=>`<span class="${item.tone}${item.alert?" is-alert":""}"><i></i>${item.label} <b>${fmtInt(item.value)}</b></span>`).join("");
       const _acts=[];
       team.forEach(e=>{ const t=todayByEmp[e.id]; if(!t)return; const late=t.checkIn&&pmHM(t.checkIn)>dashShiftMin;
         if(t.checkOut) _acts.push({time:t.checkOut,name:e.name,label:"ออกงาน",tone:"out"});
@@ -914,7 +925,7 @@ async function renderDashboard(data, preloaded={}){
             <div class="focused-attendance-title"><b>ภาพรวมการลงเวลา</b><span>${heroHeadline}</span></div>
             <div class="focused-attendance-body">
               <div class="focused-attendance-donut" style="background:conic-gradient(${_stops})"><div><b>${_presentPct}%</b><span>เข้างานแล้ว</span></div></div>
-              <div class="focused-attendance-legend"><span><i class="ok"></i>ลงเวลาแล้ว <b>${fmtInt(cOn+cLate+cDone)}</b></span><span><i class="out"></i>ยังไม่เข้า <b>${fmtInt(cOut)}</b></span><span><i class="review"></i>ต้องตรวจ <b>${fmtInt(data.exceptions)}</b></span></div>
+              <div class="focused-attendance-legend">${overviewLegendHtml}</div>
               <div class="focused-attendance-shift"><span>กะงานวันนี้</span><b>${esc(dashShiftStart)}–${esc(shiftEnd)} น.</b><small>ผ่อนผันสาย ${fmtInt(dashGrace)} นาที</small></div>
             </div>
           </section>

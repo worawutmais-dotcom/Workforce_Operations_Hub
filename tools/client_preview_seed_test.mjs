@@ -15,6 +15,7 @@ const checks = [
   ['today leave status', app.includes('วันนี้มีคนลา')],
   ['calendar monthly detail copy', app.includes('เดือนนี้มีใครลาวันไหน') && !app.includes('สรุปวันที่เลือก')],
   ['calendar compact height', css.includes('min-height:56px')],
+  ['dashboard overview legend matches donut states', app.includes('const _overviewLegend=') && app.includes('overviewLegendHtml')],
 ];
 let failed = 0;
 for (const [name, ok] of checks) {
