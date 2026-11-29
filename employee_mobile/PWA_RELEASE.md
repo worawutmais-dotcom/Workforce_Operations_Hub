@@ -14,6 +14,21 @@ For this GitHub Pages project, the published PWA URL is
 Do not deploy it under the Admin Console path unless the server is configured
 to preserve the PWA base path and its service-worker scope.
 
+### GitHub Pages release verification
+
+This repository's Pages site serves the checked-in static PWA files under
+`employee_mobile/`. After a web build, copy the contents of `build/web/` to
+that folder, commit the generated assets, and push `main`. Then run this
+read-only public smoke check from the repository root:
+
+```powershell
+npm run test:pwa-public
+```
+
+It proves that the public URL serves Flutter bootstrap and its current bundle
+rather than a repository README. It never logs in, writes data, or requests
+device location.
+
 ## Hosting checklist
 
 - [ ] HTTPS is valid on the final branded hostname.
