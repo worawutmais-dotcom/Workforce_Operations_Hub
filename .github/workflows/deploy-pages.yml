@@ -47,13 +47,13 @@ jobs:
         working-directory: employee_mobile
         run: |
           flutter pub get
-          flutter build web --release --base-href /Workforce_Operations_Hub/employee/
+          flutter build web --release --base-href /Workforce_Operations_Hub/employee_mobile/
 
       - name: Stage both applications
         run: |
-          mkdir -p _pages/admin_codex _pages/employee
+          mkdir -p _pages/admin_codex _pages/employee_mobile
           cp -R admin_codex/. _pages/admin_codex/
-          cp -R employee_mobile/build/web/. _pages/employee/
+          cp -R employee_mobile/build/web/. _pages/employee_mobile/
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

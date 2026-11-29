@@ -5,10 +5,12 @@
 Build from `employee_mobile`:
 
 ```powershell
-C:\flutter\bin\flutter.bat build web --release
+C:\flutter\bin\flutter.bat build web --release --base-href /Workforce_Operations_Hub/employee_mobile/
 ```
 
 Deploy the complete `build/web/` directory to one stable **HTTPS** hostname.
+For this GitHub Pages project, the published PWA URL is
+`https://worawutmais-dotcom.github.io/Workforce_Operations_Hub/employee_mobile/`.
 Do not deploy it under the Admin Console path unless the server is configured
 to preserve the PWA base path and its service-worker scope.
 

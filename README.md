@@ -84,7 +84,7 @@ node tools/static_server.mjs admin_codex
 ```bash
 cd employee_mobile
 flutter pub get
-flutter build web --release --base-href /Workforce_Operations_Hub/employee/
+flutter build web --release --base-href /Workforce_Operations_Hub/employee_mobile/
 ```
 > Deploy เนื้อหาทั้งหมดจาก `build/web/` ไปยัง HTTPS host เดียวตามรายละเอียดใน `employee_mobile/PWA_RELEASE.md`
 
