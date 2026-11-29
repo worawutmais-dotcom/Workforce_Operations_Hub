@@ -73,3 +73,16 @@
 - [ ] Write a failing source contract that requires build-time endpoint/key use and rejects persisted endpoint/API-key overrides.
 - [ ] Remove unused runtime endpoint storage and configuration loading without changing the compile-time `--dart-define` interface.
 - [ ] Run Node guards, Flutter analysis, focused PWA tests, and web release build.
+
+### Task 5: Derive release expectation from canonical source
+
+**Files:**
+- Create: `tools/release_expectations.mjs`
+- Create: `tools/release_expectations_test.mjs`
+- Modify: `tools/production_readiness_probe.mjs`
+- Modify: `package.json`
+- Modify: `.github/workflows/ci.yml`
+
+- [ ] Write a failing unit test for extracting the `sourceRevision` literal and rejecting a missing revision.
+- [ ] Make the production probe import the extractor and read the canonical `bvn-api` source to set its expected revision.
+- [ ] Run Node guards and confirm the probe remains read-only.

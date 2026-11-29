@@ -1,5 +1,16 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { backendRevisionFromSource } from './release_expectations.mjs';
+
 const endpoint = process.argv[2] || 'https://vqualksnbctfukcbxqdd.supabase.co/functions/v1/swift-handler';
-const expectedRevision = '2026-11-29-pwa-release-safety';
+const toolDir = path.dirname(fileURLToPath(import.meta.url));
+const handlerSource = fs.readFileSync(
+  path.join(toolDir, '..', 'supabase', 'functions', 'bvn-api', 'index.ts'),
+  'utf8',
+);
+const expectedRevision = backendRevisionFromSource(handlerSource);
+if (!expectedRevision) throw new Error('CANONICAL_SOURCE_REVISION_MISSING');
 
 const response = await fetch(endpoint, {
   method: 'POST',

@@ -48,3 +48,5 @@ validate an APK.
 4. The readiness probe checks the PWA response and remains read-only.
 5. A Node contract test and the existing build/mirror checks pass.
 6. Employee client source has no runtime-persisted endpoint/API-key override.
+7. The read-only readiness probe derives its expected backend revision from
+   the canonical Edge source rather than a separately maintained literal.
