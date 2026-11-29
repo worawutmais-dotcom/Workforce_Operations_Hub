@@ -1,5 +1,7 @@
 # สถานะการ Deploy — BVN Package
 
+> **Historical note (2026-11-18):** เอกสารส่วนล่างเป็นผลตรวจเดิมก่อนย้ายเป็น PWA-first และอ้างถึง APK/Apps Script บางจุด จึงห้ามใช้เป็น runbook ปัจจุบัน ให้ใช้ `README.md`, `employee_mobile/PWA_RELEASE.md` และ `supabase/DEPLOY.md` เป็นคำสั่งปฏิบัติงานแทน
+
 อัปเดต: 2026-11-18 · ยืนยันด้วยการเรียก `version` แบบ read-only ที่ backend จริง
 
 ## ✅ Deploy เสร็จและทำงานจริงแล้ว
@@ -37,19 +39,19 @@
 - **ดึงวันหยุดแบงก์ชาติ**: ปุ่ม "ดึงวันหยุดแบงก์ชาติ" บนปฏิทิน OT — เติมวันหยุดราชการของปี + เปิด OT ที่ ×2 (ตาม `holiday_multiplier`)
 - **กติกา OT**: แก้ค่าในแผง "กติกาค่าแรง OT และวันพิเศษ" บนหน้าเดียวกัน (วันทำงาน/สัปดาห์ · เสาร์/อาทิตย์ · วันหยุด)
 
-## ฝั่งแอปพนักงาน (APK)
+## ฝั่งแอปพนักงาน (PWA)
 - หน้า "เวลาทำงาน" แสดงป้าย **×N** บนวันหยุด/เสาร์/อาทิตย์ (ดึงจาก `employee_month.multiplier` ซึ่งอ่านกติกาเดียวกัน)
 - OT คิดอัตโนมัติเมื่อเช็กเอาต์เกินเวลาเลิกงาน — พนักงานขอ OT เองไม่ได้
-- Source APK ปัจจุบัน: **1.0.14 / version code 14** (`employee_mobile/pubspec.yaml`) ส่วนค่าที่ตั้งอยู่บน backend จริงจากการตรวจล่าสุดคือ **1.0.12 / version code 12** — ต้องอัปโหลด APK 1.0.14 และบันทึกเวอร์ชันในตั้งค่าระบบก่อนจึงจะถือว่าเผยแพร่แล้ว
+- สร้าง PWA ด้วย `flutter build web --release` และเผยแพร่ `build/web/` บน HTTPS; ไม่มี APK ให้ upload หรือบังคับอัปเดต
 - เวลาเช็กอิน/เช็กเอาต์ถูกเก็บเป็น UTC แต่แอปแสดงเป็น **Asia/Bangkok (UTC+7)**; มี regression test `employee_mobile/test/bangkok_attendance_time_test.dart` ครอบคลุม `02:48Z → 09:48` และเส้นแบ่งวันไทย
 
 ## ยังค้าง
 
 - Publish `admin_codex/index.html` รุ่นล่าสุดไปยังช่องทางที่ผู้ดูแลใช้งานจริง; `run.bat` เปิดได้เฉพาะ localhost
 - ทดสอบเลขเงินเดือนจริงแบบครบวงจรบนข้อมูล UAT (อนุมัติ OT วันอาทิตย์/วันหยุด → พรีวิว → เทียบยอด → ตรวจสลิปก่อนพิมพ์)
-- Build และเผยแพร่ APK 1.0.14 จาก source ปัจจุบัน แล้วทดสอบบนอุปกรณ์จริง: เวลา Asia/Bangkok, GPS check-in/out และ profile reminder
+- Build และเผยแพร่ PWA จาก source ปัจจุบัน แล้วทดสอบบนอุปกรณ์จริง: เวลา Asia/Bangkok, GPS check-in/out และ profile reminder
 - ปรับข้อความ release note ในตั้งค่าระบบ: ข้อความ live ปัจจุบันยังกล่าวถึง “แก้เวลา” แต่ capability `attendanceCorrection` ปิดอยู่
 
 ### ตรวจสภาพ Production แบบ read-only
 
-ใช้ `node tools/production_readiness_probe.mjs` เพื่อเช็ก revision, capability หลัก, เวอร์ชัน APK และลิงก์ดาวน์โหลด โดยไม่อ่านหรือเขียนข้อมูลพนักงาน/เงินเดือน. Script จะเตือนเมื่อข้อความอัปเดตยังขัดกับนโยบายปิดการแก้เวลา
+ใช้ `node tools/production_readiness_probe.mjs` เพื่อเช็ก revision, capability หลัก และเวอร์ชัน PWA โดยไม่อ่านหรือเขียนข้อมูลพนักงาน/เงินเดือน. Script จะเตือนเมื่อบันทึกการเผยแพร่ยังขัดกับนโยบายปิดการแก้เวลา

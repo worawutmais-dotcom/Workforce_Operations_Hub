@@ -50,5 +50,5 @@ supabase functions deploy swift-handler --project-ref vqualksnbctfukcbxqdd
 7. `migrations/20261125161957_mobile_session_security.sql` — token hash + session expiry (revoke mobile session เดิมทั้งหมด)
 
 ## หลัง deploy
-- อัปเวอร์ชันแอปในคอนโซล (ตั้งค่า → เวอร์ชันแอป) ให้ตรงกับ APK ล่าสุด
+- อัปเวอร์ชัน PWA ในคอนโซล (ตั้งค่า → เวอร์ชัน PWA) ให้ตรงกับ release ที่เผยแพร่ล่าสุด
 - ทดสอบตาม `../docs/TEST_RELEASE_PLAN.md` (SIT) บน UAT ก่อนเปิดใช้ production

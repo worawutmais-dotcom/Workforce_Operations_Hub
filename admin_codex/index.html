@@ -4823,13 +4823,13 @@ async function loadPwRequests(){
 async function loadIdentityRequests(){
   const panel=$("#identityReqPanel"); if(!panel) return;
   if(!hasBackendCapability("employeeIdentity")){
-    panel.innerHTML=`<div class="notice blue"><b>การยืนยันข้อมูลจาก APK พร้อมใช้งานหลังอัปเดต Backend</b><br><span class="sub">ระบบหลังบ้านที่เชื่อมต่ออยู่ยังเป็นรุ่นเก่า จึงไม่แสดงคิวที่อาจทำงานไม่ครบ</span></div>`;
+    panel.innerHTML=`<div class="notice blue"><b>การยืนยันข้อมูลจาก PWA พร้อมใช้งานหลังอัปเดต Backend</b><br><span class="sub">ระบบหลังบ้านที่เชื่อมต่ออยู่ยังเป็นรุ่นเก่า จึงไม่แสดงคิวที่อาจทำงานไม่ครบ</span></div>`;
     return;
   }
   try{
     const data=await api("admin_list_identity_requests"); const rows=data.requests||[];
     if(!rows.length){ panel.innerHTML=""; return; }
-    panel.innerHTML=`<section class="panel" style="border-left:3px solid var(--amber)"><div class="head"><div><h2>ยืนยันข้อมูลพนักงาน</h2><span class="sub">ข้อมูลจาก APK ต้องอนุมัติก่อนบันทึกทะเบียนจริง</span></div><div class="spacer"></div><span class="badge amber">${fmtInt(rows.length)} รอตรวจ</span></div><div class="body flush"><table><thead><tr><th>พนักงาน</th><th>เลขบัตรประชาชน</th><th>เบอร์โทรศัพท์</th><th>ส่งเมื่อ</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr><td class="person">${esc(r.name)}<span class="sub">${esc(r.employeeId)}</span></td><td style="font-variant-numeric:tabular-nums">${esc(r.nationalId)}</td><td>${esc(r.phone||"—")}</td><td>${fmtDateTime(r.submittedAt)}</td><td><div class="row-actions"><button class="btn ok sm" data-id-ok="${esc(r.requestId)}">อนุมัติ</button><button class="btn danger sm" data-id-no="${esc(r.requestId)}">ปฏิเสธ</button></div></td></tr>`).join("")}</tbody></table></div></section>`;
+    panel.innerHTML=`<section class="panel" style="border-left:3px solid var(--amber)"><div class="head"><div><h2>ยืนยันข้อมูลพนักงาน</h2><span class="sub">ข้อมูลจาก PWA ต้องอนุมัติก่อนบันทึกทะเบียนจริง</span></div><div class="spacer"></div><span class="badge amber">${fmtInt(rows.length)} รอตรวจ</span></div><div class="body flush"><table><thead><tr><th>พนักงาน</th><th>เลขบัตรประชาชน</th><th>เบอร์โทรศัพท์</th><th>ส่งเมื่อ</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr><td class="person">${esc(r.name)}<span class="sub">${esc(r.employeeId)}</span></td><td style="font-variant-numeric:tabular-nums">${esc(r.nationalId)}</td><td>${esc(r.phone||"—")}</td><td>${fmtDateTime(r.submittedAt)}</td><td><div class="row-actions"><button class="btn ok sm" data-id-ok="${esc(r.requestId)}">อนุมัติ</button><button class="btn danger sm" data-id-no="${esc(r.requestId)}">ปฏิเสธ</button></div></td></tr>`).join("")}</tbody></table></div></section>`;
     panel.querySelectorAll("[data-id-ok]").forEach(b=>b.onclick=()=>reviewIdentityRequest(b,"approved"));
     panel.querySelectorAll("[data-id-no]").forEach(b=>b.onclick=()=>reviewIdentityRequest(b,"rejected"));
   }catch(err){ panel.innerHTML=`<div class="notice">โหลดคำขอยืนยันข้อมูลไม่ได้: ${esc(err.message||"")}</div>`; }
@@ -4860,12 +4860,12 @@ async function employeeOnboardingDialog(){
     return draft.name;
   };
   const showIdentity=()=>{
-    const body=el(`<div><div class="flow-steps"><span class="step"><span class="n">1</span>ข้อมูลบัญชี</span><span class="line"></span><span class="step"><span class="n">2</span>เงินเดือนและ OT</span></div><div class="notice blue">ระบบจะออกรหัสพนักงาน BVN ให้อัตโนมัติ · เลขบัตรประชาชนและเบอร์โทรเว้นไว้ก่อนให้พนักงานอัปเดตเองใน APK ได้</div></div>`);
+    const body=el(`<div><div class="flow-steps"><span class="step"><span class="n">1</span>ข้อมูลบัญชี</span><span class="line"></span><span class="step"><span class="n">2</span>เงินเดือนและ OT</span></div><div class="notice blue">ระบบจะออกรหัสพนักงาน BVN ให้อัตโนมัติ · เลขบัตรประชาชนและเบอร์โทรเว้นไว้ก่อนให้พนักงานยืนยันเองใน PWA ได้</div></div>`);
     body.append(field("ชื่อ-นามสกุล",`<input id="obName" type="text" value="${esc(draft.name)}" autocomplete="name" required>`));
-    const identity=el(`<div class="grid2"></div>`); identity.append(field("เลขบัตรประชาชน (ถ้ามี)",`<input id="obNationalId" type="text" inputmode="numeric" maxlength="17" value="${esc(draft.nationalId)}" placeholder="13 หลัก">`,"เว้นไว้ก่อนได้ แล้วค่อยให้พนักงานยืนยันใน APK"),field("เบอร์โทรศัพท์ (ถ้ามี)",`<input id="obPhone" type="tel" maxlength="20" value="${esc(draft.phone)}" placeholder="เช่น 0812345678">`)); body.append(identity);
+    const identity=el(`<div class="grid2"></div>`); identity.append(field("เลขบัตรประชาชน (ถ้ามี)",`<input id="obNationalId" type="text" inputmode="numeric" maxlength="17" value="${esc(draft.nationalId)}" placeholder="13 หลัก">`,"เว้นไว้ก่อนได้ แล้วค่อยให้พนักงานยืนยันใน PWA"),field("เบอร์โทรศัพท์ (ถ้ามี)",`<input id="obPhone" type="tel" maxlength="20" value="${esc(draft.phone)}" placeholder="เช่น 0812345678">`)); body.append(identity);
     const grid=el(`<div class="grid2"></div>`); grid.append(field("ตำแหน่ง",`<input id="obRole" type="text" value="${esc(draft.role)}">`),field("แผนก",`<input id="obDept" type="text" value="${esc(draft.department)}">`)); body.append(grid);
     body.append(el(`<div class="notice blue">จุดเช็กอินเป็นนโยบายของบริษัท จัดการได้ที่หน้า “ตั้งค่า” และใช้กับพนักงานทุกคนที่เปิดบังคับ GPS</div>`));
-    body.append(field("รหัสผ่านเริ่มต้น",`<input id="obPass" type="text" value="${esc(draft.password)}" autocomplete="new-password" placeholder="เว้นว่างให้ระบบสุ่ม">`,`แจ้ง Employee ID และรหัสนี้ให้พนักงานเพื่อเข้า APK`));
+    body.append(field("รหัสผ่านเริ่มต้น",`<input id="obPass" type="text" value="${esc(draft.password)}" autocomplete="new-password" placeholder="เว้นว่างให้ระบบสุ่ม">`,`แจ้ง Employee ID และรหัสนี้ให้พนักงานเพื่อเข้า PWA`));
     body.append(el(`<label class="check"><input type="checkbox" id="obLoc" ${draft.locationRequired?"checked":""}> บังคับ GPS ตอนเช็กอิน</label>`));
     const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
     const next=el(`<button class="btn">ต่อไป: ตั้งค่าค่าจ้าง</button>`); next.onclick=()=>{ if(!readIdentity()){toast("กรอกชื่อพนักงานก่อน","bad");return;} if(draft.nationalId&&!/^\d{13}$/.test(draft.nationalId)){toast("เลขบัตรประชาชนต้องมี 13 หลัก หรือเว้นไว้ก่อน","bad");return;} closeModal(); showPay(); };
@@ -4889,7 +4889,7 @@ async function employeeOnboardingDialog(){
         try{ await api("admin_upsert_pay_rule",{employeeId,payBasis:$("#obBasis").value,baseRate,standardHours,otEnabled:$("#obOt").checked,otMultiplier,daysPerMonth,updatedBy:state.reviewer||"Admin"}); }
         catch(err){ payWarning="สร้างบัญชีแล้ว แต่บันทึกเรตค่าจ้างไม่สำเร็จ: "+err.message; }
         closeModal(); await loadEmployees(true); PAGES[state.page].load();
-        showSecret("สร้างพนักงานพร้อมใช้งาน",[["Employee ID",employeeId||"—"],["รหัสผ่าน",created.initialPassword||draft.password||"—"]],payWarning||"สร้างบัญชีและเรตค่าจ้างแล้ว · แจ้งข้อมูลนี้ให้พนักงานใช้เข้า APK");
+        showSecret("สร้างพนักงานพร้อมใช้งาน",[["Employee ID",employeeId||"—"],["รหัสผ่าน",created.initialPassword||draft.password||"—"]],payWarning||"สร้างบัญชีและเรตค่าจ้างแล้ว · แจ้งข้อมูลนี้ให้พนักงานใช้เข้า PWA");
         if(payWarning) toast(payWarning,"bad");
       }catch(err){ toast(err.message,"bad"); }
     });
@@ -4936,7 +4936,7 @@ function employeeDialog(emp){
   );
   const identity=el(`<div class="grid2"></div>`);
   identity.append(
-    field("เลขบัตรประชาชน", `<input id="fNationalId" type="text" inputmode="numeric" maxlength="17" value="${esc(emp?.nationalId||"")}" placeholder="13 หลัก">`, "เก็บในหลังบ้าน ไม่แสดงใน APK"),
+    field("เลขบัตรประชาชน", `<input id="fNationalId" type="text" inputmode="numeric" maxlength="17" value="${esc(emp?.nationalId||"")}" placeholder="13 หลัก">`, "เก็บในหลังบ้าน ไม่แสดงใน PWA"),
     field("เบอร์โทรศัพท์", `<input id="fPhone" type="tel" maxlength="20" value="${esc(emp?.phone||"")}" placeholder="เช่น 0812345678">`),
   );
   body.append(identity);
@@ -7047,7 +7047,7 @@ async function renderSettings(){
       <div class="body" id="workRulesSummary"><div class="empty">กำลังโหลดการตั้งค่าเวลาทำงาน…</div></div>
     </div></section>
     <div class="setting-group-label">จุดเช็กอินที่อนุญาต</div>
-    <section class="panel site-policy" aria-label="จุดเช็กอินที่อนุญาต"><div class="head"><div><b>จุดเช็กอินที่อนุญาต</b><span class="sub" style="margin-left:8px">นโยบายพื้นที่สำหรับการเช็กอิน</span></div><div class="spacer"></div><button class="btn ok sm" id="siteAddBtn">เพิ่มจุด</button></div><div class="site-policy-note">พนักงานเช็กอินได้เมื่ออยู่ในรัศมีของจุดที่เปิดใช้งาน · เช็กเอาต์ได้ทุกพื้นที่</div><div class="body flush"><table id="siteTable"><thead><tr><th>พื้นที่</th><th class="num">รัศมี</th><th>สถานะ</th><th data-nosort></th></tr></thead><tbody id="siteRows"><tr><td colspan="4"><div class="empty">กำลังโหลดจุดเช็กอิน…</div></td></tr></tbody></table></div></section>
+    <section class="panel site-policy" aria-label="จุดเช็กอินที่อนุญาต"><div class="head"><div><b>จุดเช็กอินที่อนุญาต</b><span class="sub" style="margin-left:8px">นโยบายพื้นที่สำหรับการลงเวลา</span></div><div class="spacer"></div><button class="btn ok sm" id="siteAddBtn">เพิ่มจุด</button></div><div class="site-policy-note">พนักงานเช็กอินและเช็กเอาต์ได้เมื่ออยู่ในรัศมีของจุดที่เปิดใช้งาน</div><div class="body flush"><table id="siteTable"><thead><tr><th>พื้นที่</th><th class="num">รัศมี</th><th>สถานะ</th><th data-nosort></th></tr></thead><tbody id="siteRows"><tr><td colspan="4"><div class="empty">กำลังโหลดจุดเช็กอิน…</div></td></tr></tbody></table></div></section>
     </div>
     <div class="set-tab" data-tabpanel="admins">
     <div class="setting-group-label">ทีมผู้ดูแล</div>
@@ -7065,15 +7065,14 @@ async function renderSettings(){
       <div class="body flush"><table id="holTable"><thead><tr><th>วันที่</th><th>ชื่อวันหยุด</th></tr></thead>
       <tbody id="holRows"><tr><td colspan="2"><div class="empty">กำลังโหลด…</div></td></tr></tbody></table></div>
     </div>
-    <div class="panel settings-app-panel"><div class="head"><h2>เวอร์ชัน APK</h2><span class="badge blue">แอปพนักงาน</span></div>
+    <div class="panel settings-app-panel"><div class="head"><h2>เวอร์ชัน PWA</h2><span class="badge blue">PWA web · iPhone + Android</span></div>
       <div class="body">
         <div class="grid2">
-          <div class="field"><label>Version code</label><input id="appVC" type="number" min="0" step="1"></div>
-          <div class="field"><label>Version name</label><input id="appVN" type="text" placeholder="1.0.1"></div>
+          <div class="field"><label>Build number</label><input id="appVC" type="number" min="0" step="1"></div>
+          <div class="field"><label>Release version</label><input id="appVN" type="text" placeholder="1.0.1"></div>
         </div>
-        <div class="field"><label>ลิงก์ดาวน์โหลด APK</label><input id="appUrl" type="url" placeholder="https://drive.google.com/..."></div>
-        <div class="field"><label>หมายเหตุอัปเดต</label><input id="appNotes" type="text" placeholder="เช่น ยืนยันข้อมูลพนักงาน ตรวจ Timesheet และออกสลิป"></div>
-        <div class="settings-app-actions"><label class="check"><input type="checkbox" id="appMand"> บังคับอัปเดตก่อนใช้งาน</label><div class="spacer"></div><button class="btn sub sm" id="useAppNotesTemplate">ใช้ข้อความแนะนำ</button><button class="btn sm" id="saveAppVer">บันทึก</button></div>
+        <div class="field"><label>บันทึกการเผยแพร่</label><input id="appNotes" type="text" placeholder="เช่น ปรับปรุงการลงเวลาและตรวจ Timesheet"></div>
+        <div class="settings-app-actions"><span class="sub">เผยแพร่ PWA ผ่าน HTTPS · ไม่ต้องอัปโหลดไฟล์ติดตั้ง</span><div class="spacer"></div><button class="btn sub sm" id="useAppNotesTemplate">ใช้ข้อความแนะนำ</button><button class="btn sm" id="saveAppVer">บันทึก</button></div>
         <div class="notice blue" id="beVer">กำลังตรวจเวอร์ชันหลังบ้าน…</div>
         <div class="notice" id="appPolicyHint">ตรวจนโยบายเวอร์ชันแอป…</div>
       </div>
@@ -7147,14 +7146,13 @@ async function renderSettings(){
   $("#verifyAttendanceArchiveFile").onchange=(e)=>verifyAttendanceArchiveFile(e.target.files&&e.target.files[0]);
   $("#purgeOldAttendance").onclick=()=>purgeOldAttendanceDialog();
   $("#factoryResetBtn").onclick=()=>factoryResetDialog();
-  $("#useAppNotesTemplate").onclick=()=>{ $("#appNotes").value="ยืนยันข้อมูลพนักงาน ตรวจ Timesheet และออกสลิปเงินเดือน"; toast("ใส่ข้อความแนะนำแล้ว · ตรวจและบันทึกได้เลย","good"); };
+  $("#useAppNotesTemplate").onclick=()=>{ $("#appNotes").value="ปรับปรุงการลงเวลา ตรวจ Timesheet และออกสลิปเงินเดือน"; toast("ใส่บันทึกการเผยแพร่แล้ว · ตรวจและบันทึกได้เลย","good"); };
   $("#saveAppVer").onclick=async(e)=>{ await withBtn(e.target, async()=>{
     try{
       await api("admin_save_settings",{settings:{
         app_version_code:$("#appVC").value||"0", app_version_name:$("#appVN").value.trim(),
-        app_apk_url:$("#appUrl").value.trim(), app_update_notes:$("#appNotes").value.trim(),
-        app_update_mandatory:$("#appMand").checked}});
-      toast("บันทึกเวอร์ชันแอปแล้ว · พนักงานจะได้รับแจ้งเตือนเมื่อเปิดแอป","good");
+        app_update_notes:$("#appNotes").value.trim()}});
+      toast("บันทึกเวอร์ชัน PWA แล้ว","good");
     }catch(err){ toast(err.message,"bad"); }
   }); };
   loadSettingsCommandSummary(); loadSocialSecuritySummary(); loadWorkRulesSummary(); loadAdminUsers(); loadHolidays(); loadAppVersion();
@@ -7195,15 +7193,13 @@ async function loadAppVersion(){
     const d=await api("admin_get_settings"); const s=d.settings||{};
     if($("#appVC")) $("#appVC").value=s.app_version_code||"";
     if($("#appVN")) $("#appVN").value=s.app_version_name||"";
-    if($("#appUrl")) $("#appUrl").value=s.app_apk_url||"";
     if($("#appNotes")) $("#appNotes").value=s.app_update_notes||"";
-    if($("#appMand")) $("#appMand").checked=String(s.app_update_mandatory)==="true";
   }catch(_){}
   try{
     const v=await api("version"); const be=$("#beVer"); if(!be) return;
-    be.textContent="เวอร์ชันหลังบ้านที่ deploy อยู่: "+(v.backendVersion||"ไม่ทราบ")+" · เวอร์ชันแอปล่าสุดที่ตั้งไว้: "+(v.appVersionName||v.appVersionCode||"ยังไม่ตั้ง");
+    be.textContent="เวอร์ชันหลังบ้านที่ deploy อยู่: "+(v.backendVersion||"ไม่ทราบ")+" · เวอร์ชัน PWA ล่าสุด: "+(v.pwaVersionName||v.pwaVersionCode||"ยังไม่ตั้ง");
     const hint=$("#appPolicyHint"); if(hint){ const oldCopy=/แก้เวลา/.test(String(s.app_update_notes||"")); const correctionOff=v.capabilities&&v.capabilities.attendanceCorrection===false; hint.className="notice "+(oldCopy?"":"blue"); hint.textContent=oldCopy?"หมายเหตุอัปเดตปัจจุบันกล่าวถึง ‘แก้เวลา’ แต่ระบบไม่เปิดใช้งานการขอแก้เวลา · ใช้ข้อความแนะนำแล้วบันทึกเพื่อแก้ไข":"นโยบายปัจจุบัน: พนักงานไม่ส่งคำขอแก้เวลา · ตรวจ Timesheet และออกสลิปจากหลังบ้าน"; if(!correctionOff) hint.textContent="ตรวจ capability หลังบ้านไม่ได้ครบ · ตรวจสอบ revision ก่อนประกาศอัปเดต"; }
-  }catch(_){ const be=$("#beVer"),hint=$("#appPolicyHint"); if(be){ be.textContent="ตรวจเวอร์ชันหลังบ้านไม่ได้ (ต้อง deploy swift-handler ที่มี action version ก่อน)"; } if(hint) hint.textContent="ยังตรวจนโยบายเวอร์ชันแอปไม่ได้"; }
+  }catch(_){ const be=$("#beVer"),hint=$("#appPolicyHint"); if(be){ be.textContent="ตรวจเวอร์ชันหลังบ้านไม่ได้ (ต้อง deploy swift-handler ที่มี action version ก่อน)"; } if(hint) hint.textContent="ยังตรวจนโยบาย PWA ไม่ได้"; }
 }
 
 async function loadWorkRulesSummary(){

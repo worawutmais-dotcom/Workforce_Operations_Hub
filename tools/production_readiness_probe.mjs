@@ -1,5 +1,5 @@
 const endpoint = process.argv[2] || 'https://vqualksnbctfukcbxqdd.supabase.co/functions/v1/swift-handler';
-const expectedRevision = '2026-11-19-payslip-finance-session';
+const expectedRevision = '2026-11-29-pwa-release-safety';
 
 const response = await fetch(endpoint, {
   method: 'POST',
@@ -17,14 +17,14 @@ const checks = [
   ['payrollReview', data.capabilities?.payrollReview === true, `${data.capabilities?.payrollReview}`],
   ['lateAbsencePolicy', data.capabilities?.payrollLateAbsencePolicy === true, `${data.capabilities?.payrollLateAbsencePolicy}`],
   ['payslipFinanceSession', data.capabilities?.payslipFinanceSession === true, `${data.capabilities?.payslipFinanceSession}`],
-  ['apkVersion', Number(data.appVersionCode) >= 12, `${data.appVersionName || 'missing'}+${data.appVersionCode || 'missing'}`],
-  ['apkLink', Boolean(data.appApkUrl), data.appApkUrl ? 'set' : 'missing'],
+  ['employeeChannel', data.employeeChannel === 'pwa', `${data.employeeChannel || 'missing'}`],
+  ['pwaVersion', Boolean(data.pwaVersionName) || Number(data.pwaVersionCode) > 0, `${data.pwaVersionName || 'missing'}+${data.pwaVersionCode || 'missing'}`],
 ];
 let failed = 0;
 for (const [name, pass, detail] of checks) {
   console.log(`${pass ? 'PASS' : 'FAIL'} ${name} = ${detail}`);
   if (!pass) failed++;
 }
-if (/แก้เวลา/.test(String(data.appNotes || ''))) console.warn('WARN appNotes mentions time correction while attendanceCorrection=false');
+if (/แก้เวลา/.test(String(data.pwaReleaseNotes || ''))) console.warn('WARN pwaReleaseNotes mentions time correction while attendanceCorrection=false');
 console.log(failed ? `PRODUCTION_READINESS=FAIL (${failed})` : 'PRODUCTION_READINESS=PASS');
 if (failed) process.exit(1);

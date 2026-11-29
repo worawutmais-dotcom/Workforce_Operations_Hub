@@ -37,6 +37,7 @@ to preserve the PWA base path and its service-worker scope.
 - [ ] Deny GPS once and confirm the app explains the recovery path without
   submitting a false attendance event.
 - [ ] Check out and confirm the PWA records the same attendance policy.
+- [ ] Confirm both check-in and check-out are rejected with a clear recovery message when outside every active site radius.
 - [ ] Close and reopen the Home Screen app; confirm the employee session and
   month/history views load correctly.
 - [ ] Repeat with unstable network and confirm the user receives a recoverable
