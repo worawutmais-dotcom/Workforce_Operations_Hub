@@ -16,6 +16,8 @@ const checks = [
   ['calendar monthly detail copy', app.includes('เดือนนี้มีใครลาวันไหน') && !app.includes('สรุปวันที่เลือก')],
   ['calendar compact height', css.includes('min-height:56px')],
   ['dashboard overview legend matches donut states', app.includes('const _overviewLegend=') && app.includes('overviewLegendHtml')],
+  ['approved leave suppresses dashboard clock actions', app.includes('tc-leave') && app.includes('ลางานอนุมัติ') && app.includes('leaveApproved')],
+  ['settings icons use legible outline treatment', app.includes('return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"')],
 ];
 let failed = 0;
 for (const [name, ok] of checks) {

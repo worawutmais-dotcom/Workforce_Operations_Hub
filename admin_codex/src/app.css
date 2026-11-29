@@ -3346,6 +3346,15 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .tc-out .tc-pill{border-color:#f3afb8!important;color:#b42338!important}
 :root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .tc-done .tc-pill{border-color:#b9cce0!important;color:#345f88!important}
 :root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .team-group-head{border-bottom:1px solid #e5ebf1!important;color:#526b84!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .team-row.tc-leave{background:#fbf9ff!important;border-left-color:#8b5cf6!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .tc-leave .tc-pill{border-color:#d9c6fb!important;color:#7044b4!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .tc-leave .tc-clock-cell{background:#f6f1ff!important;color:#7b57ad!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .tc-leave .tc-clock-cell i{background:#a78bfa!important;box-shadow:0 0 0 1px #a78bfa!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .tc-leave .tc-flow-line{background:#d9c6fb!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .tc-leave-note{justify-self:end;min-width:66px;padding:5px 8px;border-radius:6px;background:#f0e9ff;color:#7044b4;font-size:10px;font-weight:600;text-align:center}
+:root:not([data-theme="dark"]) #page-dashboard .cc-work .team-group.tg-leave .team-group-head{background:#f6f1ff!important;color:#7044b4!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-work .team-group.tg-leave .tg-dot{background:#8b5cf6!important}
+:root:not([data-theme="dark"]) #page-dashboard .cc-work .team-group.tg-leave .team-group-head em{color:#7044b4!important}
 @media(max-width:900px){:root:not([data-theme="dark"]) .content{padding:18px 18px 36px!important}:root:not([data-theme="dark"]) #page-dashboard .focused-command{align-items:flex-start;flex-direction:column}:root:not([data-theme="dark"]) #page-dashboard .focused-command-actions{justify-content:flex-start}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-overview{grid-template-columns:1fr}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-body{gap:20px}}
 @media(max-width:620px){:root:not([data-theme="dark"]) #page-dashboard .focused-command-actions>span{padding:0 8px}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-body{align-items:flex-start;flex-wrap:wrap}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-shift{margin-left:0;width:100%;padding:12px 0 0;border-left:0;border-top:1px solid #dbe4ed}}
 
