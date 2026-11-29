@@ -94,6 +94,7 @@ const required = [
   'settings-simple-layout',
   'settings-admin-simple',
   'settings-system-simple',
+  'settings-white-surface',
   'Unified admin surface',
   'id="systemStatus"',
   'id="systemHealthText"',

@@ -3463,3 +3463,10 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-settings .settings-system-simple .advanced-settings{border-top:1px solid #dbe4ed!important;border-radius:0!important}
 :root:not([data-theme="dark"]) #page-settings .settings-system-simple .advanced-settings summary{padding:13px 0!important;background:transparent!important}
 @media(max-width:900px){:root:not([data-theme="dark"]) #page-settings .settings-calendar-simple .settings-support-grid{grid-template-columns:1fr!important;gap:22px!important}:root:not([data-theme="dark"]) #page-settings .settings-calendar-simple .settings-app-panel{padding-left:0!important;border-left:0!important;border-top:1px solid #dbe4ed!important;padding-top:18px!important}}
+
+/* settings-white-surface: policy content must stay neutral; green is status-only. */
+:root:not([data-theme="dark"]) #page-settings .set-tab,
+:root:not([data-theme="dark"]) #page-settings .set-tab.active{background:#fff!important;background-image:none!important}
+:root:not([data-theme="dark"]) #page-settings .set-tab .settings-command,
+:root:not([data-theme="dark"]) #page-settings .set-tab .settings-policy-grid,
+:root:not([data-theme="dark"]) #page-settings .set-tab .site-policy{background:transparent!important}
