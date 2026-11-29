@@ -15,42 +15,6 @@ const bvnApiKey = String.fromEnvironment(
   defaultValue: 'sb_publishable_E302-Dm85ztBPl-3o5xL_w_0UkW2fG4',
 );
 
-// Runtime-overridable endpoint + apikey (set in-app, persisted) so a changed
-// URL does NOT require rebuilding the PWA. Falls back to the baked defaults.
-class BvnConfig {
-  static const _storage = FlutterSecureStorage();
-  static const _key = 'bvn_endpoint';
-  static const _keyApi = 'bvn_apikey';
-  static String endpoint = bvnApiUrl;
-  static String apikey = bvnApiKey;
-  static Future<void> load() async {
-    try {
-      final v = await _storage.read(key: _key);
-      if (v != null && v.trim().isNotEmpty) endpoint = v.trim();
-      final k = await _storage.read(key: _keyApi);
-      if (k != null) apikey = k.trim();
-    } catch (_) {}
-  }
-
-  static Future<void> setEndpoint(String url, {String? apiKey}) async {
-    endpoint = url.trim();
-    if (apiKey != null) apikey = apiKey.trim();
-    try {
-      await _storage.write(key: _key, value: endpoint);
-      if (apiKey != null) await _storage.write(key: _keyApi, value: apikey);
-    } catch (_) {}
-  }
-
-  static Future<void> reset() async {
-    endpoint = bvnApiUrl;
-    apikey = bvnApiKey;
-    try {
-      await _storage.delete(key: _key);
-      await _storage.delete(key: _keyApi);
-    } catch (_) {}
-  }
-}
-
 class BvnApiException implements Exception {
   BvnApiException(this.message);
   final String message;
@@ -122,18 +86,17 @@ class BvnApi {
     return decoded;
   }
 
-  // Apps Script /exec answers with a 302 redirect to script.googleusercontent.com.
-  // package:http's automatic redirect re-POSTs to that host (which fails), so the
-  // redirect must be followed manually as a GET to receive the JSON body.
+  // The endpoint and public routing key are fixed at build time. This avoids a
+  // persisted client setting redirecting an employee token to an arbitrary host.
   Future<http.Response> _send(Map<String, dynamic> body) async {
-    var uri = Uri.parse(BvnConfig.endpoint);
+    var uri = Uri.parse(bvnApiUrl);
     // Supabase Edge Functions need the public apikey to be routed. Pass it in the
     // query string (not a header) so the request stays a simple, no-preflight call.
     if (uri.host.endsWith('supabase.co') &&
         uri.path.contains('/functions/') &&
-        BvnConfig.apikey.isNotEmpty) {
+        bvnApiKey.isNotEmpty) {
       uri = uri.replace(
-        queryParameters: {...uri.queryParameters, 'apikey': BvnConfig.apikey},
+        queryParameters: {...uri.queryParameters, 'apikey': bvnApiKey},
       );
     }
     final request = http.Request('POST', uri)

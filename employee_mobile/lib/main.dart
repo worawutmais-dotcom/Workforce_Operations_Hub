@@ -257,9 +257,8 @@ extension on WorkIdentityStatus {
 // here as a thin alias so the MaterialApp call below stays readable.
 ThemeData _theme(Brightness brightness) => bvnTheme(brightness);
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await BvnConfig.load();
   runApp(const BvnEmployeeApp());
 }
 

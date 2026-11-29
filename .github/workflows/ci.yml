@@ -37,6 +37,9 @@ jobs:
       - name: PWA-first release contract
         run: node tools/pwa_first_release_contract_test.mjs
 
+      - name: Employee PWA transport contract
+        run: node tools/employee_pwa_transport_contract_test.mjs
+
       - name: Set up Flutter for PWA checks
         uses: subosito/flutter-action@v2
         with:

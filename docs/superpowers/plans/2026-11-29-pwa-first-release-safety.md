@@ -60,3 +60,16 @@
 
 - [ ] Replace active deployment instructions with Supabase + PWA language and preserve historical status only when clearly labelled.
 - [ ] Run the full Node suite and record PWA physical-device UAT as a remaining manual gate.
+
+### Task 4: Lock the employee PWA transport endpoint
+
+**Files:**
+- Create: `tools/employee_pwa_transport_contract_test.mjs`
+- Modify: `employee_mobile/lib/bvn_api.dart`
+- Modify: `employee_mobile/lib/main.dart`
+- Modify: `package.json`
+- Modify: `.github/workflows/ci.yml`
+
+- [ ] Write a failing source contract that requires build-time endpoint/key use and rejects persisted endpoint/API-key overrides.
+- [ ] Remove unused runtime endpoint storage and configuration loading without changing the compile-time `--dart-define` interface.
+- [ ] Run Node guards, Flutter analysis, focused PWA tests, and web release build.

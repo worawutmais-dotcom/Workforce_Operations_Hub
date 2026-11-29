@@ -18,6 +18,8 @@ validate an APK.
 - Root deployment documentation describes Supabase + PWA as the active path.
 - CI blocks a regression that reintroduces APK wording/fields into active
   source surfaces.
+- The employee PWA uses a build-time backend endpoint only; a stored browser
+  setting must not redirect employee tokens to an arbitrary endpoint.
 
 ## Non-goals
 
@@ -45,3 +47,4 @@ validate an APK.
    it does not return APK URL/mandatory fields.
 4. The readiness probe checks the PWA response and remains read-only.
 5. A Node contract test and the existing build/mirror checks pass.
+6. Employee client source has no runtime-persisted endpoint/API-key override.
