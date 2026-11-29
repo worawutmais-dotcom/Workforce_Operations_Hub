@@ -3344,3 +3344,23 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .cc-team-primary .team-group-head{border-bottom:1px solid #e5ebf1!important;color:#526b84!important}
 @media(max-width:900px){:root:not([data-theme="dark"]) .content{padding:18px 18px 36px!important}:root:not([data-theme="dark"]) #page-dashboard .focused-command{align-items:flex-start;flex-direction:column}:root:not([data-theme="dark"]) #page-dashboard .focused-command-actions{justify-content:flex-start}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-overview{grid-template-columns:1fr}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-body{gap:20px}}
 @media(max-width:620px){:root:not([data-theme="dark"]) #page-dashboard .focused-command-actions>span{padding:0 8px}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-body{align-items:flex-start;flex-wrap:wrap}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-shift{margin-left:0;width:100%;padding:12px 0 0;border-left:0;border-top:1px solid #dbe4ed}}
+
+/* Calendar team side-by-side: the left work column owns both Team Today
+   and the queue, so both always share one exact width. */
+:root:not([data-theme="dark"]) #page-dashboard .calendar-team-side-by-side{grid-template-columns:minmax(0,1.48fr) minmax(360px,.92fr)!important;align-items:start!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail{min-width:0!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .dashboard-team-calendar{height:100%!important;margin:0!important;border-top:2px solid #1d4e89!important;border-radius:8px!important;box-shadow:none!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-presence{display:inline-flex!important;align-items:center;gap:4px;margin-left:8px;color:#526b84;font-size:10px;white-space:nowrap}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-presence strong{color:#08704e;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-split-body{display:block!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-leave-side{display:none!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-month{border:0!important;padding:10px 12px!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-sum{gap:5px!important;margin-bottom:7px!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-sum span{padding:3px 7px!important;font-size:10px!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-legend{font-size:9px!important;gap:7px!important;padding-bottom:6px!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-grid{gap:3px!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-day{min-height:45px!important;padding:4px!important;border-radius:5px!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-day .tcd-state{display:none!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-day .tcd-meta{font-size:8px!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .team-cal-day .tcd-chip{font-size:7px!important;padding:1px 3px!important}
+@media(max-width:1180px){:root:not([data-theme="dark"]) #page-dashboard .calendar-team-side-by-side{grid-template-columns:1fr!important}:root:not([data-theme="dark"]) #page-dashboard .dashboard-calendar-rail .dashboard-team-calendar{height:auto!important}}
