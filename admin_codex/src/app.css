@@ -3381,3 +3381,19 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .dashboard-calendar-rail .dashboard-team-calendar{flex:1!important;height:auto!important;border-top:2px solid #1d4e89!important}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .dashboard-calendar-rail .dashboard-team-calendar>.head{padding-inline:0!important;background:transparent!important;border-bottom:1px solid #dbe4ed!important}
 @media(max-width:1180px){:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace{row-gap:24px!important}:root:not([data-theme="dark"]) #page-dashboard .dashboard-flat-workspace .dashboard-calendar-rail{display:block!important;padding:18px 0 0!important;border-left:0!important;border-top:1px solid #dbe4ed!important}}
+
+/* Calendar detail makes the tall right rail useful instead of leaving a void. */
+:root:not([data-theme="dark"]) #page-dashboard .calendar-detail-summary{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;margin-top:18px;padding-top:14px;border-top:1px solid #dbe4ed!important}
+:root:not([data-theme="dark"]) #page-dashboard .calendar-detail-summary>div:first-child span,:root:not([data-theme="dark"]) #page-dashboard .calendar-detail-summary>div:first-child b{display:block}
+:root:not([data-theme="dark"]) #page-dashboard .calendar-detail-summary>div:first-child span{font-size:10px;color:#61758a}
+:root:not([data-theme="dark"]) #page-dashboard .calendar-detail-summary>div:first-child b{margin-top:2px;color:#132d46;font-size:12px;font-weight:600}
+:root:not([data-theme="dark"]) #page-dashboard .calendar-detail-metrics{display:flex;gap:8px}
+:root:not([data-theme="dark"]) #page-dashboard .calendar-detail-metrics span{font-size:10px;color:#61758a;white-space:nowrap}
+:root:not([data-theme="dark"]) #page-dashboard .calendar-detail-metrics b{margin-left:3px;color:#132d46;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:620px){:root:not([data-theme="dark"]) #page-dashboard .calendar-detail-summary{grid-template-columns:1fr auto;gap:9px}:root:not([data-theme="dark"]) #page-dashboard .calendar-detail-metrics{grid-column:1/-1;justify-content:space-between}}
+
+/* cross-route-flat-surface: page panels are sectioned workspace, not nested cards. */
+:root:not([data-theme="dark"]) :is(#page-owner,#page-people,#page-payroll,#page-invoices,#page-settings) .panel{background:transparent!important;border:0!important;border-top:1px solid #dbe4ed!important;border-radius:0!important;box-shadow:none!important}
+:root:not([data-theme="dark"]) :is(#page-owner,#page-people,#page-payroll,#page-invoices,#page-settings) .panel>.head{padding-inline:0!important;background:transparent!important;border-bottom:1px solid #dbe4ed!important}
+:root:not([data-theme="dark"]) :is(#page-owner,#page-people,#page-payroll,#page-invoices,#page-settings) .panel>.body{padding-inline:0!important;background:transparent!important}
+:root:not([data-theme="dark"]) :is(#page-owner,#page-people,#page-payroll,#page-invoices,#page-settings) .panel .panel{margin-inline:0!important}
