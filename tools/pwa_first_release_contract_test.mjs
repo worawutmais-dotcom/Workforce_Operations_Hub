@@ -18,8 +18,8 @@ const admin = read('admin_codex/src/app.js');
 for (const token of ['เวอร์ชัน APK', 'ลิงก์ดาวน์โหลด APK', 'เข้า APK', 'จาก APK']) {
   expectExcludes(admin, token, 'admin PWA surface');
 }
-expectIncludes(admin, 'เวอร์ชัน PWA', 'admin PWA surface');
-expectIncludes(admin, 'PWA web', 'admin PWA surface');
+expectExcludes(admin, 'เวอร์ชัน PWA', 'admin settings surface');
+expectExcludes(admin, 'PWA web · iPhone + Android', 'admin settings surface');
 
 for (const handler of [
   'supabase/functions/bvn-api/index.ts',

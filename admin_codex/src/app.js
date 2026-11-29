@@ -607,7 +607,7 @@ function lineIcon(kind){
 }
 let _dashCalendarMonth=null;
 const DASH_CAL_DOW=["จ","อ","พ","พฤ","ศ","ส","อา"];
-function dashboardTeamCalendarHtml(month, team, attendanceDays, workdays, leaves=[]){
+function dashboardTeamCalendarHtml(month, team, attendanceDays, workdays, leaves=[], holidays=[], overtime=[]){
   const y=month.getFullYear(), m=month.getMonth(), last=new Date(y,m+1,0).getDate();
   const pad=n=>String(n).padStart(2,"0"), today=todayISO();
   const allowedDays=new Set(String(workdays||"1,2,3,4,5").split(",").filter(v=>v!==""));
@@ -622,6 +622,13 @@ function dashboardTeamCalendarHtml(month, team, attendanceDays, workdays, leaves
     for(let dd=1;dd<=last;dd++){ const iso=`${y}-${pad(m+1)}-${pad(dd)}`;
       if(l.startDate<=iso&&l.endDate>=iso){ (leaveByDate[iso]||(leaveByDate[iso]=[])).push({name:empName(l.employeeId)||l.employeeId, type:l.leaveType||"ลา"}); } }
   });
+  const todayLeaveCount=new Set((leaveByDate[today]||[]).map(item=>item.name)).size;
+  const holidayByDate={};
+  (holidays||[]).forEach(h=>{ if(h.date) holidayByDate[h.date]=h; });
+  const otByDate={};
+  (overtime||[]).filter(r=>r.requestType==="overtime"&&r.status==="approved"&&r.workDate).forEach(r=>{
+    (otByDate[r.workDate]||(otByDate[r.workDate]=[])).push({name:empName(r.employeeId)||r.employeeId, minutes:Number(r.requestedMinutes||r.requested_minutes||0)});
+  });
   let grid=DASH_CAL_DOW.map((name,i)=>`<div class="team-cal-dow" style="color:${i===5?"#2b5a86":i===6?"#8f322d":"var(--muted)"}">${name}</div>`).join("");
   const lead=(new Date(y,m,1).getDay()+6)%7;
   for(let i=0;i<lead;i++) grid+=`<div class="team-cal-day blank" aria-hidden="true"></div>`;
@@ -632,23 +639,23 @@ function dashboardTeamCalendarHtml(month, team, attendanceDays, workdays, leaves
     const complete=rows.filter(r=>r.status==="complete"||!!(r.checkIn&&r.checkOut)).length;
     const open=rows.filter(r=>!!r.checkIn&&!r.checkOut).length;
     const leaveList=leaveByDate[iso]||[]; const leaveNames=[...new Set(leaveList.map(x=>x.name))]; const leaveCount=leaveNames.length;
+    const holiday=holidayByDate[iso]||null, otList=otByDate[iso]||[];
     const scheduled=allowedDays.has(String(dow)), expected=Math.max(0,team.length-leaveCount), missing=Math.max(0, scheduled?expected-complete-open:0);
     const future=iso>today, isToday=iso===today;
     const expectedN=Math.max(expected,complete+open);
     const ratio=expectedN>0?Math.round((complete/expectedN)*100):0;
-    let cls="", fig="", bar="";
-    if(!scheduled){ cls="off weekend"; fig=`<span class="tcd-chip s-off"><i></i>หยุด</span>`; }
-    else if(future){ cls="off future"; fig=`<span class="tcd-chip s-wait"><i></i>ล่วงหน้า</span>`; }
-    else if(missing>0){ cls="warn"; bar=`<span class="tcd-bar"><i style="width:${ratio}%"></i></span>`; fig=`<span class="tcd-chip s-warn"><i></i>ตรวจ ${fmtInt(missing)}</span>`; }
-    else if(open>0){ cls="ok run"; bar=`<span class="tcd-bar"><i style="width:${ratio}%"></i></span>`; fig=`<span class="tcd-chip s-run"><i></i>ทำงาน ${fmtInt(open)}</span>`; }
-    else if(expectedN>0){ cls="ok"; bar=`<span class="tcd-bar"><i style="width:100%"></i></span>`; fig=`<span class="tcd-chip s-ok"><i></i>ครบ ${fmtInt(complete)}</span>`; }
-    else { cls="off"; fig=leaveCount?`<span class="tcd-chip s-off"><i></i>ลา ${fmtInt(leaveCount)}</span>`:`<span class="tcd-chip s-off"><i></i>—</span>`; }
+    let cls="";
+    if(!scheduled){ cls="off weekend"; }
+    else if(future){ cls="off future"; }
+    else if(missing>0){ cls="warn"; }
+    else if(open>0){ cls="ok run"; }
+    else if(expectedN>0){ cls="ok"; }
+    else { cls="off"; }
     if(scheduled && !future){ mWorkdays++; if(missing>0) mReview++; else if(open>0) mRunning++; else mComplete++; }
-    dailySummaries[iso]={day,iso,scheduled,future,complete,open,missing,expected:expectedN,ratio,cls};
-    const title=`${fmtDate(iso)}${scheduled&&!future?` · ครบ ${fmtInt(complete)} · กำลังทำงาน ${fmtInt(open)} · ต้องตรวจ ${fmtInt(missing)} · ทีม ${fmtInt(expectedN)}`:""}${leaveCount?` · ลา: ${leaveNames.join(", ")}`:""}`;
-    const leaveTag=leaveCount?`<span class="tcd-chip s-leave"><i></i>ลา ${fmtInt(leaveCount)}</span>`:"";
-    const hasLeave=leaveCount?" has-leave":"";
-    grid+=`<button type="button" class="team-cal-day ${cls}${hasLeave}${isToday?" today":""}" data-team-day="${iso}"${future?" disabled":""} title="${esc(title)}" aria-label="เปิดข้อมูลทีมวันที่ ${fmtDate(iso)}"><span class="tcd-date"><span class="tcd-n">${day}</span>${isToday?'<span class="tcd-today">วันนี้</span>':""}</span><span class="tcd-foot">${bar}${fig}${leaveTag}</span></button>`;
+    dailySummaries[iso]={day,iso,scheduled,future,complete,open,missing,expected:expectedN,ratio,cls,leaveList,leaveNames,holiday,otList};
+    const title=`${fmtDate(iso)} · มา ${fmtInt(complete+open)}/${fmtInt(team.length)}${holiday?` · ${holiday.name||"วันหยุด"}`:""}${leaveCount?` · ลา: ${leaveNames.join(", ")}`:""}${otList.length?` · OT: ${otList.map(x=>x.name).join(", ")}`:""}`;
+    const dots=[complete?`<i class="tcd-dot is-complete" title="ครบ ${fmtInt(complete)}"></i>`:"",open?`<i class="tcd-dot is-running" title="กำลังทำงาน ${fmtInt(open)}"></i>`:"",missing?`<i class="tcd-dot is-review" title="ต้องตรวจ ${fmtInt(missing)}"></i>`:"",leaveCount?`<i class="tcd-dot is-leave" title="ลา ${fmtInt(leaveCount)}"></i>`:"",holiday?`<i class="tcd-dot is-holiday" title="${esc(holiday.name||"วันหยุด")}"></i>`:"",otList.length?`<i class="tcd-dot is-ot" title="เปิด OT ${fmtInt(otList.length)} คน"></i>`:""].join("");
+    grid+=`<button type="button" class="team-cal-day ${cls}${isToday?" today":""}" data-team-day="${iso}"${future?" disabled":""} title="${esc(title)}" aria-label="เปิดข้อมูลทีมวันที่ ${fmtDate(iso)}"><span class="tcd-date"><span class="tcd-n">${day}</span>${isToday?'<span class="tcd-today">วันนี้</span>':""}</span><span class="tcd-foot"><span class="tcd-presence-count">${future?"—":`${fmtInt(complete+open)}/${fmtInt(team.length)}`}</span><span class="tcd-dots" aria-hidden="true">${dots}</span></span></button>`;
   }
   const anchor=(today.startsWith(`${y}-${pad(m+1)}`)?new Date(y,m,Math.min(new Date().getDate(),last)):new Date(y,m,last));
   const monday=new Date(anchor); monday.setDate(anchor.getDate()-((anchor.getDay()+6)%7));
@@ -663,16 +670,15 @@ function dashboardTeamCalendarHtml(month, team, attendanceDays, workdays, leaves
     const height=item.scheduled&&!item.future?Math.max(12,item.ratio):14;
     return `<button type="button" class="tcw-day ${state}" data-team-day="${iso}" title="${esc(fmtDate(iso))}: ครบ ${fmtInt(item.complete)} · ทำงาน ${fmtInt(item.open)} · ตรวจ ${fmtInt(item.missing)}"><span>${weekLabels[index]}</span><i style="height:${height}%"></i><small>${item.scheduled&&!item.future?`${fmtInt(item.ratio)}%`:"—"}</small></button>`;
   }).join("");
-  const monthLeaveRows=Object.keys(leaveByDate).sort().map(iso=>{
-    const names=[...new Set(leaveByDate[iso].map(x=>x.name))];
-    const d=new Date(iso+"T00:00:00+07:00");
-    return `<li class="tll-row${iso===today?" is-today":""}"><button type="button" class="tll-link" data-team-day="${iso}"><span class="tll-date"><b>${d.getDate()}</b><small>${CAL_TH_MON[d.getMonth()].slice(0,3)}</small></span><span class="tll-names">${esc(names.join(", "))}</span><span class="tll-count">${fmtInt(names.length)}</span></button></li>`;
-  }).join("");
-  const leaveSide=monthLeaveRows?`<ul class="team-leave-list">${monthLeaveRows}</ul>`:`<div class="team-leave-empty">เดือนนี้ยังไม่มีใครลา</div>`;
   const detailDay=dailySummaries[today]||dailySummaries[`${y}-${pad(m+1)}-${pad(last)}`];
   const detailDate=detailDay?.iso||`${y}-${pad(m+1)}-${pad(last)}`;
-  const detailSummary=detailDay?`<div class="calendar-detail-summary" aria-label="สรุปวันที่เลือก"><div><span>สรุปวันที่เลือก</span><b>${esc(fmtDate(detailDate))}</b></div><div class="calendar-detail-metrics"><span>ครบ <b>${fmtInt(detailDay.complete)}</b></span><span>ทำงาน <b>${fmtInt(detailDay.open)}</b></span><span>ต้องตรวจ <b>${fmtInt(detailDay.missing)}</b></span></div><button class="btn sub sm" type="button" data-team-day="${detailDate}">ดูรายชื่อ</button></div>`:"";
-  return `<section class="panel dashboard-team-calendar team-calendar-split" aria-label="ปฏิทินทีม"><div class="head"><div><b>ปฏิทินทีม</b><span class="team-cal-presence">วันนี้มาเข้างาน <strong>${fmtInt(presentToday)}/${fmtInt(team.length)}</strong> คน</span><span class="sub" style="margin-left:8px">เลือกวันที่เพื่อดูสถานะทีมและจัดการเวลา</span></div><div class="spacer"></div><div class="team-cal-head"><button class="btn sub sm" data-team-cal-nav="prev" aria-label="เดือนก่อน">‹</button><b class="team-cal-label">${CAL_TH_MON[m]} ${y+543}</b><button class="btn sub sm" data-team-cal-nav="next" aria-label="เดือนถัดไป">›</button></div></div><div class="body team-cal-split-body"><div class="team-cal-month"><div class="team-cal-sum"><span>วันทำงาน <b>${fmtInt(mWorkdays)}</b></span><span class="s-ok">ครบ <b>${fmtInt(mComplete)}</b></span>${mRunning?`<span class="s-run">ทำงาน <b>${fmtInt(mRunning)}</b></span>`:""}<span class="s-warn">ตรวจ <b>${fmtInt(mReview)}</b></span></div><div class="team-cal-legend"><span><i style="background:#1f9d61"></i>ครบ</span><span><i style="background:#2f7fd6"></i>ทำงาน</span><span><i style="background:#d9892a"></i>ตรวจ</span><span><i style="background:#b06c0e"></i>ลา</span><span><i style="background:#9aa7b6"></i>หยุด</span></div><div class="team-cal-grid">${grid}</div>${detailSummary}</div><aside class="team-leave-side" aria-label="วันลาเดือนนี้"><div class="tcw-title"><span>${lineIcon("users")}</span><div><b>ใครลาบ้างเดือนนี้</b><small>${CAL_TH_MON[m]} ${y+543}</small></div></div>${leaveSide}</aside></div></section>`;
+  const detailSummary=detailDay?`<div class="calendar-detail-summary" aria-label="สรุปวันที่เลือก"><div><span>สรุปวันที่เลือก</span><b>${esc(fmtDate(detailDate))}</b></div><div class="calendar-detail-metrics"><span>มา <b>${fmtInt(detailDay.complete+detailDay.open)}/${fmtInt(team.length)}</b></span><span>ตรวจ <b>${fmtInt(detailDay.missing)}</b></span></div><button class="btn sub sm" type="button" data-team-day="${detailDate}">ดูรายชื่อ</button></div>`:"";
+  const eventRows=Object.values(dailySummaries).filter(d=>d.holiday||d.leaveList.length||d.otList.length).map(d=>{
+    const details=[d.holiday?`<span class="cal-event holiday">วันหยุด · ${esc(d.holiday.name||"วันหยุด")}</span>`:"",d.otList.length?`<span class="cal-event ot">OT · ${esc(d.otList.map(x=>x.name).join(", "))}</span>`:"",d.leaveNames.length?`<span class="cal-event leave">ลา · ${esc(d.leaveNames.join(", "))}</span>`:""].filter(Boolean).join("");
+    return `<button type="button" class="calendar-event-row" data-team-day="${d.iso}"><time>${fmtDate(d.iso)}</time><span>${details}</span><b>${fmtInt(d.complete+d.open)}/${fmtInt(team.length)}</b></button>`;
+  }).join("");
+  const eventDetails=`<section class="calendar-event-details" aria-label="รายละเอียดวันหยุด OT และลา"><div class="calendar-event-head"><b>รายละเอียดปฏิทิน</b><span>วันหยุด · OT · ลา</span></div>${eventRows||`<div class="calendar-event-empty">ไม่มีวันหยุด, OT หรือการลาในเดือนนี้</div>`}</section>`;
+  return `<section class="panel dashboard-team-calendar team-calendar-split" aria-label="ปฏิทินทีม"><div class="head"><div><b>ปฏิทินทีม</b><span class="team-cal-presence">วันนี้มาเข้างาน <strong>${fmtInt(presentToday)}/${fmtInt(team.length)}</strong> คน</span><span class="team-cal-today-leave">วันนี้มีคนลา <strong>${fmtInt(todayLeaveCount)}</strong> คน</span><span class="sub" style="margin-left:8px">เลือกวันที่เพื่อดูรายชื่อและเวลาทำงาน</span></div><div class="spacer"></div><div class="team-cal-head"><button class="btn sub sm" data-team-cal-nav="prev" aria-label="เดือนก่อน">‹</button><b class="team-cal-label">${CAL_TH_MON[m]} ${y+543}</b><button class="btn sub sm" data-team-cal-nav="next" aria-label="เดือนถัดไป">›</button></div></div><div class="body team-cal-split-body"><div class="team-cal-month"><div class="team-cal-sum"><span>วันทำงาน <b>${fmtInt(mWorkdays)}</b></span><span class="s-ok">ครบ <b>${fmtInt(mComplete)}</b></span>${mRunning?`<span class="s-run">ทำงาน <b>${fmtInt(mRunning)}</b></span>`:""}<span class="s-warn">ตรวจ <b>${fmtInt(mReview)}</b></span></div><div class="team-cal-legend"><span><i style="background:#1f9d61"></i>ครบ</span><span><i style="background:#2f7fd6"></i>ทำงาน</span><span><i style="background:#d9892a"></i>ตรวจ</span><span><i style="background:#8754d5"></i>ลา</span><span><i style="background:#b06c0e"></i>OT</span><span><i style="background:#9aa7b6"></i>หยุด</span></div><div class="team-cal-grid">${grid}</div>${detailSummary}${eventDetails}</div></div></section>`;
 }
 async function renderDashboard(data, preloaded={}){
   const node=$("#page-dashboard");
@@ -691,12 +697,13 @@ async function renderDashboard(data, preloaded={}){
     const calendarMonth=_dashCalendarMonth||new Date();
     const calendarStart=`${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth()+1).padStart(2,"0")}-01`;
     const calendarEnd=`${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth()+1).padStart(2,"0")}-${String(new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,0).getDate()).padStart(2,"0")}`;
-    const [leaveD, timeD, attendanceD, setD, calendarD] = await Promise.all([
+    const [leaveD, timeD, attendanceD, setD, calendarD, holidayD] = await Promise.all([
       preloaded.leaveD || optional(canOperations,"admin_list_leave_requests",{requests:[]}),
       preloaded.timeD || optional(canOperations,"admin_list_time_requests",{requests:[]}),
       preloaded.attendanceD || optional(canOperations,"admin_attendance_days",{days:[]}),
       optional(canOperations,"admin_get_settings",{settings:{}}),
       canOperations ? api("admin_attendance_days",{startDate:calendarStart,endDate:calendarEnd}).catch(error=>({days:[],_loadError:error.message})) : Promise.resolve({days:[],_restricted:true}),
+      optional(canOperations,"admin_list_holidays",{holidays:[]}),
     ]);
     const dashSettings=setD.settings||{};
     const dashShiftStart=dashSettings.shift_start||"09:00", dashGrace=Number(dashSettings.shift_grace_min||5);
@@ -877,7 +884,7 @@ async function renderDashboard(data, preloaded={}){
       const payOk = payDue && !payrollIncomplete;
       const paydayAlertHtml = payDue ? `<section class="payday-alert ${payOk?"ok":"warn"}" aria-label="แจ้งเตือนรอบจ่ายเงินเดือน">
           <div class="pa-ico">${lineIcon("clock")}</div>
-          <div class="pa-body"><b>${payInfo.diffDays<=0?"ถึงกำหนดรอบจ่ายเงินเดือนแล้ว":`อีก ${fmtInt(payInfo.diffDays)} วันถึงรอบจ่ายเงินเดือน`} · วันจ่าย ${fmtDate(payInfo.nextISO)}</b><span>${payrollIncomplete?`ยังมีเวลาไม่ครบ ${fmtInt(payrollIncomplete)} รายการ — ตรวจ timesheet ให้ครบก่อนออกสลิป`:"เวลาครบแล้ว — ตรวจยอดและออกสลิปเงินเดือนได้เลย"}</span></div>
+          <div class="pa-body"><b>${payInfo.diffDays<=0?"ถึงกำหนดรอบจ่ายเงินเดือนแล้ว":`อีก ${fmtInt(payInfo.diffDays)} วันถึงรอบจ่ายเงินเดือน`} · วันจ่าย ${fmtDate(payInfo.nextISO)}</b><span>${payrollIncomplete?`เวลาไม่ครบ ${fmtInt(payrollIncomplete)} รายการ — ตัดออกจากยอดอัตโนมัติ และเก็บใน Timesheet`:"ตรวจยอดและออกสลิปเงินเดือนได้เลย"}</span></div>
           <div class="pa-actions"><button class="btn sub sm" data-nav="owner">ตรวจ timesheet</button><button class="btn sm" data-nav="payroll">ออกสลิปเงินเดือน</button></div>
         </section>` : "";
       // ---- Live staffing instrument: the dashboard's first reading, not a decorative chart. ----
@@ -918,7 +925,7 @@ async function renderDashboard(data, preloaded={}){
             <div class="panel team-register hr-team"><div class="head"><div><b>ทีมวันนี้</b><span class="sub" style="margin-left:8px">คลิกเพื่อดูประวัติ · คลิกขวาเพื่อแก้ไขข้อมูล</span></div><div class="spacer"></div><div class="team-status-summary" aria-label="สรุปสถานะทีม"><span class="not-in">ยังไม่เข้า <b>${fmtInt(cOut)}</b></span><span class="working">ทำงาน <b>${fmtInt(cOn+cLate)}</b></span><span class="finished">ออกแล้ว <b>${fmtInt(cDone)}</b></span></div></div><div class="body"><div class="team-register-head"><span></span><span>พนักงาน</span><span>เข้างาน</span><span>ออกงาน</span><span>สถานะ</span><span>การทำงาน</span></div><div class="team-grid">${teamHtml}</div></div></div>
             <div class="panel cc-decide cc-work-queue-left"><div class="head"><div class="wq-title"><b>งานที่ต้องจัดการ</b><span>${fmtInt(actionQueue.length)} รายการ</span></div><div class="spacer"></div><button class="btn ok sm" type="button" data-act="ot">+ บันทึก OT</button></div><div class="body flush work-queue">${workQueueHtml}</div></div>
             </div>
-            ${canOperations?`<aside class="dashboard-calendar-rail" aria-label="ปฏิทินทีม">${dashboardTeamCalendarHtml(calendarMonth, team, calendarDays, String(dashSettings.workdays||"1,2,3,4,5"), leaves)}</aside>`:""}
+            ${canOperations?`<aside class="dashboard-calendar-rail" aria-label="ปฏิทินทีม">${dashboardTeamCalendarHtml(calendarMonth, team, calendarDays, String(dashSettings.workdays||"1,2,3,4,5"), leaves, holidayD.holidays||[], times)}</aside>`:""}
           </section>
         </div>`;
     } else {
@@ -1920,7 +1927,7 @@ async function renderPayroll(){
       <div><div class="payroll-kicker"><i></i>งวดเงินเดือน</div><p style="margin:3px 0 0;font-size:12px;color:var(--muted)">เริ่มวันที่ 1 ถึงวันนี้ · เลือก “เดือนก่อน” ตัดเต็มเดือนให้อัตโนมัติ</p></div>
       <div class="payroll-period"><div class="period-presets" role="group" aria-label="เลือกงวด"><button class="active" data-payroll-period="current">1–วันนี้</button><button data-payroll-period="previous">เดือนก่อนเต็มเดือน</button></div><label>เริ่ม<input type="date" id="pStart" value="${first}"></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"></label><button class="btn sm" id="previewBtn">คำนวณงวด</button></div>
     </section>
-    <section class="payroll-flow" id="payrollFlow" aria-label="ขั้นตอนการออกสลิป"><button type="button" class="payroll-flow-step active" data-flow-focus="period"><span>1</span><div><b>เลือกงวด</b><small>กำหนดวันเริ่มและสิ้นสุด</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="owner"><span>2</span><div><b>ตรวจเวลา</b><small>แก้รายการที่เวลาไม่ครบ</small></div></button><button type="button" class="payroll-flow-step" data-flow-focus="result"><span>3</span><div><b>ตรวจและปรับยอด</b><small>ตรวจ Timesheet รายคน</small></div></button><button type="button" class="payroll-flow-step" id="flowIssue" disabled><span>4</span><div><b>ออกสลิป</b><small>พร้อมเมื่อไม่มีรายการค้าง</small></div></button></section>
+    <section class="payroll-flow" id="payrollFlow" aria-label="ขั้นตอนการออกสลิป"><button type="button" class="payroll-flow-step active" data-flow-focus="period"><span>1</span><div><b>เลือกงวด</b><small>กำหนดวันเริ่มและสิ้นสุด</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="owner"><span>2</span><div><b>ดู Timesheet</b><small>เวลาไม่ครบตัดจากยอดอัตโนมัติ</small></div></button><button type="button" class="payroll-flow-step" data-flow-focus="result"><span>3</span><div><b>ตรวจและปรับยอด</b><small>ตรวจ Timesheet รายคน</small></div></button><button type="button" class="payroll-flow-step" id="flowIssue" disabled><span>4</span><div><b>ออกสลิป</b><small>พร้อมเมื่อไม่มีรายการค้าง</small></div></button></section>
     <section class="payroll-summary" id="payrollSummary"><div class="payroll-loading">กำลังคำนวณงวดปัจจุบัน…</div></section>
     <div class="notice">ขั้นตอนที่ 3 เป็น <b>ประมาณการ</b> — สุทธิ = gross − เบิกล่วงหน้า − ประกันสังคม − หักอื่นๆ ยังไม่รวมภาษี ณ ที่จ่ายแบบขั้นบันได</div>
     <div class="panel"><div class="head"><h2>รายละเอียดงวดและสลิป</h2><span class="sub" style="margin-left:8px">ตรวจความครบถ้วนก่อนออกสลิป</span></div>
@@ -1988,9 +1995,9 @@ function incompleteWarningHtml(incompleteDays){
   const issueLabel=i=> i==="no_checkout"?"ลืมเช็กเอาต์" : i==="no_checkin"?"ไม่มีเช็กอิน" : "เวลาไม่ถูกต้อง";
   const rows=inc.slice(0,40).map(d=>`<li><b>${esc(d.name)}</b> <span class="sub">(${esc(d.employeeId)})</span> · ${fmtDate(d.date)} · <span style="color:#b45309">${issueLabel(d.issue)}</span>${d.checkIn?` · เข้า ${esc(d.checkIn)}`:""}${d.checkOut?` · ออก ${esc(d.checkOut)}`:""}</li>`).join("");
   return `<div class="notice" style="flex-direction:column;align-items:stretch">
-    <div><b>มี ${fmtInt(inc.length)} วันที่เวลาไม่ครบ — ไม่ถูกนำไปคิดเงินเดือน</b> (ส่วนใหญ่คือลืมกดเช็กเอาต์)</div>
+    <div><b>มี ${fmtInt(inc.length)} วันที่เวลาไม่ครบ — ตัดออกอัตโนมัติจากยอดเงินเดือน</b></div>
     <ul style="margin:8px 0 0;padding-left:20px;font-size:13px;line-height:1.7">${rows}${inc.length>40?`<li class="sub">… และอีก ${fmtInt(inc.length-40)} วัน</li>`:""}</ul>
-    <div class="sub" style="margin-top:6px">แก้ได้โดยให้พนักงานกดเช็กเอาต์ หรือแอดมินลงเวลาแทนในหน้า “เวลาทำงาน”</div>
+    <div class="sub" style="margin-top:6px">ยังแสดงใน Timesheet เพื่อ Audit · แก้ไขเวลาได้จากหน้า “เวลาทำงาน” หากข้อมูลถูกต้อง</div>
   </div>`;
 }
 
@@ -2012,7 +2019,7 @@ async function doPreview(btn){
       const incWarn=incompleteWarningHtml(data.incompleteDays);
       const incompleteCount=(data.incompleteDays||[]).length;
       const eligibleCount=(data.lines||[]).length;
-      const incompleteByEmp=new Set((data.incompleteDays||[]).map(d=>d.employeeId));
+      const incompleteByEmp=(data.incompleteDays||[]).reduce((map,d)=>{ map[d.employeeId]=(map[d.employeeId]||0)+1; return map; },{});
       const pendingOtByEmp=new Set((timeData.requests||[]).filter(r=>r.requestType==="overtime"&&r.status==="pending"&&r.workDate>=startDate&&r.workDate<=endDate).map(r=>r.employeeId));
       const ruleByEmp={}; (rulesData.rules||[]).forEach(r=>ruleByEmp[r.employeeId]=r);
       const activeEmployees=(state.employees||[]).filter(e=>String(e.status||"active").toLowerCase()==="active");
@@ -2020,7 +2027,7 @@ async function doPreview(btn){
       const payrollRows=(activeEmployees.length?activeEmployees:(data.lines||[]).map(l=>({id:l.employeeId,name:empName(l.employeeId)}))).map(emp=>{
         const line=lineByEmp[emp.id];
         let state="ready", label="พร้อมออกสลิป", action="ออกสลิป", target="slip";
-        if(incompleteByEmp.has(emp.id)){ state="blocked"; label="เวลาไม่ครบ"; action="ตรวจเวลา"; target="owner"; }
+        if(incompleteByEmp[emp.id]&&line){ label=`ตัดเวลาไม่ครบ ${fmtInt(incompleteByEmp[emp.id])} วัน`; action="ดู Timesheet"; target="slip"; }
         else if(pendingOtByEmp.has(emp.id)){ state="waiting"; label="OT รออนุมัติ"; action="อนุมัติ OT"; target="approvals"; }
         else if(!ruleByEmp[emp.id]?.hasRule){ state="blocked"; label="ยังไม่ตั้งเรต"; action="ตั้งเรต"; target="payrules"; }
         else if(line?.lateAbsenceDays){ label=`สาย ${fmtInt(line.lateDays)} วัน = ขาด ${fmtInt(line.lateAbsenceDays)} วัน`; }
@@ -2035,8 +2042,8 @@ async function doPreview(btn){
       const flow=$("#payrollFlow"), flowSteps=flow?.querySelectorAll(".payroll-flow-step");
       if(flowSteps){
         flowSteps[0]?.classList.add("complete");
-        flowSteps[1]?.classList.toggle("needs-action",incompleteCount>0||pendingOtCount>0);
-        flowSteps[1]?.classList.toggle("complete",incompleteCount===0&&pendingOtCount===0);
+        flowSteps[1]?.classList.toggle("needs-action",pendingOtCount>0);
+        flowSteps[1]?.classList.toggle("complete",pendingOtCount===0);
         flowSteps[2]?.classList.toggle("needs-action",missingRateCount>0);
         flowSteps[2]?.classList.toggle("complete",missingRateCount===0);
       }
@@ -2056,8 +2063,8 @@ async function doPreview(btn){
         <div class="payroll-metric"><span>พนักงานที่คำนวณได้</span><b>${fmtInt((data.lines||[]).length)} คน</b><em>มีเรตค่าจ้างและเวลาเข้าครบ</em></div>
         <div class="payroll-metric"><span>รายได้รวม</span><b>${fmtBaht(data.totalGross)}</b><em>ก่อนหักรายการ</em></div>
         <div class="payroll-metric"><span>ยอดหักรวม</span><b>${fmtBaht((data.totalAdvance||0)+(data.totalSso||0)+(data.totalOther||0))}</b><em>เบิกล่วงหน้า / ปกส. / อื่นๆ</em></div>
-        <div class="payroll-metric"><span>ยอดจ่ายสุทธิ</span><b>${fmtBaht(data.totalNet!=null?data.totalNet:data.totalGross)}</b><em>${incompleteCount?`ต้องตรวจเวลา ${fmtInt(incompleteCount)} รายการ`:pendingOtCount?`OT รออนุมัติ ${fmtInt(pendingOtCount)} คน`:`ไม่มีเวลาค้างตรวจ`}</em></div>`;
-      box.innerHTML=`<div class="payroll-readiness ${readyCount?"":"is-blocked"}"><div><span class="ready-dot"></span><b>${payrollReady?"พร้อมออกสลิปทั้งงวด":readyCount?`ออกสลิปได้ ${fmtInt(readyCount)} คนที่พร้อม`:"ยังไม่มีคนพร้อมออกสลิป"}</b><span class="sub"> · ${incompleteCount?`เวลาไม่ครบ ${fmtInt(incompleteCount)} รายการ`:pendingOtCount?`OT รออนุมัติ ${fmtInt(pendingOtCount)} คน`:"ตรวจสถานะรายบุคคลด้านล่าง"}</span></div>${payrollReady?"":`<div class="toolbar"><button class="btn ghost sm" data-nav="owner">ตรวจเวลา</button><button class="btn ghost sm" data-nav="payrules">ตั้งเรต</button></div>`}</div><section class="payroll-status-rail" aria-label="ความพร้อมของงวด"><div class="payroll-state ready"><span>พร้อมออกสลิป</span><b>${fmtInt(readyCount)}</b><small>ตรวจ Timesheet แล้ว</small></div><button class="payroll-state review" data-payroll-nav="owner"><span>เวลาไม่ครบ</span><b>${fmtInt(incompleteCount)}</b><small>เปิดรายการเพื่อตรวจ</small></button><button class="payroll-state waiting" data-payroll-nav="approvals"><span>OT รออนุมัติ</span><b>${fmtInt(pendingOtCount)}</b><small>ยังไม่นำไปคิดเงิน</small></button><button class="payroll-state blocked" data-payroll-nav="payrules"><span>ต้องตั้งเรต</span><b>${fmtInt(missingRateCount)}</b><small>แก้ก่อนออกสลิป</small></button></section>`+lateAbsenceNotice+((data.shortfallPolicy&&data.shortfallPolicy!=="none"&&(data.shortDaysCount||0)>0)?`<div class="notice" style="margin:0 0 12px;border-color:#f0d49a;background:#fff7ea"><div><b>นโยบายไม่ครบกะ:</b> ${data.shortfallPolicy==="deduct_wage"?"ตัดค่าแรงตามสัดส่วน":"หัก OT เท่าชั่วโมงที่ขาด"} · มี ${fmtInt(data.shortDaysCount)} วันที่ไม่ครบกะในงวดนี้${(data.totalShortfallDeduction||0)>0?` · ตัดค่าแรงรวม −${fmtBaht(data.totalShortfallDeduction)}`:""}</div></div>`:"")+incWarn+`
+        <div class="payroll-metric"><span>ยอดจ่ายสุทธิ</span><b>${fmtBaht(data.totalNet!=null?data.totalNet:data.totalGross)}</b><em>${incompleteCount?`ตัดเวลาไม่ครบ ${fmtInt(incompleteCount)} วัน`:pendingOtCount?`OT รออนุมัติ ${fmtInt(pendingOtCount)} คน`:`ไม่มีเวลาค้างตรวจ`}</em></div>`;
+      box.innerHTML=`<div class="payroll-readiness ${readyCount?"":"is-blocked"}"><div><span class="ready-dot"></span><b>${payrollReady?"พร้อมออกสลิปทั้งงวด":readyCount?`ออกสลิปได้ ${fmtInt(readyCount)} คนที่พร้อม`:"ยังไม่มีคนพร้อมออกสลิป"}</b><span class="sub"> · ${incompleteCount?`ตัดเวลาไม่ครบ ${fmtInt(incompleteCount)} วันแล้ว`:pendingOtCount?`OT รออนุมัติ ${fmtInt(pendingOtCount)} คน`:"ตรวจสถานะรายบุคคลด้านล่าง"}</span></div>${payrollReady?"":`<div class="toolbar"><button class="btn ghost sm" data-nav="owner">ดู Timesheet</button><button class="btn ghost sm" data-nav="payrules">ตั้งเรต</button></div>`}</div><section class="payroll-status-rail" aria-label="ความพร้อมของงวด"><div class="payroll-state ready"><span>พร้อมออกสลิป</span><b>${fmtInt(readyCount)}</b><small>คำนวณจากเวลาเข้าครบ</small></div><button class="payroll-state review" data-payroll-nav="owner"><span>ตัดออกอัตโนมัติ</span><b>${fmtInt(incompleteCount)}</b><small>ยังแสดงใน Timesheet</small></button><button class="payroll-state waiting" data-payroll-nav="approvals"><span>OT รออนุมัติ</span><b>${fmtInt(pendingOtCount)}</b><small>ยังไม่นำไปคิดเงิน</small></button><button class="payroll-state blocked" data-payroll-nav="payrules"><span>ต้องตั้งเรต</span><b>${fmtInt(missingRateCount)}</b><small>แก้ก่อนออกสลิป</small></button></section>`+lateAbsenceNotice+((data.shortfallPolicy&&data.shortfallPolicy!=="none"&&(data.shortDaysCount||0)>0)?`<div class="notice" style="margin:0 0 12px;border-color:#f0d49a;background:#fff7ea"><div><b>นโยบายไม่ครบกะ:</b> ${data.shortfallPolicy==="deduct_wage"?"ตัดค่าแรงตามสัดส่วน":"หัก OT เท่าชั่วโมงที่ขาด"} · มี ${fmtInt(data.shortDaysCount)} วันที่ไม่ครบกะในงวดนี้${(data.totalShortfallDeduction||0)>0?` · ตัดค่าแรงรวม −${fmtBaht(data.totalShortfallDeduction)}`:""}</div></div>`:"")+incWarn+`
         <div class="payroll-table-tools"><span class="table-caption">รายการในงวด <b>${fmtInt(payrollRows.length)}</b> คน · เรียงตามผู้ที่ต้องดำเนินการ</span><div class="payroll-filter-set" role="group" aria-label="กรองรายการเงินเดือน"><button class="active" data-payroll-filter="all">ทั้งหมด ${fmtInt(payrollRows.length)}</button><button data-payroll-filter="action">ต้องจัดการ ${fmtInt(Math.max(0,payrollRows.length-readyCount))}</button><button data-payroll-filter="ready">พร้อมออกสลิป ${fmtInt(readyCount)}</button></div></div>
         <table><thead><tr><th>พนักงาน</th><th>ความพร้อม</th><th class="num">วันทำงาน</th><th class="num">ชม.ปกติ</th><th class="num">OT</th>
           <th class="num">ฐาน</th><th class="num">OT (เงิน)</th><th class="num">รวม gross</th><th class="num">หักเบิก</th><th class="num">ปกส./อื่นๆ</th><th class="num">สุทธิ</th><th data-nosort></th></tr></thead>
@@ -2148,7 +2155,7 @@ async function payrollTimesheetDialog(line, period){
       const status=d.status!=="complete"?`<span class="badge amber">เวลาไม่ครบ</span>`:short?`<span class="badge amber">ไม่ครบกะ</span>`:`<span class="badge"><span class="dot"></span>ครบ</span>`;
       const worked=d.workedMinutes?(short?`<span style="color:#c9780f;font-weight:700">${fmtHours(d.workedMinutes)}</span> <small style="color:#c9780f">−${fmtHours(STD-d.workedMinutes)}</small>`:fmtHours(d.workedMinutes)):"—";
       const incomplete=d.status!=="complete";
-      const manage=incomplete?`<div class="row-actions ts-review-actions"><button type="button" class="btn sub sm" data-ts-edit="${esc(d.date)}">แก้ไข</button><button type="button" class="btn danger sm" data-ts-void="${esc(d.date)}">ตัดวัน</button></div>`:"—";
+      const manage=incomplete?`<div class="row-actions ts-review-actions"><button type="button" class="btn sub sm" data-ts-edit="${esc(d.date)}">แก้ไขเวลา</button></div>`:"—";
       return `<tr${incomplete?' class="ts-incomplete-row"':''}><td>${fmtDate(d.date)}</td><td class="num">${esc(d.checkIn||"—")}</td><td class="num">${esc(d.checkOut||"—")}</td><td class="num">${worked}</td><td>${special?`${esc(special.label)} <b>${premium}</b>`:"—"}</td><td>${status}</td><td>${manage}</td></tr>`;
     }).join("");
     const calculatedBase=Number(line.baseGross||0), calculatedOt=Number(line.otGross||0), adv=Number(line.advanceDeduction||0), sso=Number(line.sso||0);
@@ -2161,7 +2168,7 @@ async function payrollTimesheetDialog(line, period){
         <div class="field"><label>พนักงาน</label><b>${esc(empName(line.employeeId))}</b><span class="sub">${esc(line.employeeId)}</span></div>
         <div class="field"><label>งวด</label><b>${fmtDate(period.start)} – ${fmtDate(period.end)}</b><span class="sub">ฐาน ${fmtBaht(line.baseGross)} · OT ${fmtBaht(line.otGross)}</span></div>
       </div>
-      <div class="ts-review-table-wrap"><div class="ts-review-table-note">แถว “เวลาไม่ครบ” แก้ไขเวลาให้ครบ หรือ ตัดวันออกจากงวดได้จากจุดนี้</div><table><thead><tr><th>วันที่</th><th class="num">เข้า</th><th class="num">ออก</th><th class="num">เวลาทำงาน</th><th>อัตราพิเศษ</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>${rows||`<tr><td colspan="7" class="empty">ยังไม่มีบันทึกเวลาในงวดนี้</td></tr>`}</tbody></table></div>
+      <div class="ts-review-table-wrap"><div class="ts-review-table-note">แถว “เวลาไม่ครบ” ตัดออกอัตโนมัติจากยอดเงินเดือนแล้ว · ยังแสดงใน Timesheet เพื่อ Audit และแก้ไขเวลาได้เมื่อข้อมูลถูกต้อง</div><table><thead><tr><th>วันที่</th><th class="num">เข้า</th><th class="num">ออก</th><th class="num">เวลาทำงาน</th><th>อัตราพิเศษ</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>${rows||`<tr><td colspan="7" class="empty">ยังไม่มีบันทึกเวลาในงวดนี้</td></tr>`}</tbody></table></div>
       ${(line.shortDays||0)>0?`<div class="notice" style="margin-top:12px;border-color:#f0d49a;background:#fff7ea"><div><b>ทำงานไม่ครบกะ ${fmtInt(line.shortDays)} วัน</b> · ขาดรวม ${fmtHours(line.shortfallMinutes||0)}${(line.shortfallDeduction||0)>0?` · ตัดค่าแรง <b>−${fmtBaht(line.shortfallDeduction)}</b>`:""}${(line.otTrimmedMinutes||0)>0?` · หัก OT <b>−${fmtHours(line.otTrimmedMinutes)}</b>`:""}${!(line.shortfallDeduction||0)&&!(line.otTrimmedMinutes||0)?` · <span class="sub">นโยบายปัจจุบัน: ไม่ตัด</span>`:""}<br><span class="sub">ปรับนโยบายได้ที่ ตั้งค่า → ตั้งค่าการจ่ายเงินเดือน → เมื่อทำงานไม่ครบกะ</span></div></div>`:""}
       <div class="panel" style="margin:12px 0 0"><div class="head"><b>ปรับยอดก่อนออกสลิป</b><span class="sub" style="margin-left:8px">บันทึกร่างก่อน แล้วระบบคำนวณยอดจริงจาก server อีกครั้ง</span></div>
         <div class="body">
@@ -2173,10 +2180,6 @@ async function payrollTimesheetDialog(line, period){
     body.querySelectorAll("[data-ts-edit]").forEach(button=>button.onclick=()=>{
       const day=reviewDays.find(d=>d.date===button.dataset.tsEdit); if(!day) return;
       openAttendanceRecordDialog({...day,employeeId:line.employeeId,name:empName(line.employeeId)},refreshPayrollReview);
-    });
-    body.querySelectorAll("[data-ts-void]").forEach(button=>button.onclick=()=>{
-      const day=reviewDays.find(d=>d.date===button.dataset.tsVoid); if(!day) return;
-      voidAttendanceDay({...day,employeeId:line.employeeId,name:empName(line.employeeId)},refreshPayrollReview,button);
     });
     const baseInput=body.querySelector("#tsBase"), otInput=body.querySelector("#tsOt"), otherInput=body.querySelector("#tsOther"), noteInput=body.querySelector("#tsNote"), netEl=body.querySelector("#tsNet");
     const values=()=>({base:Math.max(0,Number(baseInput.value)||0),ot:Math.max(0,Number(otInput.value)||0),other:Math.max(0,Number(otherInput.value)||0)});
@@ -3743,23 +3746,11 @@ async function renderSettings(){
     </details>
     </div>
     <div class="set-tab settings-calendar-simple" data-tabpanel="calendar">
-    <div class="setting-group-label">ปฏิทิน · แอปพนักงาน</div>
-    <section class="settings-support-grid" aria-label="ปฏิทินและแอปพนักงาน">
+    <div class="setting-group-label">ปฏิทินบริษัท</div>
+    <section class="settings-support-grid settings-holiday-workspace" aria-label="วันหยุดบริษัท">
     <div class="panel settings-holiday-panel"><div class="head"><h2>วันหยุดบริษัท</h2><div class="spacer"></div><button class="btn sub sm" id="importHoliday">เติมปีนี้</button><button class="btn ok sm" id="addHoliday">เพิ่ม</button></div>
       <div class="body flush"><table id="holTable"><thead><tr><th>วันที่</th><th>ชื่อวันหยุด</th></tr></thead>
       <tbody id="holRows"><tr><td colspan="2"><div class="empty">กำลังโหลด…</div></td></tr></tbody></table></div>
-    </div>
-    <div class="panel settings-app-panel"><div class="head"><h2>เวอร์ชัน PWA</h2><span class="badge blue">PWA web · iPhone + Android</span></div>
-      <div class="body">
-        <div class="grid2">
-          <div class="field"><label>Build number</label><input id="appVC" type="number" min="0" step="1"></div>
-          <div class="field"><label>Release version</label><input id="appVN" type="text" placeholder="1.0.1"></div>
-        </div>
-        <div class="field"><label>บันทึกการเผยแพร่</label><input id="appNotes" type="text" placeholder="เช่น ปรับปรุงการลงเวลาและตรวจ Timesheet"></div>
-        <div class="settings-app-actions"><span class="sub">เผยแพร่ PWA ผ่าน HTTPS · ไม่ต้องอัปโหลดไฟล์ติดตั้ง</span><div class="spacer"></div><button class="btn sub sm" id="useAppNotesTemplate">ใช้ข้อความแนะนำ</button><button class="btn sm" id="saveAppVer">บันทึก</button></div>
-        <div class="notice blue" id="beVer">กำลังตรวจเวอร์ชันหลังบ้าน…</div>
-        <div class="notice" id="appPolicyHint">ตรวจนโยบายเวอร์ชันแอป…</div>
-      </div>
     </div></section>
     </div>
     <div class="set-tab settings-system-simple" data-tabpanel="system">
@@ -3830,16 +3821,7 @@ async function renderSettings(){
   $("#verifyAttendanceArchiveFile").onchange=(e)=>verifyAttendanceArchiveFile(e.target.files&&e.target.files[0]);
   $("#purgeOldAttendance").onclick=()=>purgeOldAttendanceDialog();
   $("#factoryResetBtn").onclick=()=>factoryResetDialog();
-  $("#useAppNotesTemplate").onclick=()=>{ $("#appNotes").value="ปรับปรุงการลงเวลา ตรวจ Timesheet และออกสลิปเงินเดือน"; toast("ใส่บันทึกการเผยแพร่แล้ว · ตรวจและบันทึกได้เลย","good"); };
-  $("#saveAppVer").onclick=async(e)=>{ await withBtn(e.target, async()=>{
-    try{
-      await api("admin_save_settings",{settings:{
-        app_version_code:$("#appVC").value||"0", app_version_name:$("#appVN").value.trim(),
-        app_update_notes:$("#appNotes").value.trim()}});
-      toast("บันทึกเวอร์ชัน PWA แล้ว","good");
-    }catch(err){ toast(err.message,"bad"); }
-  }); };
-  loadSettingsCommandSummary(); loadSocialSecuritySummary(); loadWorkRulesSummary(); loadAdminUsers(); loadHolidays(); loadAppVersion();
+  loadSettingsCommandSummary(); loadSocialSecuritySummary(); loadWorkRulesSummary(); loadAdminUsers(); loadHolidays();
 }
 
 async function loadSettingsCommandSummary(){
@@ -3870,20 +3852,6 @@ async function loadSocialSecuritySummary(){
   try{const s=(await api("admin_get_settings")).settings||{}, enabled=String(s.sso_enabled).toLowerCase()==="true";
     box.innerHTML=`<div class="policy-brief"><div class="policy-brief-main"><span class="badge ${enabled?"good":"grey"}">${enabled?"เปิดใช้งาน":"ไม่หัก"}</span><b>${enabled?`${esc(s.sso_rate||"5")}%`:"—"}</b><small>อัตราเงินสมทบ</small></div><div class="policy-brief-list"><span>เพดานต่อคน <b>${fmtBaht(Number(s.sso_cap||750))}</b></span><span>ขอบเขต <b>สลิปทุกคน</b></span></div></div>`;
   }catch(err){box.innerHTML=`<div class="empty">${esc(err.message)}</div>`;}
-}
-
-async function loadAppVersion(){
-  try{
-    const d=await api("admin_get_settings"); const s=d.settings||{};
-    if($("#appVC")) $("#appVC").value=s.app_version_code||"";
-    if($("#appVN")) $("#appVN").value=s.app_version_name||"";
-    if($("#appNotes")) $("#appNotes").value=s.app_update_notes||"";
-  }catch(_){}
-  try{
-    const v=await api("version"); const be=$("#beVer"); if(!be) return;
-    be.textContent="เวอร์ชันหลังบ้านที่ deploy อยู่: "+(v.backendVersion||"ไม่ทราบ")+" · เวอร์ชัน PWA ล่าสุด: "+(v.pwaVersionName||v.pwaVersionCode||"ยังไม่ตั้ง");
-    const hint=$("#appPolicyHint"); if(hint){ const oldCopy=/แก้เวลา/.test(String(s.app_update_notes||"")); const correctionOff=v.capabilities&&v.capabilities.attendanceCorrection===false; hint.className="notice "+(oldCopy?"":"blue"); hint.textContent=oldCopy?"หมายเหตุอัปเดตปัจจุบันกล่าวถึง ‘แก้เวลา’ แต่ระบบไม่เปิดใช้งานการขอแก้เวลา · ใช้ข้อความแนะนำแล้วบันทึกเพื่อแก้ไข":"นโยบายปัจจุบัน: พนักงานไม่ส่งคำขอแก้เวลา · ตรวจ Timesheet และออกสลิปจากหลังบ้าน"; if(!correctionOff) hint.textContent="ตรวจ capability หลังบ้านไม่ได้ครบ · ตรวจสอบ revision ก่อนประกาศอัปเดต"; }
-  }catch(_){ const be=$("#beVer"),hint=$("#appPolicyHint"); if(be){ be.textContent="ตรวจเวอร์ชันหลังบ้านไม่ได้ (ต้อง deploy swift-handler ที่มี action version ก่อน)"; } if(hint) hint.textContent="ยังตรวจนโยบาย PWA ไม่ได้"; }
 }
 
 async function loadWorkRulesSummary(){

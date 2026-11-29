@@ -10,7 +10,8 @@ const checks = [
   ['demo cleanup remains scoped', seed.includes("employee_id between 'BVN-9001' and 'BVN-9010'") && seed.includes("invoice_no like 'DEMO-INV-%'")],
   ['four-month attendance range', seed.includes("date_trunc('month', current_date) - interval '3 months'")],
   ['invoice lifecycle samples', ['DRAFT','ISSUED','OVERDUE','PAID'].every((state) => seed.includes(`DEMO-INV-${state}-001`))],
-  ['compact calendar copy', app.includes('>ตรวจ ${fmtInt(missing)}</span>') && app.includes('>ทำงาน ${fmtInt(open)}</span>')],
+  ['compact calendar presence', app.includes('tcd-presence-count') && app.includes('tcd-dot')],
+  ['today leave status', app.includes('วันนี้มีคนลา')],
   ['calendar compact height', css.includes('min-height:56px')],
 ];
 let failed = 0;

@@ -408,10 +408,14 @@ async function previewPayroll(start: string, end: string) {
   const ssoEnabled = settings.sso_enabled === "true", ssoRate = num(settings.sso_rate) || 5, ssoCap = num(settings.sso_cap) || 750;
   const draftByEmployee: Record<string, any> = {};
   (draftRes.data || []).forEach((r: any) => (draftByEmployee[r.employee_id] = r));
+  // Incomplete pairs are evidence for Timesheet, never paid work. Keep every
+  // record visible for audit, but exclude the date before any payroll amount
+  // is calculated or a payslip is issued.
   const incompleteDays = Object.values(byDay).filter((it: any) => !it.inTs || !it.outTs || it.outTs <= it.inTs).map((it: any) => ({
     employeeId: it.employeeId, date: it.date,
     issue: !it.inTs ? "no_checkin" : !it.outTs ? "no_checkout" : "invalid_time",
   }));
+  const autoExcludedIncompleteDays = incompleteDays.map((day: any) => ({ ...day, payrollTreatment: "excluded" }));
   const lines = Object.values(result).map((line: any) => {
     const rule = ruleBy[line.employeeId] || {};
     const draft = draftByEmployee[line.employeeId] || {};
@@ -433,7 +437,8 @@ async function previewPayroll(start: string, end: string) {
   return {
     startDate: start, endDate: end, status: "preview",
     disclaimer: "ประมาณการ: หัก = เบิกล่วงหน้า + ประกันสังคม + หักอื่นๆ",
-    lines, incompleteDays,
+    lines, incompleteDays: autoExcludedIncompleteDays, autoExcludedIncompleteDays,
+    incompletePolicy: "exclude_from_payroll",
     shortfallPolicy,
     lateAbsenceThreshold,
     totalGross: sum("grossPay"), totalAdvance: sum("advanceDeduction"), totalSso: sum("sso"), totalOther: sum("otherDeduction"), totalNet: sum("netPay"),
@@ -1010,7 +1015,6 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   async admin_lock_payroll(p) {
     const a = await verify(p.adminToken, FIN);
     const data = await previewPayroll(String(p.startDate), String(p.endDate));
-    if (data.incompleteDays.length) return reply(false, "ยังล็อกงวดไม่ได้: มีเวลาเข้า-ออกไม่ครบ " + data.incompleteDays.length + " รายการ");
     const payrollId = "PAY-" + data.startDate.replace(/-/g, "") + "-" + data.endDate.replace(/-/g, "");
     const { data: periods } = await db.from("payroll_periods").select("payroll_id,start_date,end_date");
     const overlap = (periods || []).find((x: any) => String(x.start_date) <= data.endDate && String(x.end_date) >= data.startDate);
@@ -1075,7 +1079,6 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       return reply(true, "ยืนยันและออกสลิปได้", { payrollId, startDate: period.start_date, endDate: period.end_date, lockedAt: period.locked_at, issuerSettings: period.issuer_snapshot || {}, line });
     }
     const preview = await previewPayroll(startDate, endDate);
-    if ((preview.incompleteDays || []).some((d: any) => d.employeeId === employeeId)) return reply(false, "พนักงานมีเวลาเข้า-ออกไม่ครบ กรุณาตรวจ Timesheet ก่อนออกสลิป");
     const line = (preview.lines || []).find((x: any) => x.employeeId === employeeId);
     if (!line) return reply(false, "ไม่พบข้อมูลค่าจ้างที่พร้อมออกสลิปในงวดนี้");
     await audit(a.display_name, "payslip_issued", `${startDate}:${endDate}:${employeeId}`, "live payroll preview · FIN session");
