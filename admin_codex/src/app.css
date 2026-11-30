@@ -3639,7 +3639,7 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 
 /* dashboard-progress-atelier: option 4.  The overview is a single editorial
    instrument, so attention rows use divider rhythm instead of another card. */
-:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-overview{grid-template-columns:190px minmax(360px,.7fr) minmax(620px,1.7fr) minmax(175px,.3fr)!important;gap:24px!important;padding:24px 0!important}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-overview{grid-template-columns:170px minmax(400px,.74fr) minmax(0,1.65fr) minmax(135px,.28fr)!important;gap:24px!important;padding:24px 0!important;min-width:0!important}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-title b{font-size:17px!important}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-body{gap:22px!important}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-donut{width:180px!important;height:180px!important;position:relative;isolation:isolate}
@@ -3660,15 +3660,15 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attention-head span{font-size:10px!important}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attention-head em{margin-right:2px;background:#fff4e5!important}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attention-list{margin:0 0 0 20px!important}
-:root:not([data-theme="dark"]) #page-dashboard .focused-attention-row{grid-template-columns:30px minmax(150px,1fr) minmax(142px,.62fr) auto!important;gap:10px!important;min-height:45px;padding:8px 0!important}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-row{grid-template-columns:30px minmax(0,1fr) minmax(105px,.55fr) auto!important;gap:10px!important;min-height:45px;padding:8px 0!important}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attention-icon{width:27px!important;height:27px!important;border-radius:50%!important}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attention-copy b{font-size:11px!important}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attention-impact{padding-left:10px;border-left:1px solid #edf1f5!important}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attention-impact b{font-size:10px!important}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attention-cta{padding-right:2px;font-size:10px!important}
-:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-shift{align-self:center;min-height:94px;padding-left:20px!important}
-:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-shift b{font-size:17px!important;line-height:1.2!important}
-@media(max-width:1500px){:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-overview{grid-template-columns:180px minmax(300px,.62fr) minmax(500px,1.38fr) minmax(150px,.28fr)!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-donut{width:160px!important;height:160px!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-donut>div{width:108px!important;height:108px!important}}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-shift{align-self:center;min-width:0!important;min-height:94px;padding-left:16px!important;overflow:hidden}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-shift b{font-size:17px!important;line-height:1.2!important;white-space:nowrap}
+@media(max-width:1500px){:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-overview{grid-template-columns:160px minmax(330px,.68fr) minmax(0,1.4fr) minmax(125px,.24fr)!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-donut{width:160px!important;height:160px!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-donut>div{width:108px!important;height:108px!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attention-row{grid-template-columns:28px minmax(0,1fr) auto!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attention-impact{display:none!important}}
 @media(max-width:1320px){:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-overview{grid-template-columns:180px minmax(0,1fr) minmax(150px,.3fr)!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attention{grid-column:2 / -1!important;margin-top:4px}}
 @media(max-width:900px){:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-overview{grid-template-columns:1fr!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attention{grid-column:auto!important;margin-top:0}:root:not([data-theme="dark"]) #page-dashboard .focused-attention-head{padding-left:0!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attention-list{margin-left:0!important}}
 @media(max-width:620px){:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-donut{width:150px!important;height:150px!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attention-row{grid-template-columns:28px minmax(0,1fr) auto!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attention-impact{display:none!important}}

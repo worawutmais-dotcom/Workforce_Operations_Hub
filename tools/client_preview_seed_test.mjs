@@ -17,6 +17,7 @@ const checks = [
   ['calendar compact height', css.includes('min-height:56px')],
   ['dashboard overview legend matches donut states', app.includes('const _overviewLegend=') && app.includes('overviewLegendHtml')],
   ['dashboard overview uses the selected progress atelier treatment', css.includes('dashboard-progress-atelier') && css.includes('width:180px!important')],
+  ['dashboard overview keeps the shift inside the viewport', css.includes('minmax(0,1.65fr)') && css.includes('focused-attendance-shift{align-self:center;min-width:0!important')],
   ['dashboard priority attention uses live attendance risks', app.includes('const priorityAttention=') && app.includes('focused-attention-row')],
   ['priority attention rows stay inside their list', app.includes('priorityAttention.slice(0,3).map') && !app.includes('</span></button></div>`).join("")}</div>`')],
   ['leave attention impact is interpolated and contained', app.includes('impact:`กำลังคนลด ${fmtInt(_nLeave)} คน`') && css.includes('min-height:190px!important')],
