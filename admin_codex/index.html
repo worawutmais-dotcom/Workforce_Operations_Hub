@@ -3324,11 +3324,11 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .focused-command-actions svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
 :root:not([data-theme="dark"]) #page-dashboard .focused-command-actions #ccClock{font-weight:600;color:#17324e}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-time-entry{min-height:34px!important;margin-left:10px;padding:0 13px!important;background:#173b64!important;color:#fff!important;border-radius:7px!important;font-weight:600!important;box-shadow:none!important}
-:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-overview{display:grid;grid-template-columns:230px minmax(0,1fr);gap:24px;padding:18px 0 20px;border-bottom:1px solid #dbe4ed;background:#fff}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-overview{display:grid;grid-template-columns:210px minmax(310px,.72fr) minmax(440px,1.28fr) minmax(150px,.28fr);gap:24px;align-items:center;padding:18px 0 20px;border-bottom:1px solid #dbe4ed;background:#fff}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-title{padding:5px 0;color:#61758a;font-size:12px;line-height:1.5}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-title b{display:block;color:#132d46;font-size:16px;font-weight:600}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-title span{display:block;margin-top:4px}
-:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-body{display:flex;align-items:center;gap:32px;min-width:0}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-body{display:flex;align-items:center;gap:28px;min-width:0}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-donut{width:136px;height:136px;border-radius:50%;display:grid;place-items:center;flex:none}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-donut>div{width:94px;height:94px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px #e5ebf1}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-donut b{font-size:26px;line-height:1;font-weight:600;color:#132d46;font-variant-numeric:tabular-nums}
@@ -3342,7 +3342,34 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend .review i{background:#dc2626}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend .is-alert{padding-top:2px;border-top:1px solid #eef2f6}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend b{color:#132d46;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
-:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-shift{margin-left:auto;min-width:180px;padding-left:20px;border-left:1px solid #dbe4ed;display:flex;flex-direction:column;color:#61758a;font-size:11px}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention{align-self:stretch;min-width:0;padding:12px 14px;border:1px solid #dbe4ed;border-top:2px solid #1d4e89;border-radius:8px;background:#fff}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:1px solid #e5ebf1}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-head b{display:block;color:#132d46;font-size:13px;font-weight:650}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-head span{display:block;margin-top:2px;color:#61758a;font-size:10px}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-head em{flex:none;padding:4px 7px;border-radius:999px;background:#fff4e5;color:#a45a08;font-size:10px;font-style:normal;font-weight:600;white-space:nowrap}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-list{display:grid;margin-top:2px}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-row{display:grid;grid-template-columns:28px minmax(120px,1fr) minmax(114px,.82fr) auto;align-items:center;gap:9px;width:100%;padding:8px 0;border:0;border-bottom:1px solid #eef2f6;background:transparent;color:#344d65;text-align:left;cursor:pointer;font-family:inherit}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-row:last-child{border-bottom:0}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-row:hover{background:#f8fafc}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-icon{display:grid;place-items:center;width:25px;height:25px;border-radius:7px;background:#eef4fb;color:#1d4e89}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-icon svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-row.is-review .focused-attention-icon{background:#fff0f1;color:#c3344c}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-row.is-late .focused-attention-icon{background:#fff4e5;color:#b66a09}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-row.is-leave .focused-attention-icon{background:#f3edff;color:#7044b4}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-copy{min-width:0;display:grid;gap:2px}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-copy b{overflow:hidden;color:#17324e;font-size:11px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-copy span{overflow:hidden;color:#61758a;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-impact{display:grid;gap:2px;min-width:0}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-impact small{color:#8a9aae;font-size:9px}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-impact b{overflow:hidden;color:#526b84;font-size:10px;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-cta{color:#1d4e89;font-size:10px;font-weight:650;white-space:nowrap}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-cta i{font-size:14px;font-style:normal;line-height:0}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-empty{display:grid;grid-template-columns:24px 1fr;align-items:center;column-gap:8px;row-gap:1px;min-height:68px;color:#526b84}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-empty span{grid-row:span 2;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#e8f7ef;color:#08704e}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-empty svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-empty b{color:#17324e;font-size:11px}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention-empty small{font-size:10px}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-shift{min-width:0;padding-left:18px;border-left:1px solid #dbe4ed;display:flex;flex-direction:column;color:#61758a;font-size:11px}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-shift b{margin:5px 0 2px;color:#132d46;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-shift small{font-size:10px;color:#61758a}
 :root:not([data-theme="dark"]) #page-dashboard .focused-team-layout{grid-template-columns:minmax(0,1fr)!important;gap:16px!important}
@@ -3368,7 +3395,8 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .cc-work .team-group.tg-leave .team-group-head{background:#f6f1ff!important;color:#7044b4!important}
 :root:not([data-theme="dark"]) #page-dashboard .cc-work .team-group.tg-leave .tg-dot{background:#8b5cf6!important}
 :root:not([data-theme="dark"]) #page-dashboard .cc-work .team-group.tg-leave .team-group-head em{color:#7044b4!important}
-@media(max-width:900px){:root:not([data-theme="dark"]) .content{padding:18px 18px 36px!important}:root:not([data-theme="dark"]) #page-dashboard .focused-command{align-items:flex-start;flex-direction:column}:root:not([data-theme="dark"]) #page-dashboard .focused-command-actions{justify-content:flex-start}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-overview{grid-template-columns:1fr}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-body{gap:20px}}
+@media(max-width:1320px){:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-overview{grid-template-columns:190px minmax(0,1fr) minmax(150px,.3fr)}:root:not([data-theme="dark"]) #page-dashboard .focused-attention{grid-column:2 / -1}:root:not([data-theme="dark"]) #page-dashboard .focused-attention-row{grid-template-columns:28px minmax(150px,1fr) minmax(130px,.7fr) auto}}
+@media(max-width:900px){:root:not([data-theme="dark"]) .content{padding:18px 18px 36px!important}:root:not([data-theme="dark"]) #page-dashboard .focused-command{align-items:flex-start;flex-direction:column}:root:not([data-theme="dark"]) #page-dashboard .focused-command-actions{justify-content:flex-start}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-overview{grid-template-columns:1fr}:root:not([data-theme="dark"]) #page-dashboard .focused-attention{grid-column:auto}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-body{gap:20px}}
 @media(max-width:620px){:root:not([data-theme="dark"]) #page-dashboard .focused-command-actions>span{padding:0 8px}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-body{align-items:flex-start;flex-wrap:wrap}:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-shift{margin-left:0;width:100%;padding:12px 0 0;border-left:0;border-top:1px solid #dbe4ed}}
 
 /* Calendar team side-by-side: the left work column owns both Team Today
@@ -3462,6 +3490,8 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 /* Expanded dashboard columns: the queue and calendar consume their whole lanes. */
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace{grid-template-columns:minmax(0,1.12fr) minmax(520px,.88fr)!important;column-gap:30px!important}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .cc-team-primary{display:flex!important;flex-direction:column!important;align-self:stretch!important;min-width:0!important}
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .team-register,
+:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .cc-work-queue-left{width:100%!important;max-width:none!important;box-sizing:border-box!important}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .cc-work-queue-left,:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .work-queue,:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .wq-group,:root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .wq-rows{width:100%!important;max-width:none!important}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .work-queue{padding-inline:0!important}
 :root:not([data-theme="dark"]) #page-dashboard .dashboard-expanded-workspace .wq-group-head{padding-inline:0!important}
@@ -4539,6 +4569,30 @@ async function renderDashboard(data, preloaded={}){
       pendL.forEach(r=>actionQueue.push({kind:"leave",name:empName(r.employeeId),detail:`${fmtDate(r.startDate||r.leaveDate||r.workDate)} · คำขอลารออนุมัติ`,cta:"พิจารณา",target:"dashboard-approvals",requestId:r.requestId,priority:2}));
       if(canFinance&&actionQueue.length===0&&payrollEligible>0) actionQueue.push({kind:"payroll",name:"งวดเงินเดือนปัจจุบัน",detail:`คำนวณได้ ${fmtInt(payrollEligible)} คน · พร้อมตรวจและออกสลิป`,cta:"ออกสลิป",target:"payroll",priority:3});
       actionQueue.sort((a,b)=>a.priority-b.priority);
+      // The top strip answers the owner's first question: what needs attention
+      // before it becomes a payroll or staffing issue?  It is intentionally a
+      // compact summary of live data, not a second generic notification panel.
+      const priorityAttention=[];
+      incompleteRows.forEach(d=>priorityAttention.push({
+        tone:"review", icon:"clock", priority:0,
+        name:d.name||empName(d.employeeId)||d.employeeId,
+        detail:`${fmtDate(d.date)} · เวลาเข้า–ออกไม่ครบ`,
+        impact:"อาจตัดจากงวดเงินเดือน", cta:"ตรวจเวลา", target:"owner", filter:"review"
+      }));
+      team.filter(e=>tstat(e)==="late").forEach(e=>{
+        const t=todayByEmp[e.id]||{};
+        priorityAttention.push({tone:"late",icon:"alert",priority:1,name:e.name||e.id,detail:`เข้างาน ${t.checkIn||"—"} · มาสาย`,impact:"ตรวจเหตุผลก่อนปิดวัน",cta:"ดูเวลา",target:"owner",filter:""});
+      });
+      Array.from(_approvedLeaveByEmployee.entries()).forEach(([employeeId,leave])=>priorityAttention.push({
+        tone:"leave", icon:"calendar", priority:2, name:empName(employeeId),
+        detail:`${leave?.leaveType||"ลางาน"} · อนุมัติแล้ววันนี้`,
+        impact:"กำลังคนลด ${fmtInt(_nLeave)} คน", cta:"ดูพนักงาน", target:"people", filter:""
+      }));
+      priorityAttention.sort((a,b)=>a.priority-b.priority||String(a.name).localeCompare(String(b.name),"th"));
+      const priorityAttentionHtml=priorityAttention.length
+        ? `<div class="focused-attention-list">${priorityAttention.slice(0,3).map(item=>`<button type="button" class="focused-attention-row is-${item.tone}" data-action-target="${esc(item.target)}" data-owner-filter="${esc(item.filter||"")}"><span class="focused-attention-icon">${lineIcon(item.icon)}</span><span class="focused-attention-copy"><b>${esc(item.name)}</b><span>${esc(item.detail)}</span></span><span class="focused-attention-impact"><small>ผลกระทบ</small><b>${esc(item.impact)}</b></span><span class="focused-attention-cta">${esc(item.cta)} <i>›</i></span></button></div>`).join("")}</div>`
+        : `<div class="focused-attention-empty"><span>${lineIcon("approve")}</span><b>วันนี้ไม่มีเรื่องต้องติดตาม</b><small>เวลาและกำลังคนอยู่ในสถานะปกติ</small></div>`;
+      const priorityAttentionLabel=priorityAttention.length?`${fmtInt(priorityAttention.length)} เรื่องที่ควรดู`:"สถานะปกติ";
       const queueStyle={time:"red",ot:"amber",profile:"blue",leave:"blue",payroll:"green"};
       const queueGroups=[
         {key:"time",title:"ตรวจเวลา",icon:"clock",kinds:["time"]},
@@ -4602,8 +4656,9 @@ async function renderDashboard(data, preloaded={}){
             <div class="focused-attendance-body">
               <div class="focused-attendance-donut" style="background:conic-gradient(${_stops})"><div><b>${_presentPct}%</b><span>เข้างานแล้ว</span></div></div>
               <div class="focused-attendance-legend">${overviewLegendHtml}</div>
-              <div class="focused-attendance-shift"><span>กะงานวันนี้</span><b>${esc(dashShiftStart)}–${esc(shiftEnd)} น.</b><small>ผ่อนผันสาย ${fmtInt(dashGrace)} นาที</small></div>
             </div>
+            <aside class="focused-attention" aria-label="ประเด็นที่ต้องดูแลก่อน"><div class="focused-attention-head"><div><b>ประเด็นที่ต้องดูแลก่อน</b><span>รายการที่กระทบการลงเวลาและกำลังคน</span></div><em>${priorityAttentionLabel}</em></div>${priorityAttentionHtml}</aside>
+            <div class="focused-attendance-shift"><span>กะงานวันนี้</span><b>${esc(dashShiftStart)}–${esc(shiftEnd)} น.</b><small>ผ่อนผันสาย ${fmtInt(dashGrace)} นาที</small></div>
           </section>
           <section class="cc-main cc-team-first focused-team-layout calendar-team-side-by-side dashboard-flat-workspace dashboard-expanded-workspace">
             <div class="cc-main-col cc-work cc-team-primary">

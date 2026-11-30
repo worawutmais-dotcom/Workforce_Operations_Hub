@@ -869,6 +869,30 @@ async function renderDashboard(data, preloaded={}){
       pendL.forEach(r=>actionQueue.push({kind:"leave",name:empName(r.employeeId),detail:`${fmtDate(r.startDate||r.leaveDate||r.workDate)} · คำขอลารออนุมัติ`,cta:"พิจารณา",target:"dashboard-approvals",requestId:r.requestId,priority:2}));
       if(canFinance&&actionQueue.length===0&&payrollEligible>0) actionQueue.push({kind:"payroll",name:"งวดเงินเดือนปัจจุบัน",detail:`คำนวณได้ ${fmtInt(payrollEligible)} คน · พร้อมตรวจและออกสลิป`,cta:"ออกสลิป",target:"payroll",priority:3});
       actionQueue.sort((a,b)=>a.priority-b.priority);
+      // The top strip answers the owner's first question: what needs attention
+      // before it becomes a payroll or staffing issue?  It is intentionally a
+      // compact summary of live data, not a second generic notification panel.
+      const priorityAttention=[];
+      incompleteRows.forEach(d=>priorityAttention.push({
+        tone:"review", icon:"clock", priority:0,
+        name:d.name||empName(d.employeeId)||d.employeeId,
+        detail:`${fmtDate(d.date)} · เวลาเข้า–ออกไม่ครบ`,
+        impact:"อาจตัดจากงวดเงินเดือน", cta:"ตรวจเวลา", target:"owner", filter:"review"
+      }));
+      team.filter(e=>tstat(e)==="late").forEach(e=>{
+        const t=todayByEmp[e.id]||{};
+        priorityAttention.push({tone:"late",icon:"alert",priority:1,name:e.name||e.id,detail:`เข้างาน ${t.checkIn||"—"} · มาสาย`,impact:"ตรวจเหตุผลก่อนปิดวัน",cta:"ดูเวลา",target:"owner",filter:""});
+      });
+      Array.from(_approvedLeaveByEmployee.entries()).forEach(([employeeId,leave])=>priorityAttention.push({
+        tone:"leave", icon:"calendar", priority:2, name:empName(employeeId),
+        detail:`${leave?.leaveType||"ลางาน"} · อนุมัติแล้ววันนี้`,
+        impact:"กำลังคนลด ${fmtInt(_nLeave)} คน", cta:"ดูพนักงาน", target:"people", filter:""
+      }));
+      priorityAttention.sort((a,b)=>a.priority-b.priority||String(a.name).localeCompare(String(b.name),"th"));
+      const priorityAttentionHtml=priorityAttention.length
+        ? `<div class="focused-attention-list">${priorityAttention.slice(0,3).map(item=>`<button type="button" class="focused-attention-row is-${item.tone}" data-action-target="${esc(item.target)}" data-owner-filter="${esc(item.filter||"")}"><span class="focused-attention-icon">${lineIcon(item.icon)}</span><span class="focused-attention-copy"><b>${esc(item.name)}</b><span>${esc(item.detail)}</span></span><span class="focused-attention-impact"><small>ผลกระทบ</small><b>${esc(item.impact)}</b></span><span class="focused-attention-cta">${esc(item.cta)} <i>›</i></span></button></div>`).join("")}</div>`
+        : `<div class="focused-attention-empty"><span>${lineIcon("approve")}</span><b>วันนี้ไม่มีเรื่องต้องติดตาม</b><small>เวลาและกำลังคนอยู่ในสถานะปกติ</small></div>`;
+      const priorityAttentionLabel=priorityAttention.length?`${fmtInt(priorityAttention.length)} เรื่องที่ควรดู`:"สถานะปกติ";
       const queueStyle={time:"red",ot:"amber",profile:"blue",leave:"blue",payroll:"green"};
       const queueGroups=[
         {key:"time",title:"ตรวจเวลา",icon:"clock",kinds:["time"]},
@@ -932,8 +956,9 @@ async function renderDashboard(data, preloaded={}){
             <div class="focused-attendance-body">
               <div class="focused-attendance-donut" style="background:conic-gradient(${_stops})"><div><b>${_presentPct}%</b><span>เข้างานแล้ว</span></div></div>
               <div class="focused-attendance-legend">${overviewLegendHtml}</div>
-              <div class="focused-attendance-shift"><span>กะงานวันนี้</span><b>${esc(dashShiftStart)}–${esc(shiftEnd)} น.</b><small>ผ่อนผันสาย ${fmtInt(dashGrace)} นาที</small></div>
             </div>
+            <aside class="focused-attention" aria-label="ประเด็นที่ต้องดูแลก่อน"><div class="focused-attention-head"><div><b>ประเด็นที่ต้องดูแลก่อน</b><span>รายการที่กระทบการลงเวลาและกำลังคน</span></div><em>${priorityAttentionLabel}</em></div>${priorityAttentionHtml}</aside>
+            <div class="focused-attendance-shift"><span>กะงานวันนี้</span><b>${esc(dashShiftStart)}–${esc(shiftEnd)} น.</b><small>ผ่อนผันสาย ${fmtInt(dashGrace)} นาที</small></div>
           </section>
           <section class="cc-main cc-team-first focused-team-layout calendar-team-side-by-side dashboard-flat-workspace dashboard-expanded-workspace">
             <div class="cc-main-col cc-work cc-team-primary">
