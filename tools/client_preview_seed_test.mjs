@@ -17,6 +17,7 @@ const checks = [
   ['calendar compact height', css.includes('min-height:56px')],
   ['dashboard overview legend matches donut states', app.includes('const _overviewLegend=') && app.includes('overviewLegendHtml')],
   ['dashboard priority attention uses live attendance risks', app.includes('const priorityAttention=') && app.includes('focused-attention-row')],
+  ['leave attention impact is interpolated and contained', app.includes('impact:`กำลังคนลด ${fmtInt(_nLeave)} คน`') && css.includes('min-height:190px!important')],
   ['dashboard priority attention routes to existing workflows', app.includes('data-action-target') && app.includes('data-owner-filter')],
   ['team and work queue retain one shared width', css.includes('.dashboard-expanded-workspace .team-register,') && css.includes('.dashboard-expanded-workspace .cc-work-queue-left{width:100%')],
   ['settings uses the compact density pass', css.includes('settings-final-density') && css.includes('min-height:42px!important')],

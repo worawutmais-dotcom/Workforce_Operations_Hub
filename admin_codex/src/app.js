@@ -886,7 +886,7 @@ async function renderDashboard(data, preloaded={}){
       Array.from(_approvedLeaveByEmployee.entries()).forEach(([employeeId,leave])=>priorityAttention.push({
         tone:"leave", icon:"calendar", priority:2, name:empName(employeeId),
         detail:`${leave?.leaveType||"ลางาน"} · อนุมัติแล้ววันนี้`,
-        impact:"กำลังคนลด ${fmtInt(_nLeave)} คน", cta:"ดูพนักงาน", target:"people", filter:""
+        impact:`กำลังคนลด ${fmtInt(_nLeave)} คน`, cta:"ดูพนักงาน", target:"people", filter:""
       }));
       priorityAttention.sort((a,b)=>a.priority-b.priority||String(a.name).localeCompare(String(b.name),"th"));
       const priorityAttentionHtml=priorityAttention.length

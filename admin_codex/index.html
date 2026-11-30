@@ -3342,7 +3342,7 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend .review i{background:#dc2626}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend .is-alert{padding-top:2px;border-top:1px solid #eef2f6}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attendance-legend b{color:#132d46;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
-:root:not([data-theme="dark"]) #page-dashboard .focused-attention{align-self:stretch;min-width:0;padding:12px 14px;border:1px solid #dbe4ed;border-top:2px solid #1d4e89;border-radius:8px;background:#fff}
+:root:not([data-theme="dark"]) #page-dashboard .focused-attention{align-self:stretch;min-width:0;min-height:190px!important;padding:12px 14px;border:1px solid #dbe4ed;border-top:2px solid #1d4e89;border-radius:8px;background:#fff;overflow:visible}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attention-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:1px solid #e5ebf1}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attention-head b{display:block;color:#132d46;font-size:13px;font-weight:650}
 :root:not([data-theme="dark"]) #page-dashboard .focused-attention-head span{display:block;margin-top:2px;color:#61758a;font-size:10px}
@@ -4629,7 +4629,7 @@ async function renderDashboard(data, preloaded={}){
       Array.from(_approvedLeaveByEmployee.entries()).forEach(([employeeId,leave])=>priorityAttention.push({
         tone:"leave", icon:"calendar", priority:2, name:empName(employeeId),
         detail:`${leave?.leaveType||"ลางาน"} · อนุมัติแล้ววันนี้`,
-        impact:"กำลังคนลด ${fmtInt(_nLeave)} คน", cta:"ดูพนักงาน", target:"people", filter:""
+        impact:`กำลังคนลด ${fmtInt(_nLeave)} คน`, cta:"ดูพนักงาน", target:"people", filter:""
       }));
       priorityAttention.sort((a,b)=>a.priority-b.priority||String(a.name).localeCompare(String(b.name),"th"));
       const priorityAttentionHtml=priorityAttention.length
