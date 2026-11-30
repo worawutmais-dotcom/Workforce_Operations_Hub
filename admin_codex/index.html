@@ -3608,6 +3608,23 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-settings .set-tab .settings-policy-grid,
 :root:not([data-theme="dark"]) #page-settings .set-tab .site-policy{background:transparent!important}
 
+/* settings-owner-navigation: one focused workspace instead of a long stack. */
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 12px;border-top:1px solid #dbe5ed;border-bottom:1px solid #dbe5ed;background:#fff}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button{display:grid;grid-template-columns:26px minmax(0,1fr);column-gap:8px;align-content:center;min-height:60px;padding:9px 12px;border:0;border-right:1px solid #e1e9ef;background:#fff;color:#47617a;text-align:left;font:inherit;cursor:pointer}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button:last-child{border-right:0}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button span{grid-row:1 / span 2;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#edf3f7;color:#5e7285;font-size:9px;font-weight:800;letter-spacing:.02em}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button b{align-self:end;color:#193654;font-size:12px;line-height:1.15}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button small{align-self:start;overflow:hidden;color:#718398;font-size:10px;line-height:1.22;text-overflow:ellipsis;white-space:nowrap}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button:hover{background:#f7fafc}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button.active{background:#edf5fb;box-shadow:inset 0 -2px 0 #1c5b8f}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button.active span{background:#dceeff;color:#165787}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button.active b{color:#124a77}
+:root:not([data-theme="dark"]) #page-settings .set-tab{display:none!important}
+:root:not([data-theme="dark"]) #page-settings .set-tab.active{display:block!important}
+:root:not([data-theme="dark"]) #page-settings .set-tab+.set-tab{border-top:0!important;margin-top:0!important;padding-top:0!important}
+@media(max-width:900px){:root:not([data-theme="dark"]) #page-settings .settings-section-nav{grid-template-columns:repeat(2,minmax(0,1fr))}:root:not([data-theme="dark"]) #page-settings .settings-section-nav button:nth-child(2){border-right:0}:root:not([data-theme="dark"]) #page-settings .settings-section-nav button:nth-child(-n+2){border-bottom:1px solid #e1e9ef}}
+@media(max-width:540px){:root:not([data-theme="dark"]) #page-settings .settings-section-nav{grid-template-columns:1fr}:root:not([data-theme="dark"]) #page-settings .settings-section-nav button{border-right:0;border-bottom:1px solid #e1e9ef}:root:not([data-theme="dark"]) #page-settings .settings-section-nav button:last-child{border-bottom:0}}
+
 /* Timesheet review: resolve an incomplete day from the payroll evidence itself. */
 :root:not([data-theme="dark"]) .ts-review-table-wrap{max-height:34vh;overflow:auto;border:1px solid #dbe4ed;border-radius:7px;background:#fff}
 :root:not([data-theme="dark"]) .ts-review-table-note{padding:9px 11px;border-bottom:1px solid #e5ebf1;color:#526b84;background:#f8fafc;font-size:11px}
@@ -7683,6 +7700,7 @@ async function renderSettings(){
     <div class="settings-workspace">
     <div class="directory-page-head bvn-page-head settings-page-head"><div><div class="route-eyebrow">การควบคุมระบบ</div><h2>ตั้งค่าบริษัทและนโยบาย</h2><p>กำหนดเอกสาร กะงาน และสิทธิ์ที่ใช้ทั้งบริษัท</p></div><div class="directory-count">สิทธิ์<br><b>${esc(ROLE_LABEL[state.role]||"ผู้ดูแล")}</b></div></div>
     <section class="settings-owner-control-center" aria-label="ศูนย์ควบคุมเจ้าของกิจการ"><div class="settings-owner-intro"><div><span class="settings-owner-kicker">OWNER CONTROL CENTER</span><h3>สิ่งที่ต้องตรวจสอบก่อนเปิดรอบเงินเดือน</h3><p>แก้ไขเฉพาะนโยบายที่มีผลกับพนักงาน เงินเดือน และการลงเวลา</p></div><span class="settings-owner-live"><i></i>ใช้งานตามนโยบายปัจจุบัน</span></div><div class="settings-owner-actions"><button type="button" data-settings-action="document"><span>${lineIcon("bill")}</span><b>ข้อมูลบริษัท</b><small>เอกสารและข้อมูลบนสลิป</small><em>›</em></button><button type="button" data-settings-action="work"><span>${lineIcon("clock")}</span><b>กะงานและเวลา</b><small>เวลาเข้าออก วันทำงาน และ OT</small><em>›</em></button><button type="button" data-settings-action="social"><span>${lineIcon("shield")}</span><b>ประกันสังคม</b><small>อัตราหักและเพดานเงินสมทบ</small><em>›</em></button><button type="button" id="settingsGoSites"><span>${lineIcon("pin")}</span><b>พื้นที่เช็กอิน</b><small>จุดและรัศมีที่อนุญาต</small><em>›</em></button></div></section>
+    <nav class="settings-section-nav" aria-label="หมวดการตั้งค่า"><button type="button" class="active" data-settings-section="policy"><span>01</span><b>นโยบายบริษัท</b><small>กะงาน ประกันสังคม และพื้นที่เช็กอิน</small></button><button type="button" data-settings-section="admins"><span>02</span><b>ทีมผู้ดูแล</b><small>บัญชีและสิทธิ์การเข้าถึง</small></button><button type="button" data-settings-section="calendar"><span>03</span><b>ปฏิทินบริษัท</b><small>วันหยุดที่ใช้คำนวณรอบงาน</small></button><button type="button" data-settings-section="system"><span>04</span><b>สำรองและระบบ</b><small>กู้คืนข้อมูลและคำสั่งเสี่ยง</small></button></nav>
     <div class="set-tab active" data-tabpanel="policy">
     <div class="setting-group-label">นโยบายและเวลา</div>
     <section class="settings-command settings-policy-console settings-simple-layout" aria-label="สิ่งที่มีผลต่อเวลาและสลิป"><header class="settings-policy-console-head"><div><span class="settings-kicker">ตั้งค่าหลัก</span><h3>สิ่งที่มีผลต่อเวลาและสลิป</h3><p>ตรวจสอบค่าที่ใช้งานจริงและแก้ไขเฉพาะรายการที่ต้องการ</p></div><button type="button" class="btn sub sm" data-settings-action="document">ข้อมูลบริษัทและเอกสาร</button></header><div class="settings-core-grid settings-policy-grid" aria-label="ภาพรวมนโยบาย"><article class="panel settings-policy-item is-work"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("clock")}</span><h2>กะงานและเวลา</h2></div><div class="spacer"></div><button class="btn sub sm" id="editWorkRules" data-settings-action="work">แก้ไข</button></div><div class="body"><span class="settings-policy-status" id="settingsWorkStatus">กำลังโหลดนโยบาย…</span><div id="workRulesSummary"><div class="empty">กำลังโหลดการตั้งค่าเวลาทำงาน…</div></div></div></article><article class="panel settings-policy-item is-social"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("bill")}</span><h2>ประกันสังคม</h2></div><div class="spacer"></div><button class="btn sub sm" id="editSocialSecurity" data-settings-action="social">แก้ไข</button></div><div class="body"><span class="settings-policy-status" id="settingsSsoStatus">กำลังโหลดนโยบาย…</span><div id="socialSecuritySummary"><div class="empty">กำลังโหลดนโยบายประกันสังคม…</div></div></div></article></div></section>
@@ -7733,11 +7751,13 @@ async function renderSettings(){
         <div class="toolbar"><button class="btn" id="saveEndpoint">บันทึก Endpoint</button></div>
       </div>
     </details></div></div>`;
-  node.querySelectorAll(".set-tabs [data-set-tab]").forEach(tab=>tab.onclick=()=>{
-    const t=tab.dataset.setTab;
-    node.querySelectorAll(".set-tabs [data-set-tab]").forEach(x=>x.classList.toggle("active",x===tab));
+  const selectSettingsSection=(t)=>{
+    node.querySelectorAll(".set-tabs [data-set-tab]").forEach(x=>x.classList.toggle("active",x.dataset.setTab===t));
+    node.querySelectorAll("[data-settings-section]").forEach(x=>x.classList.toggle("active",x.dataset.settingsSection===t));
     node.querySelectorAll("[data-tabpanel]").forEach(p=>p.classList.toggle("active",p.dataset.tabpanel===t));
-  });
+  };
+  node.querySelectorAll(".set-tabs [data-set-tab]").forEach(tab=>tab.onclick=()=>selectSettingsSection(tab.dataset.setTab));
+  node.querySelectorAll("[data-settings-section]").forEach(tab=>tab.onclick=()=>selectSettingsSection(tab.dataset.settingsSection));
   $("#setEndpoint").value = state.endpoint || LS.getItem("bvn_endpoint") || DEFAULT_ENDPOINT;
   $("#saveEndpoint").onclick=(e)=>{ const v=$("#setEndpoint").value.trim(); if(!v){ toast("กรอก endpoint","bad"); return; }
     const k=(($("#setApikey")&&$("#setApikey").value)||"").trim();
@@ -7766,7 +7786,10 @@ async function renderSettings(){
     if(action==="work") openWorkRules();
     if(action==="social") openSocialSecurity();
   });
-  const settingsGoSites=$("#settingsGoSites"); if(settingsGoSites) settingsGoSites.onclick=()=>node.querySelector(".site-policy")?.scrollIntoView({behavior:"smooth",block:"start"});
+  const settingsGoSites=$("#settingsGoSites"); if(settingsGoSites) settingsGoSites.onclick=()=>{
+    selectSettingsSection("policy");
+    requestAnimationFrame(()=>node.querySelector(".site-policy")?.scrollIntoView({behavior:"smooth",block:"start"}));
+  };
   $("#addHoliday").onclick=()=>holidayDialog();
   $("#importHoliday").onclick=(e)=>importHolidays(e.target);
   $("#backupBtn").onclick=(e)=>withBtn(e.target, exportFullBackup);

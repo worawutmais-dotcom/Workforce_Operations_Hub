@@ -49,6 +49,9 @@ jobs:
           flutter pub get
           flutter build web --release --base-href /Workforce_Operations_Hub/employee_mobile/
 
+      - name: Prepare installable PWA worker
+        run: node tools/prepare_pwa_release.mjs employee_mobile/build/web
+
       - name: Stage both applications
         run: |
           mkdir -p _pages/admin_codex _pages/employee_mobile

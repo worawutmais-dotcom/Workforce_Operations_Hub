@@ -26,6 +26,7 @@ const checks = [
   ['team and work queue retain one shared width', css.includes('.dashboard-expanded-workspace .team-register,') && css.includes('.dashboard-expanded-workspace .cc-work-queue-left{width:100%')],
   ['settings uses the compact density pass', css.includes('settings-final-density') && css.includes('min-height:42px!important')],
   ['settings uses an owner control center with separate policy and recovery zones', app.includes('settings-owner-control-center') && app.includes('settings-owner-actions') && css.includes('settings-owner-control-center') && css.includes('settings-recovery-zone')],
+  ['settings keeps one section open through the owner section navigator', app.includes('settings-section-nav') && app.includes('data-settings-section') && css.includes('settings-section-nav') && css.includes('.set-tab.active{display:block!important}')],
   ['payroll uses a control desk with a distinct readiness and action queue', app.includes('payroll-control-desk') && app.includes('payroll-readiness-desk') && app.includes('payroll-action-queue') && css.includes('payroll-control-desk')],
   ['approved leave suppresses dashboard clock actions', app.includes('tc-leave') && app.includes('ลางานอนุมัติ') && app.includes('leaveApproved')],
   ['settings icons use legible outline treatment', app.includes('return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"')],

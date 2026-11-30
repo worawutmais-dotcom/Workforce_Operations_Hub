@@ -3776,6 +3776,7 @@ async function renderSettings(){
     <div class="settings-workspace">
     <div class="directory-page-head bvn-page-head settings-page-head"><div><div class="route-eyebrow">การควบคุมระบบ</div><h2>ตั้งค่าบริษัทและนโยบาย</h2><p>กำหนดเอกสาร กะงาน และสิทธิ์ที่ใช้ทั้งบริษัท</p></div><div class="directory-count">สิทธิ์<br><b>${esc(ROLE_LABEL[state.role]||"ผู้ดูแล")}</b></div></div>
     <section class="settings-owner-control-center" aria-label="ศูนย์ควบคุมเจ้าของกิจการ"><div class="settings-owner-intro"><div><span class="settings-owner-kicker">OWNER CONTROL CENTER</span><h3>สิ่งที่ต้องตรวจสอบก่อนเปิดรอบเงินเดือน</h3><p>แก้ไขเฉพาะนโยบายที่มีผลกับพนักงาน เงินเดือน และการลงเวลา</p></div><span class="settings-owner-live"><i></i>ใช้งานตามนโยบายปัจจุบัน</span></div><div class="settings-owner-actions"><button type="button" data-settings-action="document"><span>${lineIcon("bill")}</span><b>ข้อมูลบริษัท</b><small>เอกสารและข้อมูลบนสลิป</small><em>›</em></button><button type="button" data-settings-action="work"><span>${lineIcon("clock")}</span><b>กะงานและเวลา</b><small>เวลาเข้าออก วันทำงาน และ OT</small><em>›</em></button><button type="button" data-settings-action="social"><span>${lineIcon("shield")}</span><b>ประกันสังคม</b><small>อัตราหักและเพดานเงินสมทบ</small><em>›</em></button><button type="button" id="settingsGoSites"><span>${lineIcon("pin")}</span><b>พื้นที่เช็กอิน</b><small>จุดและรัศมีที่อนุญาต</small><em>›</em></button></div></section>
+    <nav class="settings-section-nav" aria-label="หมวดการตั้งค่า"><button type="button" class="active" data-settings-section="policy"><span>01</span><b>นโยบายบริษัท</b><small>กะงาน ประกันสังคม และพื้นที่เช็กอิน</small></button><button type="button" data-settings-section="admins"><span>02</span><b>ทีมผู้ดูแล</b><small>บัญชีและสิทธิ์การเข้าถึง</small></button><button type="button" data-settings-section="calendar"><span>03</span><b>ปฏิทินบริษัท</b><small>วันหยุดที่ใช้คำนวณรอบงาน</small></button><button type="button" data-settings-section="system"><span>04</span><b>สำรองและระบบ</b><small>กู้คืนข้อมูลและคำสั่งเสี่ยง</small></button></nav>
     <div class="set-tab active" data-tabpanel="policy">
     <div class="setting-group-label">นโยบายและเวลา</div>
     <section class="settings-command settings-policy-console settings-simple-layout" aria-label="สิ่งที่มีผลต่อเวลาและสลิป"><header class="settings-policy-console-head"><div><span class="settings-kicker">ตั้งค่าหลัก</span><h3>สิ่งที่มีผลต่อเวลาและสลิป</h3><p>ตรวจสอบค่าที่ใช้งานจริงและแก้ไขเฉพาะรายการที่ต้องการ</p></div><button type="button" class="btn sub sm" data-settings-action="document">ข้อมูลบริษัทและเอกสาร</button></header><div class="settings-core-grid settings-policy-grid" aria-label="ภาพรวมนโยบาย"><article class="panel settings-policy-item is-work"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("clock")}</span><h2>กะงานและเวลา</h2></div><div class="spacer"></div><button class="btn sub sm" id="editWorkRules" data-settings-action="work">แก้ไข</button></div><div class="body"><span class="settings-policy-status" id="settingsWorkStatus">กำลังโหลดนโยบาย…</span><div id="workRulesSummary"><div class="empty">กำลังโหลดการตั้งค่าเวลาทำงาน…</div></div></div></article><article class="panel settings-policy-item is-social"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("bill")}</span><h2>ประกันสังคม</h2></div><div class="spacer"></div><button class="btn sub sm" id="editSocialSecurity" data-settings-action="social">แก้ไข</button></div><div class="body"><span class="settings-policy-status" id="settingsSsoStatus">กำลังโหลดนโยบาย…</span><div id="socialSecuritySummary"><div class="empty">กำลังโหลดนโยบายประกันสังคม…</div></div></div></article></div></section>
@@ -3826,11 +3827,13 @@ async function renderSettings(){
         <div class="toolbar"><button class="btn" id="saveEndpoint">บันทึก Endpoint</button></div>
       </div>
     </details></div></div>`;
-  node.querySelectorAll(".set-tabs [data-set-tab]").forEach(tab=>tab.onclick=()=>{
-    const t=tab.dataset.setTab;
-    node.querySelectorAll(".set-tabs [data-set-tab]").forEach(x=>x.classList.toggle("active",x===tab));
+  const selectSettingsSection=(t)=>{
+    node.querySelectorAll(".set-tabs [data-set-tab]").forEach(x=>x.classList.toggle("active",x.dataset.setTab===t));
+    node.querySelectorAll("[data-settings-section]").forEach(x=>x.classList.toggle("active",x.dataset.settingsSection===t));
     node.querySelectorAll("[data-tabpanel]").forEach(p=>p.classList.toggle("active",p.dataset.tabpanel===t));
-  });
+  };
+  node.querySelectorAll(".set-tabs [data-set-tab]").forEach(tab=>tab.onclick=()=>selectSettingsSection(tab.dataset.setTab));
+  node.querySelectorAll("[data-settings-section]").forEach(tab=>tab.onclick=()=>selectSettingsSection(tab.dataset.settingsSection));
   $("#setEndpoint").value = state.endpoint || LS.getItem("bvn_endpoint") || DEFAULT_ENDPOINT;
   $("#saveEndpoint").onclick=(e)=>{ const v=$("#setEndpoint").value.trim(); if(!v){ toast("กรอก endpoint","bad"); return; }
     const k=(($("#setApikey")&&$("#setApikey").value)||"").trim();
@@ -3859,7 +3862,10 @@ async function renderSettings(){
     if(action==="work") openWorkRules();
     if(action==="social") openSocialSecurity();
   });
-  const settingsGoSites=$("#settingsGoSites"); if(settingsGoSites) settingsGoSites.onclick=()=>node.querySelector(".site-policy")?.scrollIntoView({behavior:"smooth",block:"start"});
+  const settingsGoSites=$("#settingsGoSites"); if(settingsGoSites) settingsGoSites.onclick=()=>{
+    selectSettingsSection("policy");
+    requestAnimationFrame(()=>node.querySelector(".site-policy")?.scrollIntoView({behavior:"smooth",block:"start"}));
+  };
   $("#addHoliday").onclick=()=>holidayDialog();
   $("#importHoliday").onclick=(e)=>importHolidays(e.target);
   $("#backupBtn").onclick=(e)=>withBtn(e.target, exportFullBackup);

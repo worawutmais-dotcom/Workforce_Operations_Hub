@@ -3595,6 +3595,23 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-settings .set-tab .settings-policy-grid,
 :root:not([data-theme="dark"]) #page-settings .set-tab .site-policy{background:transparent!important}
 
+/* settings-owner-navigation: one focused workspace instead of a long stack. */
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 12px;border-top:1px solid #dbe5ed;border-bottom:1px solid #dbe5ed;background:#fff}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button{display:grid;grid-template-columns:26px minmax(0,1fr);column-gap:8px;align-content:center;min-height:60px;padding:9px 12px;border:0;border-right:1px solid #e1e9ef;background:#fff;color:#47617a;text-align:left;font:inherit;cursor:pointer}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button:last-child{border-right:0}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button span{grid-row:1 / span 2;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#edf3f7;color:#5e7285;font-size:9px;font-weight:800;letter-spacing:.02em}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button b{align-self:end;color:#193654;font-size:12px;line-height:1.15}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button small{align-self:start;overflow:hidden;color:#718398;font-size:10px;line-height:1.22;text-overflow:ellipsis;white-space:nowrap}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button:hover{background:#f7fafc}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button.active{background:#edf5fb;box-shadow:inset 0 -2px 0 #1c5b8f}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button.active span{background:#dceeff;color:#165787}
+:root:not([data-theme="dark"]) #page-settings .settings-section-nav button.active b{color:#124a77}
+:root:not([data-theme="dark"]) #page-settings .set-tab{display:none!important}
+:root:not([data-theme="dark"]) #page-settings .set-tab.active{display:block!important}
+:root:not([data-theme="dark"]) #page-settings .set-tab+.set-tab{border-top:0!important;margin-top:0!important;padding-top:0!important}
+@media(max-width:900px){:root:not([data-theme="dark"]) #page-settings .settings-section-nav{grid-template-columns:repeat(2,minmax(0,1fr))}:root:not([data-theme="dark"]) #page-settings .settings-section-nav button:nth-child(2){border-right:0}:root:not([data-theme="dark"]) #page-settings .settings-section-nav button:nth-child(-n+2){border-bottom:1px solid #e1e9ef}}
+@media(max-width:540px){:root:not([data-theme="dark"]) #page-settings .settings-section-nav{grid-template-columns:1fr}:root:not([data-theme="dark"]) #page-settings .settings-section-nav button{border-right:0;border-bottom:1px solid #e1e9ef}:root:not([data-theme="dark"]) #page-settings .settings-section-nav button:last-child{border-bottom:0}}
+
 /* Timesheet review: resolve an incomplete day from the payroll evidence itself. */
 :root:not([data-theme="dark"]) .ts-review-table-wrap{max-height:34vh;overflow:auto;border:1px solid #dbe4ed;border-radius:7px;background:#fff}
 :root:not([data-theme="dark"]) .ts-review-table-note{padding:9px 11px;border-bottom:1px solid #e5ebf1;color:#526b84;background:#f8fafc;font-size:11px}
