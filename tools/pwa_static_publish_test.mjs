@@ -12,6 +12,7 @@ const checks = [
   ['PWA bootstrap asset is committed beside the entry point', exists('flutter_bootstrap.js')],
   ['PWA application bundle is committed beside the entry point', exists('main.dart.js')],
   ['PWA keeps a real cache worker instead of the Flutter self-unregister worker', exists('pwa_service_worker.js') && read('index.html').includes('pwa_service_worker.js') && read('flutter_bootstrap.js').includes('_flutter.loader.load({});') && read('pwa_service_worker.js').includes("self.addEventListener('fetch'") && read('pwa_service_worker.js').includes('caches.open(CACHE_NAME)')],
+  ['PWA reloads once when an activated worker takes control', exists('index.html') && read('index.html').includes("controllerchange") && read('index.html').includes('bvn-pwa-worker-reloaded')],
   ['Jekyll is bypassed for Flutter PWA assets', exists('../.nojekyll')],
 ];
 

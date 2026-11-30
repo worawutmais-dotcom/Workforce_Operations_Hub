@@ -15,12 +15,25 @@ for (const required of [bootstrapPath, workerPath, bundlePath, indexPath, manife
   }
 }
 
-// A PWA worker is only checked for updates when its own script changes.  The
-// application bundle changes much more frequently, therefore derive one short
-// release ID from it and write that ID through every cache boundary.
+// A PWA worker is only checked for updates when its own script changes.  Use
+// the bundle plus the app shell as release material, so a pure shell change
+// (for example the update hand-off) also yields a new worker URL. Normalize
+// prior release IDs to make repeated preparation idempotent.
+const normalizeReleaseRefs = (value) => value
+  .replace(/bvn-package-pwa-[^']+/g, 'bvn-package-pwa-RELEASE')
+  .replace(/pwa_service_worker\.js\?v=[^']*/g, 'pwa_service_worker.js?v=RELEASE')
+  .replace(/flutter_bootstrap\.js\?v=[^"']*/g, 'flutter_bootstrap.js?v=RELEASE')
+  .replace(/\.\/\?v=[a-f0-9]{12}/g, './?v=RELEASE');
+
+const workerSource = fs.readFileSync(workerPath, 'utf8');
+const indexSource = fs.readFileSync(indexPath, 'utf8');
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const releaseId = crypto
   .createHash('sha256')
   .update(fs.readFileSync(bundlePath))
+  .update(normalizeReleaseRefs(workerSource))
+  .update(normalizeReleaseRefs(indexSource))
+  .update(normalizeReleaseRefs(JSON.stringify(manifest)))
   .digest('hex')
   .slice(0, 12);
 
@@ -37,7 +50,7 @@ if (!patched.includes('_flutter.loader.load({});')) {
 
 fs.writeFileSync(bootstrapPath, patched);
 
-const worker = fs.readFileSync(workerPath, 'utf8').replace(
+const worker = workerSource.replace(
   /const CACHE_NAME = 'bvn-package-pwa-[^']+';/,
   `const CACHE_NAME = 'bvn-package-pwa-${releaseId}';`,
 );
@@ -46,7 +59,7 @@ if (!worker.includes(`bvn-package-pwa-${releaseId}`)) {
 }
 fs.writeFileSync(workerPath, worker);
 
-const index = fs.readFileSync(indexPath, 'utf8')
+const index = indexSource
   .replace(/pwa_service_worker\.js(?:\?v=[^']*)?/, `pwa_service_worker.js?v=${releaseId}`)
   .replace(/flutter_bootstrap\.js\?v=[^"']*/, `flutter_bootstrap.js?v=${releaseId}`);
 if (!index.includes(`pwa_service_worker.js?v=${releaseId}`) || !index.includes(`flutter_bootstrap.js?v=${releaseId}`)) {
@@ -54,7 +67,6 @@ if (!index.includes(`pwa_service_worker.js?v=${releaseId}`) || !index.includes(`
 }
 fs.writeFileSync(indexPath, index);
 
-const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 manifest.start_url = `./?v=${releaseId}`;
 fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 

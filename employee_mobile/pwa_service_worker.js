@@ -1,5 +1,5 @@
 /* BVN Package PWA app shell. Keep the version aligned with the release cache. */
-const CACHE_NAME = 'bvn-package-pwa-5654b3270bd1';
+const CACHE_NAME = 'bvn-package-pwa-5a74574ac55d';
 const APP_SHELL = [
   './',
   'index.html',

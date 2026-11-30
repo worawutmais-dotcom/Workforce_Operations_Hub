@@ -48,6 +48,16 @@
     // product worker separately so iPhone/Android installs retain an app shell.
     window.addEventListener('load', () => {
       if ('serviceWorker' in navigator) {
+        // An installed PWA does not reload itself when a replacement worker
+        // claims the current page. Reload exactly once per browser session so
+        // a published release becomes visible without asking staff to delete
+        // or reinstall the app.
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          const reloadKey = 'bvn-pwa-worker-reloaded';
+          if (sessionStorage.getItem(reloadKey)) return;
+          sessionStorage.setItem(reloadKey, '1');
+          window.location.reload();
+        });
         navigator.serviceWorker.register('pwa_service_worker.js', {scope: './'})
           .catch((error) => console.warn('PWA worker registration failed', error));
       }
