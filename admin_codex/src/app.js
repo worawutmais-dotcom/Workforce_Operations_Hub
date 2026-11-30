@@ -2182,6 +2182,13 @@ function readyPayslipReviewDialog(rows, period){
   body.querySelectorAll("[data-ready-slip]").forEach(b=>b.onclick=()=>{ const row=rows[+b.dataset.readySlip]; closeModal(); issuePayslip({startDate:period.start,endDate:period.end},row.line.employeeId); });
 }
 
+async function refreshPayrollPreviewInPlace(){
+  // Recalculate only the existing preview panel.  Inputs, selected period and
+  // scroll position stay in place so editing feels like a desktop app.
+  const previewButton=$("#previewBtn");
+  if(previewButton) await doPreview(previewButton);
+}
+
 // Payroll review is deliberately a read-only, per-person timesheet.  It makes
 // the evidence behind a payroll line visible before the irreversible lock;
 // corrections still flow through attendance/OT rules so the preview can be
@@ -2242,7 +2249,7 @@ async function payrollTimesheetDialog(line, period){
           <div class="notice" style="margin-top:12px;align-items:center"><div><b>เงินได้สุทธิประมาณการ</b><br><span class="sub">รายได้ − เบิก − ปกส. − หักอื่น</span></div><b id="tsNet" style="font-size:22px;color:var(--blue-ink)">—</b></div>
         </div>
       </div>`;
-    const refreshPayrollReview=()=>{ closeModal(); renderPayroll(); };
+    const refreshPayrollReview=()=>{ closeModal(); void refreshPayrollPreviewInPlace(); };
     body.querySelectorAll("[data-ts-edit]").forEach(button=>button.onclick=()=>{
       const day=reviewDays.find(d=>d.date===button.dataset.tsEdit); if(!day) return;
       openAttendanceRecordDialog({...day,employeeId:line.employeeId,name:empName(line.employeeId)},refreshPayrollReview);
@@ -2777,6 +2784,15 @@ const ownerState={emp:"",filter:"",attRange:"current",attStart:"",attEnd:"",pmMo
 const FREQ_LABEL={monthly:"รายเดือน",semimonthly:"เดือนละ 2 ครั้ง",weekly:"รายสัปดาห์"};
 const DOW_SHORT=["อา","จ","อ","พ","พฤ","ศ","ส"];
 const payDayLabel=(v)=>String(v)==="end"?"สิ้นเดือน":("วันที่ "+v);
+async function refreshOwnerTimesheetInPlace(){
+  // Keep the operator on the same employee/month surface after an edit.  The
+  // monthly matrix is refreshed, but the page itself never flashes or resets.
+  const matrix=$("#pmMatrix"), detail=$("#pmDetail");
+  matrix?.setAttribute("aria-busy","true"); detail?.setAttribute("aria-busy","true");
+  const wasSilent=silentRefresh; silentRefresh=true;
+  try{ await loadPersonMonth(); }
+  finally{ silentRefresh=wasSilent; matrix?.removeAttribute("aria-busy"); detail?.removeAttribute("aria-busy"); }
+}
 // Compute the next payday Date from pay settings (monthly / เดือนละ 2 ครั้ง /
 // รายสัปดาห์). Used by the dashboard payday reminder. Pure date math, no I/O.
 function nextPaydayInfo(s){
@@ -2841,7 +2857,7 @@ function openAttendanceRecordDialog(day, refresh){
   const status=day.status==="complete"?"เวลาครบ":day.checkIn?"รอเช็กเอาต์":"ไม่มีเวลาเข้า";
   const body=el(`<div><section class="employee-review-summary"><div class="employee-review-identity"><div class="profile-line"><div class="pm-av">${esc((day.name||day.employeeId||"?").trim().slice(0,2))}</div><div><h4>${esc(day.name||empName(day.employeeId)||day.employeeId)}</h4><p>${esc(day.employeeId||"")} · ${fmtDate(day.date)}</p></div></div></div><div class="employee-review-history"><h4>สถานะ Timesheet</h4><div><span>${esc(status)}</span><b>${day.status==="complete"?"ครบ":"ต้องตรวจ"}</b></div></div></section><section class="employee-review-calendar"><div class="employee-review-today"><div><span>เวลาเข้า</span><b>${esc(day.checkIn||"—")}</b></div><div><span>เวลาออก</span><b>${esc(day.checkOut||"—")}</b></div><div><span>ชั่วโมงทำงาน</span><b>${day.workedMinutes?fmtHours(day.workedMinutes):"—"}</b></div><div><span>แหล่งข้อมูล</span><b>บันทึกเวลา</b></div></div><div class="notice blue" style="margin-top:12px"><div><b>การแก้ไขต้องทำจากรายการที่จำเป็นเท่านั้น</b><br><span class="sub">ระบบจะไม่แก้ยอดเงินเดือนย้อนหลังจนกว่าจะคำนวณ Payroll run ใหม่</span></div></div></section></div>`);
   const empId=day.employeeId, name=day.name||empName(day.employeeId)||day.employeeId, curIn=day.checkIn||"", curOut=day.checkOut||"";
-  const refreshAfter=()=>{ if(typeof refresh==="function") refresh(); renderDashboard(); };
+  const refreshAfter=()=>{ if(typeof refresh==="function") refresh(); if(state.page==="dashboard") void renderDashboard(); };
   const close=el(`<button class="btn sub">ปิด</button>`); close.onclick=closeModal;
   if(hasBackendCapability("attendanceEdit")){
     const editor=el(`<section class="att-edit" style="margin-top:4px">
@@ -2878,7 +2894,7 @@ async function adminClock(eventType, empId, after, btn){
   if(!await confirmDialog(label, `${label}ให้ <b>${esc(emp?emp.name:target)}</b> (${esc(target)}) ณ เวลาปัจจุบัน?`, {okText:label})) return;
   await withBtn(btn, async()=>{
     try{ const d=await api("admin_record_attendance",{employeeId:target, eventType, reviewer:state.reviewer||"Admin"});
-      toast(d.message||"บันทึกแล้ว","good"); if(typeof after==="function") after(); else renderOwner();
+      toast(d.message||"บันทึกแล้ว","good"); if(typeof after==="function") after(); else if(state.page==="owner") void refreshOwnerTimesheetInPlace(); else renderOwner();
     }catch(err){ toast(err.message,"bad"); }
   });
 }
@@ -2996,7 +3012,7 @@ function pmRenderReviewQueue(){
   const badge=$("#tsReviewCount"); if(badge) badge.textContent=`${items.length} รายการ`;
   if(!items.length){ host.innerHTML=`<div class="ts-review-empty"><span>✓</span><b>ไม่มีรายการค้างตรวจ</b><small>ข้อมูลเวลาพร้อมสำหรับการคำนวณงวดนี้</small></div>`; return; }
   host.innerHTML=items.slice(0,8).map(x=>`<button class="ts-review-row" data-review-emp="${esc(x.m.e.id)}" data-review-iso="${x.c.iso}" type="button"><span class="ts-review-dot p${x.priority}"></span><span><b>${esc(x.m.e.name||x.m.e.id)}</b><small>${fmtDate(x.c.iso)} · ${x.kind}</small></span><i>ตรวจ</i></button>`).join("")+(items.length>8?`<div class="ts-more">และอีก ${items.length-8} รายการ</div>`:"");
-  host.querySelectorAll("[data-review-emp]").forEach(row=>row.onclick=()=>{ const m=pmModel.find(x=>x.e.id===row.dataset.reviewEmp), c=m&&m.cells.find(x=>x.iso===row.dataset.reviewIso); pmSelectEmployee(row.dataset.reviewEmp); if(c&&c.d) openAttendanceRecordDialog(c.d,()=>loadPersonMonth()); });
+  host.querySelectorAll("[data-review-emp]").forEach(row=>row.onclick=()=>{ const m=pmModel.find(x=>x.e.id===row.dataset.reviewEmp), c=m&&m.cells.find(x=>x.iso===row.dataset.reviewIso); pmSelectEmployee(row.dataset.reviewEmp); if(c&&c.d) openAttendanceRecordDialog(c.d,()=>refreshOwnerTimesheetInPlace()); });
 }
 function pmRenderDetail(){
   const host=$("#pmDetail"); if(!host) return;
@@ -3030,7 +3046,7 @@ function pmRenderDetail(){
     <div class="pm-recent-label">ทั้งเดือน ${PM_TH_MON[r.m]} ${r.y+543} ${toggle}<span>${hint}</span></div>${bodyView}`;
   host.querySelectorAll("[data-pmview]").forEach(b=>b.onclick=()=>{ pmDetailView=b.dataset.pmview; pmRenderDetail(); });
   if(!isTable){
-    host.querySelectorAll("[data-detail-iso]").forEach(btn=>btn.onclick=()=>{ const c=m.cells.find(x=>x.iso===btn.dataset.detailIso); if(!c) return; const day=c.d||{employeeId:m.e.id,name:m.e.name,date:c.iso,checkIn:"",checkOut:"",status:"incomplete"}; openAttendanceRecordDialog(day,()=>loadPersonMonth()); });
+    host.querySelectorAll("[data-detail-iso]").forEach(btn=>btn.onclick=()=>{ const c=m.cells.find(x=>x.iso===btn.dataset.detailIso); if(!c) return; const day=c.d||{employeeId:m.e.id,name:m.e.name,date:c.iso,checkIn:"",checkOut:"",status:"incomplete"}; openAttendanceRecordDialog(day,()=>refreshOwnerTimesheetInPlace()); });
     // Guard: right-click must never reach a delete/clear path for check-in/out times.
     host.querySelectorAll(".pm-day").forEach(b=>b.oncontextmenu=e=>{ e.preventDefault(); });
   } else {
