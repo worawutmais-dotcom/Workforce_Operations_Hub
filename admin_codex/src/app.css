@@ -3846,3 +3846,38 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root[data-theme="dark"] #page-settings .policy-snapshot-item{border-color:#26394c;background:#101c2a}
 :root[data-theme="dark"] #page-settings .policy-snapshot-item>span{background:#19334b;color:#79b9f0}
 @media(max-width:760px){#page-settings .policy-snapshot-grid{grid-template-columns:1fr}#page-settings .policy-snapshot-item,#page-settings .policy-snapshot-item:nth-child(2n){border-right:0;border-bottom:1px solid var(--line,#dbe5ed)}#page-settings .policy-snapshot-item:last-child{border-bottom:0}}
+
+/* A missing check-in or check-out is payroll evidence, not an action the
+   reviewer must perform. Keep that automatic decision and the correction
+   action in distinct, stable rows at any table width. */
+.ts-auto-cut-cell{display:grid;justify-items:start;gap:4px;min-width:168px;line-height:1.2}
+.ts-auto-cut-cell small{display:block;max-width:178px;color:#8a5a13;font-size:10px;line-height:1.35;white-space:normal}
+.ts-review-actions{display:grid!important;justify-items:end;gap:5px;min-width:118px;white-space:normal!important}
+.ts-review-actions>span{color:#6a7e90;font-size:10px;line-height:1.2;white-space:nowrap}
+.ts-review-actions .btn{min-width:82px}
+.ts-review-table-wrap td:has(.ts-auto-cut-cell),.ts-review-table-wrap td:has(.ts-review-actions){vertical-align:middle}
+:root[data-theme="dark"] .ts-auto-cut-cell small,:root[data-theme="dark"] .ts-review-actions>span{color:#b7c7d8}
+@media(max-width:760px){.ts-auto-cut-cell{min-width:136px}.ts-auto-cut-cell small{max-width:140px}.ts-review-actions{justify-items:start;min-width:96px}.ts-review-actions .btn{min-width:72px}}
+
+/* The readiness controls are a quick check, not a second dashboard.  Their
+   compact strip deliberately gives the policy summaries below the visual
+   priority when an owner arrives at Settings. */
+:root:not([data-theme="dark"]) #page-settings .settings-payroll-checkline{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:14px;margin:6px 0 12px;padding:8px 0;border-top:1px solid #dce5ed;border-bottom:1px solid #dce5ed;background:transparent}
+:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-copy{min-width:0}
+:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-copy .settings-owner-kicker{margin:0 0 2px;font-size:8px;line-height:1}
+:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-copy b,:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-copy b{color:#173b62;font-size:13px;line-height:1.2;font-weight:650}
+:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-copy small{margin-top:2px;color:#71869a;font-size:10px}
+:root:not([data-theme="dark"]) #page-settings .settings-payroll-checkline .settings-owner-live{font-size:10px}
+:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-actions{display:flex;align-items:center;border:0}
+:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-actions button{display:inline-flex;grid-template-columns:none;grid-template-rows:none;align-items:center;gap:5px;min-height:32px;padding:0 8px;border:0;border-right:1px solid #e0e8ef;background:transparent}
+:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-actions button:last-child{border-right:0}
+:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-actions button>span{display:grid;grid-row:auto;place-items:center;width:20px;height:20px;border-radius:5px}
+:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-actions button b{font-size:10px;white-space:nowrap}
+:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-actions button small,:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-actions button em{display:none}
+:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-actions button:hover{box-shadow:inset 0 -2px 0 #2474bd}
+:root[data-theme="dark"] #page-settings .settings-payroll-checkline{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:14px;margin:6px 0 12px;padding:8px 0;border-top:1px solid #26394c;border-bottom:1px solid #26394c}
+:root[data-theme="dark"] #page-settings .settings-payroll-check-copy b{display:block;color:#f1f6fb;font-size:13px}:root[data-theme="dark"] #page-settings .settings-payroll-check-copy small{display:block;margin-top:2px;color:#a8bad0;font-size:10px}
+:root[data-theme="dark"] #page-settings .settings-payroll-check-actions{display:flex;border:0}:root[data-theme="dark"] #page-settings .settings-payroll-check-actions button{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 8px;border:0;border-right:1px solid #26394c;background:transparent;color:#dbe8f4}:root[data-theme="dark"] #page-settings .settings-payroll-check-actions button>span{display:grid;place-items:center;width:20px;height:20px;border-radius:5px;background:#19334b}:root[data-theme="dark"] #page-settings .settings-payroll-check-actions button b{font-size:10px}:root[data-theme="dark"] #page-settings .settings-payroll-check-actions button small,:root[data-theme="dark"] #page-settings .settings-payroll-check-actions button em{display:none}
+@media(max-width:850px){:root:not([data-theme="dark"]) #page-settings .settings-payroll-checkline,:root[data-theme="dark"] #page-settings .settings-payroll-checkline{grid-template-columns:1fr auto}:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-actions,:root[data-theme="dark"] #page-settings .settings-payroll-check-actions{grid-column:1/-1;justify-content:flex-start;border-top:1px solid #e0e8ef;padding-top:5px}:root[data-theme="dark"] #page-settings .settings-payroll-check-actions{border-top-color:#26394c}}
+@media(max-width:520px){:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-copy small{white-space:normal}:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-actions button,:root[data-theme="dark"] #page-settings .settings-payroll-check-actions button{padding:0 6px}:root:not([data-theme="dark"]) #page-settings .settings-payroll-check-actions button b,:root[data-theme="dark"] #page-settings .settings-payroll-check-actions button b{font-size:9px}}

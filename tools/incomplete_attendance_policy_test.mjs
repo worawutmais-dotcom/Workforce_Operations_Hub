@@ -3,6 +3,7 @@ import fs from 'node:fs';
 const api = fs.readFileSync(new URL('../supabase/functions/bvn-api/index.ts', import.meta.url), 'utf8');
 const mirror = fs.readFileSync(new URL('../supabase/functions/swift-handler/index.ts', import.meta.url), 'utf8');
 const admin = fs.readFileSync(new URL('../admin_codex/src/app.js', import.meta.url), 'utf8');
+const css = fs.readFileSync(new URL('../admin_codex/src/app.css', import.meta.url), 'utf8');
 
 const requireToken = (source, token, label) => {
   if (!source.includes(token)) throw new Error(`INCOMPLETE_ATTENDANCE_POLICY=FAIL ${label}: missing ${token}`);
@@ -23,5 +24,6 @@ requireToken(admin, 'ตัดออกอัตโนมัติ', 'admin audi
 requireToken(admin, 'ยังแสดงใน Timesheet', 'admin audit explanation');
 requireToken(admin, 'ไม่ต้องกดตัด', 'admin makes automatic treatment explicit');
 forbidToken(admin, 'data-ts-void', 'manual void control');
+requireToken(css, 'ts-auto-cut-cell', 'admin keeps automatic deduction status and correction action from overlapping');
 
 console.log('INCOMPLETE_ATTENDANCE_POLICY=PASS');
