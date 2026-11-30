@@ -25,6 +25,7 @@ const checks = [
   ['dashboard priority attention routes to existing workflows', app.includes('data-action-target') && app.includes('data-owner-filter')],
   ['team and work queue retain one shared width', css.includes('.dashboard-expanded-workspace .team-register,') && css.includes('.dashboard-expanded-workspace .cc-work-queue-left{width:100%')],
   ['settings uses the compact density pass', css.includes('settings-final-density') && css.includes('min-height:42px!important')],
+  ['settings uses an owner control center with separate policy and recovery zones', app.includes('settings-owner-control-center') && app.includes('settings-owner-actions') && css.includes('settings-owner-control-center') && css.includes('settings-recovery-zone')],
   ['approved leave suppresses dashboard clock actions', app.includes('tc-leave') && app.includes('ลางานอนุมัติ') && app.includes('leaveApproved')],
   ['settings icons use legible outline treatment', app.includes('return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"')],
 ];

@@ -3717,3 +3717,42 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 @media(max-width:1320px){:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-overview{grid-template-columns:180px minmax(0,1fr) minmax(150px,.3fr)!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attention{grid-column:2 / -1!important;margin-top:4px}}
 @media(max-width:900px){:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-overview{grid-template-columns:1fr!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attention{grid-column:auto!important;margin-top:0}:root:not([data-theme="dark"]) #page-dashboard .focused-attention-head{padding-left:0!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attention-list{margin-left:0!important}}
 @media(max-width:620px){:root:not([data-theme="dark"]) #page-dashboard .focused-attendance-donut{width:150px!important;height:150px!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attention-row{grid-template-columns:28px minmax(0,1fr) auto!important}:root:not([data-theme="dark"]) #page-dashboard .focused-attention-impact{display:none!important}}
+
+/* settings-owner-control-center: a business policy desk, not a stack of
+   generic cards. White is the default surface; colour only identifies risk
+   or current status. */
+:root:not([data-theme="dark"]) #page-settings .settings-owner-control-center{margin:2px 0 4px;padding:0;border-top:2px solid #173f70;border-bottom:1px solid #d9e4ed;background:#fff}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-intro{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:15px 0 13px}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-kicker{display:block;margin-bottom:4px;color:#1b6baf;font-size:9px;font-weight:700;letter-spacing:.09em}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-intro h3{margin:0;color:#132f4a;font-size:17px;line-height:1.2;font-weight:650}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-intro p{margin:4px 0 0;color:#60778c;font-size:11px}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-live{display:flex;align-items:center;gap:7px;flex:none;color:#287151;font-size:10px;font-weight:600;white-space:nowrap}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-live i{width:7px;height:7px;border-radius:50%;background:#1ca868;box-shadow:0 0 0 4px #e7f7ee}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #dfe8ef}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button{display:grid;grid-template-columns:29px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:9px;align-items:center;min-height:66px;padding:10px 13px;border:0;border-right:1px solid #e1e9ef;background:#fff;color:#294a66;text-align:left;font:inherit;cursor:pointer}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button:last-child{border-right:0}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button:hover{background:#f5f9fc;box-shadow:inset 0 -2px 0 #2474bd}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button:focus-visible{outline:2px solid #2474bd;outline-offset:-2px}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button>span{grid-row:1/3;display:grid;place-items:center;width:29px;height:29px;border-radius:7px;background:#edf4fb;color:#2b6594}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button:nth-child(2)>span{background:#eef9f3;color:#188356}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button:nth-child(3)>span{background:#f6f1ff;color:#6c4ed0}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button:nth-child(4)>span{background:#fff5e7;color:#ad6900}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-actions svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-actions b,:root:not([data-theme="dark"]) #page-settings .settings-owner-actions small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-actions b{color:#1d405d;font-size:11px;font-weight:650}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-actions small{margin-top:2px;color:#71869a;font-size:9px}
+:root:not([data-theme="dark"]) #page-settings .settings-owner-actions em{grid-column:3;grid-row:1/3;color:#7390a8;font-size:16px;font-style:normal}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-console{padding-top:3px!important}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-console-head{border-top:0!important;background:transparent!important}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-console-head h3{font-size:14px!important}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-grid{border-top:1px solid #dfe8ef;padding-top:3px}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-item{padding-top:13px!important}
+:root:not([data-theme="dark"]) #page-settings .settings-policy-item>.head{border-bottom:0!important}
+:root:not([data-theme="dark"]) #page-settings .site-policy{border-top:2px solid #2f6da6!important}
+:root:not([data-theme="dark"]) #page-settings .settings-admin-simple{border-top:2px solid #4d7191;padding-top:5px!important}
+:root:not([data-theme="dark"]) #page-settings .settings-recovery-zone{position:relative;margin-top:6px!important;padding:14px 0 0!important;border-top:2px solid #b86b15!important}
+:root:not([data-theme="dark"]) #page-settings .settings-recovery-zone::before{content:"ระบบและการกู้คืนข้อมูล";display:block;margin:0 0 3px;color:#9b5c0c;font-size:10px;font-weight:700;letter-spacing:.04em}
+:root:not([data-theme="dark"]) #page-settings .settings-recovery-zone .setting-group-label{display:none!important}
+:root:not([data-theme="dark"]) #page-settings .settings-recovery-zone>.panel[style*="fecaca"]{border-top-color:#c64a59!important}
+@media(max-width:900px){:root:not([data-theme="dark"]) #page-settings .settings-owner-actions{grid-template-columns:repeat(2,minmax(0,1fr))}:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button:nth-child(2){border-right:0}:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button:nth-child(-n+2){border-bottom:1px solid #e1e9ef}}
+@media(max-width:620px){:root:not([data-theme="dark"]) #page-settings .settings-owner-intro{display:block;padding:12px 0}:root:not([data-theme="dark"]) #page-settings .settings-owner-live{margin-top:9px}:root:not([data-theme="dark"]) #page-settings .settings-owner-actions{grid-template-columns:1fr}:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button,:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button:nth-child(2){border-right:0;border-bottom:1px solid #e1e9ef}:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button:last-child{border-bottom:0}}

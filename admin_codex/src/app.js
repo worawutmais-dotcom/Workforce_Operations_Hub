@@ -601,6 +601,8 @@ function lineIcon(kind){
     users:'<circle cx="9" cy="8" r="3"/><path d="M3.5 20c.5-3.4 2.4-5.2 5.5-5.2s5 1.8 5.5 5.2"/><path d="M16 5.5a3 3 0 0 1 0 5"/><path d="M17 14.7c2.2.2 3.4 2 3.8 4.3"/>',
     exit:'<path d="M10 4H5v16h5"/><path d="M13 8l4 4-4 4"/><path d="M8 12h9"/>',
     bill:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6"/>',
+    shield:'<path d="M12 3 19 6v5c0 4.5-2.8 7.6-7 10-4.2-2.4-7-5.5-7-10V6l7-3Z"/><path d="m9.2 12 1.8 1.8 3.9-4"/>',
+    pin:'<path d="M12 21s6-5.2 6-11a6 6 0 0 0-12 0c0 5.8 6 11 6 11Z"/><circle cx="12" cy="10" r="2"/>',
     file:'<path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v5h5M9 12h6M9 16h6"/>'
   };
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[kind]||paths.pulse}</svg>`;
@@ -3769,6 +3771,7 @@ async function renderSettings(){
     ${groupTabsHtml("settings")}
     <div class="settings-workspace">
     <div class="directory-page-head bvn-page-head settings-page-head"><div><div class="route-eyebrow">การควบคุมระบบ</div><h2>ตั้งค่าบริษัทและนโยบาย</h2><p>กำหนดเอกสาร กะงาน และสิทธิ์ที่ใช้ทั้งบริษัท</p></div><div class="directory-count">สิทธิ์<br><b>${esc(ROLE_LABEL[state.role]||"ผู้ดูแล")}</b></div></div>
+    <section class="settings-owner-control-center" aria-label="ศูนย์ควบคุมเจ้าของกิจการ"><div class="settings-owner-intro"><div><span class="settings-owner-kicker">OWNER CONTROL CENTER</span><h3>สิ่งที่ต้องตรวจสอบก่อนเปิดรอบเงินเดือน</h3><p>แก้ไขเฉพาะนโยบายที่มีผลกับพนักงาน เงินเดือน และการลงเวลา</p></div><span class="settings-owner-live"><i></i>ใช้งานตามนโยบายปัจจุบัน</span></div><div class="settings-owner-actions"><button type="button" data-settings-action="document"><span>${lineIcon("bill")}</span><b>ข้อมูลบริษัท</b><small>เอกสารและข้อมูลบนสลิป</small><em>›</em></button><button type="button" data-settings-action="work"><span>${lineIcon("clock")}</span><b>กะงานและเวลา</b><small>เวลาเข้าออก วันทำงาน และ OT</small><em>›</em></button><button type="button" data-settings-action="social"><span>${lineIcon("shield")}</span><b>ประกันสังคม</b><small>อัตราหักและเพดานเงินสมทบ</small><em>›</em></button><button type="button" id="settingsGoSites"><span>${lineIcon("pin")}</span><b>พื้นที่เช็กอิน</b><small>จุดและรัศมีที่อนุญาต</small><em>›</em></button></div></section>
     <div class="set-tab active" data-tabpanel="policy">
     <div class="setting-group-label">นโยบายและเวลา</div>
     <section class="settings-command settings-policy-console settings-simple-layout" aria-label="สิ่งที่มีผลต่อเวลาและสลิป"><header class="settings-policy-console-head"><div><span class="settings-kicker">ตั้งค่าหลัก</span><h3>สิ่งที่มีผลต่อเวลาและสลิป</h3><p>ตรวจสอบค่าที่ใช้งานจริงและแก้ไขเฉพาะรายการที่ต้องการ</p></div><button type="button" class="btn sub sm" data-settings-action="document">ข้อมูลบริษัทและเอกสาร</button></header><div class="settings-core-grid settings-policy-grid" aria-label="ภาพรวมนโยบาย"><article class="panel settings-policy-item is-work"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("clock")}</span><h2>กะงานและเวลา</h2></div><div class="spacer"></div><button class="btn sub sm" id="editWorkRules" data-settings-action="work">แก้ไข</button></div><div class="body"><span class="settings-policy-status" id="settingsWorkStatus">กำลังโหลดนโยบาย…</span><div id="workRulesSummary"><div class="empty">กำลังโหลดการตั้งค่าเวลาทำงาน…</div></div></div></article><article class="panel settings-policy-item is-social"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("bill")}</span><h2>ประกันสังคม</h2></div><div class="spacer"></div><button class="btn sub sm" id="editSocialSecurity" data-settings-action="social">แก้ไข</button></div><div class="body"><span class="settings-policy-status" id="settingsSsoStatus">กำลังโหลดนโยบาย…</span><div id="socialSecuritySummary"><div class="empty">กำลังโหลดนโยบายประกันสังคม…</div></div></div></article></div></section>
@@ -3792,7 +3795,7 @@ async function renderSettings(){
       <tbody id="holRows"><tr><td colspan="2"><div class="empty">กำลังโหลด…</div></td></tr></tbody></table></div>
     </div></section>
     </div>
-    <div class="set-tab settings-system-simple" data-tabpanel="system">
+    <div class="set-tab settings-system-simple settings-recovery-zone" data-tabpanel="system">
     <div class="setting-group-label">ข้อมูลสำรอง</div>
     <details class="panel settings-fold"><summary><span><b>สำรองข้อมูล</b><small>ดาวน์โหลดข้อมูลตั้งค่าและพนักงานเป็น JSON</small></span><span aria-hidden="true">⌄</span></summary>
       <div class="body">
@@ -3852,6 +3855,7 @@ async function renderSettings(){
     if(action==="work") openWorkRules();
     if(action==="social") openSocialSecurity();
   });
+  const settingsGoSites=$("#settingsGoSites"); if(settingsGoSites) settingsGoSites.onclick=()=>node.querySelector(".site-policy")?.scrollIntoView({behavior:"smooth",block:"start"});
   $("#addHoliday").onclick=()=>holidayDialog();
   $("#importHoliday").onclick=(e)=>importHolidays(e.target);
   $("#backupBtn").onclick=(e)=>withBtn(e.target, exportFullBackup);
