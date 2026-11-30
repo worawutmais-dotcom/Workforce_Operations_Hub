@@ -1332,7 +1332,8 @@ async function renderPeople(){
     node.innerHTML=`
       <div id="pwReqPanel"></div>
       <div id="identityReqPanel"></div>
-      <div class="people-workspace employee-workspace">
+      <div class="people-directory-dossier">
+        <section class="panel people-dossier-top" style="margin:0"><div id="pDetail"></div></section>
         <section class="panel people-directory" style="margin:0">
           <div class="head">
             <div class="people-directory-title"><h2>ทะเบียนพนักงาน</h2><span class="sub">จัดการข้อมูลและสิทธิการใช้งาน</span></div>
@@ -1347,7 +1348,6 @@ async function renderPeople(){
           </div>
           <div class="employee-table-wrap"><div id="pList"></div></div>
         </section>
-        <aside class="panel people-command" style="margin:0"><div id="pDetail"></div></aside>
       </div>`;
     const drawDetail=()=>{
       const host=$("#pDetail"), e=emps.find(x=>x.id===_peopleSel); if(!host) return;
@@ -1356,14 +1356,13 @@ async function renderPeople(){
       const fields=[e.name,e.role,e.department,e.phone,e.nationalId]; const complete=fields.filter(Boolean).length, percent=Math.round(complete/fields.length*100);
       const usage=(usageD.rows||[]).find(x=>x.employeeId===e.id)||{};
       const todo=[]; if(!e.phone) todo.push(["โทรศัพท์","เพิ่มช่องทางติดต่อ"]); if(!e.nationalId) todo.push(["เอกสาร","บันทึกเลขบัตรประชาชน"]); if(!e.role||e.role==="Employee") todo.push(["ตำแหน่ง","ระบุตำแหน่งงาน"]); if(pending) todo.push(["งานค้าง",`รอจัดการ ${pending} รายการ`]);
-      host.innerHTML=`<div class="head"><div><b>รายละเอียดพนักงาน</b><span class="sub">เลือกจากทะเบียนด้านซ้าย</span></div><button class="employee-icon-btn" id="pDetailMenu" title="จัดการ">⋯</button></div>
-        <div class="body people-command-body"><div class="pc-identity"><div class="employee-avatar">${esc((e.name||e.id).trim().slice(0,2))}</div><div><b>${esc(e.name||e.id)}</b><span>${esc(e.id)} · ${active?"ใช้งาน":"ปิดใช้งาน"}</span><small>${esc(e.role||"ยังไม่ระบุตำแหน่ง")}${e.department?` · ${esc(e.department)}`:""}</small></div></div>
-        <div class="pc-complete"><div><span>ความครบถ้วนของโปรไฟล์</span><b>${percent}%</b></div><i><em style="width:${percent}%"></em></i><small>กรอกแล้ว ${complete} จาก ${fields.length} รายการหลัก</small></div>
-        <div class="pc-status-grid"><span><i class="pc-icon contact">◌</i><small>ติดต่อ</small><b>${e.phone?esc(e.phone):"ยังไม่ระบุ"}</b></span><span><i class="pc-icon doc">▤</i><small>เอกสาร</small><b class="${e.nationalId?"good":"warn"}">${e.nationalId?"ครบแล้ว":"รอติดตาม"}</b></span><span><i class="pc-icon pin">⌖</i><small>การลงเวลา</small><b>${e.locationRequired?"ตามพื้นที่":"ไม่บังคับ"}</b></span></div>
+      host.innerHTML=`<div class="people-dossier-header"><div class="pc-identity"><div class="employee-avatar">${esc((e.name||e.id).trim().slice(0,2))}</div><div><b>${esc(e.name||e.id)}</b><span>${esc(e.id)} · ${active?"ใช้งาน":"ปิดใช้งาน"}</span><small>${esc(e.role||"ยังไม่ระบุตำแหน่ง")}${e.department?` · ${esc(e.department)}`:""}</small></div></div><div class="people-dossier-facts"><span><small>ข้อมูลติดต่อ</small><b>${e.phone?esc(e.phone):"ยังไม่ระบุ"}</b></span><span><small>เอกสาร</small><b class="${e.nationalId?"good":"warn"}">${e.nationalId?"ครบแล้ว":"รอติดตาม"}</b></span><span><small>การลงเวลา</small><b>${e.locationRequired?"เช็กตามพื้นที่":"ไม่บังคับพื้นที่"}</b></span></div><div class="pc-actions"><button class="btn sub sm" id="pDetailCalendar">ปฏิทินเวลา</button><button class="btn sm" id="pDetailEdit">แก้ไขข้อมูล</button><button class="employee-icon-btn" id="pDetailMenu" title="จัดการ">⋯</button></div></div>
+        <div class="people-dossier-tabs" role="tablist"><button class="active" type="button">ภาพรวม</button><button type="button" id="pDetailAttendance">เวลาเข้างาน</button><button type="button" id="pDetailRequests">คำขอ <b>${fmtInt(pending)}</b></button><button type="button" id="pDetailDocuments">เอกสาร</button></div>
+        <div class="people-dossier-body"><div class="pc-complete"><div><span>ความครบถ้วนของโปรไฟล์</span><b>${percent}%</b></div><i><em style="width:${percent}%"></em></i><small>กรอกแล้ว ${complete} จาก ${fields.length} รายการหลัก</small></div>
         <div class="pc-section"><div class="pc-section-head"><b>สิทธิการลาปีนี้</b><span>ใช้แล้ว</span></div><div class="pc-leave"><span><b>${fmtInt(usage.usedSick||0)}</b><small>ลาป่วย</small></span><span><b>${fmtInt(usage.usedPersonal||0)}</b><small>ลากิจ</small></span><span><b>${fmtInt(usage.usedVacation||0)}</b><small>พักร้อน</small></span></div></div>
-        <div class="pc-section"><div class="pc-section-head"><b>งานที่ต้องจัดการ</b><span>${todo.length?`${todo.length} รายการ`:"พร้อม"}</span></div>${todo.length?`<div class="pc-todos">${todo.map(x=>`<button type="button" data-pc-action="edit"><i>!</i><span><b>${x[0]}</b><small>${x[1]}</small></span><em>›</em></button>`).join("")}</div>`:`<div class="pc-clear"><i>✓</i><span>ข้อมูลสำคัญพร้อมใช้งาน</span></div>`}</div>
-        <div class="pc-actions"><button class="btn sub sm" id="pDetailCalendar">ปฏิทินเวลา</button><button class="btn sm" id="pDetailEdit">แก้ไขข้อมูล</button></div></div>`;
+        <div class="pc-section"><div class="pc-section-head"><b>งานที่ต้องจัดการ</b><span>${todo.length?`${todo.length} รายการ`:"พร้อม"}</span></div>${todo.length?`<div class="pc-todos">${todo.map(x=>`<button type="button" data-pc-action="edit"><i>!</i><span><b>${x[0]}</b><small>${x[1]}</small></span><em>›</em></button>`).join("")}</div>`:`<div class="pc-clear"><i>✓</i><span>ข้อมูลสำคัญพร้อมใช้งาน</span></div>`}</div></div>`;
       $("#pDetailEdit").onclick=()=>employeeDialog(e); $("#pDetailCalendar").onclick=()=>openAttendanceCalendar(e.id);
+      $("#pDetailAttendance").onclick=()=>openAttendanceCalendar(e.id); $("#pDetailRequests").onclick=()=>toast(pending?`มีคำขอที่เกี่ยวข้อง ${pending} รายการ`:"ไม่มีคำขอค้างของพนักงานรายนี้","info"); $("#pDetailDocuments").onclick=()=>employeeDialog(e);
       host.querySelectorAll("[data-pc-action]").forEach(b=>b.onclick=()=>employeeDialog(e));
       $("#pDetailMenu").onclick=()=>employeeDialog(e);
     };
