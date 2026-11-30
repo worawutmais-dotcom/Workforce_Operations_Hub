@@ -870,7 +870,13 @@ class _EmployeeShellState extends State<EmployeeShell>
 /// viewport keeps the proven compact height so the action remains reachable
 /// without a cramped map or horizontal layout change.
 double todayMapHeightForViewport(double viewportHeight) =>
-    (viewportHeight - 650).clamp(228.0, 340.0).toDouble();
+    (viewportHeight - 600).clamp(280.0, 390.0).toDouble();
+
+/// The permitted check-in/check-out zone is a positive rule, not an alert.
+/// Keep it visibly green while allowing the underlying streets to remain
+/// readable.  This is deliberately independent from whether the employee is
+/// currently inside the zone.
+const double kGeofenceAllowedAreaOpacity = .50;
 
 class _Today extends StatelessWidget {
   const _Today({
@@ -1163,15 +1169,12 @@ class _Today extends StatelessWidget {
           const SizedBox(height: 12),
           SizedBox(
             height: mapHeight,
-            child: _CheckInMap(
-              token: token,
-              hasCompletedAttendance: hasFinished,
-            ),
+            child: _CheckInMap(token: token),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 22),
           SizedBox(
             width: double.infinity,
-            height: 48,
+            height: 52,
             child: hasFinished
                 ? OutlinedButton.icon(
                     onPressed: null,
@@ -1280,12 +1283,8 @@ class _Today extends StatelessWidget {
 // Live check-in map: shows allowed sites (circles) + the employee's position,
 // and whether they are inside any site's radius yet.
 class _CheckInMap extends StatefulWidget {
-  const _CheckInMap({
-    required this.token,
-    required this.hasCompletedAttendance,
-  });
+  const _CheckInMap({required this.token});
   final String token;
-  final bool hasCompletedAttendance;
   @override
   State<_CheckInMap> createState() => _CheckInMapState();
 }
@@ -1294,8 +1293,6 @@ class _CheckInMapState extends State<_CheckInMap> {
   final _map = MapController();
   List<Map<String, dynamic>> _sites = [];
   LatLng? _me;
-  String _msg = 'กำลังโหลดแผนที่…';
-  bool _inside = false;
   bool _loading = true;
 
   @override
@@ -1326,14 +1323,11 @@ class _CheckInMapState extends State<_CheckInMap> {
   }
 
   Future<void> _load() async {
-    Future<(List<Map<String, dynamic>>, String?)> loadSitesSafely() async {
+    Future<List<Map<String, dynamic>>> loadSitesSafely() async {
       try {
-        return (await BvnApi().sites(widget.token), null);
-      } catch (error) {
-        return (
-          <Map<String, dynamic>>[],
-          error.toString().replaceFirst('Exception: ', ''),
-        );
+        return await BvnApi().sites(widget.token);
+      } catch (_) {
+        return <Map<String, dynamic>>[];
       }
     }
 
@@ -1345,63 +1339,13 @@ class _CheckInMapState extends State<_CheckInMap> {
     // map, the request can fail before the browser resolves GPS permission.
     final sitesFuture = loadSitesSafely();
     final p = await positionFuture;
-    final sitesLoad = await sitesFuture;
-    final sites = sitesLoad.$1;
-    final sitesError = sitesLoad.$2;
+    final sites = await sitesFuture;
     try {
       final me = p == null ? null : LatLng(p.latitude, p.longitude);
-      String msg;
-      bool inside = false;
-      if (sitesError != null) {
-        msg = me == null
-            ? 'เปิด GPS เพื่อดูตำแหน่ง · จุดเช็กอินโหลดไม่ได้ ($sitesError)'
-            : 'เจอตำแหน่งคุณแล้ว · แต่จุดเช็กอินโหลดไม่ได้ ($sitesError)';
-      } else if (sites.isEmpty) {
-        msg = 'ยังไม่ได้ตั้งจุดเช็กอิน (ติดต่อแอดมิน)';
-      } else if (me == null) {
-        msg = 'เปิด GPS เพื่อตรวจว่าอยู่ในพื้นที่หรือยัง';
-      } else {
-        final d = const Distance();
-        double best = double.infinity;
-        String bestName = '';
-        for (final s in sites) {
-          final c = LatLng(
-            (s['lat'] as num).toDouble(),
-            (s['lng'] as num).toDouble(),
-          );
-          final metres = d(me, c);
-          final radius = (s['radius'] as num).toDouble();
-          if (metres <= radius) {
-            inside = true;
-            bestName = '${s['name'] ?? s['id']}';
-            best = metres;
-            break;
-          }
-          if (metres - radius < best) {
-            best = metres - radius;
-            bestName = '${s['name'] ?? s['id']}';
-          }
-        }
-        msg = widget.hasCompletedAttendance
-            ? geofenceAttendanceMessage(
-                insideAllowedSite: inside,
-                siteName: bestName,
-                hasCompletedAttendance: true,
-              )
-            : inside
-            ? geofenceAttendanceMessage(
-                insideAllowedSite: true,
-                siteName: bestName,
-                hasCompletedAttendance: false,
-              )
-            : 'ยังอยู่นอกพื้นที่ — ใกล้สุด "$bestName" (อีก ~${best.round()} ม.)';
-      }
       if (mounted) {
         setState(() {
           _sites = sites;
           _me = me;
-          _msg = msg;
-          _inside = inside;
           _loading = false;
         });
         // Keep the camera about the current employee and the relevant site.
@@ -1457,8 +1401,6 @@ class _CheckInMapState extends State<_CheckInMap> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _msg =
-              'โหลดแผนที่ไม่ได้: ${e.toString().replaceFirst('Exception: ', '')}';
         });
       }
     }
@@ -1495,196 +1437,161 @@ class _CheckInMapState extends State<_CheckInMap> {
                 (focus['lat'] as num).toDouble(),
                 (focus['lng'] as num).toDouble(),
               ));
-    final siteLabel = focus == null
-        ? 'ยังไม่มีจุดเช็กอินที่ตั้งค่า'
-        : '${focus['name'] ?? focus['id']} · รัศมี ${(focus['radius'] as num).round()} ม.';
-    final statusColor = _inside ? _greenDeep : _orange;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    const allowedAreaGreen = Color(0xFF16A34A);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(kRadius),
+      child: Stack(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 10, 10),
-            child: Row(
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8F5DF),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(Icons.map_outlined, size: 18, color: _greenDeep),
+          Positioned.fill(
+            child: FlutterMap(
+              mapController: _map,
+              options: MapOptions(
+                initialCenter: center,
+                initialZoom: 16,
+                interactionOptions: const InteractionOptions(
+                  // Zoom is allowed for inspection; dragging is locked
+                  // so the map always remains a GPS confirmation view.
+                  flags:
+                      InteractiveFlag.pinchZoom | InteractiveFlag.doubleTapZoom,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'ยืนยันพื้นที่เช็กอิน',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.bvnpackage.employee_mobile',
+                  tileBuilder: null,
+                ),
+                // The area is a positive allowed zone for both actions.
+                // Green at 50% opacity makes the business rule obvious
+                // while preserving a usable street map beneath it.
+                if (focus != null)
+                  CircleLayer(
+                    circles: [
+                      CircleMarker(
+                        point: LatLng(
+                          (focus['lat'] as num).toDouble(),
+                          (focus['lng'] as num).toDouble(),
                         ),
-                      ),
-                      Text(
-                        siteLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        radius: (focus['radius'] as num).toDouble(),
+                        useRadiusInMeter: true,
+                        color: allowedAreaGreen.withValues(
+                          alpha: kGeofenceAllowedAreaOpacity,
                         ),
+                        borderColor: allowedAreaGreen,
+                        borderStrokeWidth: 2,
                       ),
                     ],
                   ),
-                ),
-                IconButton(
-                  onPressed: _loading ? null : _load,
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  tooltip: 'รีเฟรชตำแหน่ง',
+                MarkerLayer(
+                  markers: [
+                    if (focus != null)
+                      Marker(
+                        point: LatLng(
+                          (focus['lat'] as num).toDouble(),
+                          (focus['lng'] as num).toDouble(),
+                        ),
+                        width: 30,
+                        height: 30,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: _ink,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: const Icon(
+                            Icons.business_rounded,
+                            size: 16,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    if (_me != null)
+                      Marker(
+                        point: _me!,
+                        width: 18,
+                        height: 18,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: _orange,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
           ),
-          Expanded(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: FlutterMap(
-                    mapController: _map,
-                    options: MapOptions(
-                      initialCenter: center,
-                      initialZoom: 16,
-                      interactionOptions: const InteractionOptions(
-                        // Zoom is allowed for inspection; dragging is locked
-                        // so the map always remains a GPS confirmation view.
-                        flags:
-                            InteractiveFlag.pinchZoom |
-                            InteractiveFlag.doubleTapZoom,
-                      ),
-                    ),
-                    children: [
-                      TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.bvnpackage.employee_mobile',
-                        tileBuilder: null,
-                      ),
-                      // The radius is a business rule, so retain it. The
-                      // gentle fill and thin outline make it legible without
-                      // obscuring the street map or the precise GPS point.
-                      if (focus != null)
-                        CircleLayer(
-                          circles: [
-                            CircleMarker(
-                              point: LatLng(
-                                (focus['lat'] as num).toDouble(),
-                                (focus['lng'] as num).toDouble(),
-                              ),
-                              radius: (focus['radius'] as num).toDouble(),
-                              useRadiusInMeter: true,
-                              color: statusColor.withValues(alpha: .14),
-                              borderColor: statusColor,
-                              borderStrokeWidth: 1.5,
-                            ),
-                          ],
-                        ),
-                      MarkerLayer(
-                        markers: [
-                          if (focus != null)
-                            Marker(
-                              point: LatLng(
-                                (focus['lat'] as num).toDouble(),
-                                (focus['lng'] as num).toDouble(),
-                              ),
-                              width: 30,
-                              height: 30,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: _ink,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 2,
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.business_rounded,
-                                  size: 16,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          if (_me != null)
-                            Marker(
-                              point: _me!,
-                              width: 18,
-                              height: 18,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: _orange,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 2,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Positioned(
-                  left: 12,
-                  right: 12,
-                  bottom: 12,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: kHair),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          _loading
-                              ? Icons.location_searching_rounded
-                              : _inside
-                              ? Icons.check_circle_rounded
-                              : Icons.near_me_outlined,
-                          size: 16,
-                          color: statusColor,
-                        ),
-                        const SizedBox(width: 7),
-                        Expanded(
-                          child: Text(
-                            _msg,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: _ink,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+          Positioned(
+            top: 12,
+            left: 12,
+            child: _MapGlassControl(
+              icon: Icons.map_outlined,
+              label: 'ตำแหน่งปัจจุบัน',
+            ),
+          ),
+          Positioned(
+            top: 10,
+            right: 10,
+            child: _MapGlassControl(
+              icon: _loading
+                  ? Icons.location_searching_rounded
+                  : Icons.refresh_rounded,
+              tooltip: 'รีเฟรชตำแหน่ง',
+              onTap: _loading ? null : _load,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _MapGlassControl extends StatelessWidget {
+  const _MapGlassControl({
+    required this.icon,
+    this.label,
+    this.tooltip,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String? label, tooltip;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Container(
+      height: 40,
+      padding: EdgeInsets.symmetric(horizontal: label == null ? 0 : 12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .82),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withValues(alpha: .9)),
+        boxShadow: const [BoxShadow(color: Color(0x220F172A), blurRadius: 10)],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 19, color: _ink),
+          if (label != null) ...[
+            const SizedBox(width: 7),
+            Text(
+              label!,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ],
+      ),
+    );
+    if (onTap == null) return child;
+    return Tooltip(
+      message: tooltip ?? '',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: child,
       ),
     );
   }

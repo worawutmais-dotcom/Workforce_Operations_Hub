@@ -178,16 +178,21 @@ void main() {
       ),
     );
 
-    expect(find.text('ยืนยันพื้นที่เช็กอิน'), findsOneWidget);
+    expect(find.text('ตำแหน่งปัจจุบัน'), findsOneWidget);
     expect(find.byType(FlutterMap), findsOneWidget);
     expect(find.text('ดูแผนที่และพื้นที่อนุญาต'), findsNothing);
+    expect(find.text('ยืนยันพื้นที่เช็กอิน'), findsNothing);
   });
 
   test('uses spare tall-screen space for the live check-in map', () {
-    expect(todayMapHeightForViewport(640), 228);
-    expect(todayMapHeightForViewport(844), 228);
-    expect(todayMapHeightForViewport(990), 340);
-    expect(todayMapHeightForViewport(1400), 340);
+    expect(todayMapHeightForViewport(640), 280);
+    expect(todayMapHeightForViewport(844), 280);
+    expect(todayMapHeightForViewport(990), 390);
+    expect(todayMapHeightForViewport(1400), 390);
+  });
+
+  test('uses a 50 percent green overlay for the allowed check-in zone', () {
+    expect(kGeofenceAllowedAreaOpacity, .50);
   });
 
   testWidgets('renders the PWA install guide and lets the user dismiss it', (
