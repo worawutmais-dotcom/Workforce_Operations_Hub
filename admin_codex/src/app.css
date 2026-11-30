@@ -3756,3 +3756,47 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-settings .settings-recovery-zone>.panel[style*="fecaca"]{border-top-color:#c64a59!important}
 @media(max-width:900px){:root:not([data-theme="dark"]) #page-settings .settings-owner-actions{grid-template-columns:repeat(2,minmax(0,1fr))}:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button:nth-child(2){border-right:0}:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button:nth-child(-n+2){border-bottom:1px solid #e1e9ef}}
 @media(max-width:620px){:root:not([data-theme="dark"]) #page-settings .settings-owner-intro{display:block;padding:12px 0}:root:not([data-theme="dark"]) #page-settings .settings-owner-live{margin-top:9px}:root:not([data-theme="dark"]) #page-settings .settings-owner-actions{grid-template-columns:1fr}:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button,:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button:nth-child(2){border-right:0;border-bottom:1px solid #e1e9ef}:root:not([data-theme="dark"]) #page-settings .settings-owner-actions button:last-child{border-bottom:0}}
+
+/* payroll-control-desk: the period and its decision state read as one
+   workflow. Finance figures support that decision instead of competing for
+   attention as a second dashboard. */
+:root:not([data-theme="dark"]) #page-payroll .payroll-control-desk{display:grid;gap:0;margin-bottom:20px;border-top:2px solid #174f82;border-bottom:1px solid #dbe5ed;background:#fff}
+:root:not([data-theme="dark"]) #page-payroll .payroll-control-desk .payroll-workbench{padding:14px 0!important;border:0!important;border-radius:0!important;border-bottom:1px solid #dbe5ed!important;box-shadow:none!important;background:transparent!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-control-desk .payroll-kicker{color:#1d679e!important;font-size:10px!important;font-weight:700!important;letter-spacing:.05em}
+:root:not([data-theme="dark"]) #page-payroll .payroll-control-desk .payroll-period{justify-content:flex-end}
+:root:not([data-theme="dark"]) #page-payroll .payroll-control-desk .payroll-flow{margin:0!important;border:0!important;border-radius:0!important;background:transparent!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-control-desk .payroll-flow-step{min-height:56px!important;padding:8px 12px!important;background:transparent!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-control-desk .payroll-flow-step.active{background:#f2f7fb!important;box-shadow:inset 0 -2px 0 #1b6ead!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-control-desk .payroll-flow-step.ready{background:#f0faf4!important;box-shadow:inset 0 -2px 0 #1c8a5b!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-control-desk .payroll-flow-step>span{width:24px!important;height:24px!important;font-size:10px!important;border-radius:50%!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-control-desk .payroll-flow-step b{font-size:11px!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-control-desk .payroll-flow-step small{font-size:9px!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-summary{grid-template-columns:minmax(230px,1.35fr) repeat(3,minmax(0,.82fr))!important;gap:0!important;margin:0 0 18px;border-top:2px solid #174f82;border-bottom:1px solid #dbe5ed;background:#fff!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-readiness-desk{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;padding:14px 18px;border-right:1px solid #dbe5ed;background:#f5f9fc}
+:root:not([data-theme="dark"]) #page-payroll .payroll-readiness-desk.is-ready{background:#f1fbf5}
+:root:not([data-theme="dark"]) #page-payroll .payroll-readiness-copy span,:root:not([data-theme="dark"]) #page-payroll .payroll-readiness-copy b,:root:not([data-theme="dark"]) #page-payroll .payroll-readiness-copy small{display:block}
+:root:not([data-theme="dark"]) #page-payroll .payroll-readiness-copy span{color:#397290;font-size:10px;font-weight:600}
+:root:not([data-theme="dark"]) #page-payroll .payroll-readiness-copy b{margin-top:3px;color:#173b62;font-size:16px;font-weight:650}
+:root:not([data-theme="dark"]) #page-payroll .payroll-readiness-desk.is-ready .payroll-readiness-copy b{color:#17784f}
+:root:not([data-theme="dark"]) #page-payroll .payroll-readiness-copy small{margin-top:4px;color:#6f8496;font-size:10px}
+:root:not([data-theme="dark"]) #page-payroll .payroll-readiness-action .btn{min-height:31px!important;font-size:10px!important;white-space:nowrap}
+:root:not([data-theme="dark"]) #page-payroll .payroll-summary .payroll-metric{min-height:0!important;padding:14px 16px!important;border:0!important;border-right:1px solid #e0e8ef!important;border-left:0!important;border-radius:0!important;background:#fff!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-summary .payroll-metric:last-child{border-right:0!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-summary .payroll-metric b{font-size:17px!important;color:#203f5b!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-summary .payroll-metric:nth-child(5) b{color:#17784f!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-summary .payroll-metric:hover{background:#f8fafc!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-readiness{display:none!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue{margin:0 0 14px;padding:0;border-top:2px solid #c5821b;border-bottom:1px solid #dbe5ed;background:#fff}
+:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #e3eaf0}
+:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue-head b,:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue-head small{display:block}
+:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue-head b{color:#233f58;font-size:13px;font-weight:650}
+:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue-head small{margin-top:2px;color:#71869a;font-size:10px}
+:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue-head>span{padding:3px 7px;border-radius:999px;background:#fff3df;color:#a45f00;font-size:10px;font-weight:600;white-space:nowrap}
+:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue .payroll-status-rail{margin:0!important;gap:0!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue .payroll-state{min-height:68px!important;padding:11px 14px!important;border:0!important;border-right:1px solid #e3eaf0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue .payroll-state:last-child{border-right:0!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue .payroll-state:before{width:2px!important}
+:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue .payroll-state b{font-size:18px!important}
+:root:not([data-theme="dark"]) #page-payroll #previewResult>.payroll-table-tools{border-top:2px solid #174f82!important;border-bottom:1px solid #dbe5ed!important;background:transparent!important;padding:10px 0!important}
+@media(max-width:1100px){:root:not([data-theme="dark"]) #page-payroll .payroll-summary{grid-template-columns:1fr 1fr!important}:root:not([data-theme="dark"]) #page-payroll .payroll-readiness-desk{grid-column:1/-1;border-right:0!important;border-bottom:1px solid #dbe5ed}:root:not([data-theme="dark"]) #page-payroll .payroll-summary .payroll-metric:nth-child(3){border-right:0!important}}
+@media(max-width:720px){:root:not([data-theme="dark"]) #page-payroll .payroll-control-desk .payroll-workbench{display:block!important}:root:not([data-theme="dark"]) #page-payroll .payroll-control-desk .payroll-period{justify-content:flex-start;margin-top:10px}:root:not([data-theme="dark"]) #page-payroll .payroll-summary{grid-template-columns:1fr!important}:root:not([data-theme="dark"]) #page-payroll .payroll-readiness-desk{grid-template-columns:1fr}:root:not([data-theme="dark"]) #page-payroll .payroll-summary .payroll-metric{border-right:0!important;border-bottom:1px solid #e0e8ef!important}:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue .payroll-status-rail{grid-template-columns:1fr 1fr!important}:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue .payroll-state:nth-child(2){border-right:0!important}:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue .payroll-state:nth-child(-n+2){border-bottom:1px solid #e3eaf0!important}}
