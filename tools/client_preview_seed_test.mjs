@@ -30,8 +30,10 @@ const checks = [
   ['payroll readiness is a compact utility strip that leaves focus for policy cards', app.includes('settings-payroll-checkline') && app.includes('settings-payroll-check-actions') && css.includes('settings-payroll-checkline') && css.includes('min-height:44px')],
   ['admin has a persistent dark-mode switch with a full console palette', app.includes('ADMIN_THEME_KEY') && app.includes('themeToggle') && css.includes('admin-dark-mode') && css.includes(':root[data-theme="dark"] #app')],
   ['settings policy summary uses readable snapshot cards rather than compressed columns', app.includes('policy-snapshot-grid') && css.includes('policy-snapshot-grid') && css.includes('policy-snapshot-item')],
+  ['settings policy cards reset legacy grid rules before rendering live policy values', css.includes('settings-policy-card-reset') && css.includes('display:block!important')],
   ['payroll uses a control desk with a distinct readiness and action queue', app.includes('payroll-control-desk') && app.includes('payroll-readiness-desk') && app.includes('payroll-action-queue') && css.includes('payroll-control-desk')],
   ['approved leave suppresses dashboard clock actions', app.includes('tc-leave') && app.includes('ลางานอนุมัติ') && app.includes('leaveApproved')],
+  ['team daily dialog uses the selected compact audit table treatment', app.includes('team-day-audit-table') && app.includes('team-day-summary') && css.includes('team-day-audit-table')],
   ['settings icons use legible outline treatment', app.includes('return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"')],
 ];
 let failed = 0;

@@ -1109,14 +1109,17 @@ async function openTeamDayDialog(date){
     const response=await api("admin_attendance_days",{startDate:date,endDate:date});
     const byEmployee={}; (response.days||[]).forEach(day=>{ byEmployee[day.employeeId]=day; });
     const active=(state.employees||[]).filter(emp=>String(emp.status||"").toLowerCase()==="active");
-    const html=active.length?`<div class="dash-list">${active.map(emp=>{
+    const completeCount=active.filter(emp=>{const r=byEmployee[emp.id]; return !!(r?.checkIn&&r?.checkOut);}).length;
+    const workingCount=active.filter(emp=>{const r=byEmployee[emp.id]; return !!r?.checkIn&&!r?.checkOut;}).length;
+    const missingCount=Math.max(0,active.length-completeCount-workingCount);
+    const html=active.length?`<div class="team-day-summary"><span><b>${fmtInt(active.length)}</b> พนักงานทั้งหมด</span><span class="is-complete"><b>${fmtInt(completeCount)}</b> ครบ</span><span class="is-working"><b>${fmtInt(workingCount)}</b> กำลังทำงาน</span><span class="is-missing"><b>${fmtInt(missingCount)}</b> ยังไม่มีบันทึก</span></div><div class="team-day-audit-table"><table><thead><tr><th>พนักงาน</th><th class="num">เข้า</th><th class="num">ออก</th><th class="num">เวลาทำงาน</th><th>สถานะ</th><th data-nosort></th></tr></thead><tbody>${active.map(emp=>{
       const row=byEmployee[emp.id], complete=!!(row?.checkIn&&row?.checkOut), started=!!row?.checkIn;
-      const status=complete?"ครบ":started?"รอเช็กเอาต์":"ยังไม่มีบันทึก";
-      const tone=complete?"":" amber";
-      return `<button type="button" class="dash-row" data-team-employee="${esc(emp.id)}" style="width:100%;cursor:pointer;text-align:left"><span class="pm-av">${esc((emp.name||emp.id).trim().slice(0,2))}</span><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">${esc(emp.name)}</div><div class="sub">${esc(row?.checkIn||"—")} → ${esc(row?.checkOut||"—")}${row?.workedMinutes?` · ${fmtHours(row.workedMinutes)}`:""}</div></div><span class="badge${tone}">${status}</span><span class="sub">›</span></button>`;
-    }).join("")}</div>`:`<div class="empty">ยังไม่มีพนักงานที่ใช้งานอยู่</div>`;
+      const status=complete?"ครบแล้ว":started?"กำลังทำงาน":"ยังไม่มีบันทึก";
+      const tone=complete?"ok":started?"working":"amber";
+      return `<tr class="team-day-row is-${tone}" data-team-employee="${esc(emp.id)}" tabindex="0" role="button" aria-label="ดูรายละเอียด ${esc(emp.name)}"><td><span class="pm-av">${esc((emp.name||emp.id).trim().slice(0,2))}</span><span class="team-day-name"><b>${esc(emp.name)}</b><small>${esc(emp.employeeId||emp.id)}</small></span></td><td class="num">${esc(row?.checkIn||"—")}</td><td class="num">${esc(row?.checkOut||"—")}</td><td class="num">${row?.workedMinutes?fmtHours(row.workedMinutes):"—"}</td><td><span class="badge ${tone==="amber"?"amber":""}">${status}</span></td><td class="team-day-open">ดู ›</td></tr>`;
+    }).join("")}</tbody></table></div>`:`<div class="empty">ยังไม่มีพนักงานที่ใช้งานอยู่</div>`;
     const host=body.querySelector("#teamDayRows"); if(host) host.innerHTML=html;
-    body.querySelectorAll("[data-team-employee]").forEach(button=>button.onclick=()=>openAttendanceCalendar(button.dataset.teamEmployee));
+    body.querySelectorAll("[data-team-employee]").forEach(row=>{row.onclick=()=>openAttendanceCalendar(row.dataset.teamEmployee);row.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openAttendanceCalendar(row.dataset.teamEmployee);}};});
     if(date!==todayISO()){ manual.disabled=true; manual.title="ลงเวลาแทนได้เฉพาะเวลาปัจจุบัน"; }
   }catch(err){ const host=body.querySelector("#teamDayRows"); if(host) host.innerHTML=`<div class="empty">${esc(err.message||"โหลดข้อมูลทีมไม่สำเร็จ")}</div>`; }
 }
