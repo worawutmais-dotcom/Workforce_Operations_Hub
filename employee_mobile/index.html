@@ -48,11 +48,11 @@
     // product worker separately so iPhone/Android installs retain an app shell.
     window.addEventListener('load', () => {
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('pwa_service_worker.js', {scope: './'})
+        navigator.serviceWorker.register('pwa_service_worker.js?v=5654b3270bd1', {scope: './'})
           .catch((error) => console.warn('PWA worker registration failed', error));
       }
     });
   </script>
-  <script src="flutter_bootstrap.js?v=1.0.19" async></script>
+  <script src="flutter_bootstrap.js?v=5654b3270bd1" async></script>
 </body>
 </html>
