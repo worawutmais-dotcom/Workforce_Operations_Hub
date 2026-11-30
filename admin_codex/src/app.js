@@ -13,6 +13,7 @@ const LEGACY_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbzIlBl0KxAI2
 const isSupabaseEndpoint = (u)=>/\.supabase\.co\/functions\//.test(String(u||""));
 const REALTIME_TOPIC = "bvn-admin-refresh-v1";
 const SS = sessionStorage, LS = localStorage;
+const ADMIN_THEME_KEY = "bvn_admin_theme";
 
 /* ---------- ผู้ออกใบแจ้งหนี้ (หัวบิล) ---------- */
 // A print-safe embedded BVN mark. Documents must never lose their identity
@@ -72,6 +73,22 @@ const state = {
   realtimePending: false,
   page: "dashboard",
 };
+
+function applyAdminTheme(theme){
+  const dark=theme==="dark";
+  document.documentElement.dataset.theme=dark?"dark":"light";
+  try{ LS.setItem(ADMIN_THEME_KEY,dark?"dark":"light"); }catch(_){ /* Private browsing may reject storage. */ }
+  const button=$("#themeToggle"), label=$("#themeToggleText");
+  if(button){ button.setAttribute("aria-pressed",String(dark)); button.setAttribute("aria-label",dark?"เปิดโหมดสว่าง":"เปิดโหมดมืด"); }
+  if(label) label.textContent=dark?"สว่าง":"มืด";
+}
+function initAdminTheme(){
+  let saved="light";
+  try{ saved=LS.getItem(ADMIN_THEME_KEY)||"light"; }catch(_){ /* Keep light fallback. */ }
+  applyAdminTheme(saved);
+  const button=$("#themeToggle");
+  if(button) button.onclick=()=>applyAdminTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
+}
 
 /* ---------- small DOM helpers ---------- */
 const $ = (sel, root=document) => root.querySelector(sel);
@@ -438,6 +455,7 @@ async function refreshConsole(btn){
   await withBtn(btn, async()=>{ await PAGES[state.page].load(); refreshApprovalBadge(); });
 }
 $("#systemRefresh").addEventListener("click", ()=>refreshConsole($("#systemRefresh")));
+initAdminTheme();
 $("#menuBtn").addEventListener("click", ()=>{
   const opened=$("#side").classList.toggle("open");
   $("#menuBtn").setAttribute("aria-expanded",String(opened));
@@ -2197,10 +2215,10 @@ async function payrollTimesheetDialog(line, period){
     const rows=reviewDays.map(d=>{
       const special=specialByDate[d.date], premium=special?`×${special.multiplier}`:"—";
       const short=d.status==="complete"&&d.workedMinutes>0&&d.workedMinutes<STD;
-      const status=d.status!=="complete"?`<span class="badge amber">เวลาไม่ครบ</span>`:short?`<span class="badge amber">ไม่ครบกะ</span>`:`<span class="badge"><span class="dot"></span>ครบ</span>`;
+      const status=d.status!=="complete"?`<span class="badge amber">ตัดจากยอดอัตโนมัติ</span><small class="sub" style="display:block;margin-top:4px">เวลาเข้า–ออกไม่ครบ</small>`:short?`<span class="badge amber">ไม่ครบกะ</span>`:`<span class="badge"><span class="dot"></span>ครบ</span>`;
       const worked=d.workedMinutes?(short?`<span style="color:#c9780f;font-weight:700">${fmtHours(d.workedMinutes)}</span> <small style="color:#c9780f">−${fmtHours(STD-d.workedMinutes)}</small>`:fmtHours(d.workedMinutes)):"—";
       const incomplete=d.status!=="complete";
-      const manage=incomplete?`<div class="row-actions ts-review-actions"><button type="button" class="btn sub sm" data-ts-edit="${esc(d.date)}">แก้ไขเวลา</button></div>`:"—";
+      const manage=incomplete?`<div class="row-actions ts-review-actions"><span class="sub" style="font-size:11px">ไม่ต้องกดตัด</span><button type="button" class="btn sub sm" data-ts-edit="${esc(d.date)}" title="ใช้เมื่อบันทึกเวลาเดิมไม่ถูกต้อง">แก้ไขเวลา</button></div>`:"—";
       return `<tr${incomplete?' class="ts-incomplete-row"':''}><td>${fmtDate(d.date)}</td><td class="num">${esc(d.checkIn||"—")}</td><td class="num">${esc(d.checkOut||"—")}</td><td class="num">${worked}</td><td>${special?`${esc(special.label)} <b>${premium}</b>`:"—"}</td><td>${status}</td><td>${manage}</td></tr>`;
     }).join("");
     const calculatedBase=Number(line.baseGross||0), calculatedOt=Number(line.otGross||0), adv=Number(line.advanceDeduction||0), sso=Number(line.sso||0);
@@ -2213,7 +2231,7 @@ async function payrollTimesheetDialog(line, period){
         <div class="field"><label>พนักงาน</label><b>${esc(empName(line.employeeId))}</b><span class="sub">${esc(line.employeeId)}</span></div>
         <div class="field"><label>งวด</label><b>${fmtDate(period.start)} – ${fmtDate(period.end)}</b><span class="sub">ฐาน ${fmtBaht(line.baseGross)} · OT ${fmtBaht(line.otGross)}</span></div>
       </div>
-      <div class="ts-review-table-wrap"><div class="ts-review-table-note">แถว “เวลาไม่ครบ” ตัดออกอัตโนมัติจากยอดเงินเดือนแล้ว · ยังแสดงใน Timesheet เพื่อ Audit และแก้ไขเวลาได้เมื่อข้อมูลถูกต้อง</div><table><thead><tr><th>วันที่</th><th class="num">เข้า</th><th class="num">ออก</th><th class="num">เวลาทำงาน</th><th>อัตราพิเศษ</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>${rows||`<tr><td colspan="7" class="empty">ยังไม่มีบันทึกเวลาในงวดนี้</td></tr>`}</tbody></table></div>
+      <div class="ts-review-table-wrap"><div class="ts-review-table-note">แถว “เวลาไม่ครบ” ตัดออกจากยอดเงินเดือนอัตโนมัติแล้ว — ไม่ต้องกดตัด · ยังแสดงใน Timesheet เพื่อ Audit และแก้ไขเวลาเฉพาะเมื่อบันทึกเดิมไม่ถูกต้อง</div><table><thead><tr><th>วันที่</th><th class="num">เข้า</th><th class="num">ออก</th><th class="num">เวลาทำงาน</th><th>อัตราพิเศษ</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>${rows||`<tr><td colspan="7" class="empty">ยังไม่มีบันทึกเวลาในงวดนี้</td></tr>`}</tbody></table></div>
       ${(line.shortDays||0)>0?`<div class="notice" style="margin-top:12px;border-color:#f0d49a;background:#fff7ea"><div><b>ทำงานไม่ครบกะ ${fmtInt(line.shortDays)} วัน</b> · ขาดรวม ${fmtHours(line.shortfallMinutes||0)}${(line.shortfallDeduction||0)>0?` · ตัดค่าแรง <b>−${fmtBaht(line.shortfallDeduction)}</b>`:""}${(line.otTrimmedMinutes||0)>0?` · หัก OT <b>−${fmtHours(line.otTrimmedMinutes)}</b>`:""}${!(line.shortfallDeduction||0)&&!(line.otTrimmedMinutes||0)?` · <span class="sub">นโยบายปัจจุบัน: ไม่ตัด</span>`:""}<br><span class="sub">ปรับนโยบายได้ที่ ตั้งค่า → ตั้งค่าการจ่ายเงินเดือน → เมื่อทำงานไม่ครบกะ</span></div></div>`:""}
       <div class="panel" style="margin:12px 0 0"><div class="head"><b>ปรับยอดก่อนออกสลิป</b><span class="sub" style="margin-left:8px">บันทึกร่างก่อน แล้วระบบคำนวณยอดจริงจาก server อีกครั้ง</span></div>
         <div class="body">
@@ -3779,7 +3797,7 @@ async function renderSettings(){
     <nav class="settings-section-nav" aria-label="หมวดการตั้งค่า"><button type="button" class="active" data-settings-section="policy"><span>01</span><b>นโยบายบริษัท</b><small>กะงาน ประกันสังคม และพื้นที่เช็กอิน</small></button><button type="button" data-settings-section="admins"><span>02</span><b>ทีมผู้ดูแล</b><small>บัญชีและสิทธิ์การเข้าถึง</small></button><button type="button" data-settings-section="calendar"><span>03</span><b>ปฏิทินบริษัท</b><small>วันหยุดที่ใช้คำนวณรอบงาน</small></button><button type="button" data-settings-section="system"><span>04</span><b>สำรองและระบบ</b><small>กู้คืนข้อมูลและคำสั่งเสี่ยง</small></button></nav>
     <div class="set-tab active" data-tabpanel="policy">
     <div class="setting-group-label">นโยบายและเวลา</div>
-    <section class="settings-command settings-policy-console settings-simple-layout" aria-label="สิ่งที่มีผลต่อเวลาและสลิป"><header class="settings-policy-console-head"><div><span class="settings-kicker">ตั้งค่าหลัก</span><h3>สิ่งที่มีผลต่อเวลาและสลิป</h3><p>ตรวจสอบค่าที่ใช้งานจริงและแก้ไขเฉพาะรายการที่ต้องการ</p></div><button type="button" class="btn sub sm" data-settings-action="document">ข้อมูลบริษัทและเอกสาร</button></header><div class="settings-core-grid settings-policy-grid" aria-label="ภาพรวมนโยบาย"><article class="panel settings-policy-item is-work"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("clock")}</span><h2>กะงานและเวลา</h2></div><div class="spacer"></div><button class="btn sub sm" id="editWorkRules" data-settings-action="work">แก้ไข</button></div><div class="body"><span class="settings-policy-status" id="settingsWorkStatus">กำลังโหลดนโยบาย…</span><div id="workRulesSummary"><div class="empty">กำลังโหลดการตั้งค่าเวลาทำงาน…</div></div></div></article><article class="panel settings-policy-item is-social"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("bill")}</span><h2>ประกันสังคม</h2></div><div class="spacer"></div><button class="btn sub sm" id="editSocialSecurity" data-settings-action="social">แก้ไข</button></div><div class="body"><span class="settings-policy-status" id="settingsSsoStatus">กำลังโหลดนโยบาย…</span><div id="socialSecuritySummary"><div class="empty">กำลังโหลดนโยบายประกันสังคม…</div></div></div></article></div></section>
+    <section class="settings-command settings-policy-console settings-simple-layout" aria-label="สิ่งที่มีผลต่อเวลาและสลิป"><header class="settings-policy-console-head"><div><span class="settings-kicker">ค่าที่ใช้งานจริง</span><h3>นโยบายที่ใช้คำนวณรอบงาน</h3><p>ตรวจค่าเวลาและเงินสมทบที่มีผลต่อ Timesheet และสลิป</p></div><button type="button" class="btn sub sm" data-settings-action="document">ข้อมูลบริษัท</button></header><div class="settings-core-grid settings-policy-grid policy-snapshot-grid" aria-label="สรุปนโยบาย"><article class="panel settings-policy-item policy-snapshot-item is-work"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("clock")}</span><div><h2>กะงานและเวลา</h2><small>เวลาเข้าออกและเกณฑ์ OT</small></div></div><div class="spacer"></div><button class="btn sub sm" id="editWorkRules" data-settings-action="work">แก้ไข</button></div><div class="body"><span class="settings-policy-status" id="settingsWorkStatus">กำลังโหลดนโยบาย…</span><div id="workRulesSummary"><div class="empty">กำลังโหลดการตั้งค่าเวลาทำงาน…</div></div></div></article><article class="panel settings-policy-item policy-snapshot-item is-social"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("bill")}</span><div><h2>ประกันสังคม</h2><small>อัตราหักและเพดานต่อเดือน</small></div></div><div class="spacer"></div><button class="btn sub sm" id="editSocialSecurity" data-settings-action="social">แก้ไข</button></div><div class="body"><span class="settings-policy-status" id="settingsSsoStatus">กำลังโหลดนโยบาย…</span><div id="socialSecuritySummary"><div class="empty">กำลังโหลดนโยบายประกันสังคม…</div></div></div></article></div></section>
     <div class="setting-group-label">จุดเช็กอินที่อนุญาต</div>
     <section class="panel site-policy" aria-label="จุดเช็กอินที่อนุญาต"><div class="head"><div><b>จุดเช็กอินที่อนุญาต</b><span class="sub" style="margin-left:8px">นโยบายพื้นที่สำหรับการลงเวลา</span></div><div class="spacer"></div><button class="btn ok sm" id="siteAddBtn">เพิ่มจุด</button></div><div class="site-policy-note">พนักงานเช็กอินและเช็กเอาต์ได้เมื่ออยู่ในรัศมีของจุดที่เปิดใช้งาน</div><div class="body flush"><table id="siteTable"><thead><tr><th>พื้นที่</th><th class="num">รัศมี</th><th>สถานะ</th><th data-nosort></th></tr></thead><tbody id="siteRows"><tr><td colspan="4"><div class="empty">กำลังโหลดจุดเช็กอิน…</div></td></tr></tbody></table></div></section>
     </div>

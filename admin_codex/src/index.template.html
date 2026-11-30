@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BVN Package | Admin Codex</title>
+<script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2356d600'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='Arial,sans-serif' font-size='23' font-weight='700' fill='white'%3EBVN%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -81,6 +82,7 @@
         <span class="system-status-meta" id="systemSyncText">ยังไม่ยืนยันการเชื่อมต่อ</span>
         <button class="system-refresh" id="systemRefresh" type="button" aria-label="รีเฟรชข้อมูลและตรวจสถานะระบบ">↻ <span>รีเฟรช</span></button>
       </div>
+      <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="เปิดโหมดมืด"><span aria-hidden="true">◐</span><span id="themeToggleText">มืด</span></button>
       <div class="asof" id="asof"></div>
       <button class="btn sm" id="quickBtn">+ สร้าง</button>
     </div>

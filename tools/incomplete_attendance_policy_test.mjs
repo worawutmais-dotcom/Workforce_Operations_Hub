@@ -21,6 +21,7 @@ for (const [name, source] of [['bvn-api', api], ['swift-handler', mirror]]) {
 }
 requireToken(admin, 'ตัดออกอัตโนมัติ', 'admin audit label');
 requireToken(admin, 'ยังแสดงใน Timesheet', 'admin audit explanation');
+requireToken(admin, 'ไม่ต้องกดตัด', 'admin makes automatic treatment explicit');
 forbidToken(admin, 'data-ts-void', 'manual void control');
 
 console.log('INCOMPLETE_ATTENDANCE_POLICY=PASS');

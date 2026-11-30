@@ -3817,3 +3817,32 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-payroll #previewResult>.payroll-table-tools{border-top:2px solid #174f82!important;border-bottom:1px solid #dbe5ed!important;background:transparent!important;padding:10px 0!important}
 @media(max-width:1100px){:root:not([data-theme="dark"]) #page-payroll .payroll-summary{grid-template-columns:1fr 1fr!important}:root:not([data-theme="dark"]) #page-payroll .payroll-readiness-desk{grid-column:1/-1;border-right:0!important;border-bottom:1px solid #dbe5ed}:root:not([data-theme="dark"]) #page-payroll .payroll-summary .payroll-metric:nth-child(3){border-right:0!important}}
 @media(max-width:720px){:root:not([data-theme="dark"]) #page-payroll .payroll-control-desk .payroll-workbench{display:block!important}:root:not([data-theme="dark"]) #page-payroll .payroll-control-desk .payroll-period{justify-content:flex-start;margin-top:10px}:root:not([data-theme="dark"]) #page-payroll .payroll-summary{grid-template-columns:1fr!important}:root:not([data-theme="dark"]) #page-payroll .payroll-readiness-desk{grid-template-columns:1fr}:root:not([data-theme="dark"]) #page-payroll .payroll-summary .payroll-metric{border-right:0!important;border-bottom:1px solid #e0e8ef!important}:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue .payroll-status-rail{grid-template-columns:1fr 1fr!important}:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue .payroll-state:nth-child(2){border-right:0!important}:root:not([data-theme="dark"]) #page-payroll .payroll-action-queue .payroll-state:nth-child(-n+2){border-bottom:1px solid #e3eaf0!important}}
+
+/* admin-dark-mode: a persistent operational night palette.  These rules are
+   intentionally last so the mode does not inherit light-only polish rules. */
+.theme-toggle{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:1px solid #cfdae5;border-radius:8px;background:#fff;color:#294761;font:600 11px/1 inherit;cursor:pointer}
+.theme-toggle:hover{border-color:#2d78ba;background:#f4f8fb}.theme-toggle:focus-visible{outline:2px solid #2d78ba;outline-offset:2px}
+:root[data-theme="dark"] #app{min-height:100vh;background:#0d1724;color:#e6eef7}
+:root[data-theme="dark"] .sidebar,:root[data-theme="dark"] .topbar,:root[data-theme="dark"] .main,:root[data-theme="dark"] .panel,:root[data-theme="dark"] .card,:root[data-theme="dark"] .modal-content{background:#101c2a!important;color:#e6eef7}
+:root[data-theme="dark"] .sidebar,:root[data-theme="dark"] .topbar,:root[data-theme="dark"] .panel,:root[data-theme="dark"] .card{border-color:#26394c!important}
+:root[data-theme="dark"] h1,:root[data-theme="dark"] h2,:root[data-theme="dark"] h3,:root[data-theme="dark"] b,:root[data-theme="dark"] strong{color:#f4f8fc}
+:root[data-theme="dark"] .sub,:root[data-theme="dark"] small,:root[data-theme="dark"] .muted{color:#a8bad0!important}
+:root[data-theme="dark"] input,:root[data-theme="dark"] select,:root[data-theme="dark"] textarea{border-color:#365069!important;background:#0b1521!important;color:#e6eef7!important}
+:root[data-theme="dark"] .theme-toggle{border-color:#48627c;background:#162638;color:#e6eef7}
+:root[data-theme="dark"] .theme-toggle:hover{background:#1b3148;border-color:#67a9e6}
+:root[data-theme="dark"] table th,:root[data-theme="dark"] table td{border-color:#26394c!important}
+:root[data-theme="dark"] table th{background:#162638!important;color:#cbd9e8!important}
+
+/* Policy values are separate snapshots, so owners can scan and edit them
+   without deciphering a densely compressed summary bar. */
+#page-settings .policy-snapshot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:1px solid var(--line,#dbe5ed);border-bottom:1px solid var(--line,#dbe5ed)}
+#page-settings .policy-snapshot-item{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:9px;min-height:74px;padding:12px 14px;border-right:1px solid var(--line,#dbe5ed);background:transparent}
+#page-settings .policy-snapshot-item:nth-child(2n){border-right:0}
+#page-settings .policy-snapshot-item>span{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#edf5fb;color:#1767a6}
+#page-settings .policy-snapshot-item b,#page-settings .policy-snapshot-item small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#page-settings .policy-snapshot-item b{font-size:12px;font-weight:650}.policy-snapshot-item small{margin-top:3px;font-size:10px;color:#698095}
+#page-settings .policy-snapshot-item .btn{min-height:29px;font-size:10px;white-space:nowrap}
+:root[data-theme="dark"] #page-settings .policy-snapshot-grid{border-color:#26394c}
+:root[data-theme="dark"] #page-settings .policy-snapshot-item{border-color:#26394c;background:#101c2a}
+:root[data-theme="dark"] #page-settings .policy-snapshot-item>span{background:#19334b;color:#79b9f0}
+@media(max-width:760px){#page-settings .policy-snapshot-grid{grid-template-columns:1fr}#page-settings .policy-snapshot-item,#page-settings .policy-snapshot-item:nth-child(2n){border-right:0;border-bottom:1px solid var(--line,#dbe5ed)}#page-settings .policy-snapshot-item:last-child{border-bottom:0}}
