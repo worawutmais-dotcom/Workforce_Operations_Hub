@@ -4228,10 +4228,9 @@ $("#inApikey") && ($("#inApikey").value = LS.getItem("bvn_apikey") || (isSupabas
 state.apikey = LS.getItem("bvn_apikey") || "";
 $("#loginForm").addEventListener("submit", doLogin);
 
-// BVN uses one light operational surface. Remove a saved dark preference from
-// earlier builds so every Admin sees the same colour/contrast hierarchy.
+// Retire only the old, unused preference key.  The active bvn_admin_theme
+// value has already been applied above and must remain intact after boot.
 try{ LS.removeItem("bvn_codex_theme"); }catch(_){}
-document.documentElement.removeAttribute("data-theme");
 syncQuickAction();
 // Auto-resume a session token kept in this tab.
 (function resume(){

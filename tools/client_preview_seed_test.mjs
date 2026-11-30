@@ -29,6 +29,8 @@ const checks = [
   ['settings keeps one section open through the owner section navigator', app.includes('settings-section-nav') && app.includes('data-settings-section') && css.includes('settings-section-nav') && css.includes('.set-tab.active{display:block!important}')],
   ['payroll readiness is a compact utility strip that leaves focus for policy cards', app.includes('settings-payroll-checkline') && app.includes('settings-payroll-check-actions') && css.includes('settings-payroll-checkline') && css.includes('min-height:44px')],
   ['admin has a persistent dark-mode switch with a full console palette', app.includes('ADMIN_THEME_KEY') && app.includes('themeToggle') && css.includes('admin-dark-mode') && css.includes(':root[data-theme="dark"] #app')],
+  ['dark mode is not cleared after the persisted preference has been applied', app.includes('initAdminTheme();') && !app.includes('document.documentElement.removeAttribute("data-theme")')],
+  ['dark mode uses one final navy console palette instead of legacy green overrides', css.includes('dark-console-v2') && css.includes('--dark-canvas:#0b1220')],
   ['settings policy summary uses readable snapshot cards rather than compressed columns', app.includes('policy-snapshot-grid') && css.includes('policy-snapshot-grid') && css.includes('policy-snapshot-item')],
   ['settings policy cards reset legacy grid rules before rendering live policy values', css.includes('settings-policy-card-reset') && css.includes('display:block!important')],
   ['payroll uses a control desk with a distinct readiness and action queue', app.includes('payroll-control-desk') && app.includes('payroll-readiness-desk') && app.includes('payroll-action-queue') && css.includes('payroll-control-desk')],
