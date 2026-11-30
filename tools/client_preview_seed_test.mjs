@@ -16,6 +16,7 @@ const checks = [
   ['calendar monthly detail copy', app.includes('เดือนนี้มีใครลาวันไหน') && !app.includes('สรุปวันที่เลือก')],
   ['calendar compact height', css.includes('min-height:56px')],
   ['dashboard overview legend matches donut states', app.includes('const _overviewLegend=') && app.includes('overviewLegendHtml')],
+  ['dashboard overview uses the selected progress atelier treatment', css.includes('dashboard-progress-atelier') && css.includes('width:180px!important')],
   ['dashboard priority attention uses live attendance risks', app.includes('const priorityAttention=') && app.includes('focused-attention-row')],
   ['leave attention impact is interpolated and contained', app.includes('impact:`กำลังคนลด ${fmtInt(_nLeave)} คน`') && css.includes('min-height:190px!important')],
   ['dashboard priority attention routes to existing workflows', app.includes('data-action-target') && app.includes('data-owner-filter')],
