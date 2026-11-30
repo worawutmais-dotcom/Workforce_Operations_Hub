@@ -18,6 +18,7 @@ const checks = [
   ['dashboard overview legend matches donut states', app.includes('const _overviewLegend=') && app.includes('overviewLegendHtml')],
   ['dashboard overview uses the selected progress atelier treatment', css.includes('dashboard-progress-atelier') && css.includes('width:180px!important')],
   ['dashboard priority attention uses live attendance risks', app.includes('const priorityAttention=') && app.includes('focused-attention-row')],
+  ['priority attention rows stay inside their list', app.includes('priorityAttention.slice(0,3).map') && !app.includes('</span></button></div>`).join("")}</div>`')],
   ['leave attention impact is interpolated and contained', app.includes('impact:`กำลังคนลด ${fmtInt(_nLeave)} คน`') && css.includes('min-height:190px!important')],
   ['dashboard priority attention routes to existing workflows', app.includes('data-action-target') && app.includes('data-owner-filter')],
   ['team and work queue retain one shared width', css.includes('.dashboard-expanded-workspace .team-register,') && css.includes('.dashboard-expanded-workspace .cc-work-queue-left{width:100%')],
