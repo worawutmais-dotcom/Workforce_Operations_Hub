@@ -15,4 +15,7 @@ const check = (kind, date, start, end) => {
 check('current', '2026-11-18', '2026-11-01', '2026-11-18');
 check('previous', '2026-11-18', '2026-10-01', '2026-10-31');
 check('previous', '2026-01-05', '2025-12-01', '2025-12-31');
+if (typeof context.defaultPayrollPeriod !== 'function') throw new Error('PAYROLL_PERIOD_POLICY=FAIL default payroll period helper missing');
+if (context.defaultPayrollPeriod('2026-12-01') !== 'previous') throw new Error('PAYROLL_PERIOD_POLICY=FAIL first day must open the completed previous month');
+if (context.defaultPayrollPeriod('2026-12-02') !== 'current') throw new Error('PAYROLL_PERIOD_POLICY=FAIL later dates must retain the current-period default');
 console.log('PAYROLL_PERIOD_POLICY=PASS');
