@@ -1977,25 +1977,41 @@ function payrollRange(kind="current", reference=todayISO()){
 function defaultPayrollPeriod(reference=todayISO()){
   return "previous";
 }
+function payrollMonthRange(value){
+  const match=String(value||"").match(/^(\d{4})-(\d{2})$/);
+  if(!match) return null;
+  const year=Number(match[1]), month=Number(match[2]);
+  if(month<1||month>12) return null;
+  const endDay=new Date(Date.UTC(year,month,0)).getUTCDate();
+  const padded=String(month).padStart(2,"0");
+  return {start:`${year}-${padded}-01`,end:`${year}-${padded}-${String(endDay).padStart(2,"0")}`,label:`${month}/${year+543} (เต็มเดือน)`};
+}
+function syncPayrollPeriod(range, activeKind=""){
+  const start=$("#pStart"),end=$("#pEnd"),month=$("#pMonth"),label=$("#payrollPeriodLabel");
+  if(!start||!end) return;
+  start.value=range.start; end.value=range.end;
+  const exactMonth=payrollMonthRange(range.start.slice(0,7));
+  if(month) month.value=exactMonth&&exactMonth.start===range.start&&exactMonth.end===range.end?range.start.slice(0,7):"";
+  if(label) label.textContent=range.label||`${fmtDate(range.start)} – ${fmtDate(range.end)}`;
+  document.querySelectorAll("[data-payroll-period]").forEach(button=>button.classList.toggle("active",button.dataset.payrollPeriod===activeKind));
+}
 function applyPayrollPeriod(kind){
   const range=payrollRange(kind);
-  const start=$("#pStart"),end=$("#pEnd"); if(!start||!end)return;
-  start.value=range.start; end.value=range.end;
-  document.querySelectorAll("[data-payroll-period]").forEach(b=>b.classList.toggle("active",b.dataset.payrollPeriod===kind));
+  syncPayrollPeriod(range,kind);
   void doPreview($("#previewBtn"));
 }
 async function renderPayroll(){
   const node=$("#page-payroll");
   setRouteShell(node,"payroll");
   const initialKind=defaultPayrollPeriod(), current=payrollRange(initialKind), t=current.end, first=current.start;
-  const periodHint="เปิดงวดเดือนก่อนเต็มเดือนให้แล้ว · เลือกเดือนปัจจุบันหรือกำหนดช่วงเองได้";
+  const periodHint="เปิดงวดเดือนก่อนเต็มเดือนให้แล้ว · เลือกเดือนได้ทันที หรือกำหนดช่วงเองได้";
   node.innerHTML=`
     ${groupTabsHtml("payroll")}
     <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">ศูนย์เงินเดือน</div><h2>ออกสลิปเงินเดือน</h2><p>เลือกงวด → ตรวจ Timesheet รายคน → ออกสลิป</p></div><div class="directory-count">งวด<br><b>${fmtDate(first)} – ${fmtDate(t)}</b></div></div>
     <div class="payroll-control-desk">
     <section class="payroll-workbench finance-workbench compact" aria-label="กำหนดงวดเงินเดือน">
       <div><div class="payroll-kicker"><i></i>งวดเงินเดือน</div><p style="margin:3px 0 0;font-size:12px;color:var(--muted)">${periodHint}</p></div>
-      <div class="payroll-period"><div class="period-presets" role="group" aria-label="เลือกงวด"><button class="${initialKind==="current"?"active":""}" data-payroll-period="current">1–วันนี้</button><button class="${initialKind==="previous"?"active":""}" data-payroll-period="previous">เดือนก่อนเต็มเดือน</button></div><label>เริ่ม<input type="date" id="pStart" value="${first}"></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"></label><button class="btn sm" id="previewBtn">คำนวณงวด</button></div>
+      <div class="payroll-period"><div class="period-presets" role="group" aria-label="เลือกงวด"><button class="${initialKind==="current"?"active":""}" data-payroll-period="current">1–วันนี้</button><button class="${initialKind==="previous"?"active":""}" data-payroll-period="previous">เดือนก่อนเต็มเดือน</button></div><label class="payroll-month-picker">เลือกเดือน<input type="month" id="pMonth" value="${first.slice(0,7)}"></label><label>เริ่ม<input type="date" id="pStart" value="${first}"></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"></label><button class="btn sm" id="previewBtn">คำนวณงวด</button><small class="payroll-period-label" id="payrollPeriodLabel">${esc(current.label)}</small></div>
     </section>
     <section class="payroll-flow" id="payrollFlow" aria-label="ขั้นตอนการออกสลิป"><button type="button" class="payroll-flow-step active" data-flow-focus="period"><span>1</span><div><b>เลือกงวด</b><small>กำหนดวันเริ่มและสิ้นสุด</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="owner"><span>2</span><div><b>ดู Timesheet</b><small>เวลาไม่ครบตัดจากยอดอัตโนมัติ</small></div></button><button type="button" class="payroll-flow-step" data-flow-focus="result"><span>3</span><div><b>ตรวจและปรับยอด</b><small>ตรวจ Timesheet รายคน</small></div></button><button type="button" class="payroll-flow-step" id="flowIssue" disabled><span>4</span><div><b>ออกสลิป</b><small>พร้อมเมื่อไม่มีรายการค้าง</small></div></button></section>
     </div>
@@ -2006,13 +2022,22 @@ async function renderPayroll(){
     </div>`;
   $("#previewBtn").onclick=e=>doPreview(e.target);
   node.querySelectorAll("[data-payroll-period]").forEach(b=>b.onclick=()=>applyPayrollPeriod(b.dataset.payrollPeriod));
+  $("#pMonth").onchange=e=>{
+    const range=payrollMonthRange(e.target.value);
+    if(!range) return;
+    syncPayrollPeriod(range);
+    void doPreview($("#previewBtn"));
+  };
   node.querySelectorAll("[data-flow-focus]").forEach(button=>button.onclick=()=>{
     const target=button.dataset.flowFocus==="period"?$("#pStart"):$("#previewResult");
     target?.scrollIntoView({behavior:"smooth",block:"center"});
     if(button.dataset.flowFocus==="period") $("#pStart")?.focus();
   });
   node.querySelectorAll("[data-flow-nav]").forEach(button=>button.onclick=()=>{ ownerState.filter="review"; go(button.dataset.flowNav); });
-  [$("#pStart"),$("#pEnd")].forEach(input=>input.onchange=()=>node.querySelectorAll("[data-payroll-period]").forEach(b=>b.classList.remove("active")));
+  [$("#pStart"),$("#pEnd")].forEach(input=>input.onchange=()=>{
+    const range={start:$("#pStart").value,end:$("#pEnd").value,label:"กำหนดช่วงเอง"};
+    syncPayrollPeriod(range);
+  });
   void doPreview($("#previewBtn"));
 }
 

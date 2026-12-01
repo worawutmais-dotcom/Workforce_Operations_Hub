@@ -3971,6 +3971,21 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root[data-theme="dark"] #page-dashboard .dashboard-expanded-workspace{display:grid!important;grid-template-columns:minmax(0,1.12fr) minmax(520px,.88fr)!important;column-gap:30px!important}:root[data-theme="dark"] #page-dashboard .dashboard-expanded-workspace .cc-team-primary{display:flex!important;flex-direction:column!important;align-self:stretch!important;min-width:0!important}:root[data-theme="dark"] #page-dashboard .dashboard-expanded-workspace .team-register,:root[data-theme="dark"] #page-dashboard .dashboard-expanded-workspace .cc-work-queue-left{width:100%!important;max-width:none!important;box-sizing:border-box!important}:root[data-theme="dark"] #page-dashboard .dashboard-expanded-workspace .dashboard-calendar-rail .dashboard-team-calendar,:root[data-theme="dark"] #page-dashboard .dashboard-expanded-workspace .team-cal-split-body,:root[data-theme="dark"] #page-dashboard .dashboard-expanded-workspace .team-cal-month{display:flex!important;flex:1!important;flex-direction:column!important}:root[data-theme="dark"] #page-dashboard .team-cal-grid{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:6px!important}:root[data-theme="dark"] #page-dashboard .team-cal-day{width:auto!important;min-width:0!important;min-height:78px!important;padding:8px!important;background:var(--dark-surface)!important;border-color:var(--dark-line)!important;color:var(--dark-text)!important}:root[data-theme="dark"] #page-dashboard .team-cal-day.weekend{background:#0d1726!important}:root[data-theme="dark"] #page-dashboard .team-cal-day.today{border-color:#4d9bdd!important;box-shadow:inset 0 0 0 2px #4d9bdd!important}
 @media(max-width:1500px){:root[data-theme="dark"] #page-dashboard .focused-attendance-overview{grid-template-columns:160px minmax(330px,.68fr) minmax(0,1.4fr) minmax(125px,.24fr)!important}:root[data-theme="dark"] #page-dashboard .focused-attendance-donut{width:160px!important;height:160px!important}:root[data-theme="dark"] #page-dashboard .focused-attendance-donut>div{width:108px!important;height:108px!important}:root[data-theme="dark"] #page-dashboard .focused-attention-row{grid-template-columns:28px minmax(0,1fr) auto!important}:root[data-theme="dark"] #page-dashboard .focused-attention-impact{display:none!important}}
 @media(max-width:1320px){:root[data-theme="dark"] #page-dashboard .focused-attendance-overview{grid-template-columns:180px minmax(0,1fr) minmax(150px,.3fr)!important}:root[data-theme="dark"] #page-dashboard .focused-attention{grid-column:2 / -1!important;margin-top:4px!important}:root[data-theme="dark"] #page-dashboard .dashboard-expanded-workspace{grid-template-columns:1fr!important}:root[data-theme="dark"] #page-dashboard .dashboard-expanded-workspace .dashboard-calendar-rail .dashboard-team-calendar,:root[data-theme="dark"] #page-dashboard .dashboard-expanded-workspace .team-cal-split-body,:root[data-theme="dark"] #page-dashboard .dashboard-expanded-workspace .team-cal-month{display:block!important}}
+
+/* dark-route-surface-v5: The Timesheet, Employee, and Payroll routes share
+   the same final console surface as Dashboard.  Earlier light route rules
+   used !important, so this intentionally stays last and is route-scoped. */
+:root[data-theme="dark"] #page-owner,:root[data-theme="dark"] #page-people,:root[data-theme="dark"] #page-payroll{background:var(--dark-canvas)!important;color:var(--dark-text)!important}
+:root[data-theme="dark"] #page-owner :is(.ts-exception-note,.flow-steps,.pm-detail,.pm-detail-head,.pm-detail-stats,.pm-recent-label,.pm-recent-days,.time-ledger-status),:root[data-theme="dark"] #page-people :is(.people-dossier-top,.people-dossier-header,.people-dossier-tabs,.people-dossier-body,.people-tools,.pc-complete,.pc-status-grid>span,.pc-leave span,.pc-todos,.pc-todos button,.pc-clear,.employee-table-wrap),:root[data-theme="dark"] #page-payroll :is(.payroll-workbench,.payroll-flow,.payroll-flow-step,.payroll-readiness-desk,.payroll-readiness,.payroll-action-queue,.payroll-metric,.payroll-loading,.payroll-table-tools,.period-presets button){background:var(--dark-surface)!important;border-color:var(--dark-line)!important;color:var(--dark-text)!important;box-shadow:none!important}
+:root[data-theme="dark"] #page-owner .ts-exception-note,:root[data-theme="dark"] #page-people .people-dossier-header,:root[data-theme="dark"] #page-payroll .payroll-workbench{border:1px solid var(--dark-line)!important;border-radius:10px!important}
+:root[data-theme="dark"] #page-owner .flow-steps,:root[data-theme="dark"] #page-people .people-dossier-tabs,:root[data-theme="dark"] #page-payroll .payroll-flow{border:1px solid var(--dark-line)!important;border-radius:9px!important;overflow:hidden!important}
+:root[data-theme="dark"] #page-owner .flow-steps .step,:root[data-theme="dark"] #page-owner .flow-steps .line{color:var(--dark-muted)!important;background:var(--dark-line)!important}
+:root[data-theme="dark"] #page-owner .pm-day{background:#111f31!important;border-color:var(--dark-line)!important;color:var(--dark-text)!important}:root[data-theme="dark"] #page-owner .pm-day small,:root[data-theme="dark"] #page-owner .pm-day em{color:var(--dark-muted)!important}:root[data-theme="dark"] #page-owner .pm-day.today{background:#173653!important;border-color:#4d9bdd!important}:root[data-theme="dark"] #page-owner .pm-day.absent,:root[data-theme="dark"] #page-owner .pm-day.review{background:#311d29!important}
+:root[data-theme="dark"] #page-owner :is(.pm-exception-row,.pm-person,.time-ledger tbody tr,.ts-review-list>*){background:var(--dark-surface)!important;border-color:var(--dark-line)!important;color:var(--dark-text)!important}:root[data-theme="dark"] #page-owner :is(.pm-exception-row:hover,.time-ledger tbody tr:hover){background:var(--dark-hover)!important}
+:root[data-theme="dark"] #page-people .people-dossier-tabs button,:root[data-theme="dark"] #page-people .people-profile-filter button,:root[data-theme="dark"] #page-payroll .period-presets button{background:transparent!important;color:var(--dark-muted)!important;border-color:transparent!important}:root[data-theme="dark"] #page-people .people-dossier-tabs button.active,:root[data-theme="dark"] #page-people .people-profile-filter button.active,:root[data-theme="dark"] #page-payroll .period-presets button.active{background:#173653!important;color:#eaf5ff!important;border-color:#3f7fb6!important}
+:root[data-theme="dark"] #page-people .pc-complete i{background:#29415d!important}:root[data-theme="dark"] #page-people .pc-complete em{background:#28a46a!important}:root[data-theme="dark"] #page-people .pc-status-grid i{background:#173653!important;color:#8ec8fb!important}:root[data-theme="dark"] #page-people .pc-leave span{background:#142238!important}:root[data-theme="dark"] #page-people .pc-todos button:hover{background:var(--dark-hover)!important}
+:root[data-theme="dark"] #page-payroll .payroll-period :is(input,select),:root[data-theme="dark"] #page-payroll .payroll-month-picker input{background:#0b1523!important;border-color:#39526c!important;color:var(--dark-text)!important}:root[data-theme="dark"] #page-payroll .payroll-period label,:root[data-theme="dark"] #page-payroll .payroll-period-label,:root[data-theme="dark"] #page-payroll .payroll-flow-step small,:root[data-theme="dark"] #page-payroll .payroll-kicker,:root[data-theme="dark"] #page-payroll .payroll-metric span,:root[data-theme="dark"] #page-payroll .payroll-metric em{color:var(--dark-muted)!important}:root[data-theme="dark"] #page-payroll .payroll-flow-step.active,:root[data-theme="dark"] #page-payroll .payroll-readiness-desk.is-ready{background:#102b25!important}:root[data-theme="dark"] #page-payroll .payroll-readiness-desk.is-blocked{background:#352711!important}
+:root[data-theme="dark"] #page-dashboard .focused-attention-head>div,:root[data-theme="dark"] #page-dashboard .focused-attention-copy{min-width:0!important}:root[data-theme="dark"] #page-dashboard .focused-attention-head b,:root[data-theme="dark"] #page-dashboard .focused-attention-head span,:root[data-theme="dark"] #page-dashboard .focused-attention-copy b,:root[data-theme="dark"] #page-dashboard .focused-attention-copy span{display:block!important;overflow-wrap:anywhere!important}:root[data-theme="dark"] #page-dashboard .focused-attention-head b{line-height:1.25!important}:root[data-theme="dark"] #page-dashboard .focused-attention-head span{margin-top:3px!important}
 </style>
 </head>
 <body>
@@ -6043,25 +6058,41 @@ function payrollRange(kind="current", reference=todayISO()){
 function defaultPayrollPeriod(reference=todayISO()){
   return "previous";
 }
+function payrollMonthRange(value){
+  const match=String(value||"").match(/^(\d{4})-(\d{2})$/);
+  if(!match) return null;
+  const year=Number(match[1]), month=Number(match[2]);
+  if(month<1||month>12) return null;
+  const endDay=new Date(Date.UTC(year,month,0)).getUTCDate();
+  const padded=String(month).padStart(2,"0");
+  return {start:`${year}-${padded}-01`,end:`${year}-${padded}-${String(endDay).padStart(2,"0")}`,label:`${month}/${year+543} (เต็มเดือน)`};
+}
+function syncPayrollPeriod(range, activeKind=""){
+  const start=$("#pStart"),end=$("#pEnd"),month=$("#pMonth"),label=$("#payrollPeriodLabel");
+  if(!start||!end) return;
+  start.value=range.start; end.value=range.end;
+  const exactMonth=payrollMonthRange(range.start.slice(0,7));
+  if(month) month.value=exactMonth&&exactMonth.start===range.start&&exactMonth.end===range.end?range.start.slice(0,7):"";
+  if(label) label.textContent=range.label||`${fmtDate(range.start)} – ${fmtDate(range.end)}`;
+  document.querySelectorAll("[data-payroll-period]").forEach(button=>button.classList.toggle("active",button.dataset.payrollPeriod===activeKind));
+}
 function applyPayrollPeriod(kind){
   const range=payrollRange(kind);
-  const start=$("#pStart"),end=$("#pEnd"); if(!start||!end)return;
-  start.value=range.start; end.value=range.end;
-  document.querySelectorAll("[data-payroll-period]").forEach(b=>b.classList.toggle("active",b.dataset.payrollPeriod===kind));
+  syncPayrollPeriod(range,kind);
   void doPreview($("#previewBtn"));
 }
 async function renderPayroll(){
   const node=$("#page-payroll");
   setRouteShell(node,"payroll");
   const initialKind=defaultPayrollPeriod(), current=payrollRange(initialKind), t=current.end, first=current.start;
-  const periodHint="เปิดงวดเดือนก่อนเต็มเดือนให้แล้ว · เลือกเดือนปัจจุบันหรือกำหนดช่วงเองได้";
+  const periodHint="เปิดงวดเดือนก่อนเต็มเดือนให้แล้ว · เลือกเดือนได้ทันที หรือกำหนดช่วงเองได้";
   node.innerHTML=`
     ${groupTabsHtml("payroll")}
     <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">ศูนย์เงินเดือน</div><h2>ออกสลิปเงินเดือน</h2><p>เลือกงวด → ตรวจ Timesheet รายคน → ออกสลิป</p></div><div class="directory-count">งวด<br><b>${fmtDate(first)} – ${fmtDate(t)}</b></div></div>
     <div class="payroll-control-desk">
     <section class="payroll-workbench finance-workbench compact" aria-label="กำหนดงวดเงินเดือน">
       <div><div class="payroll-kicker"><i></i>งวดเงินเดือน</div><p style="margin:3px 0 0;font-size:12px;color:var(--muted)">${periodHint}</p></div>
-      <div class="payroll-period"><div class="period-presets" role="group" aria-label="เลือกงวด"><button class="${initialKind==="current"?"active":""}" data-payroll-period="current">1–วันนี้</button><button class="${initialKind==="previous"?"active":""}" data-payroll-period="previous">เดือนก่อนเต็มเดือน</button></div><label>เริ่ม<input type="date" id="pStart" value="${first}"></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"></label><button class="btn sm" id="previewBtn">คำนวณงวด</button></div>
+      <div class="payroll-period"><div class="period-presets" role="group" aria-label="เลือกงวด"><button class="${initialKind==="current"?"active":""}" data-payroll-period="current">1–วันนี้</button><button class="${initialKind==="previous"?"active":""}" data-payroll-period="previous">เดือนก่อนเต็มเดือน</button></div><label class="payroll-month-picker">เลือกเดือน<input type="month" id="pMonth" value="${first.slice(0,7)}"></label><label>เริ่ม<input type="date" id="pStart" value="${first}"></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"></label><button class="btn sm" id="previewBtn">คำนวณงวด</button><small class="payroll-period-label" id="payrollPeriodLabel">${esc(current.label)}</small></div>
     </section>
     <section class="payroll-flow" id="payrollFlow" aria-label="ขั้นตอนการออกสลิป"><button type="button" class="payroll-flow-step active" data-flow-focus="period"><span>1</span><div><b>เลือกงวด</b><small>กำหนดวันเริ่มและสิ้นสุด</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="owner"><span>2</span><div><b>ดู Timesheet</b><small>เวลาไม่ครบตัดจากยอดอัตโนมัติ</small></div></button><button type="button" class="payroll-flow-step" data-flow-focus="result"><span>3</span><div><b>ตรวจและปรับยอด</b><small>ตรวจ Timesheet รายคน</small></div></button><button type="button" class="payroll-flow-step" id="flowIssue" disabled><span>4</span><div><b>ออกสลิป</b><small>พร้อมเมื่อไม่มีรายการค้าง</small></div></button></section>
     </div>
@@ -6072,13 +6103,22 @@ async function renderPayroll(){
     </div>`;
   $("#previewBtn").onclick=e=>doPreview(e.target);
   node.querySelectorAll("[data-payroll-period]").forEach(b=>b.onclick=()=>applyPayrollPeriod(b.dataset.payrollPeriod));
+  $("#pMonth").onchange=e=>{
+    const range=payrollMonthRange(e.target.value);
+    if(!range) return;
+    syncPayrollPeriod(range);
+    void doPreview($("#previewBtn"));
+  };
   node.querySelectorAll("[data-flow-focus]").forEach(button=>button.onclick=()=>{
     const target=button.dataset.flowFocus==="period"?$("#pStart"):$("#previewResult");
     target?.scrollIntoView({behavior:"smooth",block:"center"});
     if(button.dataset.flowFocus==="period") $("#pStart")?.focus();
   });
   node.querySelectorAll("[data-flow-nav]").forEach(button=>button.onclick=()=>{ ownerState.filter="review"; go(button.dataset.flowNav); });
-  [$("#pStart"),$("#pEnd")].forEach(input=>input.onchange=()=>node.querySelectorAll("[data-payroll-period]").forEach(b=>b.classList.remove("active")));
+  [$("#pStart"),$("#pEnd")].forEach(input=>input.onchange=()=>{
+    const range={start:$("#pStart").value,end:$("#pEnd").value,label:"กำหนดช่วงเอง"};
+    syncPayrollPeriod(range);
+  });
   void doPreview($("#previewBtn"));
 }
 
