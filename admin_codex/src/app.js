@@ -1971,11 +1971,11 @@ function payrollRange(kind="current", reference=todayISO()){
   }
   return {start:reference.slice(0,8)+"01",end:reference,label:"เดือนนี้ถึงวันนี้"};
 }
-// On the first day, an owner almost always needs to close the completed
-// month, not create a one-day payroll preview.  The full previous month stays
-// explicit and can still be changed to a custom range at any time.
+// Payroll opens on the last completed month every time.  It is safer than a
+// partial current-month calculation; an owner can still select the current
+// month or type any custom dates without losing this predictable default.
 function defaultPayrollPeriod(reference=todayISO()){
-  return reference.slice(-2)==="01" ? "previous" : "current";
+  return "previous";
 }
 function applyPayrollPeriod(kind){
   const range=payrollRange(kind);
@@ -1988,9 +1988,7 @@ async function renderPayroll(){
   const node=$("#page-payroll");
   setRouteShell(node,"payroll");
   const initialKind=defaultPayrollPeriod(), current=payrollRange(initialKind), t=current.end, first=current.start;
-  const periodHint=initialKind==="previous"
-    ? "วันนี้เป็นวันที่ 1 · เปิดงวดเดือนก่อนเต็มเดือนให้แล้ว"
-    : "เริ่มวันที่ 1 ถึงวันนี้ · เลือก “เดือนก่อน” ตัดเต็มเดือนให้อัตโนมัติ";
+  const periodHint="เปิดงวดเดือนก่อนเต็มเดือนให้แล้ว · เลือกเดือนปัจจุบันหรือกำหนดช่วงเองได้";
   node.innerHTML=`
     ${groupTabsHtml("payroll")}
     <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">ศูนย์เงินเดือน</div><h2>ออกสลิปเงินเดือน</h2><p>เลือกงวด → ตรวจ Timesheet รายคน → ออกสลิป</p></div><div class="directory-count">งวด<br><b>${fmtDate(first)} – ${fmtDate(t)}</b></div></div>
