@@ -112,6 +112,18 @@ create table if not exists payroll_lines (
   primary key (payroll_id, employee_id)
 );
 
+-- A register of payslips formally issued from an already locked payroll.
+-- It never recalculates payroll_lines; a later print only increments issue_count.
+create table if not exists payslip_issues (
+  payroll_id   text not null references payroll_periods(payroll_id) on delete cascade,
+  employee_id  text not null references employees(employee_id) on update cascade,
+  issued_at    timestamptz not null default now(),
+  issued_by    text not null default '',
+  issue_count  integer not null default 1,
+  primary key (payroll_id, employee_id)
+);
+create index if not exists payslip_issues_issued_at_idx on payslip_issues (issued_at desc);
+
 -- ---------- Requests ----------
 create table if not exists leave_requests (
   request_id  text primary key,

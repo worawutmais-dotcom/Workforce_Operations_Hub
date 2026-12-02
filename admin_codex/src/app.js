@@ -2417,19 +2417,31 @@ async function loadPayrollHistory(){
 async function viewSnapshot(payrollId){
   try{
     const data=await api("admin_get_payroll",{payrollId});
+    const issueByEmployee=Object.fromEntries((data.payslipIssues||[]).map(x=>[x.employeeId,x]));
     const body=el(`<div></div>`);
     body.append(el(`<div class="notice blue">${esc(data.payrollId)} · ${fmtDate(data.startDate)} – ${fmtDate(data.endDate)} · <b>${fmtBaht(data.totalGross)}</b><br><span class="sub">ล็อกยอดแล้วจาก Timesheet · ตรวจรายการแล้วออกสลิปได้ทันที</span></div>`));
     const tbl=el(`<div style="max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:10px">
       <table><thead><tr><th>พนักงาน</th><th class="num">ปกติ</th><th class="num">OT</th><th class="num">รวม</th><th>เอกสาร</th></tr></thead>
-      <tbody>${(data.lines||[]).map(l=>`<tr><td class="person">${esc(empName(l.employeeId))}<span class="sub">${esc(l.employeeId)}</span></td>
+      <tbody>${(data.lines||[]).map(l=>{const issue=issueByEmployee[l.employeeId]; return `<tr><td class="person">${esc(empName(l.employeeId))}<span class="sub">${esc(l.employeeId)}</span></td>
         <td class="num">${fmtHours(l.regularMinutes)}</td><td class="num">${fmtHours(l.otMinutes)}</td>
-        <td class="num"><b>${fmtBaht(l.grossPay)}</b></td><td><button class="btn sub sm" data-payslip="${esc(l.employeeId)}">ออกสลิปเงินเดือน</button></td></tr>`).join("")}</tbody></table></div>`);
+        <td class="num"><b>${fmtBaht(l.grossPay)}</b></td><td>${issue?`<span class="badge good">ออกสลิปแล้ว · ${fmtDateTime(issue.issuedAt)} · #${issue.issueCount||1}</span>`:"<span class=\"sub\">ยังไม่ออกสลิป</span>"}<br><button class="btn sub sm" data-payslip="${esc(l.employeeId)}">${issue?"พิมพ์ซ้ำ":"ออกสลิปเงินเดือน"}</button></td></tr>`;}).join("")}</tbody></table></div>`);
     body.append(tbl);
     const exp=el(`<button class="btn sub">ส่งออก CSV</button>`); exp.onclick=()=>exportCSV(data,"locked");
+    const register=el(`<button class="btn sub">เปิดทะเบียนสลิป</button>`); register.onclick=()=>viewPayslipRegister(payrollId);
     const close=el(`<button class="btn">ปิด</button>`); close.onclick=closeModal;
     tbl.querySelectorAll("[data-payslip]").forEach(b=>b.onclick=()=>issuePayslip(data,b.dataset.payslip));
-    openModal("ตรวจงวดและออกสลิป "+payrollId, body, [exp, close]);
+    openModal("ตรวจงวดและออกสลิป "+payrollId, body, [register, exp, close]);
   }catch(err){ toast(err.message,"bad"); }
+}
+
+async function viewPayslipRegister(payrollId){
+  try{
+    const data=await api("admin_list_payslip_issues",{payrollId});
+    const rows=data.issues||[];
+    const body=el(`<div class="stack"><div class="notice blue">ทะเบียนสลิปของงวด <b>${esc(payrollId)}</b> · เก็บเฉพาะสลิปที่ออกจากยอดงวดที่ล็อกแล้ว</div>${rows.length?`<div style="max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:10px"><table><thead><tr><th>พนักงาน</th><th>ออกล่าสุด</th><th>ผู้ออก</th><th class="num">ครั้งที่พิมพ์</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="person">${esc(r.name)}<span class="sub">${esc(r.employeeId)}</span></td><td>${fmtDateTime(r.issuedAt)}</td><td>${esc(r.issuedBy||"—")}</td><td class="num">${r.issueCount||1}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">ยังไม่มีการออกสลิปในงวดนี้</div>`}</div>`);
+    const close=el(`<button class="btn">ปิด</button>`); close.onclick=closeModal;
+    openModal("ทะเบียนสลิป "+payrollId,body,[close]);
+  }catch(err){toast(err.message||"เปิดทะเบียนสลิปไม่สำเร็จ","bad");}
 }
 
 async function issuePayslip(source, employeeId){

@@ -1079,10 +1079,15 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const id = String(p.payrollId || "").trim();
     const { data: period } = await db.from("payroll_periods").select("*").eq("payroll_id", id).maybeSingle();
     if (!period) return reply(false, "ไม่พบงวดนี้");
-    const [{ data: lineRows }, names] = await Promise.all([db.from("payroll_lines").select("*").eq("payroll_id", id), nameMap()]);
+    const [{ data: lineRows }, { data: issueRows }, names] = await Promise.all([
+      db.from("payroll_lines").select("*").eq("payroll_id", id),
+      db.from("payslip_issues").select("employee_id,issued_at,issued_by,issue_count").eq("payroll_id", id),
+      nameMap(),
+    ]);
     const lines = (lineRows || []).map((r: any) => ({ employeeId: r.employee_id, name: names[r.employee_id]?.name || r.employee_id, role: names[r.employee_id]?.role || "", regularMinutes: r.regular_minutes, otMinutes: r.ot_minutes, baseGross: num(r.base_gross), otGross: num(r.ot_gross), grossPay: num(r.gross_pay), advanceDeduction: num(r.advance_deduction), sso: num(r.sso), otherDeduction: num(r.other_deduction), netPay: num(r.net_pay) }));
     const sum = (k: string) => round(lines.reduce((s: number, l: any) => s + (l[k] || 0), 0));
-    return reply(true, "ok", { payrollId: id, startDate: period.start_date, endDate: period.end_date, status: period.status, lockedAt: period.locked_at, lockedBy: period.locked_by, paymentStatus: period.payment_status || "unpaid", paidAt: period.paid_at || "", paymentReference: period.payment_reference || "", issuerSettings: period.issuer_snapshot || {}, lines, totalGross: sum("grossPay"), totalAdvance: sum("advanceDeduction"), totalSso: sum("sso"), totalOther: sum("otherDeduction"), totalNet: sum("netPay") });
+    const payslipIssues = (issueRows || []).map((r: any) => ({ employeeId: r.employee_id, issuedAt: r.issued_at || "", issuedBy: r.issued_by || "", issueCount: num(r.issue_count) || 1 }));
+    return reply(true, "ok", { payrollId: id, startDate: period.start_date, endDate: period.end_date, status: period.status, lockedAt: period.locked_at, lockedBy: period.locked_by, paymentStatus: period.payment_status || "unpaid", paidAt: period.paid_at || "", paymentReference: period.payment_reference || "", issuerSettings: period.issuer_snapshot || {}, lines, payslipIssues, totalGross: sum("grossPay"), totalAdvance: sum("advanceDeduction"), totalSso: sum("sso"), totalOther: sum("otherDeduction"), totalNet: sum("netPay") });
   },
   async admin_issue_payslip(p) {
     const a = await verify(p.adminToken, FIN);
@@ -1101,6 +1106,10 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       ]);
       if (!row) return reply(false, "ไม่พบรายการพนักงานในงวดนี้");
       const line = { employeeId, name: names[employeeId]?.name || employeeId, role: names[employeeId]?.role || "", regularMinutes: row.regular_minutes, otMinutes: row.ot_minutes, baseGross: num(row.base_gross), otGross: num(row.ot_gross), grossPay: num(row.gross_pay), advanceDeduction: num(row.advance_deduction), sso: num(row.sso), otherDeduction: num(row.other_deduction), netPay: num(row.net_pay) };
+      const { data: priorIssue } = await db.from("payslip_issues").select("issue_count").eq("payroll_id", payrollId).eq("employee_id", employeeId).maybeSingle();
+      const priorIssueCount = num(priorIssue?.issue_count) || 0;
+      const { error: issueError } = await db.from("payslip_issues").upsert({ payroll_id: payrollId, employee_id: employeeId, issued_at: nowISO(), issued_by: a.display_name, issue_count: priorIssueCount + 1 }, { onConflict: "payroll_id,employee_id" });
+      if (issueError) return reply(false, "บันทึกทะเบียนสลิปไม่สำเร็จ: " + issueError.message);
       await audit(a.display_name, "payslip_issued", `${payrollId}:${employeeId}`, "locked snapshot · FIN session");
       return reply(true, "ยืนยันและออกสลิปได้", { payrollId, startDate: period.start_date, endDate: period.end_date, lockedAt: period.locked_at, issuerSettings: period.issuer_snapshot || {}, line });
     }
@@ -1109,6 +1118,14 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!line) return reply(false, "ไม่พบข้อมูลค่าจ้างที่พร้อมออกสลิปในงวดนี้");
     await audit(a.display_name, "payslip_issued", `${startDate}:${endDate}:${employeeId}`, "live payroll preview · FIN session");
     return reply(true, "ยืนยันและออกสลิปได้", { payrollId: "", startDate, endDate, lockedAt: nowISO(), issuerSettings: await settingsMap(), line });
+  },
+  async admin_list_payslip_issues(p) {
+    await verify(p.adminToken, FIN);
+    const payrollId = String(p.payrollId || "").trim();
+    let q = db.from("payslip_issues").select("payroll_id,employee_id,issued_at,issued_by,issue_count").order("issued_at", { ascending: false });
+    if (payrollId) q = q.eq("payroll_id", payrollId);
+    const [{ data }, names] = await Promise.all([q, nameMap()]);
+    return reply(true, "ok", { issues: (data || []).map((r: any) => ({ payrollId: r.payroll_id, employeeId: r.employee_id, name: names[r.employee_id]?.name || r.employee_id, issuedAt: r.issued_at || "", issuedBy: r.issued_by || "", issueCount: num(r.issue_count) || 1 })) });
   },
   async admin_mark_payroll_paid(p) {
     const a = await verify(p.adminToken, FIN);
