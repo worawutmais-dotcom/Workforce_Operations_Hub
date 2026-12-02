@@ -1838,7 +1838,7 @@ async function renderApprovals(){
           <button class="btn sub sm" data-filter="ot">OT ${cnt('ot')}</button>
         </div>
         <label class="check" style="margin:0 0 0 8px"><input type="checkbox" id="apDecided"> แสดงที่ตัดสินใจแล้ว</label>
-        <button class="btn ok sm" id="addOtBtn" style="margin-left:8px">บันทึก OT</button></div>
+        ${pendT.length?`<button class="btn ok sm" id="bulkApproveOt" style="margin-left:8px">อนุมัติ OT หลายรายการ</button>`:""}<button class="btn ok sm" id="addOtBtn" style="margin-left:8px">บันทึก OT</button></div>
         <div class="body flush" id="apList"></div>
       </div>
       <div class="approval-support-grid">
@@ -1916,7 +1916,27 @@ async function renderApprovals(){
       attachSort($("#quotaTable"));
     }).catch(()=>{ const tb=$("#quotaRows"); if(tb) tb.innerHTML=`<tr><td colspan="5"><div class="empty">โหลดโควตาไม่ได้ (ต้อง deploy backend ใหม่)</div></td></tr>`; });
     $("#addOtBtn").onclick=()=>addOvertimeDialog();
+    const bulk=$("#bulkApproveOt"); if(bulk) bulk.onclick=()=>bulkApproveOt(pendT);
   }catch(err){ errorBox(node, err, renderApprovals); }
+}
+
+async function bulkApproveOt(requests){
+  const body=el(`<div><div class="notice blue">อนุมัติพร้อมกันได้ไม่เกิน 100 รายการ · ระบบจะตรวจงวดล็อกและวันตัดรอบ OT ทุกครั้งก่อนบันทึก</div><div id="bulkOtRows"></div></div>`);
+  const rows=$("#bulkOtRows",body); rows.innerHTML=requests.map(r=>`<label class="check" style="display:flex;margin:10px 0"><input type="checkbox" value="${esc(r.requestId)}" checked><span><b>${esc(empName(r.employeeId))}</b> · ${fmtDate(r.workDate)} · ${fmtHours(r.requestedMinutes)}<br><small class="sub">${esc(r.reason||"—")}</small></span></label>`).join("");
+  body.append(field("หมายเหตุการอนุมัติ (ไม่บังคับ)",`<input id="bulkOtNote" maxlength="500" placeholder="เช่น ตรวจหลักฐานแล้ว">`));
+  const cancel=el(`<button class="btn sub">ยกเลิก</button>`);cancel.onclick=closeModal;
+  const ok=el(`<button class="btn ok">อนุมัติรายการที่เลือก</button>`);ok.onclick=()=>withBtn(ok,async()=>{const ids=[...body.querySelectorAll('input[type=checkbox]:checked')].map(x=>x.value);if(!ids.length){toast("เลือกรายการ OT ก่อน","bad");return;}try{const r=await api("admin_review_time_requests_bulk",{requestIds:ids,decision:"approved",reviewerNote:$("#bulkOtNote",body).value.trim()});closeModal();toast(r.message||"อนุมัติ OT แล้ว","good");renderApprovals();refreshApprovalBadge();}catch(err){toast(err.message,"bad");}});
+  openModal("อนุมัติ OT หลายรายการ",body,[cancel,ok]);
+}
+
+async function addPayrollAdjustmentDialog(){
+  await loadEmployees().catch(()=>{}); const start=$("#pStart")?.value,end=$("#pEnd")?.value;
+  const opts=(state.employees||[]).filter(e=>e.status==="active").map(e=>`<option value="${esc(e.id)}">${esc(e.name)} (${esc(e.id)})</option>`).join("");
+  const body=el(`<div><div class="notice blue">ใช้สำหรับชดเชยหรือหักใน<b>งวดที่ยังไม่ล็อก</b> โดยไม่แก้ไขสลิปของงวดก่อน</div><div class="grid2"><div class="field"><label>พนักงาน</label><select id="adjEmp">${opts}</select></div><div class="field"><label>ประเภท</label><select id="adjType"><option value="earning">เพิ่มเงิน</option><option value="deduction">หักเงิน</option></select></div><div class="field"><label>จำนวนเงิน (บาท)</label><input id="adjAmount" type="number" min="0.01" step="0.01"></div><div class="field"><label>งวดปลายทาง</label><input id="adjPeriod" type="month" value="${esc((start||todayISO()).slice(0,7))}"></div></div></div>`);
+  body.append(field("เหตุผล",`<input id="adjReason" maxlength="500" placeholder="เช่น ชดเชย OT รอบก่อนที่ปิดงวดแล้ว">`));
+  const cancel=el(`<button class="btn sub">ยกเลิก</button>`);cancel.onclick=closeModal;const save=el(`<button class="btn ok">บันทึกรายการปรับ</button>`);
+  save.onclick=()=>withBtn(save,async()=>{const r=payrollMonthRange($("#adjPeriod",body).value);const amount=Number($("#adjAmount",body).value);if(!r||!(amount>0)||!$("#adjReason",body).value.trim()){toast("กรอกงวด จำนวนเงิน และเหตุผลให้ครบ","bad");return;}try{await api("admin_create_payroll_adjustment",{employeeId:$("#adjEmp",body).value,targetStart:r.start,targetEnd:r.end,type:$("#adjType",body).value,amount,reason:$("#adjReason",body).value.trim()});closeModal();toast("บันทึกรายการปรับยอดงวดถัดไปแล้ว","good");if(start===r.start&&end===r.end)doPreview($("#previewBtn"));}catch(err){toast(err.message,"bad");}});
+  openModal("ปรับยอดไปงวดถัดไป",body,[cancel,save]);
 }
 
 async function addOvertimeDialog(){
@@ -2020,7 +2040,7 @@ async function renderPayroll(){
     <div class="payroll-control-desk">
     <section class="payroll-workbench finance-workbench compact" aria-label="กำหนดงวดเงินเดือน">
       <div><div class="payroll-kicker"><i></i>งวดเงินเดือน</div><p style="margin:3px 0 0;font-size:12px;color:var(--muted)">${periodHint}</p></div>
-      <div class="payroll-period"><div class="period-presets" role="group" aria-label="เลือกงวด"><button class="${initialKind==="current"?"active":""}" data-payroll-period="current">1–วันนี้</button><button class="${initialKind==="previous"?"active":""}" data-payroll-period="previous">เดือนก่อนเต็มเดือน</button></div><label class="payroll-month-picker">เลือกเดือน<input type="month" id="pMonth" value="${first.slice(0,7)}"></label><label>เริ่ม<input type="date" id="pStart" value="${first}"></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"></label><button class="btn sm" id="previewBtn">คำนวณงวด</button><small class="payroll-period-label" id="payrollPeriodLabel">${esc(current.label)}</small></div>
+      <div class="payroll-period"><div class="period-presets" role="group" aria-label="เลือกงวด"><button class="${initialKind==="current"?"active":""}" data-payroll-period="current">1–วันนี้</button><button class="${initialKind==="previous"?"active":""}" data-payroll-period="previous">เดือนก่อนเต็มเดือน</button></div><label class="payroll-month-picker">เลือกเดือน<input type="month" id="pMonth" value="${first.slice(0,7)}"></label><label>เริ่ม<input type="date" id="pStart" value="${first}"></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"></label><button class="btn sm" id="previewBtn">คำนวณงวด</button><button class="btn sub sm" id="addPayrollAdjustment">ปรับยอดงวดนี้</button><small class="payroll-period-label" id="payrollPeriodLabel">${esc(current.label)}</small></div>
     </section>
     <section class="payroll-flow" id="payrollFlow" aria-label="ขั้นตอนการออกสลิป"><button type="button" class="payroll-flow-step active" data-flow-focus="period"><span>1</span><div><b>เลือกงวด</b><small>กำหนดวันเริ่มและสิ้นสุด</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="owner"><span>2</span><div><b>ดู Timesheet</b><small>เวลาไม่ครบตัดจากยอดอัตโนมัติ</small></div></button><button type="button" class="payroll-flow-step" data-flow-focus="result"><span>3</span><div><b>ตรวจและปรับยอด</b><small>ตรวจ Timesheet รายคน</small></div></button><button type="button" class="payroll-flow-step" id="flowIssue" disabled><span>4</span><div><b>ออกสลิป</b><small>พร้อมเมื่อไม่มีรายการค้าง</small></div></button></section>
     </div>
@@ -2030,6 +2050,7 @@ async function renderPayroll(){
       <div class="body flush" id="previewResult"></div>
     </div>`;
   $("#previewBtn").onclick=e=>doPreview(e.target);
+  $("#addPayrollAdjustment").onclick=()=>addPayrollAdjustmentDialog();
   node.querySelectorAll("[data-payroll-period]").forEach(b=>b.onclick=()=>applyPayrollPeriod(b.dataset.payrollPeriod));
   $("#pMonth").onchange=e=>{
     const range=payrollMonthRange(e.target.value);
@@ -3270,6 +3291,7 @@ function settingsDialog(s){
     field("มาสายสะสม (วัน)", `<input id="sLateAbsence" type="number" min="1" max="31" step="1" value="${esc(s.late_absence_days||"4")}">`, "ครบจำนวนนี้ในงวดเดียว = ขาดงาน 1 วัน"),
     field("พักเที่ยง (นาที)", `<input id="sLunch" type="number" min="0" step="5" value="${esc(s.lunch_break_min||"60")}">`),
     field("เริ่มคิด OT เมื่อเกิน (ชม.)", `<input id="sOtTh" type="number" min="1" max="24" step="0.5" value="${esc(s.ot_threshold_hours||"8")}">`),
+    field("วันตัดรอบ OT (เดือนถัดไป)", `<input id="sOtCut" type="number" min="0" max="31" step="1" value="${esc(s.ot_cutoff_day||"0")}">`, "0 = ไม่ตัดรอบ · เช่น 3 = OT ของเดือนก่อนต้องอนุมัติภายในวันที่ 3"),
     field("เตือนก่อนเข้างาน (นาที)", `<input id="sRemBef" type="number" min="0" step="1" value="${esc(s.remind_before_min||"15")}">`),
     field("เตือนเช็กเอาต์หลังเลิก (นาที)", `<input id="sRemOut" type="number" min="0" step="1" value="${esc(s.remind_checkout_after_min||"10")}">`),
   );
@@ -3305,7 +3327,7 @@ function settingsDialog(s){
     try{ await api("admin_save_settings",{settings:{pay_frequency:$("#sFreq").value, pay_day_1:$("#sPay1").value.trim(), pay_day_2:$("#sPay2").value.trim(), workdays,
         sso_enabled:$("#sSso").checked, sso_rate:$("#sSsoRate").value, sso_cap:$("#sSsoCap").value,
         quota_sick:$("#sQSick").value, quota_personal:$("#sQPer").value, quota_vacation:$("#sQVac").value,
-        shift_start:$("#sShift").value, shift_end:$("#sShiftEnd").value, shift_grace_min:$("#sGrace").value, late_absence_days:lateAbsenceDays, lunch_break_min:$("#sLunch").value, ot_threshold_hours:$("#sOtTh").value, holiday_ot_enabled:$("#sHolOt").checked, payroll_shortfall_policy:$("#sShort").value,
+        shift_start:$("#sShift").value, shift_end:$("#sShiftEnd").value, shift_grace_min:$("#sGrace").value, late_absence_days:lateAbsenceDays, lunch_break_min:$("#sLunch").value, ot_threshold_hours:$("#sOtTh").value, ot_cutoff_day:$("#sOtCut").value, holiday_ot_enabled:$("#sHolOt").checked, payroll_shortfall_policy:$("#sShort").value,
         remind_before_min:$("#sRemBef").value, remind_checkout_after_min:$("#sRemOut").value}});
       closeModal(); toast("บันทึกการตั้งค่าแล้ว","good"); renderOwner();
     }catch(err){ toast(err.message,"bad"); }
