@@ -178,17 +178,20 @@ async function holidayMultMap(start: string, end: string): Promise<Record<string
 function weekdayOf(date: string): number { return new Date(date + "T00:00:00Z").getUTCDay(); }
 // Resolve the OT pay multiplier for one work date, by priority:
 //   1) explicit per-day value in the calendar (holidays.multiplier > 0)
-//   2) a holiday row without an explicit value -> settings.holiday_multiplier
+//   2) holidays must be explicitly opened by an owner (0/empty means closed)
 //   3) Sunday / Saturday weekday rules
 //   4) the employee's own ot_multiplier (fallback: settings.ot_multiplier, else 1.5)
 function resolveOtMultiplier(
   workDate: string, holMult: Record<string, number>, isHolidayRow: boolean,
   s: Record<string, string>, rule: any,
 ): number {
-  if (s.ot_auto_apply === "false") return num(rule?.ot_multiplier) || num(s.ot_multiplier) || 1.5;
   const explicit = holMult[workDate];
+  // A public holiday is closed until its owner selects an explicit multiplier
+  // in the team calendar.  Do this before the auto-OT setting so a closed
+  // holiday cannot accidentally fall through to a default rate.
+  if (isHolidayRow) return explicit && explicit > 0 ? explicit : 0;
+  if (s.ot_auto_apply === "false") return num(rule?.ot_multiplier) || num(s.ot_multiplier) || 1.5;
   if (explicit && explicit > 0) return explicit;
-  if (isHolidayRow) return num(s.holiday_multiplier) || 2;
   const dow = weekdayOf(workDate);
   if (dow === 0) return num(s.ot_sunday_multiplier) || 2;
   if (dow === 6 && s.ot_saturday_enabled === "true") return num(s.ot_saturday_multiplier) || 1.5;
@@ -206,13 +209,14 @@ async function autoOvertime(employeeId: string, checkoutMs: number) {
   const s = await settingsMap();
   const lunch = num(s.lunch_break_min) || 60, thr = (num(s.ot_threshold_hours) || 8) * 60, holOt = s.holiday_ot_enabled === "true";
   const day = dayOf(new Date(checkoutMs).toISOString());
-  const isHoliday = !!(await holidayMap(Number(day.slice(0, 4))))[day];
+  const holidayMultipliers = await holidayMultMap(day, day);
+  const isOpenedHoliday = Object.prototype.hasOwnProperty.call(holidayMultipliers, day) && holidayMultipliers[day] > 0;
   const { data: ins } = await db.from("attendance_log").select("event_time").eq("employee_id", employeeId).eq("validity", "accepted").eq("event_type", "check_in")
     .gte("event_time", day + "T00:00:00+07:00").lte("event_time", day + "T23:59:59+07:00");
   if (!ins || !ins.length) return null;
   const inMs = Math.min(...ins.map((r: any) => new Date(r.event_time).getTime()));
   const net = Math.max(0, Math.round((checkoutMs - inMs) / 60000) - lunch);
-  const overage = isHoliday && holOt ? net : net - thr;
+  const overage = isOpenedHoliday && holOt ? net : net - thr;
   if (overage < 15) return null;
   const { data: already } = await db.from("time_requests").select("request_id").eq("employee_id", employeeId).eq("request_type", "overtime").eq("work_date", day).limit(1);
   if (already && already.length) return { overtimeMinutes: overage, status: "already_requested" };
@@ -388,7 +392,9 @@ async function previewPayroll(start: string, end: string) {
       ? resolveOtMultiplier(r.work_date, holMult, holidayDays.has(r.work_date), settings, rule)
       : 0;
     const m = num(r.requested_minutes);
-    line.otMinutes += m; line.otGross += (m / 60) * otHourly(rule) * mult;
+    // A request on a holiday closed by the owner stays visible in Timesheet
+    // but contributes no money or OT minutes to the payroll run.
+    if (mult > 0) { line.otMinutes += m; line.otGross += (m / 60) * otHourly(rule) * mult; }
     result[r.employee_id] = line;
   });
   // trim_ot: cancel OT up to each employee's total shortfall for the period.
@@ -1260,6 +1266,11 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");
     const eventType = String(p.eventType || "");
     if (!["check_in", "check_out"].includes(eventType)) return reply(false, "Invalid attendance event");
+    const workDate = todayISO();
+    const holidayMultipliers = await holidayMultMap(workDate, workDate);
+    if (eventType === "check_in" && Object.prototype.hasOwnProperty.call(holidayMultipliers, workDate) && holidayMultipliers[workDate] <= 0) {
+      return reply(false, "วันนี้เป็นวันหยุด โปรดรอผู้ดูแลเปิด OT วันหยุดก่อน", { date: workDate, holidayOpen: false });
+    }
     const lat = Number(p.latitude), lng = Number(p.longitude), acc = Number(p.accuracy);
     let matched: any = null, distance: number | null = null, accepted = true;
     if (shouldValidateAttendanceLocation(eventType, e.location_required !== false)) {
@@ -1310,16 +1321,16 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       // Do not call getDay() on a +07:00 timestamp: the Edge runtime is UTC,
       // which turns Bangkok Monday 00:00 into the preceding Sunday. Use the
       // canonical plain-date helper shared with payroll instead.
-      const dow = weekdayOf(dateStr), rec = byDay[dateStr], isHoliday = !!holidays[dateStr], leaveType = leaveByDate[dateStr] || "";
+      const dow = weekdayOf(dateStr), rec = byDay[dateStr], isHoliday = !!holidays[dateStr], holidayOpen = isHoliday && num(holMult[dateStr]) > 0, leaveType = leaveByDate[dateStr] || "";
       let status = "", inStr = "", outStr = "", worked = 0, ot = 0, late = false;
       if (rec && rec.inTs) {
         inStr = hhmm(rec.inTs);
         const inMin = new Date(rec.inTs + ICT * 60000).getUTCHours() * 60 + new Date(rec.inTs + ICT * 60000).getUTCMinutes();
         late = !isHoliday && !leaveType && inMin > shiftMin + grace;
-        if (rec.outTs && rec.outTs > rec.inTs) { outStr = hhmm(rec.outTs); worked = Math.round((rec.outTs - rec.inTs) / 60000); const net = Math.max(0, worked - lunch); ot = isHoliday && holOt ? net : Math.max(0, net - otThr); status = isHoliday ? "holiday_work" : late ? "late" : "normal"; }
+        if (rec.outTs && rec.outTs > rec.inTs) { outStr = hhmm(rec.outTs); worked = Math.round((rec.outTs - rec.inTs) / 60000); const net = Math.max(0, worked - lunch); ot = holidayOpen && holOt ? net : Math.max(0, net - otThr); status = holidayOpen ? "holiday_work" : isHoliday ? "holiday" : late ? "late" : "normal"; }
         else status = "incomplete";
       } else if (leaveType) status = "leave";
-      else if (isHoliday) status = "holiday";
+      else if (isHoliday) status = holidayOpen ? "holiday_work" : "holiday";
       else if (dateStr > todayStr) status = "future";
       else if (workdays.indexOf(String(dow)) >= 0) status = "absent";
       else status = "off";
@@ -1329,11 +1340,10 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       if (s.ot_auto_apply !== "false") {
         const ex = holMult[dateStr];
         if (ex && ex > 0) dayMult = ex;
-        else if (isHoliday) dayMult = num(s.holiday_multiplier) || 2;
         else if (dow === 0) dayMult = num(s.ot_sunday_multiplier) || 2;
         else if (dow === 6 && s.ot_saturday_enabled === "true") dayMult = num(s.ot_saturday_multiplier) || 1.5;
       }
-      days.push({ date: dateStr, day: dn, dow, status, checkIn: inStr, checkOut: outStr, workedMinutes: worked, otMinutes: ot, late, holidayName: holidays[dateStr] || "", leaveType, multiplier: dayMult });
+      days.push({ date: dateStr, day: dn, dow, status, checkIn: inStr, checkOut: outStr, workedMinutes: worked, otMinutes: ot, late, holidayName: holidays[dateStr] || "", holidayOpen, holidayMultiplier: holidayOpen ? num(holMult[dateStr]) : 0, leaveType, multiplier: dayMult });
     }
     return reply(true, "ok", { year, month, shiftStart: s.shift_start, shiftEnd: s.shift_end, shift_start: s.shift_start, shift_end: s.shift_end, days });
   },

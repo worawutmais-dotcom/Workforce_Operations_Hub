@@ -665,6 +665,7 @@ function dashboardTeamCalendarHtml(month, team, attendanceDays, workdays, leaves
     const future=iso>today, isToday=iso===today;
     const expectedN=Math.max(expected,complete+open);
     const ratio=expectedN>0?Math.round((complete/expectedN)*100):0;
+    const holidayOpen=!!holiday&&Number(holiday.multiplier||0)>0;
     let cls="";
     if(!scheduled){ cls="off weekend"; }
     else if(future){ cls="off future"; }
@@ -673,10 +674,10 @@ function dashboardTeamCalendarHtml(month, team, attendanceDays, workdays, leaves
     else if(expectedN>0){ cls="ok"; }
     else { cls="off"; }
     if(scheduled && !future){ mWorkdays++; if(missing>0) mReview++; else if(open>0) mRunning++; else mComplete++; }
-    dailySummaries[iso]={day,iso,scheduled,future,complete,open,missing,expected:expectedN,ratio,cls,leaveList,leaveNames,holiday,otList};
-    const title=`${fmtDate(iso)} · มา ${fmtInt(complete+open)}/${fmtInt(team.length)}${holiday?` · ${holiday.name||"วันหยุด"}`:""}${leaveCount?` · ลา: ${leaveNames.join(", ")}`:""}${otList.length?` · OT: ${otList.map(x=>x.name).join(", ")}`:""}`;
-    const dots=[complete?`<i class="tcd-dot is-complete" title="ครบ ${fmtInt(complete)}"></i>`:"",open?`<i class="tcd-dot is-running" title="กำลังทำงาน ${fmtInt(open)}"></i>`:"",missing?`<i class="tcd-dot is-review" title="ต้องตรวจ ${fmtInt(missing)}"></i>`:"",leaveCount?`<i class="tcd-dot is-leave" title="ลา ${fmtInt(leaveCount)}"></i>`:"",holiday?`<i class="tcd-dot is-holiday" title="${esc(holiday.name||"วันหยุด")}"></i>`:"",otList.length?`<i class="tcd-dot is-ot" title="เปิด OT ${fmtInt(otList.length)} คน"></i>`:""].join("");
-    grid+=`<button type="button" class="team-cal-day ${cls}${isToday?" today":""}" data-team-day="${iso}"${future?" disabled":""} title="${esc(title)}" aria-label="เปิดข้อมูลทีมวันที่ ${fmtDate(iso)}"><span class="tcd-date"><span class="tcd-n">${day}</span>${isToday?'<span class="tcd-today">วันนี้</span>':""}</span><strong class="tcd-day-count">${future?"—":`${fmtInt(complete+open)}/${fmtInt(team.length)}`}</strong><span class="tcd-foot"><span class="tcd-dots" aria-hidden="true">${dots}</span></span></button>`;
+    dailySummaries[iso]={day,iso,scheduled,future,complete,open,missing,expected:expectedN,ratio,cls,leaveList,leaveNames,holiday,holidayOpen,otList};
+    const title=`${fmtDate(iso)} · มา ${fmtInt(complete+open)}/${fmtInt(team.length)}${holiday?` · ${holiday.name||"วันหยุด"}${holidayOpen?` · เปิด OT ×${holiday.multiplier}`:" · ยังไม่เปิด OT"}`:""}${leaveCount?` · ลา: ${leaveNames.join(", ")}`:""}${otList.length?` · OT: ${otList.map(x=>x.name).join(", ")}`:""}`;
+    const dots=[complete?`<i class="tcd-dot is-complete" title="ครบ ${fmtInt(complete)}"></i>`:"",open?`<i class="tcd-dot is-running" title="กำลังทำงาน ${fmtInt(open)}"></i>`:"",missing?`<i class="tcd-dot is-review" title="ต้องตรวจ ${fmtInt(missing)}"></i>`:"",leaveCount?`<i class="tcd-dot is-leave" title="ลา ${fmtInt(leaveCount)}"></i>`:"",holiday?`<i class="tcd-dot ${holidayOpen?"is-holiday-open":"is-holiday"}" title="${esc(holidayOpen?`เปิด OT ×${holiday.multiplier}`:holiday.name||"วันหยุด")}"></i>`:"",otList.length?`<i class="tcd-dot is-ot" title="เปิด OT ${fmtInt(otList.length)} คน"></i>`:""].join("");
+    grid+=`<button type="button" class="team-cal-day ${cls}${holidayOpen?" holiday-open":""}${isToday?" today":""}" data-team-day="${iso}"${future?" disabled":""} title="${esc(title)}" aria-label="เปิดข้อมูลทีมวันที่ ${fmtDate(iso)}"><span class="tcd-date"><span class="tcd-n">${day}</span>${isToday?'<span class="tcd-today">วันนี้</span>':""}</span><strong class="tcd-day-count">${future?"—":`${fmtInt(complete+open)}/${fmtInt(team.length)}`}</strong><span class="tcd-foot"><span class="tcd-dots" aria-hidden="true">${dots}</span></span></button>`;
   }
   const anchor=(today.startsWith(`${y}-${pad(m+1)}`)?new Date(y,m,Math.min(new Date().getDate(),last)):new Date(y,m,last));
   const monday=new Date(anchor); monday.setDate(anchor.getDate()-((anchor.getDay()+6)%7));
@@ -1076,7 +1077,11 @@ async function renderDashboard(data, preloaded={}){
       _dashCalendarMonth=new Date(base.getFullYear(),base.getMonth()+offset,1);
       renderDashboard();
     });
-    node.querySelectorAll("[data-team-day]").forEach(b=>b.onclick=()=>openTeamDayDialog(b.dataset.teamDay));
+    const dashboardHolidayByDate=Object.fromEntries((holidayD.holidays||[]).filter(h=>h.date).map(h=>[h.date,h]));
+    node.querySelectorAll("[data-team-day]").forEach(b=>{
+      b.onclick=()=>openTeamDayDialog(b.dataset.teamDay);
+      b.oncontextmenu=e=>openTeamHolidayOtMenu(e, b.dataset.teamDay, dashboardHolidayByDate[b.dataset.teamDay]);
+    });
     if(canOperations && node.querySelector("#peopleReadiness")) renderPeoplePulse(dashboardTeam, dashShiftMin, dashSettings.workdays);
     // Live wall clock in the command-center header (premium touch; cheap).
     const _ccTick=()=>{ const c=document.querySelector("#ccClock"); if(!c) return; const n=new Date(); c.textContent=String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0"); };
@@ -4251,6 +4256,28 @@ function openRowMenu(x, y, items){
   setTimeout(()=>document.addEventListener("click", closeRowMenu, {once:true}),0);
 }
 function closeRowMenu(){ const m=$(".ctxmenu"); if(m) m.remove(); }
+
+// Holiday work is deliberately owner-controlled.  Right-click is used here so
+// the normal click keeps its existing role of opening the daily team detail.
+function openTeamHolidayOtMenu(e, iso, holiday){
+  e.preventDefault();
+  if(!holiday){ toast("เปิด OT ได้เฉพาะวันที่ตั้งเป็นวันหยุด", "info"); return; }
+  const current=Number(holiday.multiplier||0);
+  const save=async multiplier=>{
+    try{
+      await api("admin_save_holiday", {date:iso, name:holiday.name||"วันหยุด", multiplier});
+      clearApiReadCache();
+      toast(multiplier>0?`เปิด OT วันหยุด ${fmtDate(iso)} ×${multiplier} แล้ว`:`ปิด OT วันหยุด ${fmtDate(iso)} แล้ว`, "good");
+      renderDashboard();
+    }catch(err){ toast(err.message||"บันทึกวันหยุดไม่สำเร็จ", "bad"); }
+  };
+  const choices=[1.5,2,3].map(multiplier=>({
+    label:current===multiplier?`✓ เปิด OT ×${multiplier} อยู่`:`เปิด OT วันหยุด ×${multiplier}`,
+    fn:()=>save(multiplier),
+  }));
+  if(current>0) choices.push({label:"ปิด OT วันหยุด", danger:true, fn:()=>save(0)});
+  openRowMenu(e.clientX, e.clientY, choices);
+}
 
 /* =================================================================
    BOOT

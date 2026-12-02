@@ -3985,3 +3985,9 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root[data-theme="dark"] #page-settings :is(.settings-page-head p,.settings-policy-console-head p,.settings-policy-item small,.policy-brief small,.policy-brief-list span,.site-policy-note,.setting-group-label .sub){color:var(--dark-muted)!important}
 :root[data-theme="dark"] #page-settings .settings-policy-grid.policy-snapshot-grid>.policy-snapshot-item>.head{background:var(--dark-raised)!important;border-color:var(--dark-line)!important}:root[data-theme="dark"] #page-settings .settings-policy-status{background:#123225!important;color:#8ee2b4!important}:root[data-theme="dark"] #page-settings .policy-brief-main,:root[data-theme="dark"] #page-settings .policy-brief-list span{background:transparent!important;color:var(--dark-muted)!important}
 :root[data-theme="dark"] #page-payroll .notice{background:#142238!important;color:#d8e7f4!important;border-color:#315370!important}:root[data-theme="dark"] #page-payroll .payroll-state.ready{background:#102b25!important}:root[data-theme="dark"] #page-payroll .payroll-state.review{background:#352711!important}:root[data-theme="dark"] #page-payroll .payroll-state.waiting{background:#172b49!important}:root[data-theme="dark"] #page-payroll .payroll-state.blocked{background:#351d2a!important}
+
+/* Green means the owner explicitly opened this public holiday for work. */
+#page-dashboard .team-cal-day.holiday-open{background:#edf9f1!important;border-color:#6bc695!important;box-shadow:inset 3px 0 0 #15965a!important}
+#page-dashboard .team-cal-day .tcd-dot.is-holiday-open{background:#15965a!important}
+:root[data-theme="dark"] #page-dashboard .team-cal-day.holiday-open{background:#102d25!important;border-color:#277a5b!important;box-shadow:inset 3px 0 0 #39c785!important}
+:root[data-theme="dark"] #page-dashboard .team-cal-day .tcd-dot.is-holiday-open{background:#39c785!important}

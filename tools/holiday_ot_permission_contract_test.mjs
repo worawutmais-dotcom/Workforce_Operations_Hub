@@ -1,0 +1,19 @@
+// Contract for the holiday-OT permission relationship.  It is intentionally
+// source-level because the Edge handler needs Supabase credentials to run.
+import fs from 'node:fs';
+
+const admin = fs.readFileSync('admin_codex/src/app.js', 'utf8');
+const handler = fs.readFileSync('supabase/functions/swift-handler/index.ts', 'utf8');
+const mirror = fs.readFileSync('supabase/functions/bvn-api/index.ts', 'utf8');
+const mobile = fs.readFileSync('employee_mobile/lib/main.dart', 'utf8');
+const checks = [
+  ['Dashboard binds a context menu for each team-calendar date', admin.includes('openTeamHolidayOtMenu') && admin.includes('oncontextmenu')],
+  ['Dashboard offers the holiday OT multipliers', admin.includes('เปิด OT วันหยุด ×${multiplier}') && admin.includes('const choices=[1.5,2,3]')],
+  ['Backend blocks check-in on a closed holiday', handler.includes('วันนี้เป็นวันหยุด โปรดรอผู้ดูแลเปิด OT วันหยุดก่อน')],
+  ['Backend returns holiday open state to the phone', handler.includes('holidayOpen') && handler.includes('holidayMultiplier') && handler.includes('holidayOpen ? "holiday_work" : "holiday"')],
+  ['Phone explains the admin-open holiday OT state', mobile.includes('เปิดทำงานวันหยุด') && mobile.includes('Admin เปิด OT')],
+  ['Mirrored Edge handlers remain identical', handler === mirror],
+];
+let failures = 0;
+for (const [name, ok] of checks) { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); if (!ok) failures++; }
+process.exitCode = failures ? 1 : 0;

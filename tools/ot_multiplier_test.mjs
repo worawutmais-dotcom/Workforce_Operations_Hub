@@ -10,7 +10,9 @@ function resolveOtMultiplier(workDate, holMult, isHolidayRow, s, rule) {
   if (s.ot_auto_apply === "false") return num(rule?.ot_multiplier) || num(s.ot_multiplier) || 1.5;
   const explicit = holMult[workDate];
   if (explicit && explicit > 0) return explicit;
-  if (isHolidayRow) return num(s.holiday_multiplier) || 2;
+  // A holiday needs an explicit positive multiplier before it is opened by
+  // the admin.  A closed holiday is never paid as OT.
+  if (isHolidayRow) return 0;
   const dow = weekdayOf(workDate);
   if (dow === 0) return num(s.ot_sunday_multiplier) || 2;
   if (dow === 6 && s.ot_saturday_enabled === "true") return num(s.ot_saturday_multiplier) || 1.5;
@@ -27,8 +29,8 @@ eq("normal weekday OT = 1.5", resolveOtMultiplier("2026-11-18", {}, false, S, ru
 eq("Sunday = 2", resolveOtMultiplier("2026-11-15", {}, false, S, rule), 2);
 eq("Saturday off by default = 1.5 (OT)", resolveOtMultiplier("2026-11-14", {}, false, S, rule), 1.5);
 eq("Saturday enabled = 1.5", resolveOtMultiplier("2026-11-14", {}, false, { ...S, ot_saturday_enabled: "true" }, rule), 1.5);
-eq("holiday row no explicit = holiday_multiplier 2", resolveOtMultiplier("2026-11-18", {}, true, S, rule), 2);
-eq("explicit per-day x3 beats holiday default", resolveOtMultiplier("2026-11-18", { "2026-11-18": 3 }, true, S, rule), 3);
+eq("closed holiday = no OT until admin opens it", resolveOtMultiplier("2026-11-18", {}, true, S, rule), 0);
+eq("opened holiday x3 is paid x3", resolveOtMultiplier("2026-11-18", { "2026-11-18": 3 }, true, S, rule), 3);
 eq("explicit per-day x3 beats Sunday", resolveOtMultiplier("2026-11-15", { "2026-11-15": 3 }, false, S, rule), 3);
 eq("auto off = flat rule multiplier", resolveOtMultiplier("2026-11-15", { "2026-11-15": 3 }, true, { ...S, ot_auto_apply: "false" }, rule), 1.5);
 

@@ -1680,12 +1680,18 @@ _StatusStyle _statusStyle(String s) {
         Color(0xFF2F6BE0),
       );
     case 'holiday':
-    case 'holiday_work':
       return const _StatusStyle(
         Color(0xFFE7DFF6),
         Color(0xFF5B4C8A),
         'วันหยุด',
         Color(0xFF8A79C9),
+      );
+    case 'holiday_work':
+      return const _StatusStyle(
+        Color(0xFFD1FAE5),
+        Color(0xFF047857),
+        'เปิดทำงาน',
+        Color(0xFF10B981),
       );
     default:
       return const _StatusStyle(Color(0x00000000), Color(0xFF9AA6B5), '');
@@ -1878,6 +1884,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                 _legend(const Color(0xFFFBD5D5), 'ขาด/ไม่ครบ'),
                 _legend(const Color(0xFFD5E3FF), 'ลา'),
                 _legend(const Color(0xFFE7DFF6), 'วันหยุด'),
+                _legend(const Color(0xFFD1FAE5), 'เปิด OT'),
                 _legend(const Color(0xFFEDEFF2), 'เสาร์-อาทิตย์'),
               ],
             ),
@@ -2105,6 +2112,8 @@ class _MonthCalendarState extends State<_MonthCalendar> {
     final wm = (d['workedMinutes'] as num?)?.round() ?? 0;
     final ot = (d['otMinutes'] as num?)?.round() ?? 0;
     final holiday = '${d['holidayName'] ?? ''}';
+    final holidayOpen = d['holidayOpen'] == true;
+    final holidayMultiplier = (d['holidayMultiplier'] as num?)?.toDouble() ?? 0;
     final leaveType = '${d['leaveType'] ?? ''}';
     final status = '${d['status']}';
     final title =
@@ -2113,10 +2122,12 @@ class _MonthCalendarState extends State<_MonthCalendar> {
     if (holiday.isNotEmpty) {
       rows.add(
         _detailLine(
-          Icons.event_busy,
-          'วันหยุด',
-          holiday,
-          const Color(0xFF5F6B7E),
+          holidayOpen ? Icons.event_available : Icons.event_busy,
+          holidayOpen ? 'เปิดทำงานวันหยุด' : 'วันหยุด',
+          holidayOpen
+              ? '$holiday · Admin เปิด OT ×${holidayMultiplier.toStringAsFixed(holidayMultiplier % 1 == 0 ? 0 : 1)}'
+              : '$holiday · ยังไม่เปิด OT',
+          holidayOpen ? _greenDeep : const Color(0xFF5F6B7E),
         ),
       );
     }
