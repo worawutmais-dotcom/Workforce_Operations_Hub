@@ -677,7 +677,8 @@ function dashboardTeamCalendarHtml(month, team, attendanceDays, workdays, leaves
     dailySummaries[iso]={day,iso,scheduled,future,complete,open,missing,expected:expectedN,ratio,cls,leaveList,leaveNames,holiday,holidayOpen,otList};
     const title=`${fmtDate(iso)} · มา ${fmtInt(complete+open)}/${fmtInt(team.length)}${holiday?` · ${holiday.name||"วันหยุด"}${holidayOpen?` · เปิด OT ×${holiday.multiplier}`:" · ยังไม่เปิด OT"}`:""}${leaveCount?` · ลา: ${leaveNames.join(", ")}`:""}${otList.length?` · OT: ${otList.map(x=>x.name).join(", ")}`:""}`;
     const dots=[complete?`<i class="tcd-dot is-complete" title="ครบ ${fmtInt(complete)}"></i>`:"",open?`<i class="tcd-dot is-running" title="กำลังทำงาน ${fmtInt(open)}"></i>`:"",missing?`<i class="tcd-dot is-review" title="ต้องตรวจ ${fmtInt(missing)}"></i>`:"",leaveCount?`<i class="tcd-dot is-leave" title="ลา ${fmtInt(leaveCount)}"></i>`:"",holiday?`<i class="tcd-dot ${holidayOpen?"is-holiday-open":"is-holiday"}" title="${esc(holidayOpen?`เปิด OT ×${holiday.multiplier}`:holiday.name||"วันหยุด")}"></i>`:"",otList.length?`<i class="tcd-dot is-ot" title="เปิด OT ${fmtInt(otList.length)} คน"></i>`:""].join("");
-    grid+=`<button type="button" class="team-cal-day ${cls}${holidayOpen?" holiday-open":""}${isToday?" today":""}" data-team-day="${iso}"${future?" disabled":""} title="${esc(title)}" aria-label="เปิดข้อมูลทีมวันที่ ${fmtDate(iso)}"><span class="tcd-date"><span class="tcd-n">${day}</span>${isToday?'<span class="tcd-today">วันนี้</span>':""}</span><strong class="tcd-day-count">${future?"—":`${fmtInt(complete+open)}/${fmtInt(team.length)}`}</strong><span class="tcd-foot"><span class="tcd-dots" aria-hidden="true">${dots}</span></span></button>`;
+    const otMultiplier=Number(holiday?.multiplier||0);
+    grid+=`<button type="button" class="team-cal-day ${cls}${holidayOpen?" holiday-open":""}${isToday?" today":""}" data-team-day="${iso}" title="${esc(title)}" aria-label="เปิดข้อมูลทีมวันที่ ${fmtDate(iso)}"><span class="tcd-date"><span class="tcd-n">${day}</span>${isToday?'<span class="tcd-today">วันนี้</span>':""}</span><strong class="tcd-day-count">${future?"—":`${fmtInt(complete+open)}/${fmtInt(team.length)}`}</strong><span class="tcd-foot"><span class="tcd-dots" aria-hidden="true">${dots}</span>${otMultiplier>0?`<span class="tcd-ot-mult" title="เปิด OT ×${otMultiplier}">×${otMultiplier}</span>`:""}</span></button>`;
   }
   const anchor=(today.startsWith(`${y}-${pad(m+1)}`)?new Date(y,m,Math.min(new Date().getDate(),last)):new Date(y,m,last));
   const monday=new Date(anchor); monday.setDate(anchor.getDate()-((anchor.getDay()+6)%7));
@@ -4317,7 +4318,7 @@ function openTeamHolidayOtMenu(e, iso, holiday, saturdayOff=false){
   // Owner may declare a multiplier on every calendar date.  A normal workday
   // uses a named per-day override and remains a normal day in the employee PWA.
   const label=isDayOverride?"วันนี้":isWeekendOverride?(isSunday?"วันอาทิตย์":"วันเสาร์"):holiday?"วันหยุด":"วันนี้";
-  const current=Number(holiday.multiplier||0);
+  const current=Number(holiday?.multiplier||0);
   const save=async multiplier=>{
     try{
       if(multiplier<=0&&(isWeekendOverride||isDayOverride)) await api("admin_delete_holiday", {date:iso});

@@ -2928,6 +2928,14 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root:not([data-theme="dark"]) #page-dashboard .team-cal-day .tcd-chip:not(.s-leave){display:none!important}
 :root:not([data-theme="dark"]) #page-dashboard .team-cal-day .tcd-foot{gap:3px!important;margin-top:4px!important}
 
+/* A configured OT multiplier is an operational fact, not just a coloured dot.
+   Keep it visible inside every date cell in both themes. */
+#page-dashboard .team-cal-day .tcd-ot-mult{display:inline-flex;align-items:center;justify-content:center;min-width:24px;padding:1px 4px;border:1px solid #e7b567;border-radius:999px;background:#fff3df;color:#8b5206;font-size:9px;font-weight:750;line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap}
+#page-dashboard .team-cal-day.holiday-open .tcd-ot-mult{border-color:#8fd2a9;background:#e8f8ee;color:#087246}
+:root[data-theme="dark"] #page-dashboard .team-cal-day .tcd-ot-mult{border-color:#4f86ae;background:#173653;color:#d2ecff}
+:root[data-theme="dark"] #page-dashboard .team-cal-day.holiday-open .tcd-ot-mult{border-color:#3f9a72;background:#123f31;color:#a9ecc8}
+@media(max-width:700px){#page-dashboard .team-cal-day .tcd-ot-mult{min-width:20px;padding:1px 3px;font-size:8px}}
+
 /* ============================================================
    PROFESSIONAL POLISH — cross-page consistency
    Neutralize the last vivid gradient cards (Payroll summary) so every
