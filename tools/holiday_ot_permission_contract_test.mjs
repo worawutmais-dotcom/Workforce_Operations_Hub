@@ -11,7 +11,7 @@ const checks = [
   ['Dashboard offers the holiday OT multipliers', admin.includes('เปิด OT วันหยุด ×${multiplier}') && admin.includes('const choices=[1.5,2,3]')],
   ['Backend blocks check-in on a closed holiday', handler.includes('วันนี้เป็นวันหยุด โปรดรอผู้ดูแลเปิด OT วันหยุดก่อน')],
   ['Backend returns holiday open state to the phone', handler.includes('holidayOpen') && handler.includes('holidayMultiplier') && handler.includes('holidayOpen ? "holiday_work" : "holiday"')],
-  ['Phone explains the admin-open holiday OT state', mobile.includes('เปิดทำงานวันหยุด') && mobile.includes('Admin เปิด OT')],
+  ['Phone explains the admin-open holiday OT state without pay detail', mobile.includes('เปิดทำงานวันหยุด') && mobile.includes('Admin เปิดให้ทำงานวันนี้') && !mobile.includes('Admin เปิด OT ×')],
   ['Mirrored Edge handlers remain identical', handler === mirror],
 ];
 let failures = 0;

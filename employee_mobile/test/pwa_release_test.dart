@@ -14,5 +14,6 @@ void main() {
     expect(source, isNot(contains('×N = ค่าแรงพิเศษ')));
     expect(source, isNot(contains('_multBadge(')));
     expect(source, isNot(contains("'ค่าแรงวันนี้'")));
+    expect(source, isNot(contains('Admin เปิด OT ×')));
   });
 }

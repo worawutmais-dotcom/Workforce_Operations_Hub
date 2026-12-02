@@ -2113,7 +2113,6 @@ class _MonthCalendarState extends State<_MonthCalendar> {
     final ot = (d['otMinutes'] as num?)?.round() ?? 0;
     final holiday = '${d['holidayName'] ?? ''}';
     final holidayOpen = d['holidayOpen'] == true;
-    final holidayMultiplier = (d['holidayMultiplier'] as num?)?.toDouble() ?? 0;
     final leaveType = '${d['leaveType'] ?? ''}';
     final status = '${d['status']}';
     final title =
@@ -2124,9 +2123,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
         _detailLine(
           holidayOpen ? Icons.event_available : Icons.event_busy,
           holidayOpen ? 'เปิดทำงานวันหยุด' : 'วันหยุด',
-          holidayOpen
-              ? '$holiday · Admin เปิด OT ×${holidayMultiplier.toStringAsFixed(holidayMultiplier % 1 == 0 ? 0 : 1)}'
-              : '$holiday · ยังไม่เปิด OT',
+          holidayOpen ? '$holiday · Admin เปิดให้ทำงานวันนี้' : '$holiday · ยังไม่เปิด OT',
           holidayOpen ? _greenDeep : const Color(0xFF5F6B7E),
         ),
       );
