@@ -4133,6 +4133,13 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
   --red:#f27788;
   --red-soft:#3a1c27;
 }
+
+/* Dark mode: Payroll header had light containers not themed for dark
+   (white "งวด" pill + light preset/filter tracks → unreadable). Fix. */
+:root[data-theme="dark"] .directory-count{background:var(--dark-raised,#142238)!important;border-color:var(--dark-line,#29415d)!important;color:var(--dark-muted,#9fb2c7)!important}
+:root[data-theme="dark"] .directory-count b,:root[data-theme="dark"] .directory-count strong{color:var(--dark-text,#edf4fb)!important}
+:root[data-theme="dark"] #page-payroll .period-presets{background:var(--dark-raised,#142238)!important;border-color:var(--dark-line,#29415d)!important}
+:root[data-theme="dark"] #page-payroll .payroll-filter-set{background:var(--dark-raised,#142238)!important;border-color:var(--dark-line,#29415d)!important}
 </style>
 </head>
 <body>
