@@ -1109,8 +1109,7 @@ async function openTeamDayDialog(date, holiday=null, saturdayOff=false){
   const body=el(`<div><div class="sub" style="margin-bottom:14px">${fmtDate(date)} · เลือกพนักงานเพื่อเปิดปฏิทินและตรวจรายละเอียดเวลา</div><div id="teamDayRows"><div class="empty">กำลังโหลดข้อมูลทีม…</div></div></div>`);
   const manual=el(`<button class="btn">บันทึกเวลาแทน</button>`); manual.onclick=()=>adminAttendanceDialog();
   const close=el(`<button class="btn sub">ปิด</button>`); close.onclick=closeModal;
-  const dow=new Date(`${date}T00:00:00Z`).getUTCDay();
-  const canOpenOt=state.role==="owner"&&!!(holiday||isSundayCalendarDate(date)||(dow===6&&saturdayOff));
+  const canOpenOt=state.role==="owner";
   const openOt=canOpenOt?el(`<button class="btn ok" id="teamDayOpenOt">เปิด OT</button>`):null;
   if(openOt) openOt.onclick=()=>{ closeModal(); openTeamHolidayOtMenu(null, date, holiday, saturdayOff); };
   openModal(`สถานะทีม · ${fmtDate(date)}`,body,[...(openOt?[openOt]:[]),manual,close]);
@@ -4299,6 +4298,7 @@ function closeRowMenu(){ const m=$(".ctxmenu"); if(m) m.remove(); }
 // the normal click keeps its existing role of opening the daily team detail.
 const SUNDAY_OT_OVERRIDE_NAME="วันอาทิตย์เปิด OT";
 const SATURDAY_OT_OVERRIDE_NAME="วันเสาร์เปิด OT";
+const DAY_OT_OVERRIDE_NAME="กำหนด OT รายวัน";
 function isSundayCalendarDate(iso){
   return /^\d{4}-\d{2}-\d{2}$/.test(String(iso||"")) && new Date(`${iso}T00:00:00Z`).getUTCDay()===0;
 }
@@ -4312,26 +4312,26 @@ function openTeamHolidayOtMenu(e, iso, holiday, saturdayOff=false){
   e?.preventDefault?.();
   const isSunday=isSundayCalendarDate(iso);
   const isSaturday=new Date(`${iso}T00:00:00Z`).getUTCDay()===6;
+  const isDayOverride=holiday?.name===DAY_OT_OVERRIDE_NAME;
   const isWeekendOverride=(isSunday||isSaturday&&saturdayOff)&&(!holiday||holiday.name===SUNDAY_OT_OVERRIDE_NAME||holiday.name===SATURDAY_OT_OVERRIDE_NAME);
-  if(!holiday&&!isSunday&&!(isSaturday&&saturdayOff)){ toast("เปิด OT ได้เฉพาะวันหยุด วันอาทิตย์ หรือวันเสาร์ที่ตั้งเป็นวันหยุด", "info"); return; }
-  // Weekend overrides are temporary operational intent, not public holidays.
-  // Removing one restores the company's regular weekend policy immediately.
-  const label=isWeekendOverride?(isSunday?"วันอาทิตย์":"วันเสาร์"):"วันหยุด";
+  // Owner may declare a multiplier on every calendar date.  A normal workday
+  // uses a named per-day override and remains a normal day in the employee PWA.
+  const label=isDayOverride?"วันนี้":isWeekendOverride?(isSunday?"วันอาทิตย์":"วันเสาร์"):holiday?"วันหยุด":"วันนี้";
   const current=Number(holiday.multiplier||0);
   const save=async multiplier=>{
     try{
-      if(multiplier<=0&&isWeekendOverride) await api("admin_delete_holiday", {date:iso});
-      else await api("admin_save_holiday", {date:iso, name:holiday?.name||(isSunday?SUNDAY_OT_OVERRIDE_NAME:SATURDAY_OT_OVERRIDE_NAME), multiplier});
+      if(multiplier<=0&&(isWeekendOverride||isDayOverride)) await api("admin_delete_holiday", {date:iso});
+      else await api("admin_save_holiday", {date:iso, name:holiday?.name||(isSunday?SUNDAY_OT_OVERRIDE_NAME:(isSaturday&&saturdayOff?SATURDAY_OT_OVERRIDE_NAME:DAY_OT_OVERRIDE_NAME)), multiplier});
       clearApiReadCache();
       toast(multiplier>0?`เปิด OT ${label} ${fmtDate(iso)} ×${multiplier} แล้ว`:`ปิด OT ${label} ${fmtDate(iso)} แล้ว`, "good");
       renderDashboard();
     }catch(err){ toast(err.message||"บันทึก OT ไม่สำเร็จ", "bad"); }
   };
   const choices=[1.5,2,3].map(multiplier=>({
-    label:current===multiplier?`✓ เปิด OT ×${multiplier} อยู่`:`เปิด OT วันหยุด ×${multiplier}`,
+    label:current===multiplier?`✓ เปิด OT ×${multiplier} อยู่`:`กำหนด OT ${label} ×${multiplier}`,
     fn:()=>save(multiplier),
   }));
-  if(current>0) choices.push({label:"ปิด OT วันหยุด", danger:true, fn:()=>save(0)});
+  if(current>0) choices.push({label:`ปิด OT ${label}`, danger:true, fn:()=>save(0)});
   openRowMenu(Number.isFinite(e?.clientX)?e.clientX:window.innerWidth/2, Number.isFinite(e?.clientY)?e.clientY:window.innerHeight/2, choices);
 }
 

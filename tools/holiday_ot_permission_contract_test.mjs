@@ -8,11 +8,12 @@ const mirror = fs.readFileSync('supabase/functions/bvn-api/index.ts', 'utf8');
 const mobile = fs.readFileSync('employee_mobile/lib/main.dart', 'utf8');
 const checks = [
   ['Dashboard binds a context menu for each team-calendar date', admin.includes('openTeamHolidayOtMenu') && admin.includes('oncontextmenu')],
-  ['Dashboard offers the holiday OT multipliers', admin.includes('เปิด OT วันหยุด ×${multiplier}') && admin.includes('const choices=[1.5,2,3]')],
+  ['Every team-calendar day can open OT from the context menu', admin.includes('const canOpenOt=state.role==="owner"') && !admin.includes('เปิด OT ได้เฉพาะวันหยุด')],
+  ['Dashboard offers daily OT multipliers', admin.includes('กำหนด OT ${label} ×${multiplier}') && admin.includes('const choices=[1.5,2,3]')],
   ['Dashboard also permits an owner to open OT on Sunday', admin.includes('isSundayCalendarDate(iso)') && admin.includes('SUNDAY_OT_OVERRIDE_NAME')],
   ['Dashboard permits Saturday OT only when Saturday is configured as an off day', admin.includes('isCompanyDayOff') && admin.includes('isCompanyDayOff(b.dataset.teamDay, dashSettings.workdays)')],
   ['Closing a weekend override deletes it instead of turning it into a closed holiday', admin.includes('api("admin_delete_holiday", {date:iso})') && admin.includes('isWeekendOverride')],
-  ['A normal click on an eligible calendar day exposes an OT action', admin.includes('openTeamDayDialog(b.dataset.teamDay, dashboardHolidayByDate[b.dataset.teamDay]') && admin.includes('id="teamDayOpenOt"')],
+  ['A normal click on every owner calendar day exposes an OT action', admin.includes('openTeamDayDialog(b.dataset.teamDay, dashboardHolidayByDate[b.dataset.teamDay]') && admin.includes('const canOpenOt=state.role==="owner"')],
   ['Backend blocks check-in on a closed holiday', handler.includes('วันนี้เป็นวันหยุด โปรดรอผู้ดูแลเปิด OT วันหยุดก่อน')],
   ['Backend returns holiday open state to the phone', handler.includes('holidayOpen') && handler.includes('holidayMultiplier') && handler.includes('holidayOpen ? "holiday_work" : "holiday"')],
   ['Phone explains the admin-open holiday OT state without pay detail', mobile.includes('เปิดทำงานวันหยุด') && mobile.includes('Admin เปิดให้ทำงานวันนี้') && !mobile.includes('Admin เปิด OT ×')],
