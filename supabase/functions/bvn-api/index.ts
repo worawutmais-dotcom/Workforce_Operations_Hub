@@ -45,6 +45,18 @@ const hhmm = (ms: number) => new Date(ms + ICT * 60000).toISOString().slice(11, 
 const round = (n: number) => Math.round(Number(n || 0) * 100) / 100;
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const lc = (v: unknown) => String(v ?? "").trim().toLowerCase();
+// A locked payroll is a financial snapshot.  Do not let later attendance or OT
+// edits create a second, conflicting version of the same pay period.
+async function lockedPayrollForDate(workDate: string): Promise<string> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate)) return "";
+  const { data } = await db.from("payroll_periods").select("payroll_id")
+    .eq("status", "locked").lte("start_date", workDate).gte("end_date", workDate).maybeSingle();
+  return data?.payroll_id || "";
+}
+async function ensurePayrollDateEditable(workDate: string): Promise<void> {
+  const payrollId = await lockedPayrollForDate(workDate);
+  if (payrollId) throw new Error(`งวด ${payrollId} ถูกล็อกแล้ว แก้เวลาไม่ได้ ให้บันทึกรายการปรับในงวดถัดไป`);
+}
 const shortfallPolicyOf = (v: unknown) => {
   const policy = lc(v);
   return ["none", "deduct_wage", "trim_ot"].includes(policy) ? policy : "none";
@@ -870,6 +882,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const a = await verify(p.adminToken, OPS);
     const employeeId = String(p.employeeId || "").trim().toUpperCase(), date = String(p.date || "").trim();
     if (!employeeId || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return reply(false, "ต้องระบุพนักงานและวันที่");
+    await ensurePayrollDateEditable(date);
     const { data } = await db.from("attendance_log").select("id,event_time").eq("employee_id", employeeId).eq("validity", "accepted")
       .gte("event_time", date + "T00:00:00+07:00").lte("event_time", date + "T23:59:59+07:00");
     const ids = (data || []).map((r: any) => r.id);
@@ -884,6 +897,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const field = String(p.eventType || ""), time = String(p.time || "").trim();
     if (!employeeId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !["check_in", "check_out"].includes(field)) return reply(false, "ข้อมูลไม่ครบ");
     if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return reply(false, "รูปแบบเวลาไม่ถูกต้อง (HH:MM)");
+    await ensurePayrollDateEditable(date);
     const { data: existing } = await db.from("attendance_log").select("id").eq("employee_id", employeeId).eq("event_type", field).eq("validity", "accepted")
       .gte("event_time", date + "T00:00:00+07:00").lte("event_time", date + "T23:59:59+07:00");
     const ids = (existing || []).map((r: any) => r.id);
@@ -940,6 +954,10 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const a = await verify(p.adminToken, OPS);
     const id = String(p.requestId || ""), decision = lc(p.decision), note = String(p.reviewerNote || "").trim();
     if (!id || !["approved", "rejected"].includes(decision)) return reply(false, "คำสั่งไม่ถูกต้อง");
+    const { data: request } = await db.from("time_requests").select("work_date").eq("request_id", id).eq("request_type", "overtime").eq("status", "pending").maybeSingle();
+    if (!request) return reply(false, "ไม่พบคำขอที่รออนุมัติ");
+    const lockedPayroll = decision === "approved" ? await lockedPayrollForDate(request.work_date) : "";
+    if (lockedPayroll) return reply(false, `งวด ${lockedPayroll} ถูกล็อกแล้ว ไม่สามารถอนุมัติ OT ย้อนหลังได้ ให้บันทึกปรับในงวดถัดไป`);
     const { data } = await db.from("time_requests").update({ status: decision, reviewed_by: a.display_name, reviewed_at: nowISO(), reviewer_note: note }).eq("request_id", id).eq("request_type", "overtime").eq("status", "pending").select();
     if (!data || !data.length) return reply(false, "ไม่พบคำขอที่รออนุมัติ");
     audit(a.display_name, "time_request_" + decision, id, note); return reply(true, "บันทึกการตัดสินใจแล้ว");
@@ -949,6 +967,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const employeeId = String(p.employeeId || "").trim().toUpperCase(), workDate = String(p.workDate || "");
     const minutes = Math.round(num(p.requestedMinutes));
     if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate) || minutes <= 0 || minutes > 1440) return reply(false, "ข้อมูล OT ไม่ถูกต้อง");
+    const lockedPayroll = await lockedPayrollForDate(workDate);
+    if (lockedPayroll) return reply(false, `งวด ${lockedPayroll} ถูกล็อกแล้ว ไม่สามารถเพิ่ม OT ย้อนหลังได้ ให้บันทึกปรับในงวดถัดไป`);
     await db.from("time_requests").insert({ request_id: crypto.randomUUID(), employee_id: employeeId, request_type: "overtime", work_date: workDate, requested_minutes: minutes, reason: String(p.reason || "OT (บันทึกโดยแอดมิน)"), status: "pending", submitted_at: nowISO() });
     audit(a.display_name, "overtime_requested", employeeId, workDate + " · " + minutes + " นาที");
     return reply(true, "ส่ง OT รออนุมัติแล้ว", { employeeId, workDate, requestedMinutes: minutes, status: "pending" });
