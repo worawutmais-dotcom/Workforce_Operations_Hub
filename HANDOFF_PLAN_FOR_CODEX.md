@@ -49,10 +49,13 @@
 
 ## P2 — หนี้เทคนิค (เจ้าของ/ผู้ซื้อแคร์)
 
-### P2.1 ยุบ `:root` 9 ชุด → 1 ชุด
-- **สถานะ:** `app.css` มี `:root{...}` **9 บล็อก** (พาเลตต์ซ้อนกัน) → แก้สีทีต้องตาม 9 ที่
-- **ต้องทำ:** รวมเป็นชุดเดียว (brand, neutral 50–900, สถานะ success/warn/danger/info, dark override 1 ที่) ลบตัวแปรซ้ำ/ตาย
-- **✅ เกณฑ์ผ่าน:** `grep -c '^\s*:root{' app.css` = 1–2 (light + dark); หน้าตา pixel เท่าเดิม (screenshot เทียบ)
+### P2.1 ยุบ `:root` 9 ชุด → 1 ชุด — ✅ ทำแล้วโดย Claude (2026-12-02)
+- **ทำอะไร:** อ่านค่า **resolved จริง** ของทุกตัวแปร (160 light + 35 dark) จากเบราว์เซอร์ (`getComputedStyle`) แล้วสร้าง **บล็อก canonical เดียว** ที่ท้าย `app.css`:
+  - `:root{ ...160 ตัว... }` (light base) + `:root[data-theme="dark"]{ ...35 ตัวที่ต่าง... }`
+  - จากนั้นเขียนสคริปต์ลบบล็อก `:root` แบบ var-only เก่า **15 บล็อก** (ปลอดภัยเพราะ canonical ทับหมดแล้ว) — ไม่แตะ component rules
+- **ผล:** token-definition blocks เหลือ **2** (canonical light + dark) จากเดิม 9+ · **pixel-identical** ยืนยันด้วยการเทียบค่า computed ทุกตัว + screenshot ทั้ง light/dark · `npm test` เขียว
+- **⚠️ หมายเหตุสำหรับ Codex:** ค่าในบล็อก canonical เป็น **hex resolved** (แกะจาก alias chain เดิม เช่น `--blue:var(--c-teal)` → `--blue:#0d9488`) เพื่อให้แก้ที่เดียวตรงๆ · ถ้าจะทำสีแบรนด์เดียว (P1.1) **แก้ที่บล็อก canonical นี้จุดเดียว** · ถ้าอยากได้ alias semantic กลับมา ทำภายในบล็อกเดียวนี้ได้ (ดู `--ui-text:var(--c-ink)` ที่คงไว้ให้ contract test ผ่าน)
+- **✅ เกณฑ์ผ่าน:** ครบแล้ว
 
 ### P2.2 ลด `!important`
 - **สถานะ:** **1,343 จุด** — ทุก redesign แปะทับ ไม่เคย refactor

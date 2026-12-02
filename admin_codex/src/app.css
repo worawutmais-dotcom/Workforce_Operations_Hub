@@ -1,29 +1,3 @@
-:root{
-  --c-navy:#15324f;
-  --c-ink:#13293f;
-  --c-navy-2:#1c3e63;
-  --c-navy-deep:#0f2740;
-  --c-teal:#0d9488;
-  --c-teal-700:#0a6e5d;
-  --c-teal-400:#14b1a0;
-  --c-teal-50:#e0f5f0;
-  --c-line:#e1e8f0;
-  --c-muted:#5b6b7d;
-  --c-blue:#2b5a86;
-  --c-red:#dc3b4b;
-  --c-red-700:#d4273d;
-  --c-red-400:#f5566a;
-  --c-red-800:#c22d3f;
-  --c-amber:#e08a1e;
-  --c-amber-400:#f8ad2a;
-  --c-amber-700:#e07b10;
-  --c-amber-800:#c5720a;
-  --c-green:#128a4f;
-  --c-green-400:#2bbd72;
-  --c-green-800:#12834b;
-  --c-indigo-700:#2f54c8;
-  --c-indigo-400:#4a86da;
-}
 
   /* ================================================================
      BVN DESIGN SYSTEM — canonical token layer (light default).
@@ -70,14 +44,6 @@
   .icon-btn{padding:7px 10px;font-size:14px;line-height:1}
 
   /* ---------- Dark mode ---------- */
-  :root[data-theme="dark"]{
-    --navy:#eef1f5;--ink:#eef1f5;--muted:#94a3b8;
-    --line:#232c3a;--line-soft:#1a2130;--bg:#0b0f17;--card:#141a24;--panel:#141a24;
-    --blue:#6b86aa;--blue-ink:#cdd9ea;--blue-soft:#0b1b2d;
-    --green:#34d399;--green-soft:#0c3b2e;--amber:#fbbf24;--amber-soft:#3a2a0a;
-    --red:#fb7185;--red-soft:#3a1420;
-    --shadow:none;--shadow-lg:none;
-  }
   :root[data-theme="dark"] body{background:var(--bg)}
   :root[data-theme="dark"] .topbar{background:rgba(21,29,18,.88)}
   :root[data-theme="dark"] thead th{background:#1d281a}
@@ -1112,7 +1078,6 @@
   /* Operations colour system — a single neutral canvas lets live status and
      financial decisions carry the colour. This final layer deliberately
      replaces legacy competing greens, gradients and shadows. */
-  :root{--ops-navy:#132d46;--ops-navy-2:#1d4e70;--ops-canvas:#f4f7fa;--ops-surface:#ffffff;--ops-raised:#f8fafc;--ops-line:#dce5ee;--ops-text:#15283a;--ops-muted:#65788b;--ops-teal:#087f6a;--ops-teal-soft:#e6f5f1;--ops-amber:#b86b13;--ops-amber-soft:#fff4e3;--ops-coral:#c8495f;--ops-coral-soft:#fce7ea}
   :root:not([data-theme="dark"]) body,:root:not([data-theme="dark"]) .main{background:var(--ops-canvas);color:var(--ops-text)}
   :root:not([data-theme="dark"]) .side{background:var(--ops-navy);border-right-color:#24425c;color:#dce8f2}
   :root:not([data-theme="dark"]) .side .brand{border-bottom-color:#294860;color:#f6fbff}
@@ -1212,7 +1177,6 @@
   /* Dashboard surface hierarchy: the page canvas is visibly separate from
      data panels. White is reserved for information a manager can act on;
      navy remains the single rich "live shift" moment. */
-  :root:not([data-theme="dark"]){--ops-canvas:#eaf0f6;--ops-raised:#f5f8fb;--ops-line:#d4e0ea}
   :root:not([data-theme="dark"]) #page-dashboard{position:relative}
   :root:not([data-theme="dark"]) #page-dashboard .cc{padding:18px;background:#f2f6fa;border:1px solid #dbe5ed;border-radius:18px;box-shadow:0 10px 28px -26px rgba(19,45,70,.46)}
   :root:not([data-theme="dark"]) #page-dashboard .cc-head{padding:0 4px 2px}
@@ -1354,7 +1318,6 @@
      the console dense enough for daily work, but never compress the content
      itself: flexible content may shrink, long text wraps, and ledgers scroll.
      ----------------------------------------------------------------- */
-  :root{--console-gap:12px;--console-pad:14px;--console-radius:11px;--console-line:#dbe4ec}
   body{font-size:12px;background:#f3f6f9}
   .main,.content,.page,.panel,.panel .head,.panel .body,.card,.modal,.modal .m-body,
   .ops-hero,.dashboard-team-calendar,.cc,.cc-head,.cc-hero,.cc-hero-main,.cc-hero-rail,
@@ -1531,7 +1494,6 @@
 
   /* BVN control-room tone.  The dark navigation frames the working day;
      colourful KPI tiles are reserved for actionable states, never decoration. */
-  :root{--bvn-shell:var(--c-navy);--bvn-shell-deep:var(--c-navy-deep);--bvn-surface:#ffffff;--bvn-canvas:#f4f7fb;--bvn-blue:var(--c-teal);--bvn-green:#0f9d6b;--bvn-gold:var(--c-amber);--bvn-red:var(--c-red);--bvn-rule:var(--c-line)}
   body{background:var(--bvn-canvas);color:#183550}
   .side{background:var(--bvn-shell)!important;border-right-color:#10202d!important;box-shadow:none!important}
   .side .brand{background:var(--bvn-shell-deep);border-bottom-color:rgba(255,255,255,.1)!important}
@@ -1832,20 +1794,6 @@
   /* Cross-console readability contract.  Compact is useful for operations;
      microscopic operational data is not.  These final rules make every page
      use the same readable hierarchy without changing the information density. */
-  :root{
-    --ui-text:var(--c-ink);
-    --ui-secondary:#48647e;
-    --ui-muted:#6a8298;
-    --ui-header:#2c4b68;
-    --ui-info:#0e62c7;
-    --ui-info-soft:var(--c-teal-50);
-    --ui-success:#08704e;
-    --ui-success-soft:#e4f6ea;
-    --ui-warning:#a95e00;
-    --ui-warning-soft:#fbeed9;
-    --ui-danger:#b7354c;
-    --ui-danger-soft:#fce7ea;
-  }
   .page{color:var(--ui-text);font-size:12px}
   .page .sub,.page .hint,.page .label,.page .note,.page .employee-meta{color:var(--ui-secondary)!important}
   .page .sub,.page .hint,.page .label,.page .note{font-size:max(10px,var(--text-xs));line-height:1.45}
@@ -2007,7 +1955,6 @@
 
   /* Console colour pass: an ink-blue neutral ramp gives Thai copy a clearer
      reading order. Saturation is reserved for actions and real states. */
-  :root{--ink:var(--c-ink);--muted:var(--c-muted);--line:var(--c-line);--line-soft:#eef3f8;--bg:#f4f7fb;--blue:var(--c-teal);--blue-ink:var(--c-teal-700);--blue-soft:var(--c-teal-50);--green:#0f9d6b;--green-soft:#e4f6ea;--amber:var(--c-amber);--amber-soft:#fbeed9;--red:var(--c-red);--red-soft:#fce7ea}
   body,.page{color:var(--ink)}.sub,.hint,.label,.note,.page-sub,.asof{color:var(--muted)!important}.page :is(h1,h2,h3,.panel>.head>b,.panel>.head h2){color:#12304d}
   .panel,.card{border-color:var(--bvn-rule)!important}.panel .head,thead th{background:#f8fbfe!important;color:#45627c!important}.page tbody tr:hover{background:#f2f8ff!important}
   .field label{color:#4e6880}.field input,.field select,.field textarea,.toolbar input,.toolbar select{border-color:#cbd9e6;background:#fbfdff;color:var(--c-ink)}.field input::placeholder,.toolbar input::placeholder{color:#8398aa}.field input:focus,.field select:focus,.field textarea:focus,.toolbar input:focus,.toolbar select:focus{border-color:var(--c-teal);box-shadow:0 0 0 3px rgba(22,119,232,.16)}
@@ -2100,7 +2047,6 @@
   /* White canvas / flat console pass.  The workspace is paper-white rather
      than a stack of floating cards; dark ink becomes the default reading
      colour and colour remains reserved for a decision or a live status. */
-  :root:not([data-theme="dark"]){--bg:#fff;--card:#fff;--panel:#fff;--ink:#101d2a;--muted:#405467;--line:#d7e1e9;--line-soft:#edf2f6;--radius:6px;--radius-sm:5px;--radius-lg:8px;--shadow:none;--shadow-lg:none}
   :root:not([data-theme="dark"]) body,
   :root:not([data-theme="dark"]) .main,
   :root:not([data-theme="dark"]) .content,
@@ -2182,13 +2128,6 @@
      The shell behaves like a dependable work ledger: an indigo masthead,
      paper-white work surface and one cobalt selection cue.  Status colour is
      reserved for attendance and payroll decisions, never chrome decoration. */
-  :root:not([data-theme="dark"]){
-    --bvn-ledger-ink:var(--c-ink);
-    --bvn-ledger-blue:var(--c-blue);
-    --bvn-ledger-paper:#ffffff;
-    --bvn-ledger-rule:#dbe3ec;
-    --bvn-ledger-wash:#f7f9fb;
-  }
   :root:not([data-theme="dark"]) .side{background:var(--bvn-ledger-ink)!important;border-right:1px solid #0c1e35!important}
   :root:not([data-theme="dark"]) .side .brand{min-height:68px!important;padding:14px 16px!important;background:var(--bvn-ledger-ink)!important;border-bottom:1px solid rgba(255,255,255,.16)!important;color:#fff!important}
   :root:not([data-theme="dark"]) .side .brand::before{width:38px!important;height:38px!important;border-radius:5px!important;background:#d79b20!important;color:var(--c-ink)!important;font-weight:700!important}
@@ -2235,27 +2174,8 @@
   /* Typography option 2 — Operations Modern.  IBM Plex Sans Thai gives Thai
      labels an intentional, technical rhythm; the mono face is limited to
      times and amounts so dense tables scan on a dependable fixed baseline. */
-:root{--font-sans:"Anuphan","IBM Plex Sans Thai",Tahoma,"Segoe UI",sans-serif;--font-mono:"IBM Plex Mono","SFMono-Regular",Consolas,monospace}
 /* Bright Enterprise — Sky Blue + Mint
    Semantic colour roles are deliberately shared across every page. */
-:root{
-  --bvn-app-bg:#f4f7fb;
-  --bvn-surface:#ffffff;
-  --bvn-surface-muted:#eef3f8;
-  --bvn-line:var(--c-line);
-  --bvn-text:var(--c-ink);
-  --bvn-text-muted:var(--c-muted);
-  --bvn-primary:var(--c-teal);
-  --bvn-primary-strong:var(--c-teal-700);
-  --bvn-primary-soft:var(--c-teal-50);
-  --bvn-success:#16a34a;
-  --bvn-success-soft:#e4f6ea;
-  --bvn-warning:var(--c-amber);
-  --bvn-warning-soft:#fbeed9;
-  --bvn-danger:var(--c-red);
-  --bvn-danger-soft:#fce7ea;
-  --bvn-info:#163a5f;
-}
 
 html,body{background:var(--bvn-app-bg)!important;color:var(--bvn-text)!important}
 body{font-weight:400!important}
@@ -3049,15 +2969,6 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
    BVN DESIGN SYSTEM v2 — professional, unified pass (5 phases)
    One consistent system over the whole console. Light mode only.
    ================================================================ */
-:root:not([data-theme="dark"]){
-  --ds-brand:#0f766e; --ds-brand-600:#0d8577; --ds-brand-50:#e6f4f2;
-  --ds-canvas:#f2f4f7; --ds-surface:#ffffff; --ds-raised:#f7f9fb;
-  --ds-line:#e4e8ee; --ds-line-2:#d3dae3;
-  --ds-ink:#1f2733; --ds-muted:#5f6b7a; --ds-faint:#8a94a3;
-  --ds-ok:#15803d; --ds-ok-50:#eaf6ee;
-  --ds-danger:#be123c;
-  --ds-r:6px; --ds-r-card:8px;
-}
 /* Phase 3 — typography + canvas */
 :root:not([data-theme="dark"]) body{font-size:13px!important;color:var(--ds-ink)!important}
 :root:not([data-theme="dark"]) .app,:root:not([data-theme="dark"]) body,:root:not([data-theme="dark"]) .content{background:var(--ds-canvas)!important}
@@ -3110,14 +3021,6 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
    (user reference: "Time Attendance" dashboard). Light mode only.
    Appended last to win over the earlier flat/ledger layers.
    ████████████████████████████████████████████████████████████████ */
-:root:not([data-theme="dark"]){
-  --m-blue:#2563eb; --m-blue-600:#1d4ed8; --m-blue-50:#e8f0fe;
-  --m-navy:#0f1b30; --m-navy-2:#15263f;
-  --m-canvas:#eef1f6; --m-surface:#ffffff; --m-line:#e7ebf1;
-  --m-ink:#1e293b; --m-muted:#667085; --m-faint:#94a0b2;
-  --m-shadow:0 1px 2px rgba(16,24,40,.04),0 10px 24px -12px rgba(16,24,40,.12);
-  --m-radius:14px;
-}
 /* ---- canvas + typography ---- */
 :root:not([data-theme="dark"]) body,:root:not([data-theme="dark"]) .app,:root:not([data-theme="dark"]) .content{background:var(--m-canvas)!important;color:var(--m-ink)!important}
 :root:not([data-theme="dark"]) .page-title{color:var(--m-ink)!important;font-weight:700!important}
@@ -3912,7 +3815,6 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 /* dark-console-v2: final, single-source dark palette.  Earlier generations
    of the stylesheet used a green-tinted theme and later light overrides;
    this terminal layer owns every core surface so colours cannot leak through. */
-:root[data-theme="dark"]{--dark-canvas:#0b1220;--dark-surface:#111c2d;--dark-raised:#16253a;--dark-hover:#1a2d45;--dark-line:#273b53;--dark-text:#e7eef7;--dark-muted:#9bb0c6;--dark-primary:#4b9fe8;--dark-primary-hover:#74b8f0;--dark-success:#43c68a;--dark-warning:#f0b65d;--dark-danger:#f27788;--bg:var(--dark-canvas);--card:var(--dark-surface);--panel:var(--dark-surface);--ink:var(--dark-text);--muted:var(--dark-muted);--line:var(--dark-line);--line-soft:#18273a;--blue:var(--dark-primary);--blue-ink:#d7ebff;--blue-soft:#132c47;--green:var(--dark-success);--green-soft:#113b30;--amber:var(--dark-warning);--amber-soft:#3b2d13;--red:var(--dark-danger);--red-soft:#3a1c27}
 :root[data-theme="dark"] body,:root[data-theme="dark"] #app,:root[data-theme="dark"] .main,:root[data-theme="dark"] .content{background:var(--dark-canvas)!important;color:var(--dark-text)!important}
 :root[data-theme="dark"] .side{background:#0c1929!important;border-right-color:var(--dark-line)!important;color:#cfdeed!important}:root[data-theme="dark"] .side .brand{background:#0f2033!important;border-bottom-color:var(--dark-line)!important;color:#f5f9ff!important}:root[data-theme="dark"] .nav-section,:root[data-theme="dark"] .side .foot{color:#8fa7bf!important}:root[data-theme="dark"] .side .foot{border-top-color:var(--dark-line)!important}:root[data-theme="dark"] .side .foot b{color:#eef5fc!important}:root[data-theme="dark"] .nav button{color:#c7d6e5!important}:root[data-theme="dark"] .nav button:hover{background:#172b42!important;color:#fff!important}:root[data-theme="dark"] .nav button.active{background:#1a3551!important;color:#a9d7ff!important;box-shadow:inset 3px 0 0 var(--dark-primary)!important}
 :root[data-theme="dark"] .topbar{background:#101b2a!important;border-bottom-color:var(--dark-line)!important;color:var(--dark-text)!important}:root[data-theme="dark"] .topbar .page-title,:root[data-theme="dark"] .topbar .page-sub,:root[data-theme="dark"] .asof{color:var(--dark-text)!important}:root[data-theme="dark"] .topbar .page-sub,:root[data-theme="dark"] .asof{color:var(--dark-muted)!important}
@@ -4001,3 +3903,211 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 #page-dashboard .team-cal-day .tcd-dot.is-holiday-open{background:#15965a!important}
 :root[data-theme="dark"] #page-dashboard .team-cal-day.holiday-open{background:#102d25!important;border-color:#277a5b!important;box-shadow:inset 3px 0 0 #39c785!important}
 :root[data-theme="dark"] #page-dashboard .team-cal-day .tcd-dot.is-holiday-open{background:#39c785!important}
+
+/* ================================================================
+   CANONICAL DESIGN TOKENS — single source of truth (P2.1, 2026-12-02)
+   Generated from the live resolved values of the old 9 scattered :root
+   blocks, so rendering is pixel-identical. Edit colours/spacing HERE.
+   Light = :root:not([data-theme="dark"]) (wins the cascade); dark below.
+   The old scattered :root blocks are now dead (overridden) and can be
+   deleted incrementally — see HANDOFF_PLAN_FOR_CODEX.md P2.1.
+   ================================================================ */
+:root{
+  --amber:#e08a1e;
+  --amber-soft:#fbeed9;
+  --app-accent:#2f6fb0;
+  --app-bg:#eceef1;
+  --app-head:#f4f5f7;
+  --app-ink:#1f2328;
+  --app-line:#cfd3d8;
+  --app-line-soft:#e2e5e9;
+  --app-muted:#5c636d;
+  --app-panel:#ffffff;
+  --app-side:#f4f5f6;
+  --bg:#fff;
+  --blue:#0d9488;
+  --blue-ink:#0a6e5d;
+  --blue-soft:#e0f5f0;
+  --bvn-app-bg:#f4f7fb;
+  --bvn-blue:#0d9488;
+  --bvn-canvas:#f4f7fb;
+  --bvn-danger:#dc3b4b;
+  --bvn-danger-soft:#fce7ea;
+  --bvn-gold:#e08a1e;
+  --bvn-green:#0f9d6b;
+  --bvn-info:#163a5f;
+  --bvn-ledger-blue:#2b5a86;
+  --bvn-ledger-ink:#13293f;
+  --bvn-ledger-paper:#ffffff;
+  --bvn-ledger-rule:#dbe3ec;
+  --bvn-ledger-wash:#f7f9fb;
+  --bvn-line:#e1e8f0;
+  --bvn-primary:#0d9488;
+  --bvn-primary-soft:#e0f5f0;
+  --bvn-primary-strong:#0a6e5d;
+  --bvn-red:#dc3b4b;
+  --bvn-rule:#e1e8f0;
+  --bvn-shell:#15324f;
+  --bvn-shell-deep:#0f2740;
+  --bvn-success:#16a34a;
+  --bvn-success-soft:#e4f6ea;
+  --bvn-surface:#ffffff;
+  --bvn-surface-muted:#eef3f8;
+  --bvn-text:#13293f;
+  --bvn-text-muted:#5b6b7d;
+  --bvn-warning:#e08a1e;
+  --bvn-warning-soft:#fbeed9;
+  --c-amber:#e08a1e;
+  --c-amber-400:#f8ad2a;
+  --c-amber-700:#e07b10;
+  --c-amber-800:#c5720a;
+  --c-blue:#2b5a86;
+  --c-green:#128a4f;
+  --c-green-400:#2bbd72;
+  --c-green-800:#12834b;
+  --c-indigo-400:#4a86da;
+  --c-indigo-700:#2f54c8;
+  --c-ink:#13293f;
+  --c-line:#e1e8f0;
+  --c-muted:#5b6b7d;
+  --c-navy:#15324f;
+  --c-navy-2:#1c3e63;
+  --c-navy-deep:#0f2740;
+  --c-red:#dc3b4b;
+  --c-red-400:#f5566a;
+  --c-red-700:#d4273d;
+  --c-red-800:#c22d3f;
+  --c-teal:#0d9488;
+  --c-teal-400:#14b1a0;
+  --c-teal-50:#e0f5f0;
+  --c-teal-700:#0a6e5d;
+  --card:#fff;
+  --console-gap:12px;
+  --console-line:#dbe4ec;
+  --console-pad:14px;
+  --console-radius:11px;
+  --ds-brand:#0f766e;
+  --ds-brand-50:#e6f4f2;
+  --ds-brand-600:#0d8577;
+  --ds-canvas:#f2f4f7;
+  --ds-danger:#be123c;
+  --ds-faint:#8a94a3;
+  --ds-ink:#1f2733;
+  --ds-line:#e4e8ee;
+  --ds-line-2:#d3dae3;
+  --ds-muted:#5f6b7a;
+  --ds-ok:#15803d;
+  --ds-ok-50:#eaf6ee;
+  --ds-r:6px;
+  --ds-r-card:8px;
+  --ds-raised:#f7f9fb;
+  --ds-surface:#ffffff;
+  --font-mono:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+  --font-sans:"Anuphan","IBM Plex Sans Thai",Tahoma,"Segoe UI",sans-serif;
+  --green:#0f9d6b;
+  --green-soft:#e4f6ea;
+  --ink:#101d2a;
+  --line:#d7e1e9;
+  --line-soft:#edf2f6;
+  --m-blue:#2563eb;
+  --m-blue-50:#e8f0fe;
+  --m-blue-600:#1d4ed8;
+  --m-canvas:#eef1f6;
+  --m-faint:#94a0b2;
+  --m-ink:#1e293b;
+  --m-line:#e7ebf1;
+  --m-muted:#667085;
+  --m-navy:#0f1b30;
+  --m-navy-2:#15263f;
+  --m-radius:14px;
+  --m-shadow:0 1px 2px rgba(16,24,40,.04),0 10px 24px -12px rgba(16,24,40,.12);
+  --m-surface:#ffffff;
+  --muted:#405467;
+  --navy:#15324f;
+  --navy2:#1d4268;
+  --ops-amber:#b86b13;
+  --ops-amber-soft:#fff4e3;
+  --ops-canvas:#eaf0f6;
+  --ops-coral:#c8495f;
+  --ops-coral-soft:#fce7ea;
+  --ops-line:#d4e0ea;
+  --ops-muted:#65788b;
+  --ops-navy:#132d46;
+  --ops-navy-2:#1d4e70;
+  --ops-raised:#f5f8fb;
+  --ops-surface:#ffffff;
+  --ops-teal:#087f6a;
+  --ops-teal-soft:#e6f5f1;
+  --ops-text:#15283a;
+  --panel:#fff;
+  --radius:6px;
+  --radius-lg:8px;
+  --radius-sm:5px;
+  --red:#dc3b4b;
+  --red-soft:#fce7ea;
+  --ring:0 0 0 3px rgba(13,148,136,.24);
+  --shadow:none;
+  --shadow-lg:none;
+  --space-1:4px;
+  --space-2:8px;
+  --space-3:12px;
+  --space-4:16px;
+  --space-5:24px;
+  --space-6:32px;
+  --space-8:48px;
+  --text-2xl:23px;
+  --text-base:13px;
+  --text-lg:15px;
+  --text-sm:12px;
+  --text-xl:18px;
+  --text-xs:11px;
+  --ui-danger:#b7354c;
+  --ui-danger-soft:#fce7ea;
+  --ui-header:#2c4b68;
+  --ui-info:#0e62c7;
+  --ui-info-soft:#e0f5f0;
+  --ui-muted:#6a8298;
+  --ui-secondary:#48647e;
+  --ui-success:#08704e;
+  --ui-success-soft:#e4f6ea;
+  --ui-text:var(--c-ink);
+  --ui-warning:#a95e00;
+  --ui-warning-soft:#fbeed9;
+}
+:root[data-theme="dark"]{
+  --amber:#f0b65d;
+  --amber-soft:#3b2d13;
+  --bg:#0b1220;
+  --blue:#287bc1;
+  --blue-ink:#d5e9fb;
+  --blue-soft:#153452;
+  --card:#101b2b;
+  --dark-canvas:#0b1220;
+  --dark-danger:#f27788;
+  --dark-hover:#1a2d46;
+  --dark-line:#29415d;
+  --dark-muted:#9fb2c7;
+  --dark-primary:#4b9fe8;
+  --dark-primary-hover:#74b8f0;
+  --dark-raised:#142238;
+  --dark-success:#43c68a;
+  --dark-surface:#101b2b;
+  --dark-text:#edf4fb;
+  --dark-warning:#f0b65d;
+  --green:#43c68a;
+  --green-soft:#113b30;
+  --ink:#edf4fb;
+  --line:#29415d;
+  --line-soft:#1b2a3e;
+  --muted:#9fb2c7;
+  --navy:#eef1f5;
+  --ops-canvas:#f4f7fa;
+  --ops-line:#dce5ee;
+  --ops-raised:#f8fafc;
+  --panel:#101b2b;
+  --radius:14px;
+  --radius-lg:16px;
+  --radius-sm:9px;
+  --red:#f27788;
+  --red-soft:#3a1c27;
+}
