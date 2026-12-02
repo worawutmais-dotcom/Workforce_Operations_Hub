@@ -5494,7 +5494,7 @@ function attendanceCorrectionDialog(employeeId){
   const body=el(`<div><div class="notice blue"><b>แก้ไขเวลาย้อนหลัง</b> เพิ่มบันทึกที่ระบุผู้ดำเนินการและเหตุผล ระบบไม่เขียนทับประวัติเดิม</div></div>`);
   body.append(field("วันที่", `<input id="corDate" type="date" value="${todayISO()}" max="${todayISO()}">`));
   body.append(field("รายการ", `<select id="corType"><option value="check_in">Check in</option><option value="check_out">Check out</option></select>`));
-  body.append(field("เวลา", `<input id="corTime" type="time" value="09:00">`));
+  body.append(field("เวลา", `<input id="corTime" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="09:00">`));
   body.append(field("เหตุผล", `<textarea id="corReason" rows="3" maxlength="400" placeholder="เช่น เครื่องสแกนไม่ทำงาน หรือได้รับหลักฐานเวลาเข้า"></textarea>`, "ต้องระบุอย่างน้อย 5 ตัวอักษร · ใช้สำหรับตรวจสอบย้อนหลัง"));
   const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=()=>openAttendanceCalendar(employeeId);
   const save=el(`<button class="btn">บันทึกการแก้ไข</button>`);
@@ -7154,8 +7154,8 @@ function openAttendanceRecordDialog(day, refresh){
   const close=el(`<button class="btn sub">ปิด</button>`); close.onclick=closeModal;
   if(hasBackendCapability("attendanceEdit")){
     const editor=el(`<section class="att-edit" style="margin-top:4px">
-      <div style="display:flex;align-items:center;gap:10px;margin:10px 0"><label style="width:72px;font-size:12px;color:var(--muted)">เวลาเข้า</label><input id="edIn" type="time" value="${esc(curIn)}" style="width:150px;flex:none"><button type="button" class="btn danger sm" data-clr="check_in"${curIn?"":" disabled"}>ลบ</button></div>
-      <div style="display:flex;align-items:center;gap:10px;margin:10px 0"><label style="width:72px;font-size:12px;color:var(--muted)">เวลาออก</label><input id="edOut" type="time" value="${esc(curOut)}" style="width:150px;flex:none"><button type="button" class="btn danger sm" data-clr="check_out"${curOut?"":" disabled"}>ลบ</button></div>
+      <div style="display:flex;align-items:center;gap:10px;margin:10px 0"><label style="width:72px;font-size:12px;color:var(--muted)">เวลาเข้า</label><input id="edIn" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(curIn)}" style="width:150px;flex:none"><button type="button" class="btn danger sm" data-clr="check_in"${curIn?"":" disabled"}>ลบ</button></div>
+      <div style="display:flex;align-items:center;gap:10px;margin:10px 0"><label style="width:72px;font-size:12px;color:var(--muted)">เวลาออก</label><input id="edOut" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(curOut)}" style="width:150px;flex:none"><button type="button" class="btn danger sm" data-clr="check_out"${curOut?"":" disabled"}>ลบ</button></div>
       <div class="notice blue" style="margin-top:6px">แก้ไข/ลบเวลาจะบันทึกโดย ${esc(state.reviewer||"Admin")} และเก็บประวัติเดิมไว้เพื่อตรวจสอบย้อนหลัง (ไม่ลบจริงจากฐานข้อมูล)</div></section>`);
     body.appendChild(editor);
     editor.querySelectorAll("[data-clr]").forEach(btn=>btn.onclick=async()=>{
@@ -7323,8 +7323,8 @@ function pmRenderDetail(){
     const ci=c.d?esc(c.d.checkIn||""):"", co=c.d?esc(c.d.checkOut||""):"";
     const hrs=c.d&&c.d.workedMinutes?fmtHours(c.d.workedMinutes):"—";
     const dow=dowTH[new Date(c.iso+"T00:00:00+07:00").getDay()];
-    const inCell=canEdit?`<input type="time" class="pm-ts-in" value="${ci}" aria-label="เวลาเข้า ${c.dn}">`:`<span>${ci||"—"}</span>`;
-    const outCell=canEdit?`<input type="time" class="pm-ts-out" value="${co}" aria-label="เวลาออก ${c.dn}">`:`<span>${co||"—"}</span>`;
+    const inCell=canEdit?`<input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" class="pm-ts-in" value="${ci}" aria-label="เวลาเข้า ${c.dn}">`:`<span>${ci||"—"}</span>`;
+    const outCell=canEdit?`<input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" class="pm-ts-out" value="${co}" aria-label="เวลาออก ${c.dn}">`:`<span>${co||"—"}</span>`;
     const act=canEdit?`<button class="btn sm pm-ts-save" type="button">บันทึก</button><button class="btn danger sm pm-ts-clr" type="button"${(ci||co)?"":" disabled"}>ลบ</button>`:"";
     return `<tr class="pm-ts-row tc-${type}${c.ot?" ot":""}${c.isToday?" is-today":""}" data-iso="${c.iso}" data-oin="${ci}" data-oout="${co}"><td class="pm-ts-date"><b>${c.dn}</b> <span>${dow}</span></td><td><span class="pm-ts-st s-${type}">${c.ot?"OT":text}</span></td><td>${inCell}</td><td>${outCell}</td><td class="num">${hrs}</td><td class="pm-ts-act">${act}</td></tr>`;
   }).join("");
@@ -7504,8 +7504,8 @@ function settingsDialog(s){
   body.append(el(`<div style="border-top:1px solid var(--line);margin:14px 0 2px;padding-top:12px"><div class="label">เวลาทำงาน / OT</div></div>`));
   const tg=el(`<div class="grid2" style="margin-top:8px"></div>`);
   tg.append(
-    field("เวลาเข้างาน", `<input id="sShift" type="time" value="${esc(normaliseTime(s.shift_start,"09:00"))}">`),
-    field("เวลาเลิกงาน", `<input id="sShiftEnd" type="time" value="${esc(normaliseTime(s.shift_end,"18:00"))}">`),
+    field("เวลาเข้างาน", `<input id="sShift" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(normaliseTime(s.shift_start,"09:00"))}">`),
+    field("เวลาเลิกงาน", `<input id="sShiftEnd" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(normaliseTime(s.shift_end,"18:00"))}">`),
     field("ผ่อนผันสาย (นาที)", `<input id="sGrace" type="number" min="0" step="1" value="${esc(s.shift_grace_min||"5")}">`),
     field("มาสายสะสม (วัน)", `<input id="sLateAbsence" type="number" min="1" max="31" step="1" value="${esc(s.late_absence_days||"4")}">`, "ครบจำนวนนี้ในงวดเดียว = ขาดงาน 1 วัน"),
     field("พักเที่ยง (นาที)", `<input id="sLunch" type="number" min="0" step="5" value="${esc(s.lunch_break_min||"60")}">`),
@@ -7562,8 +7562,8 @@ function workScheduleDialog(s){
   body.append(dayWrap);
   const grid=el(`<div class="grid2"></div>`);
   grid.append(
-    field("เวลาเข้างาน", `<input id="wsStart" type="time" value="${esc(normaliseTime(s.shift_start,"09:00"))}">`),
-    field("เวลาเลิกงาน", `<input id="wsEnd" type="time" value="${esc(normaliseTime(s.shift_end,"18:00"))}">`),
+    field("เวลาเข้างาน", `<input id="wsStart" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(normaliseTime(s.shift_start,"09:00"))}">`),
+    field("เวลาเลิกงาน", `<input id="wsEnd" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(normaliseTime(s.shift_end,"18:00"))}">`),
     field("ผ่อนผันสาย (นาที)", `<input id="wsGrace" type="number" min="0" max="180" step="1" value="${esc(s.shift_grace_min||"5")}">`),
     field("พักกลางวัน (นาที)", `<input id="wsLunch" type="number" min="0" max="240" step="5" value="${esc(s.lunch_break_min||"60")}">`),
     field("เริ่มคิด OT เมื่อทำงานเกิน (ชม.)", `<input id="wsOt" type="number" min="1" max="24" step="0.5" value="${esc(s.ot_threshold_hours||"8")}">`),
@@ -8578,6 +8578,13 @@ $("#inEndpoint").value = LS.getItem("bvn_endpoint") || DEFAULT_ENDPOINT;
 $("#inApikey") && ($("#inApikey").value = LS.getItem("bvn_apikey") || (isSupabaseEndpoint($("#inEndpoint").value)?DEFAULT_APIKEY:""));
 state.apikey = LS.getItem("bvn_apikey") || "";
 $("#loginForm").addEventListener("submit", doLogin);
+
+// 24-hour time fields: all time inputs are text with data-time24 so they always
+// read/write "HH:mm" (13:00, 22:00) regardless of the browser's am/pm locale.
+function _fmtTimeType(v){ const d=String(v||"").replace(/\D/g,"").slice(0,4); return d.length<=2?d:d.slice(0,2)+":"+d.slice(2); }
+function _normTime24(v){ const d=String(v||"").replace(/\D/g,""); if(!d) return ""; let h,m; if(d.length<=2){h=d;m="0";}else{h=d.slice(0,d.length-2);m=d.slice(-2);} const H=Math.min(23,parseInt(h,10)||0), M=Math.min(59,parseInt(m,10)||0); return String(H).padStart(2,"0")+":"+String(M).padStart(2,"0"); }
+document.addEventListener("input",e=>{ const el=e.target; if(el&&el.dataset&&el.dataset.time24!=null){ const s=_fmtTimeType(el.value); if(s!==el.value){ el.value=s; } } });
+document.addEventListener("blur",e=>{ const el=e.target; if(el&&el.dataset&&el.dataset.time24!=null&&el.value.trim()){ el.value=_normTime24(el.value); } }, true);
 
 // Retire only the old, unused preference key.  The active bvn_admin_theme
 // value has already been applied above and must remain intact after boot.
