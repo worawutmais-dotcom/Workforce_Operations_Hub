@@ -1,5 +1,7 @@
 # AI Collaboration Brief — Workforce Operations Hub
 
+> 🚩 **CODEX: อ่าน [`HANDOFF_PLAN_FOR_CODEX.md`](HANDOFF_PLAN_FOR_CODEX.md) ก่อนแก้โค้ดทุกครั้ง** (แผนแก้ไข P0–P3 + กฎกระบวนการ) จนกว่าทุกข้อจะ ✅ · และ **อัปเดต changelog ด้านล่างนี้ทุก commit**
+
 ## Product scope
 
 BVN Package internal workforce system: employee mobile attendance, Windows Python Admin, Google Sheets audit datastore, and headless Google Apps Script mobile gateway. It is not yet a legally complete payroll/accounting system.
