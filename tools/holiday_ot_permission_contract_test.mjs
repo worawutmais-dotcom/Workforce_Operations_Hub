@@ -12,6 +12,7 @@ const checks = [
   ['Dashboard also permits an owner to open OT on Sunday', admin.includes('isSundayCalendarDate(iso)') && admin.includes('SUNDAY_OT_OVERRIDE_NAME')],
   ['Dashboard permits Saturday OT only when Saturday is configured as an off day', admin.includes('isCompanyDayOff') && admin.includes('isCompanyDayOff(b.dataset.teamDay, dashSettings.workdays)')],
   ['Closing a weekend override deletes it instead of turning it into a closed holiday', admin.includes('api("admin_delete_holiday", {date:iso})') && admin.includes('isWeekendOverride')],
+  ['A normal click on an eligible calendar day exposes an OT action', admin.includes('openTeamDayDialog(b.dataset.teamDay, dashboardHolidayByDate[b.dataset.teamDay]') && admin.includes('id="teamDayOpenOt"')],
   ['Backend blocks check-in on a closed holiday', handler.includes('วันนี้เป็นวันหยุด โปรดรอผู้ดูแลเปิด OT วันหยุดก่อน')],
   ['Backend returns holiday open state to the phone', handler.includes('holidayOpen') && handler.includes('holidayMultiplier') && handler.includes('holidayOpen ? "holiday_work" : "holiday"')],
   ['Phone explains the admin-open holiday OT state without pay detail', mobile.includes('เปิดทำงานวันหยุด') && mobile.includes('Admin เปิดให้ทำงานวันนี้') && !mobile.includes('Admin เปิด OT ×')],

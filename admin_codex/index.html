@@ -5179,7 +5179,7 @@ async function renderDashboard(data, preloaded={}){
     });
     const dashboardHolidayByDate=Object.fromEntries((holidayD.holidays||[]).filter(h=>h.date).map(h=>[h.date,h]));
     node.querySelectorAll("[data-team-day]").forEach(b=>{
-      b.onclick=()=>openTeamDayDialog(b.dataset.teamDay);
+      b.onclick=()=>openTeamDayDialog(b.dataset.teamDay, dashboardHolidayByDate[b.dataset.teamDay], isCompanyDayOff(b.dataset.teamDay, dashSettings.workdays));
       b.oncontextmenu=e=>openTeamHolidayOtMenu(e, b.dataset.teamDay, dashboardHolidayByDate[b.dataset.teamDay], isCompanyDayOff(b.dataset.teamDay, dashSettings.workdays));
     });
     if(canOperations && node.querySelector("#peopleReadiness")) renderPeoplePulse(dashboardTeam, dashShiftMin, dashSettings.workdays);
@@ -5205,11 +5205,15 @@ function dashboardFallback(node, err){
   node.querySelector("[data-retry-dashboard]").onclick=()=>renderDashboard();
   node.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>go(b.dataset.nav));
 }
-async function openTeamDayDialog(date){
+async function openTeamDayDialog(date, holiday=null, saturdayOff=false){
   const body=el(`<div><div class="sub" style="margin-bottom:14px">${fmtDate(date)} · เลือกพนักงานเพื่อเปิดปฏิทินและตรวจรายละเอียดเวลา</div><div id="teamDayRows"><div class="empty">กำลังโหลดข้อมูลทีม…</div></div></div>`);
   const manual=el(`<button class="btn">บันทึกเวลาแทน</button>`); manual.onclick=()=>adminAttendanceDialog();
   const close=el(`<button class="btn sub">ปิด</button>`); close.onclick=closeModal;
-  openModal(`สถานะทีม · ${fmtDate(date)}`,body,[manual,close]);
+  const dow=new Date(`${date}T00:00:00Z`).getUTCDay();
+  const canOpenOt=state.role==="owner"&&!!(holiday||isSundayCalendarDate(date)||(dow===6&&saturdayOff));
+  const openOt=canOpenOt?el(`<button class="btn ok" id="teamDayOpenOt">เปิด OT</button>`):null;
+  if(openOt) openOt.onclick=()=>{ closeModal(); openTeamHolidayOtMenu(null, date, holiday, saturdayOff); };
+  openModal(`สถานะทีม · ${fmtDate(date)}`,body,[...(openOt?[openOt]:[]),manual,close]);
   try{
     const response=await api("admin_attendance_days",{startDate:date,endDate:date});
     const byEmployee={}; (response.days||[]).forEach(day=>{ byEmployee[day.employeeId]=day; });
@@ -8371,7 +8375,7 @@ function isCompanyDayOff(iso, workdays){
   return !configured.includes(String(day));
 }
 function openTeamHolidayOtMenu(e, iso, holiday, saturdayOff=false){
-  e.preventDefault();
+  e?.preventDefault?.();
   const isSunday=isSundayCalendarDate(iso);
   const isSaturday=new Date(`${iso}T00:00:00Z`).getUTCDay()===6;
   const isWeekendOverride=(isSunday||isSaturday&&saturdayOff)&&(!holiday||holiday.name===SUNDAY_OT_OVERRIDE_NAME||holiday.name===SATURDAY_OT_OVERRIDE_NAME);
@@ -8394,7 +8398,7 @@ function openTeamHolidayOtMenu(e, iso, holiday, saturdayOff=false){
     fn:()=>save(multiplier),
   }));
   if(current>0) choices.push({label:"ปิด OT วันหยุด", danger:true, fn:()=>save(0)});
-  openRowMenu(e.clientX, e.clientY, choices);
+  openRowMenu(Number.isFinite(e?.clientX)?e.clientX:window.innerWidth/2, Number.isFinite(e?.clientY)?e.clientY:window.innerHeight/2, choices);
 }
 
 /* =================================================================
