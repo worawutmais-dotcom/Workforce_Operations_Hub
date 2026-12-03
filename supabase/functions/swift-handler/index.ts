@@ -314,7 +314,7 @@ async function attendanceBefore(cutoff: string) {
 
 // ---------- payroll preview (ported from adminPreviewPayroll_) ----------
 async function previewPayroll(start: string, end: string) {
-  const [rulesRes, logsRes, otRes, settings, holMult, draftRes, adjustmentRes] = await Promise.all([
+  const [rulesRes, logsRes, otRes, settings, holMult, draftRes, adjustmentRes, leaveRes] = await Promise.all([
     db.from("payroll_rules").select("*"),
     db.from("attendance_log").select("employee_id,event_type,event_time").eq("validity", "accepted")
       .gte("event_time", start + "T00:00:00+07:00").lte("event_time", end + "T23:59:59+07:00"),
@@ -326,6 +326,7 @@ async function previewPayroll(start: string, end: string) {
     // usable during rollout; save will clearly report the missing migration.
     db.from("payroll_draft_adjustments").select("*").eq("period_start", start).eq("period_end", end),
     db.from("payroll_adjustments").select("*").eq("target_start", start).eq("target_end", end).eq("status", "pending"),
+    db.from("leave_requests").select("employee_id,leave_type,start_date,end_date").eq("status", "approved"),
   ]);
   const holidayDays = new Set(Object.keys(holMult));
   const ruleBy: Record<string, any> = {};
@@ -406,6 +407,50 @@ async function previewPayroll(start: string, end: string) {
     line.baseGross -= deduction;
     line.lateAbsenceDeduction = deduction;
   });
+  // Statutory PAID leave (sick / personal / vacation within the annual quota)
+  // pays the day's base wage for daily & hourly staff — monthly staff already
+  // receive full base pay. Over-quota days and unspecified ("other") leave are
+  // unpaid. Only scheduled workdays in the period are counted.
+  {
+    const workdaySet = new Set(String(settings.workdays || "1,2,3,4,5").split(",").filter(Boolean));
+    const lquota: Record<string, number> = { sick: num(settings.quota_sick) || 30, personal: num(settings.quota_personal) || 3, vacation: num(settings.quota_vacation) || 6 };
+    const lkey = (t: string) => { const x = String(t || ""); return x.includes("ป่วย") ? "sick" : x.includes("พักร้อน") ? "vacation" : x.includes("กิจ") ? "personal" : "other"; };
+    const payYear = Number(String(start).slice(0, 4));
+    const inPeriod: Record<string, Record<string, number>> = {};
+    const priorInYear: Record<string, Record<string, number>> = {};
+    (leaveRes.data || []).forEach((r: any) => {
+      const type = lkey(r.leave_type); if (type === "other") return;
+      for (let t = new Date(String(r.start_date) + "T00:00:00Z").getTime(); ; t += 86400000) {
+        const iso = new Date(t).toISOString().slice(0, 10);
+        if (iso > String(r.end_date)) break;
+        if (Number(iso.slice(0, 4)) !== payYear) continue;
+        const dow = new Date(iso + "T00:00:00+07:00").getDay();
+        if (!workdaySet.has(String(dow)) || holidayDays.has(iso)) continue;
+        const bucket = (iso >= start && iso <= end) ? inPeriod : (iso < start ? priorInYear : null);
+        if (!bucket) continue; // leave dated after this period hasn't consumed quota yet
+        const emp = (bucket[r.employee_id] = bucket[r.employee_id] || {});
+        emp[type] = (emp[type] || 0) + 1;
+      }
+    });
+    Object.keys(inPeriod).forEach((emp) => {
+      const rule = ruleBy[emp]; if (!rule) return;
+      const basis = lc(rule.pay_basis); if (basis !== "daily" && basis !== "hourly") return;
+      const dayRate = basis === "hourly" ? num(rule.base_rate) * (num(rule.standard_hours) || 8) : num(rule.base_rate);
+      const line = result[emp] || { employeeId: emp, regularMinutes: 0, workDays: 0, otMinutes: 0, baseGross: 0, otGross: 0, shortfallMinutes: 0, shortDays: 0, shortfallDeduction: 0, otTrimmedMinutes: 0, lateDays: 0, lateAbsenceDays: 0, lateAbsenceDeduction: 0 };
+      let paidDays = 0, unpaidDays = 0;
+      Object.keys(inPeriod[emp]).forEach((type) => {
+        const want = inPeriod[emp][type];
+        const prior = (priorInYear[emp] && priorInYear[emp][type]) || 0;
+        const remaining = Math.max(0, (lquota[type] || 0) - prior);
+        const paid = Math.min(want, remaining);
+        paidDays += paid; unpaidDays += (want - paid);
+        line.baseGross += paid * dayRate;
+      });
+      line.paidLeaveDays = (line.paidLeaveDays || 0) + paidDays;
+      line.unpaidLeaveDays = (line.unpaidLeaveDays || 0) + unpaidDays;
+      result[emp] = line;
+    });
+  }
   (otRes.data || []).forEach((r: any) => {
     const rule = ruleBy[r.employee_id]; if (!rule) return;
     const line = result[r.employee_id] || { employeeId: r.employee_id, regularMinutes: 0, workDays: 0, otMinutes: 0, baseGross: 0, otGross: 0, shortfallMinutes: 0, shortDays: 0, shortfallDeduction: 0, otTrimmedMinutes: 0, lateDays: 0, lateAbsenceDays: 0, lateAbsenceDeduction: 0 };
@@ -457,7 +502,9 @@ async function previewPayroll(start: string, end: string) {
     const baseGross = draft.base_gross_override != null ? round(num(draft.base_gross_override)) : round(line.baseGross + adjustmentEarnings);
     const otGross = draft.ot_gross_override != null ? round(num(draft.ot_gross_override)) : round(line.otGross);
     const gross = round(baseGross + otGross);
-    const calculatedSso = ssoEnabled ? round(Math.min((gross * ssoRate) / 100, ssoCap)) : 0;
+    // ประกันสังคม base is the regular wage only — OT is excluded from the SSO base.
+    const ssoBase = Math.max(0, baseGross);
+    const calculatedSso = ssoEnabled ? round(Math.min((ssoBase * ssoRate) / 100, ssoCap)) : 0;
     // This is a company-wide Settings policy, not a per-payslip option.
     const sso = calculatedSso;
     const other = (draft.other_deduction != null ? round(num(draft.other_deduction)) : round(num(rule.other_deduction))) + adjustmentDeductions;
@@ -1096,6 +1143,10 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   async admin_lock_payroll(p) {
     const a = await verify(p.adminToken, FIN);
     const data = await previewPayroll(String(p.startDate), String(p.endDate));
+    // Never lock a period while any day has incomplete check-in/out: those days
+    // are excluded from pay, so locking would underpay a day actually worked.
+    const incompleteCount = (data.autoExcludedIncompleteDays || []).length;
+    if (incompleteCount) return reply(false, `มีวันเวลาเข้า–ออกไม่ครบ ${incompleteCount} รายการในงวดนี้ — ตรวจและแก้ให้ครบก่อนล็อกงวด (กันพนักงานไม่ได้ค่าจ้างวันที่ทำงานจริง)`);
     const payrollId = "PAY-" + data.startDate.replace(/-/g, "") + "-" + data.endDate.replace(/-/g, "");
     const { data: periods } = await db.from("payroll_periods").select("payroll_id,start_date,end_date");
     const overlap = (periods || []).find((x: any) => String(x.start_date) <= data.endDate && String(x.end_date) >= data.startDate);

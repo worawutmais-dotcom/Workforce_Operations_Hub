@@ -3,6 +3,8 @@
 > ผู้ตรวจ: Claude (รับบท Payroll Officer) · 2026-12-03 · สำหรับ developer แก้ให้ระบบ "ถูกต้อง พร้อมใช้จริง" กับกิจการขนาดเล็ก (ไทย)
 > อ้างอิงโค้ดจริง: `supabase/functions/swift-handler/index.ts` → `previewPayroll()` และหน้า Payroll ใน `admin_codex/src/app.js`
 > **หมายเหตุ: ทุกข้อที่แตะ backend ต้อง deploy edge function (ทั้ง swift-handler + bvn-api ให้ byte-identical) ถึงจะมีผลจริง**
+>
+> ✅ **STATUS 2026-12-03 (Claude):** แก้ไปแล้วใน code — **H1 (ฐาน SSO ไม่รวม OT)**, **C1 (จ่ายวันลามีค่าจ้าง รายวัน/รายชั่วโมง ตามโควตา)**, **M3 (บล็อกล็อกงวดเมื่อมีวันไม่ครบ)** · **ยังต้อง deploy edge function ถึงจะมีผลจริง** · เหลือ C2 (มาสาย→หักเต็มวัน) = ทำเป็นคำเตือน UI, H2 (สมทบนายจ้าง+ยื่นสปส), M1/M2/M5 ต่อ
 
 ## ✅ ที่ทำได้ดีอยู่แล้ว
 - รองรับ 3 ฐานค่าจ้าง: monthly / daily / hourly (base_rate, standard_hours, days_per_month)
