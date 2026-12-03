@@ -261,6 +261,30 @@ function advanceFit(list: { amount: number }[] | undefined, avail: number): numb
   for (const it of list || []) { if (d + it.amount > avail) break; d += it.amount; }
   return round(d);
 }
+// ภาษีเงินได้บุคคลธรรมดา หัก ณ ที่จ่าย (ภ.ง.ด.1) — วิธีคำนวณแบบขยายทั้งปี (annualised)
+// ตามประมวลรัษฎากร: นำเงินได้ต่องวดคูณจำนวนงวดทั้งปี หักค่าใช้จ่าย 50% (สูงสุด 100,000),
+// ค่าลดหย่อนส่วนตัว (ตั้งค่าได้, ค่าเริ่มต้น 60,000) และเงินสมทบประกันสังคมทั้งปี (สูงสุด 9,000),
+// เข้าบัญชีอัตราภาษีขั้นบันได แล้วหารด้วยจำนวนงวดเพื่อได้ภาษีที่หักต่องวด.
+// สำหรับลูกจ้างรายวัน/รายชั่วโมงที่รายได้ต่ำกว่าเกณฑ์ ผลลัพธ์คือ 0 บาท (ถูกต้องตามกฎหมาย).
+const WHT_BRACKETS: [number, number][] = [
+  [150000, 0], [150000, 0.05], [200000, 0.10], [250000, 0.15],
+  [250000, 0.20], [1000000, 0.25], [3000000, 0.30], [Infinity, 0.35],
+];
+function progressiveAnnualTax(taxable: number): number {
+  let tax = 0, rem = Math.max(0, taxable);
+  for (const [size, rate] of WHT_BRACKETS) { if (rem <= 0) break; const amt = Math.min(rem, size); tax += amt * rate; rem -= amt; }
+  return tax;
+}
+// periodGross/periodSso = ยอดของ"งวดนี้"; periodsPerYear = จำนวนงวดต่อปี (รายเดือน = 12).
+function computePeriodWHT(periodGross: number, periodSso: number, personalAllowance: number, periodsPerYear: number): number {
+  const annualIncome = Math.max(0, periodGross) * periodsPerYear;
+  if (annualIncome <= 0) return 0;
+  const expense = Math.min(annualIncome * 0.5, 100000);
+  const annualSso = Math.min(Math.max(0, periodSso) * periodsPerYear, 9000);
+  const taxable = annualIncome - expense - Math.max(0, personalAllowance) - annualSso;
+  const annualTax = progressiveAnnualTax(taxable);
+  return annualTax / periodsPerYear;
+}
 // advances (status 'paid') with their ids, oldest-first, per employee — for settlement
 async function outstandingAdvancesFull(): Promise<Record<string, { advance_id: string; amount: number }[]>> {
   const { data } = await db.from("advances").select("employee_id,advance_id,amount,created_at").eq("status", "paid").order("created_at", { ascending: true });
@@ -484,6 +508,11 @@ async function previewPayroll(start: string, end: string) {
   }
   const outstanding = await outstandingAdvances();
   const ssoEnabled = settings.sso_enabled === "true", ssoRate = num(settings.sso_rate) || 5, ssoCap = num(settings.sso_cap) || 750;
+  // ภาษีหัก ณ ที่จ่าย: เปิดโดยปริยาย (ปิดได้ด้วย wht_enabled="false"); ค่าลดหย่อนส่วนตัวตั้งค่าได้.
+  // งวดรายเดือน = 12 งวด/ปี; รายได้ต่ำกว่าเกณฑ์จะได้ภาษี 0 บาทโดยอัตโนมัติ.
+  const whtEnabled = settings.wht_enabled !== "false";
+  const whtPersonalAllowance = settings.wht_personal_allowance != null ? num(settings.wht_personal_allowance) : 60000;
+  const whtPeriodsPerYear = num(settings.wht_periods_per_year) || 12;
   const draftByEmployee: Record<string, any> = {};
   (draftRes.data || []).forEach((r: any) => (draftByEmployee[r.employee_id] = r));
   // Incomplete pairs are evidence for Timesheet, never paid work. Keep every
@@ -508,22 +537,24 @@ async function previewPayroll(start: string, end: string) {
     // This is a company-wide Settings policy, not a per-payslip option.
     const sso = calculatedSso;
     const other = (draft.other_deduction != null ? round(num(draft.other_deduction)) : round(num(rule.other_deduction))) + adjustmentDeductions;
-    const calculatedAdv = advanceFit(outstanding[line.employeeId], Math.max(0, gross - sso - other));
+    // ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1) — คำนวณจาก gross ของงวดนี้ (ไม่รวม OT ก็ได้ แต่ใช้ gross ตามจริง).
+    const wht = whtEnabled ? round(computePeriodWHT(gross, sso, whtPersonalAllowance, whtPeriodsPerYear)) : 0;
+    const calculatedAdv = advanceFit(outstanding[line.employeeId], Math.max(0, gross - sso - other - wht));
     // Paid advances are a receivable, not an editable payroll deduction. This
     // exact oldest-first calculation is also used by the lock operation.
     const adv = calculatedAdv;
-    const net = round(Math.max(0, gross - adv - sso - other));
-    return { ...line, adjustmentEarnings, adjustmentDeductions, baseGross, otGross, grossPay: gross, advanceDeduction: adv, sso, otherDeduction: other, netPay: net, draftReview: !!draftByEmployee[line.employeeId], draftBaseGrossOverride: draft.base_gross_override != null ? baseGross : null, draftOtGrossOverride: draft.ot_gross_override != null ? otGross : null, ssoEnabled, draftNote: String(draft.note || ""), shortfallMinutes: Math.round(line.shortfallMinutes || 0), shortDays: line.shortDays || 0, shortfallDeduction: round(line.shortfallDeduction || 0), otTrimmedMinutes: Math.round(line.otTrimmedMinutes || 0), lateDays: line.lateDays || 0, lateAbsenceDays: line.lateAbsenceDays || 0, lateAbsenceDeduction: round(line.lateAbsenceDeduction || 0) };
+    const net = round(Math.max(0, gross - adv - sso - other - wht));
+    return { ...line, adjustmentEarnings, adjustmentDeductions, baseGross, otGross, grossPay: gross, advanceDeduction: adv, sso, wht, otherDeduction: other, netPay: net, draftReview: !!draftByEmployee[line.employeeId], draftBaseGrossOverride: draft.base_gross_override != null ? baseGross : null, draftOtGrossOverride: draft.ot_gross_override != null ? otGross : null, ssoEnabled, draftNote: String(draft.note || ""), shortfallMinutes: Math.round(line.shortfallMinutes || 0), shortDays: line.shortDays || 0, shortfallDeduction: round(line.shortfallDeduction || 0), otTrimmedMinutes: Math.round(line.otTrimmedMinutes || 0), lateDays: line.lateDays || 0, lateAbsenceDays: line.lateAbsenceDays || 0, lateAbsenceDeduction: round(line.lateAbsenceDeduction || 0) };
   });
   const sum = (k: string) => round(lines.reduce((s: number, l: any) => s + (l[k] || 0), 0));
   return {
     startDate: start, endDate: end, status: "preview",
-    disclaimer: "ประมาณการ: หัก = เบิกล่วงหน้า + ประกันสังคม + หักอื่นๆ",
+    disclaimer: "สุทธิ = รายได้รวม − เบิกล่วงหน้า − ประกันสังคม − ภาษีหัก ณ ที่จ่าย − หักอื่นๆ",
     lines, incompleteDays: autoExcludedIncompleteDays, autoExcludedIncompleteDays,
     incompletePolicy: "exclude_from_payroll",
     shortfallPolicy,
     lateAbsenceThreshold,
-    totalGross: sum("grossPay"), totalAdvance: sum("advanceDeduction"), totalSso: sum("sso"), totalOther: sum("otherDeduction"), totalNet: sum("netPay"),
+    totalGross: sum("grossPay"), totalAdvance: sum("advanceDeduction"), totalSso: sum("sso"), totalWht: sum("wht"), totalOther: sum("otherDeduction"), totalNet: sum("netPay"),
     totalShortfallDeduction: sum("shortfallDeduction"), shortDaysCount: lines.reduce((s: number, l: any) => s + (l.shortDays || 0), 0), lateDaysCount: lines.reduce((s: number, l: any) => s + (l.lateDays || 0), 0), lateAbsenceDays: lines.reduce((s: number, l: any) => s + (l.lateAbsenceDays || 0), 0), totalLateAbsenceDeduction: sum("lateAbsenceDeduction"),
   };
 }
@@ -1138,7 +1169,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const lines = prev.lines.map((l: any) => ({ ...l, name: names[l.employeeId]?.name || l.employeeId, role: names[l.employeeId]?.role || "" })).sort((a: any, b: any) => b.netPay - a.netPay);
     const activeCount = Object.values(names).filter((e) => e.status === "active").length;
     const grp = (st: string) => { const a = (advRes.data || []).filter((x: any) => x.status === st); return { count: a.length, total: round(a.reduce((t: number, x: any) => t + num(x.amount), 0)) }; };
-    return reply(true, "ok", { settings: s, period: { start, end, label: "" }, nextPayday: "", lines, incompleteDays: prev.incompleteDays, totalGross: prev.totalGross, totalAdvance: prev.totalAdvance, totalSso: prev.totalSso, totalOther: prev.totalOther, totalNet: prev.totalNet, paidCount: lines.length, activeEmployees: activeCount, advancesPending: grp("pending"), advancesApprovedUnpaid: grp("approved"), advancesPaidUnsettled: grp("paid") });
+    return reply(true, "ok", { settings: s, period: { start, end, label: "" }, nextPayday: "", lines, incompleteDays: prev.incompleteDays, totalGross: prev.totalGross, totalAdvance: prev.totalAdvance, totalSso: prev.totalSso, totalWht: prev.totalWht, totalOther: prev.totalOther, totalNet: prev.totalNet, paidCount: lines.length, activeEmployees: activeCount, advancesPending: grp("pending"), advancesApprovedUnpaid: grp("approved"), advancesPaidUnsettled: grp("paid") });
   },
   async admin_lock_payroll(p) {
     const a = await verify(p.adminToken, FIN);
@@ -1155,7 +1186,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const outstanding = await outstandingAdvancesFull();
     const settleIds: string[] = [];
     for (const l of data.lines as any[]) {
-      const avail = Math.max(0, l.grossPay - l.sso - l.otherDeduction);
+      const avail = Math.max(0, l.grossPay - l.sso - (l.wht || 0) - l.otherDeduction);
       let d = 0;
       for (const it of outstanding[l.employeeId] || []) { if (d + it.amount > avail) break; d += it.amount; settleIds.push(it.advance_id); }
     }

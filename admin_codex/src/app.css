@@ -667,6 +667,21 @@
   .payroll-metric:nth-child(4){background:var(--blue-soft);border-color:#bfe3c4}
   .payroll-metric:nth-child(4)::before{background:var(--blue)}
   .payroll-metric:nth-child(4) b{color:var(--blue-ink)}
+  /* ยอดจ่ายสุทธิจริง = พระเอก (คนจ่ายดูค่านี้เป็นหลัก); สีเขียวเน้นว่าเป็นยอดโอนจริง */
+  .payroll-metric.is-net{background:var(--blue-soft);border-color:#bfe3c4}
+  .payroll-metric.is-net::before{background:var(--green);width:4px}
+  .payroll-metric.is-net b{color:#17643a;font-size:22px}
+  /* ตารางจ่ายเงินเลื่อนแนวนอนในกรอบตัวเอง — จอแคบ layout ไม่พัง, คอลัมน์สุทธิไม่โดนตัดหาย */
+  .payroll-pay-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -2px}
+  .payroll-pay-table{min-width:700px}
+  /* คอลัมน์ "สุทธิที่ต้องจ่าย" ในตารางจ่ายเงิน ให้เด่น ไม่ให้พลาด */
+  .payroll-pay-table .net-col{background:rgba(37,155,36,.07)}
+  .payroll-pay-table th.net-col{color:#17643a}
+  .payroll-pay-table td.net-col b{color:#17643a;font-weight:800}
+  :root[data-theme="dark"] .payroll-metric.is-net{background:#102d25!important;border-color:#277a5b!important}
+  :root[data-theme="dark"] .payroll-metric.is-net b{color:#5fe0a8!important}
+  :root[data-theme="dark"] .payroll-pay-table .net-col{background:rgba(67,198,138,.10)!important}
+  :root[data-theme="dark"] .payroll-pay-table th.net-col,:root[data-theme="dark"] .payroll-pay-table td.net-col b{color:#5fe0a8!important}
   .payroll-loading{border-radius:13px;border:1px dashed var(--line);background:var(--card)}
   /* the readiness bar now carries its state as a tint, not just a dot */
   .payroll-readiness{border-radius:12px}
