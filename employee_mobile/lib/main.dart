@@ -1,5 +1,6 @@
 // Account-tab actions guard context use via a context.mounted check inside _snack.
 // ignore_for_file: use_build_context_synchronously
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -281,6 +282,7 @@ class _BvnEmployeeAppState extends State<BvnEmployeeApp> {
   }
 
   Future<void> _loadBranding() async {
+    if (!pwaNetworkOnline.value) return;
     try {
       final brand = await BvnApi().branding();
       if (mounted) {
@@ -302,6 +304,18 @@ class _BvnEmployeeAppState extends State<BvnEmployeeApp> {
   Future<void> _restore() async {
     final saved = await _store.load();
     if (saved != null) {
+      // A cached PWA shell may open without a network. Do not erase a valid
+      // device session just because its server-side validation cannot run.
+      if (!pwaNetworkOnline.value) {
+        if (mounted) {
+          setState(() {
+            _id = saved.id;
+            _token = saved.token;
+          });
+        }
+        if (mounted) setState(() => _restoring = false);
+        return;
+      }
       try {
         final id = await BvnApi().activate(saved.id, saved.token);
         if (mounted) {
@@ -347,6 +361,10 @@ class _BvnEmployeeAppState extends State<BvnEmployeeApp> {
     // system dark setting must not change the contrast of attendance, GPS or
     // action states.
     themeMode: ThemeMode.light,
+    builder: (context, child) => PwaOfflineBanner(
+      online: pwaNetworkOnline,
+      child: child ?? const SizedBox.shrink(),
+    ),
     home: _restoring
         ? const Scaffold(body: Center(child: CircularProgressIndicator()))
         : _id == null
@@ -362,6 +380,75 @@ class _BvnEmployeeAppState extends State<BvnEmployeeApp> {
             brandName: _brandName,
             brandLogoUrl: _brandLogoUrl,
           ),
+  );
+}
+
+/// Non-blocking PWA status. It makes stale/offline mode explicit while still
+/// letting a cached employee screen remain visible.
+class PwaOfflineBanner extends StatelessWidget {
+  const PwaOfflineBanner({
+    super.key,
+    required this.online,
+    required this.child,
+  });
+
+  final ValueListenable<bool> online;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: online,
+    child: child,
+    builder: (context, isOnline, child) => Stack(
+      children: [
+        child!,
+        if (!isOnline)
+          Positioned(
+            top: 8,
+            left: 12,
+            right: 12,
+            child: SafeArea(
+              bottom: false,
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF7A4E00),
+                    borderRadius: BorderRadius.circular(kRadiusSm),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.cloud_off_rounded, color: Colors.white, size: 18),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'ไม่มีอินเทอร์เน็ต\nข้อมูลอาจยังไม่อัปเดต',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            height: 1.2,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: refreshPwaNetworkState,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 32),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        child: const Text('ลองใหม่'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
   );
 }
 
