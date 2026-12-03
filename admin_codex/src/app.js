@@ -2949,9 +2949,9 @@ async function renderOwner(){
 
       <div class="ts-exception-view">
         <div class="ts-exception-note ts-operator-brief"><div><span class="ts-operator-kicker">REVIEW DESK</span><b>ตรวจข้อยกเว้นก่อนปิดงวด</b><span id="pmShiftNote">กำลังโหลดเกณฑ์เวลา…</span></div><span class="ts-operator-guide">ดูทุกวันในเดือนที่เลือก <i>›</i> แก้เฉพาะวันที่ต้องตรวจ <i>›</i> ส่งต่อ Payroll</span></div>
-        <div class="ts-exception-layout">
-          <section class="panel ts-exception-main"><div class="head"><div><b>สถานะพนักงาน</b><span class="sub">เรียงคนที่ต้องติดตามก่อน</span></div><span id="pmRosterCount" class="badge">—</span></div><div class="body flush"><div id="pmMatrix" class="pm-exception-host"><div class="empty">กำลังโหลด…</div></div></div><div id="pmDetail" class="pm-detail"></div></section>
-          <aside class="panel ts-review-rail"><div class="head"><div><b>รายการต้องตรวจ</b><span class="sub">แก้ไขให้ครบก่อนนำไปคำนวณเงินเดือน</span></div><span id="tsReviewCount" class="badge amber">—</span></div><div id="tsReviewQueue" class="body ts-review-list"><div class="empty">กำลังโหลด…</div></div></aside>
+        <div class="ts-exception-layout ts-detail-layout">
+          <section class="panel ts-detail-main"><div id="pmDetail" class="pm-detail"><div class="empty">กำลังโหลดรายละเอียดพนักงาน…</div></div></section>
+          <aside class="panel ts-status-rail"><div class="head"><div><b>สถานะพนักงาน</b><span class="sub">เลือกคนเพื่อดูและแก้ไขเวลา</span></div><span id="pmRosterCount" class="badge">—</span></div><div class="body flush"><div id="pmMatrix" class="pm-exception-host"><div class="empty">กำลังโหลด…</div></div></div></aside>
         </div>
       </div>
 
@@ -3112,24 +3112,8 @@ function pmRenderMatrix(){
       ...(emp?[{label:"แก้ไขข้อมูลพนักงาน", fn:()=>employeeDialog(emp)}]:[]),
     ]);
   });
-  pmRenderReviewQueue();
 }
 function pmSelectEmployee(id){ ownerState.pmSel=id; pmRenderMatrix(); pmRenderDetail(); }
-function pmRenderReviewQueue(){
-  const host=$("#tsReviewQueue"); if(!host) return;
-  const items=[];
-  pmModel.forEach(m=>m.cells.forEach(c=>{
-    if(c.base==="future"||c.base==="off") return;
-    const incomplete=!!(c.d&&c.d.status!=="complete");
-    const kind=incomplete?"เวลาไม่ครบ":c.base==="absent"?"ไม่มีบันทึกเวลา":c.base==="late"?"เข้างานสาย":"";
-    if(kind) items.push({m,c,kind,priority:incomplete?0:c.base==="absent"?1:2});
-  }));
-  items.sort((a,b)=>a.priority-b.priority||b.c.iso.localeCompare(a.c.iso));
-  const badge=$("#tsReviewCount"); if(badge) badge.textContent=`${items.length} รายการ`;
-  if(!items.length){ host.innerHTML=`<div class="ts-review-empty"><span>✓</span><b>ไม่มีรายการค้างตรวจ</b><small>ข้อมูลเวลาพร้อมสำหรับการคำนวณงวดนี้</small></div>`; return; }
-  host.innerHTML=items.slice(0,8).map(x=>`<button class="ts-review-row" data-review-emp="${esc(x.m.e.id)}" data-review-iso="${x.c.iso}" type="button"><span class="ts-review-dot p${x.priority}"></span><span><b>${esc(x.m.e.name||x.m.e.id)}</b><small>${fmtDate(x.c.iso)} · ${x.kind}</small></span><i>ตรวจ</i></button>`).join("")+(items.length>8?`<div class="ts-more">และอีก ${items.length-8} รายการ</div>`:"");
-  host.querySelectorAll("[data-review-emp]").forEach(row=>row.onclick=()=>{ const m=pmModel.find(x=>x.e.id===row.dataset.reviewEmp), c=m&&m.cells.find(x=>x.iso===row.dataset.reviewIso); pmSelectEmployee(row.dataset.reviewEmp); if(c&&c.d) openAttendanceRecordDialog(c.d,()=>refreshOwnerTimesheetInPlace()); });
-}
 function pmRenderDetail(){
   const host=$("#pmDetail"); if(!host) return;
   const m=pmModel.find(x=>x.e.id===ownerState.pmSel); if(!m){ host.innerHTML=""; return; }

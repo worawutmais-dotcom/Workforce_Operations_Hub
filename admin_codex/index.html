@@ -4378,6 +4378,30 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root[data-theme="dark"] #page-people :is(.people-dossier-header h2,.employee-name strong,.employee-table .person strong,.pc-section h2){color:var(--admin-text-primary)!important}
 :root[data-theme="dark"] #page-payroll :is(.payroll-workbench h2,.payroll-metric b,.payroll-readiness b,.payroll-action-queue h3){color:var(--admin-text-primary)!important}
 :root[data-theme="dark"] #page-settings :is(.settings-policy-console-head h3,.settings-policy-item h2,.policy-brief b,.settings-holiday-panel .holiday-name-text){color:var(--admin-text-primary)!important}
+
+/* Timesheet workspace: the selected employee is the main task.  The roster
+   moves to a compact right rail; the former review queue duplicated the same
+   exceptions and is intentionally removed from the DOM. */
+#page-owner .ts-detail-layout{grid-template-columns:minmax(0,1.7fr) minmax(320px,.58fr)!important;align-items:start!important}
+#page-owner .ts-detail-main{min-width:0!important;overflow:hidden}
+#page-owner .ts-detail-main>.pm-detail{margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+#page-owner .ts-status-rail{position:sticky;top:78px;min-width:0;border-radius:10px!important;overflow:hidden}
+#page-owner .ts-status-rail>.head{min-height:48px!important;padding:11px 13px!important;border-bottom:2px solid #dce7ee!important;background:linear-gradient(100deg,#f7fbfc,#fff)!important}
+#page-owner .ts-status-rail>.head b{font-size:13px!important}
+#page-owner .ts-status-rail .pm-exception-host{padding:3px 0!important}
+#page-owner .ts-status-rail .pm-exception-row.pm-line{grid-template-columns:18px 28px minmax(0,1fr) auto auto!important;gap:8px!important;padding:10px 11px!important}
+#page-owner .ts-status-rail .pm-line .pm-nm{gap:3px!important;align-items:flex-start!important;flex-direction:column}
+#page-owner .ts-status-rail .pm-line .pm-nm b{font-size:11px!important;max-width:100%}
+#page-owner .ts-status-rail .pm-line .pm-nm span{font-size:9px!important;max-width:100%}
+#page-owner .ts-status-rail .pm-line .pm-mini{display:none!important}
+#page-owner .ts-status-rail .pm-row-state{min-width:0;padding:4px 6px;font-size:9px}
+#page-owner .ts-status-rail .pm-pct{min-width:31px;font-size:10px}
+#page-owner .ts-status-rail .pm-rank{font-size:10px}
+:root[data-theme="dark"] #page-owner .ts-status-rail{background:var(--dark-surface)!important;border-color:var(--dark-line)!important}
+:root[data-theme="dark"] #page-owner .ts-status-rail>.head{background:var(--dark-raised)!important;border-color:var(--dark-line)!important}
+
+@media(max-width:1080px){#page-owner .ts-detail-layout{grid-template-columns:1fr!important}#page-owner .ts-status-rail{position:static;order:2}.ts-status-rail .pm-exception-host{max-height:none}}
+@media(max-width:700px){#page-owner .ts-status-rail .pm-row-state{display:inline-flex!important}#page-owner .ts-status-rail .pm-exception-row.pm-line{grid-template-columns:18px 28px minmax(0,1fr) auto!important}.ts-status-rail .pm-pct{display:none!important}}
 </style>
 </head>
 <body>
@@ -7422,9 +7446,9 @@ async function renderOwner(){
 
       <div class="ts-exception-view">
         <div class="ts-exception-note ts-operator-brief"><div><span class="ts-operator-kicker">REVIEW DESK</span><b>ตรวจข้อยกเว้นก่อนปิดงวด</b><span id="pmShiftNote">กำลังโหลดเกณฑ์เวลา…</span></div><span class="ts-operator-guide">ดูทุกวันในเดือนที่เลือก <i>›</i> แก้เฉพาะวันที่ต้องตรวจ <i>›</i> ส่งต่อ Payroll</span></div>
-        <div class="ts-exception-layout">
-          <section class="panel ts-exception-main"><div class="head"><div><b>สถานะพนักงาน</b><span class="sub">เรียงคนที่ต้องติดตามก่อน</span></div><span id="pmRosterCount" class="badge">—</span></div><div class="body flush"><div id="pmMatrix" class="pm-exception-host"><div class="empty">กำลังโหลด…</div></div></div><div id="pmDetail" class="pm-detail"></div></section>
-          <aside class="panel ts-review-rail"><div class="head"><div><b>รายการต้องตรวจ</b><span class="sub">แก้ไขให้ครบก่อนนำไปคำนวณเงินเดือน</span></div><span id="tsReviewCount" class="badge amber">—</span></div><div id="tsReviewQueue" class="body ts-review-list"><div class="empty">กำลังโหลด…</div></div></aside>
+        <div class="ts-exception-layout ts-detail-layout">
+          <section class="panel ts-detail-main"><div id="pmDetail" class="pm-detail"><div class="empty">กำลังโหลดรายละเอียดพนักงาน…</div></div></section>
+          <aside class="panel ts-status-rail"><div class="head"><div><b>สถานะพนักงาน</b><span class="sub">เลือกคนเพื่อดูและแก้ไขเวลา</span></div><span id="pmRosterCount" class="badge">—</span></div><div class="body flush"><div id="pmMatrix" class="pm-exception-host"><div class="empty">กำลังโหลด…</div></div></div></aside>
         </div>
       </div>
 
@@ -7585,24 +7609,8 @@ function pmRenderMatrix(){
       ...(emp?[{label:"แก้ไขข้อมูลพนักงาน", fn:()=>employeeDialog(emp)}]:[]),
     ]);
   });
-  pmRenderReviewQueue();
 }
 function pmSelectEmployee(id){ ownerState.pmSel=id; pmRenderMatrix(); pmRenderDetail(); }
-function pmRenderReviewQueue(){
-  const host=$("#tsReviewQueue"); if(!host) return;
-  const items=[];
-  pmModel.forEach(m=>m.cells.forEach(c=>{
-    if(c.base==="future"||c.base==="off") return;
-    const incomplete=!!(c.d&&c.d.status!=="complete");
-    const kind=incomplete?"เวลาไม่ครบ":c.base==="absent"?"ไม่มีบันทึกเวลา":c.base==="late"?"เข้างานสาย":"";
-    if(kind) items.push({m,c,kind,priority:incomplete?0:c.base==="absent"?1:2});
-  }));
-  items.sort((a,b)=>a.priority-b.priority||b.c.iso.localeCompare(a.c.iso));
-  const badge=$("#tsReviewCount"); if(badge) badge.textContent=`${items.length} รายการ`;
-  if(!items.length){ host.innerHTML=`<div class="ts-review-empty"><span>✓</span><b>ไม่มีรายการค้างตรวจ</b><small>ข้อมูลเวลาพร้อมสำหรับการคำนวณงวดนี้</small></div>`; return; }
-  host.innerHTML=items.slice(0,8).map(x=>`<button class="ts-review-row" data-review-emp="${esc(x.m.e.id)}" data-review-iso="${x.c.iso}" type="button"><span class="ts-review-dot p${x.priority}"></span><span><b>${esc(x.m.e.name||x.m.e.id)}</b><small>${fmtDate(x.c.iso)} · ${x.kind}</small></span><i>ตรวจ</i></button>`).join("")+(items.length>8?`<div class="ts-more">และอีก ${items.length-8} รายการ</div>`:"");
-  host.querySelectorAll("[data-review-emp]").forEach(row=>row.onclick=()=>{ const m=pmModel.find(x=>x.e.id===row.dataset.reviewEmp), c=m&&m.cells.find(x=>x.iso===row.dataset.reviewIso); pmSelectEmployee(row.dataset.reviewEmp); if(c&&c.d) openAttendanceRecordDialog(c.d,()=>refreshOwnerTimesheetInPlace()); });
-}
 function pmRenderDetail(){
   const host=$("#pmDetail"); if(!host) return;
   const m=pmModel.find(x=>x.e.id===ownerState.pmSel); if(!m){ host.innerHTML=""; return; }

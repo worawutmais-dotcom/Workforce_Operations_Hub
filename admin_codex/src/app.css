@@ -4364,3 +4364,27 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root[data-theme="dark"] #page-people :is(.people-dossier-header h2,.employee-name strong,.employee-table .person strong,.pc-section h2){color:var(--admin-text-primary)!important}
 :root[data-theme="dark"] #page-payroll :is(.payroll-workbench h2,.payroll-metric b,.payroll-readiness b,.payroll-action-queue h3){color:var(--admin-text-primary)!important}
 :root[data-theme="dark"] #page-settings :is(.settings-policy-console-head h3,.settings-policy-item h2,.policy-brief b,.settings-holiday-panel .holiday-name-text){color:var(--admin-text-primary)!important}
+
+/* Timesheet workspace: the selected employee is the main task.  The roster
+   moves to a compact right rail; the former review queue duplicated the same
+   exceptions and is intentionally removed from the DOM. */
+#page-owner .ts-detail-layout{grid-template-columns:minmax(0,1.7fr) minmax(320px,.58fr)!important;align-items:start!important}
+#page-owner .ts-detail-main{min-width:0!important;overflow:hidden}
+#page-owner .ts-detail-main>.pm-detail{margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+#page-owner .ts-status-rail{position:sticky;top:78px;min-width:0;border-radius:10px!important;overflow:hidden}
+#page-owner .ts-status-rail>.head{min-height:48px!important;padding:11px 13px!important;border-bottom:2px solid #dce7ee!important;background:linear-gradient(100deg,#f7fbfc,#fff)!important}
+#page-owner .ts-status-rail>.head b{font-size:13px!important}
+#page-owner .ts-status-rail .pm-exception-host{padding:3px 0!important}
+#page-owner .ts-status-rail .pm-exception-row.pm-line{grid-template-columns:18px 28px minmax(0,1fr) auto auto!important;gap:8px!important;padding:10px 11px!important}
+#page-owner .ts-status-rail .pm-line .pm-nm{gap:3px!important;align-items:flex-start!important;flex-direction:column}
+#page-owner .ts-status-rail .pm-line .pm-nm b{font-size:11px!important;max-width:100%}
+#page-owner .ts-status-rail .pm-line .pm-nm span{font-size:9px!important;max-width:100%}
+#page-owner .ts-status-rail .pm-line .pm-mini{display:none!important}
+#page-owner .ts-status-rail .pm-row-state{min-width:0;padding:4px 6px;font-size:9px}
+#page-owner .ts-status-rail .pm-pct{min-width:31px;font-size:10px}
+#page-owner .ts-status-rail .pm-rank{font-size:10px}
+:root[data-theme="dark"] #page-owner .ts-status-rail{background:var(--dark-surface)!important;border-color:var(--dark-line)!important}
+:root[data-theme="dark"] #page-owner .ts-status-rail>.head{background:var(--dark-raised)!important;border-color:var(--dark-line)!important}
+
+@media(max-width:1080px){#page-owner .ts-detail-layout{grid-template-columns:1fr!important}#page-owner .ts-status-rail{position:static;order:2}.ts-status-rail .pm-exception-host{max-height:none}}
+@media(max-width:700px){#page-owner .ts-status-rail .pm-row-state{display:inline-flex!important}#page-owner .ts-status-rail .pm-exception-row.pm-line{grid-template-columns:18px 28px minmax(0,1fr) auto!important}.ts-status-rail .pm-pct{display:none!important}}
