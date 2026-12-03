@@ -4109,9 +4109,37 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
   --line-soft:#1b2a3e;
   --muted:#9fb2c7;
   --navy:#eef1f5;
-  --ops-canvas:#f4f7fa;
-  --ops-line:#dce5ee;
-  --ops-raised:#f8fafc;
+  --ops-canvas:#0b1220;
+  --ops-line:#29415d;
+  --ops-raised:#142238;
+  --ops-surface:#101b2b;
+  --ops-muted:#9fb2c7;
+  --ops-text:#edf4fb;
+  --ops-navy:#eef1f5;
+  --ops-teal:#5fd3a6;
+  --ops-amber:#f0b65d;
+  --ops-coral:#f58ea0;
+  --c-ink:#edf4fb;
+  --c-muted:#9fb2c7;
+  --c-sub:#9fb2c7;
+  --ui-secondary:#9fb2c7;
+  --console-line:#29415d;
+  --c-line:#29415d;
+  --c-navy:#dbe7f4;
+  --c-navy-2:#c6d8ec;
+  --c-navy-deep:#eef4fb;
+  --c-green:#43c68a;
+  --c-green-800:#43c68a;
+  --c-red:#f27788;
+  --c-red-700:#f27788;
+  --c-red-800:#f27788;
+  --c-amber:#f0b65d;
+  --c-amber-700:#f0b65d;
+  --c-amber-800:#f0b65d;
+  --c-blue:#7fb4e6;
+  --c-indigo-700:#8ab0f0;
+  --c-teal:#43c6b0;
+  --c-teal-700:#43c6b0;
   --panel:#101b2b;
   --radius:14px;
   --radius-lg:16px;
@@ -4126,3 +4154,75 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root[data-theme="dark"] .directory-count b,:root[data-theme="dark"] .directory-count strong{color:var(--dark-text,#edf4fb)!important}
 :root[data-theme="dark"] #page-payroll .period-presets{background:var(--dark-raised,#142238)!important;border-color:var(--dark-line,#29415d)!important}
 :root[data-theme="dark"] #page-payroll .payroll-filter-set{background:var(--dark-raised,#142238)!important;border-color:var(--dark-line,#29415d)!important}
+
+/* Dark mode contrast sweep: these selectors used hardcoded light-mode hex
+   (text and/or tint backgrounds) via unscoped !important rules or were only
+   styled for light mode, leaving dark-on-dark or light-on-light text. */
+/* Top status bar (every page): was only styled for light mode. */
+:root[data-theme="dark"] .system-status-meta{padding:0 11px!important;border-left:1px solid var(--dark-line)!important;font-size:10px!important;color:var(--dark-muted)!important}
+:root[data-theme="dark"] .system-refresh{align-self:stretch!important;display:inline-flex!important;align-items:center!important;gap:5px!important;padding:0 10px!important;border:0!important;border-left:1px solid var(--dark-line)!important;background:var(--dark-raised)!important;color:var(--dark-text)!important;font:inherit!important;font-size:11px!important;font-weight:600!important;cursor:pointer!important}
+:root[data-theme="dark"] .system-refresh:hover{background:var(--dark-hover)!important}
+:root[data-theme="dark"] .system-status .ok,:root[data-theme="dark"] .system-status-dot{color:var(--dark-success)!important}
+/* Settings: holiday names, policy time, section titles, kicker used dark hex. */
+:root[data-theme="dark"] #page-settings .settings-holiday-panel .holiday-name-text{color:var(--dark-text)!important}
+:root[data-theme="dark"] #page-settings .policy-brief-main>b,:root[data-theme="dark"] #page-settings .policy-time{color:var(--dark-text)!important}
+:root[data-theme="dark"] #page-settings .settings-kicker{color:var(--dark-primary)!important}
+:root[data-theme="dark"] #page-settings .settings-fold summary>span [aria-hidden],:root[data-theme="dark"] #page-settings .settings-fold summary span:last-child{color:var(--dark-muted)!important}
+/* Eyebrows / captions pinned to hardcoded muted hex. */
+:root[data-theme="dark"] .route-eyebrow,:root[data-theme="dark"] .bvn-route .directory-page-head .route-eyebrow,:root[data-theme="dark"] #page-owner .time-ledger-head .route-eyebrow,:root[data-theme="dark"] #page-dashboard .cc-eyebrow{color:var(--dark-muted)!important}
+:root[data-theme="dark"] .payroll-table-tools .table-caption{color:var(--dark-muted)!important}
+:root[data-theme="dark"] .payroll-status-rail .payroll-state :is(span,small){color:var(--dark-muted)!important}
+/* Employee register: muted meta + name hardcoded to light-mode colors. */
+:root[data-theme="dark"] .page .employee-meta,:root[data-theme="dark"] .page .employee-meta.is-ready,:root[data-theme="dark"] .page .employee-meta.is-missing{color:var(--dark-muted)!important}
+:root[data-theme="dark"] .employee-table .person strong,:root[data-theme="dark"] .directory-row .person strong{color:var(--dark-text)!important}
+/* Avatar chips and small status badges kept hardcoded light tint backgrounds
+   while text flipped light → light-on-light. Re-tint for dark. */
+:root[data-theme="dark"] .pm-av{background:var(--dark-raised)!important;color:var(--dark-text)!important}
+:root[data-theme="dark"] .page :is(.btn.sub,.btn.ghost){background:var(--dark-raised)!important;color:var(--dark-text)!important;border-color:var(--dark-line)!important}
+:root[data-theme="dark"] .page :is(.btn.sub,.btn.ghost):hover{background:var(--dark-hover)!important}
+/* Topbar controls inherited the light-mode ink colour (dark-on-dark). */
+:root[data-theme="dark"] .topbar :is(.system-status,.system-refresh,.theme-toggle),
+:root[data-theme="dark"] .topbar :is(.system-status,.system-refresh,.theme-toggle) :is(span,b,small,i,div){color:var(--dark-text)!important}
+:root[data-theme="dark"] .topbar .system-status-meta,:root[data-theme="dark"] .topbar .system-status-meta *{color:var(--dark-muted)!important}
+/* Dashboard action-queue head title. */
+:root[data-theme="dark"] .page .wq-title,:root[data-theme="dark"] .page .wq-title b{color:var(--dark-text)!important}
+/* Status-summary + calendar-summary chips kept hardcoded light tint backgrounds. */
+:root[data-theme="dark"] #page-dashboard :is(.team-status-summary,.team-cal-sum)>*{background:var(--dark-raised)!important}
+:root[data-theme="dark"] #page-dashboard :is(.team-status-summary,.team-cal-sum)>* :is(span,small){color:var(--dark-muted)!important}
+:root[data-theme="dark"] #page-dashboard :is(.team-status-summary,.team-cal-sum) b{color:var(--dark-text)!important}
+:root[data-theme="dark"] #page-dashboard .team-status-summary .working{background:#102b25!important}
+:root[data-theme="dark"] #page-dashboard .team-status-summary .not-in{background:#351d2a!important}
+:root[data-theme="dark"] #page-dashboard .team-cal-sum .s-ok{background:#102b25!important}
+:root[data-theme="dark"] #page-dashboard .team-cal-sum .s-run{background:#152b49!important}
+:root[data-theme="dark"] #page-dashboard .team-cal-sum .s-warn{background:#352711!important}
+/* Day-of-week header labels. */
+:root[data-theme="dark"] #page-dashboard .team-cal-dow{color:var(--dark-muted)!important}
+/* Calendar legend labels + count pill + team check-in/out buttons kept light-mode hex. */
+:root[data-theme="dark"] #page-dashboard .team-cal-legend,:root[data-theme="dark"] #page-dashboard .team-cal-legend *{color:var(--dark-muted)!important}
+:root[data-theme="dark"] #page-dashboard .wq-title>span{background:var(--dark-raised)!important;color:var(--dark-muted)!important}
+:root[data-theme="dark"] #page-dashboard .tc-actions .btn{background:var(--dark-raised)!important;color:var(--dark-text)!important;border-color:var(--dark-line)!important}
+:root[data-theme="dark"] #page-dashboard .tc-pill i{background:var(--dark-raised)!important}
+:root[data-theme="dark"] #page-dashboard .team-group-head em{background:transparent!important;color:var(--dark-muted)!important}
+/* Dashboard work-queue ("งานที่ต้องจัดการ") was a white panel not themed for dark. */
+:root[data-theme="dark"] #page-dashboard :is(.cc-decide .work-queue,.wq-rows,.wq-row,.wq-group,.wq-group-head){background:var(--dark-surface)!important;border-color:var(--dark-line)!important}
+:root[data-theme="dark"] #page-dashboard .wq-row.is-priority{background:var(--dark-raised)!important;border-color:#5a2e2e!important}
+:root[data-theme="dark"] #page-dashboard .wq-kind{background:var(--dark-raised)!important}
+:root[data-theme="dark"] #page-dashboard .wq-row .aq-action{background:var(--dark-raised)!important;color:var(--dark-text)!important;border-color:var(--dark-line)!important}
+:root[data-theme="dark"] #page-dashboard :is(.wq-row,.wq-rows,.wq-group) :is(b,strong,span,small,div,a,em){color:var(--dark-text)!important}
+:root[data-theme="dark"] #page-dashboard :is(.wq-row,.wq-rows,.wq-group) :is(.sub,.wq-detail,small){color:var(--dark-muted)!important}
+:root[data-theme="dark"] #page-dashboard .wq-group-head em{background:var(--dark-raised)!important;color:var(--dark-text)!important}
+/* People dossier completion badge, selected-row name, filter bars, stat pills. */
+:root[data-theme="dark"] #page-people .pc-clear i{background:#123228!important}
+:root[data-theme="dark"] #page-people .employee-table tbody tr.p-emp.is-selected .employee-name strong{color:var(--dark-text)!important}
+:root[data-theme="dark"] #page-people .employee-name strong{color:var(--dark-text)!important}
+:root[data-theme="dark"] :is(.people-profile-filter,.payroll-filter-set,.ledger-filter){background:var(--dark-raised)!important;border-color:var(--dark-line)!important}
+:root[data-theme="dark"] :is(.people-profile-filter,.payroll-filter-set,.ledger-filter) button{color:var(--dark-muted)!important}
+:root[data-theme="dark"] :is(.people-profile-filter,.payroll-filter-set,.ledger-filter) button.active{color:var(--dark-text)!important}
+:root[data-theme="dark"] #page-owner .pm-detail-stats span{background:var(--dark-raised)!important;color:var(--dark-muted)!important}
+:root[data-theme="dark"] #page-people :is(.pc-section,.pc-clear,.people-dossier-body) :is(small,.sub,.pc-meta){color:var(--dark-muted)!important}
+/* Active segmented sub-tab used a light teal (--c-teal-50) background. */
+:root[data-theme="dark"] .subtabs button.active,:root[data-theme="dark"] .grp-tabs button.active{background:#123228!important;color:var(--dark-text)!important}
+/* Delete button needs a solid deep red (lightened --c-red made white text weak). */
+:root[data-theme="dark"] #page-settings .settings-holiday-panel .holiday-delete{background:#b43540!important;border-color:#d05563!important;color:#fff!important}
+/* Settings fold/advanced helper captions were pinned to light-mode muted hex. */
+:root[data-theme="dark"] #page-settings .settings-fold summary small,:root[data-theme="dark"] #page-settings .advanced-settings summary small{color:var(--dark-muted)!important}
