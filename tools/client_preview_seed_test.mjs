@@ -51,6 +51,7 @@ const checks = [
   ['Timesheet uses a right-side employee status rail without a duplicate review queue', app.includes('ts-detail-main') && app.includes('ts-status-rail') && !app.includes('ts-review-rail') && !app.includes('pmRenderReviewQueue') && css.includes('.ts-status-rail')],
   ['Admin contrast hierarchy covers every operational route in both themes', css.includes('admin-contrast-pass-v1') && css.includes('--admin-text-primary') && css.includes('--admin-text-secondary') && css.includes('--admin-text-support') && css.includes('--admin-text-quiet') && ['#page-dashboard','#page-owner','#page-people','#page-payroll','#page-settings'].every((route) => css.includes(`${route} :is(`)) && css.includes(':root[data-theme="dark"] #page-dashboard :is(')],
   ['Admin decision text uses a true near-black light-mode primary', css.includes('--admin-text-primary:#08131f') && css.includes('--admin-text-secondary:#24394d')],
+  ['Admin legacy text tokens share the near-black light-mode ink', ['--bvn-text:#08131f','--c-ink:#08131f','--ink:#08131f','--ds-ink:#08131f','--m-ink:#08131f','--ops-text:#08131f'].every((token) => css.includes(token))],
   ['settings icons use legible outline treatment', app.includes('return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"')],
 ];
 let failed = 0;
