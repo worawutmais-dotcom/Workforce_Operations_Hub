@@ -4322,3 +4322,45 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root[data-theme="dark"] #page-settings .settings-holiday-panel .holiday-delete{background:#b43540!important;border-color:#d05563!important;color:#fff!important}
 /* Settings fold/advanced helper captions were pinned to light-mode muted hex. */
 :root[data-theme="dark"] #page-settings .settings-fold summary small,:root[data-theme="dark"] #page-settings .advanced-settings summary small{color:var(--dark-muted)!important}
+
+/* admin-contrast-pass-v1
+   Four text roles are deliberately separate from semantic status colours:
+   primary = decision data, secondary = structural labels, support = metadata,
+   quiet = helper copy.  Do not promote every small label to primary. */
+:root{--admin-text-primary:#13293f;--admin-text-secondary:#31506b;--admin-text-support:#5a7186;--admin-text-quiet:#7a8d9e}
+:root[data-theme="dark"]{--admin-text-primary:#edf4fb;--admin-text-secondary:#c7d7e7;--admin-text-support:#9fb2c7;--admin-text-quiet:#7890aa}
+
+/* Highest emphasis: names, concrete values, and decisions an operator acts on. */
+#page-dashboard :is(.dash-h,.wq-title,.attendance-overview b,.attendance-row .att-name b,.attendance-row .att-total b,.attendance-row .att-review b,.team-calendar-split .tcd-date,.team-calendar-split .tcd-day-count,.calendar-event-head b){color:var(--admin-text-primary)!important}
+#page-owner :is(.directory-page-head h1,.ts-exception-main .head>b,.ts-review-rail .head>b,.pm-line .pm-nm b,.pm-detail-head>div:nth-child(2)>b,.pm-detail-total b,.pm-detail-readiness b,.pm-ts-date b,.pm-ts-table tbody td:not(.pm-ts-st),.time-ledger .person b){color:var(--admin-text-primary)!important}
+#page-people :is(.directory-page-head h1,.people-dossier-header h2,.employee-name strong,.employee-table .person strong,.pc-section h2,.people-directory>.head>b){color:var(--admin-text-primary)!important}
+#page-payroll :is(.directory-page-head h1,.payroll-workbench h2,.payroll-metric b,.payroll-readiness b,.payroll-action-queue h3,.payroll-table tbody td.num,.payroll-table .person strong){color:var(--admin-text-primary)!important}
+#page-settings :is(.directory-page-head h1,.settings-policy-console-head h3,.settings-policy-item h2,.policy-brief b,.policy-brief-list b,.settings-holiday-panel .holiday-name-text){color:var(--admin-text-primary)!important}
+
+/* Structural labels should be visible at a glance but never compete with data. */
+#page-dashboard :is(.panel .head>b,.attendance-summary-head,.team-group-head,.team-cal-dow,.team-planner-status b,.calendar-event-head span){color:var(--admin-text-secondary)!important}
+#page-owner :is(.panel .head,.pm-recent-label,.pm-ts-table thead th,.ts-operator-brief b,.pm-detail-stats small){color:var(--admin-text-secondary)!important}
+#page-people :is(.people-dossier-tabs button,.employee-table thead th,.people-directory>.head,.pc-complete .label,.pc-section-head){color:var(--admin-text-secondary)!important}
+#page-payroll :is(.payroll-period label,.payroll-table thead th,.payroll-flow-step b,.payroll-table-tools .table-caption,.payroll-state b){color:var(--admin-text-secondary)!important}
+#page-settings :is(.settings-section-nav button,.settings-policy-grid .label,.settings-holiday-panel thead th,.settings-fold summary b){color:var(--admin-text-secondary)!important}
+
+/* Metadata must still pass a practical reading threshold, even at compact sizes. */
+#page-dashboard :is(.attendance-row .att-name small,.attendance-row .att-total small,.attendance-row .att-review small,.wq-detail,.team-cal-legend,.team-planner-status small,.calendar-event-details){color:var(--admin-text-support)!important}
+#page-owner :is(.pm-line .pm-nm span,.pm-line .pm-mini,.pm-detail-head>div:nth-child(2)>span,.pm-detail-total small,.pm-detail-readiness small,.pm-ts-st,.ts-review-row small){color:var(--admin-text-support)!important}
+#page-people :is(.employee-meta,.employee-name small,.pc-meta,.pc-todos button span,.people-dossier-header .sub,.pc-complete small){color:var(--admin-text-support)!important}
+#page-payroll :is(.payroll-metric span,.payroll-metric em,.payroll-workbench p,.payroll-state small,.payroll-readiness .sub,.payroll-table .sub){color:var(--admin-text-support)!important}
+#page-settings :is(.settings-policy-console-head p,.settings-policy-item small,.policy-brief small,.policy-brief-list span,.site-policy-note,.setting-group-label .sub){color:var(--admin-text-support)!important}
+
+/* Quiet text is context only: timestamps, instructions, and non-actionable hints. */
+#page-dashboard :is(.route-eyebrow,.cc-eyebrow,.page-sub,.asof,.card .label,.card .note,.team-cal-day.future .tcd-plan-state){color:var(--admin-text-quiet)!important}
+#page-owner :is(.route-eyebrow,.page-sub,.asof,.ts-operator-kicker,.ts-operator-guide,.pm-readiness-period,.pm-day em,.pm-day.off small){color:var(--admin-text-quiet)!important}
+#page-people :is(.route-eyebrow,.page-sub,.asof,.pc-complete .hint,.people-tools .hint,.employee-table .sub){color:var(--admin-text-quiet)!important}
+#page-payroll :is(.route-eyebrow,.page-sub,.asof,.payroll-kicker,.payroll-flow-step small,.payroll-period-label,.payroll-loading){color:var(--admin-text-quiet)!important}
+#page-settings :is(.route-eyebrow,.page-sub,.asof,.settings-kicker,.advanced-settings summary small,.settings-fold summary small){color:var(--admin-text-quiet)!important}
+
+/* Dark mode keeps semantic status colours, but suppresses legacy light literals. */
+:root[data-theme="dark"] #page-dashboard :is(.dash-h,.wq-title,.attendance-overview b,.attendance-row .att-name b,.attendance-row .att-total b,.team-calendar-split .tcd-date,.team-calendar-split .tcd-day-count){color:var(--admin-text-primary)!important}
+:root[data-theme="dark"] #page-owner :is(.pm-line .pm-nm b,.pm-detail-head>div:nth-child(2)>b,.pm-detail-total b,.pm-detail-readiness b,.pm-ts-date b){color:var(--admin-text-primary)!important}
+:root[data-theme="dark"] #page-people :is(.people-dossier-header h2,.employee-name strong,.employee-table .person strong,.pc-section h2){color:var(--admin-text-primary)!important}
+:root[data-theme="dark"] #page-payroll :is(.payroll-workbench h2,.payroll-metric b,.payroll-readiness b,.payroll-action-queue h3){color:var(--admin-text-primary)!important}
+:root[data-theme="dark"] #page-settings :is(.settings-policy-console-head h3,.settings-policy-item h2,.policy-brief b,.settings-holiday-panel .holiday-name-text){color:var(--admin-text-primary)!important}
