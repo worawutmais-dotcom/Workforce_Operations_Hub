@@ -3642,6 +3642,24 @@ function printInvoice(i){
 }
 
 
+// Year-to-date income and ประกันสังคม totals for a payslip, summed from the
+// employee's LOCKED payroll periods in the same calendar year (preview periods
+// are excluded so YTD only reflects finalised pay). Resilient: returns null on
+// any failure so the slip still prints without the YTD block.
+async function payslipYtd(employeeId, year){
+  try{
+    const list=await api("admin_list_payrolls");
+    const periods=(list.periods||[]).filter(p=>String(p.status)==="locked"&&String(p.startDate||"").slice(0,4)===String(year));
+    if(!periods.length) return null;
+    let gross=0, sso=0;
+    for(const p of periods){
+      const det=await api("admin_get_payroll",{payrollId:p.payrollId}).catch(()=>null);
+      const ln=det&&(det.lines||[]).find(x=>x.employeeId===employeeId);
+      if(ln){ gross+=Number(ln.grossPay||0); sso+=Number(ln.sso||0); }
+    }
+    return gross>0?{gross,sso,periods:periods.length}:null;
+  }catch(_){ return null; }
+}
 async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
   if(!l){ toast("ไม่พบข้อมูลพนักงาน","bad"); return; }
   // Payroll preview may be opened directly after login, before the people
@@ -3654,6 +3672,9 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
   let invoiceSettings=issuerSnapshot||{};
   if(!issuerSnapshot) try{ invoiceSettings=(await api("admin_get_invoice_settings")).settings||{}; }catch(_){}
   const issuer=invoiceIssuer(invoiceSettings);
+  const payYear=String(period?.start||period?.end||todayISO()).slice(0,4);
+  const nationalId=empNationalId(l.employeeId);
+  const ytd=await payslipYtd(l.employeeId, payYear);
   const documentTitle=isInternal?"ใบแสดงรายละเอียดค่าจ้าง":"ใบแสดงรายละเอียดการจ่ายค่าจ้าง";
   const documentSub="PAYROLL STATEMENT";
   const periodText=(period&&period.start)?(dateTh(period.start)+" – "+dateTh(period.end)):(period&&period.label?esc(period.label):"—");
@@ -3692,7 +3713,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
         <div class="doc-title"><h1>${documentTitle}</h1><div class="sub">${documentSub}</div><div class="document-id">เลขที่เอกสาร PAY-${esc(l.employeeId)}-${esc(String(period?.start||"").replaceAll("-",""))}</div></div>
       </div>
       <div class="meta">
-        <div><div><span class="k">พนักงาน</span> <strong>${esc(employeeName)}</strong></div><div><span class="k">รหัส</span> ${esc(l.employeeId)}${l.role?" · "+esc(l.role):""}</div></div>
+        <div><div><span class="k">พนักงาน</span> <strong>${esc(employeeName)}</strong></div><div><span class="k">รหัส</span> ${esc(l.employeeId)}${l.role?" · "+esc(l.role):""}</div>${nationalId?`<div><span class="k">ผู้ประกันตน</span> ${esc(nationalId)}</div>`:""}</div>
         <div style="text-align:right"><div><span class="k">งวดค่าจ้าง</span> <strong>${periodText}</strong></div><div><span class="k">${isInternal?"จัดทำเมื่อ":"วันที่จ่าย"}</span> ${isInternal?today:dateTh(period.paidAt||period.lockedAt)}</div></div>
       </div>
       <div class="paysum"><div><span>วันทำงาน</span><b>${fmtInt(l.workDays)} วัน</b></div><div><span>ชั่วโมงปกติ</span><b>${hrs(l.regularMinutes)}</b></div><div><span>ล่วงเวลา (OT)</span><b>${Number(l.otMinutes||0)?hrs(l.otMinutes):"—"}</b></div></div>
@@ -3708,6 +3729,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
         ${other?`<div class="ded"><span>รายการหักอื่น</span><span>-${money(other)}</span></div>`:""}
         <div class="grand"><span>เงินได้สุทธิ</span><span>฿${money(net)}</span></div>
       </div>
+      ${ytd?`<div class="paysum" style="margin-top:20px;grid-template-columns:repeat(2,1fr)"><div><span>รายได้สะสมทั้งปี ${esc(payYear)} (${fmtInt(ytd.periods)} งวด)</span><b>฿${money(ytd.gross)}</b></div><div><span>เงินสมทบประกันสังคมสะสม ${esc(payYear)}</span><b>฿${money(ytd.sso)}</b></div></div>`:""}
       <div class="note">${isInternal?"เอกสารแสดงรายละเอียดค่าจ้างตามข้อมูลที่บันทึกในระบบ ณ วันที่จัดทำ":`อ้างอิงการจ่ายเงิน: ${esc(period.paymentReference||"—")} · เอกสารฉบับนี้แสดงรายละเอียดรายได้ รายการหัก และยอดเงินสุทธิประจำงวด`}</div>
       <div class="foot">
         <div class="recipient">ลงชื่อผู้รับเงิน</div>
