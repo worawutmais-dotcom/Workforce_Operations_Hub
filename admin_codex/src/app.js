@@ -2948,7 +2948,7 @@ async function renderOwner(){
       <section class="ts-unified-intro" aria-label="ขั้นตอนใช้งาน Timesheet"><span><b>1</b>เลือกเดือนและพนักงาน</span><i></i><span><b>2</b>ตรวจเวลาเข้า–ออก</span><i></i><span><b>3</b>แก้ไขเฉพาะรายการที่จำเป็น</span><i></i><span><b>4</b>ส่งต่อ Payroll</span></section>
 
       <div class="ts-exception-view">
-        <div class="ts-exception-note"><div><b>ตรวจข้อยกเว้นก่อนปิดงวด</b><span id="pmShiftNote">กำลังโหลดเกณฑ์เวลา…</span></div><span class="sub">เลือกพนักงานเพื่อดูทุกวันในเดือนที่เลือกและแก้ไขเวลา</span></div>
+        <div class="ts-exception-note ts-operator-brief"><div><span class="ts-operator-kicker">REVIEW DESK</span><b>ตรวจข้อยกเว้นก่อนปิดงวด</b><span id="pmShiftNote">กำลังโหลดเกณฑ์เวลา…</span></div><span class="ts-operator-guide">ดูทุกวันในเดือนที่เลือก <i>›</i> แก้เฉพาะวันที่ต้องตรวจ <i>›</i> ส่งต่อ Payroll</span></div>
         <div class="ts-exception-layout">
           <section class="panel ts-exception-main"><div class="head"><div><b>สถานะพนักงาน</b><span class="sub">เรียงคนที่ต้องติดตามก่อน</span></div><span id="pmRosterCount" class="badge">—</span></div><div class="body flush"><div id="pmMatrix" class="pm-exception-host"><div class="empty">กำลังโหลด…</div></div></div><div id="pmDetail" class="pm-detail"></div></section>
           <aside class="panel ts-review-rail"><div class="head"><div><b>รายการต้องตรวจ</b><span class="sub">แก้ไขให้ครบก่อนนำไปคำนวณเงินเดือน</span></div><span id="tsReviewCount" class="badge amber">—</span></div><div id="tsReviewQueue" class="body ts-review-list"><div class="empty">กำลังโหลด…</div></div></aside>
@@ -3089,12 +3089,14 @@ function pmRenderMatrix(){
   if(!pmModel.length){ host.innerHTML=`<div class="empty">ไม่มีพนักงานที่ใช้งานอยู่</div>`; return; }
   const ordered=pmModel.slice().sort((a,b)=>(b.incomplete-a.incomplete)||(b.absent-a.absent)||(b.late-a.late)||(a.workedMin-b.workedMin));
   const score=m=>{ const expected=Math.max(1,m.present+m.late+m.absent); return Math.max(0,Math.round(((m.present+Math.max(0,m.late-m.incomplete)*.6)/expected)*100)); };
-  const summary=m=>`${m.incomplete?`รอออก ${m.incomplete} · `:""}มา ${m.present+m.late} · สาย ${m.late} · ขาด ${m.absent}`;
+  const summary=m=>`${m.incomplete?`เวลาไม่ครบ ${m.incomplete} · `:""}มา ${m.present+m.late} · สาย ${m.late} · ขาด ${m.absent}`;
   const rows=ordered.map((m,i)=>{ const active=ownerState.pmSel===m.e.id, pct=score(m), needs=m.incomplete+m.absent+m.late;
+    const status=m.incomplete?{label:`เวลาไม่ครบ ${m.incomplete}`,tone:"urgent"}:m.absent?{label:`ขาด ${m.absent}`,tone:"missing"}:m.late?{label:`สาย ${m.late}`,tone:"late"}:{label:"พร้อมตรวจ",tone:"ready"};
     return `<button class="pm-exception-row pm-line${active?" active":""}" data-pm-emp="${esc(m.e.id)}" type="button" title="ดูรายละเอียดและแก้ไขเวลาของ ${esc(m.e.name||m.e.id)}">
       <span class="pm-rank">${i+1}</span><span class="pm-av">${esc((m.e.name||m.e.id).trim().slice(0,2))}</span>
       <span class="pm-nm"><b>${esc(m.e.name||m.e.id)}</b><span>${esc(m.e.id)}${m.e.role?` · ${esc(m.e.role)}`:""}</span></span>
       <span class="pm-mini">${summary(m)}</span>
+      <span class="pm-row-state ${status.tone}">${status.label}</span>
       <span class="pm-pct ${needs?"watch":"good"}">${pct}%</span>
     </button>`;
   }).join("");
@@ -3132,6 +3134,8 @@ function pmRenderDetail(){
   const host=$("#pmDetail"); if(!host) return;
   const m=pmModel.find(x=>x.e.id===ownerState.pmSel); if(!m){ host.innerHTML=""; return; }
   const r=pmRange(), pl=m.pl, net=pl.netPay!=null?pl.netPay:(pl.grossPay||0);
+  const attentionCount=m.incomplete+m.absent+m.late;
+  const readiness=attentionCount?{title:`ต้องจัดการ ${attentionCount} รายการ`,copy:"แก้เฉพาะวันที่มีสถานะสีแดงหรือเหลืองก่อนออกสลิป",tone:"needs-review"}:{title:"พร้อมส่ง Payroll",copy:"เวลาในงวดนี้ตรวจครบแล้ว สามารถออกสลิปได้",tone:"is-ready"};
   const canEdit=hasBackendCapability("attendanceEdit");
   const dowTH=["อา","จ","อ","พ","พฤ","ศ","ส"];
   const days=m.cells.map(c=>{ const type=c.d&&c.d.status!=="complete"?"review":c.base;
@@ -3156,7 +3160,8 @@ function pmRenderDetail(){
     : `<div class="pm-recent-days">${days}</div>`;
   const hint=canEdit?(isTable?"แก้เวลาในช่องแล้วกดบันทึก · เว้นว่างแล้วบันทึกเพื่อลบ":"คลิกวันเพื่อแก้ไข/ลบเวลา"):"คลิกวันเพื่อดูรายละเอียด";
   host.innerHTML=`<div class="pm-detail-head"><div class="pm-av">${esc((m.e.name||m.e.id).slice(0,2))}</div><div><b>${esc(m.e.name||m.e.id)}</b><span>${esc(m.e.id)}${m.e.role?` · ${esc(m.e.role)}`:""}</span></div><div class="pm-detail-total"><small>ประมาณการงวดนี้</small><b>${fmtBaht(net)}</b></div><button class="btn sub sm" id="pmPrintTs" type="button">พิมพ์</button><button class="btn sm" id="pmIssueSlip" type="button">ออกสลิป</button></div>
-    <div class="pm-detail-stats"><span><b>${m.present+m.late}</b> มาทำงาน</span><span class="late"><b>${m.late}</b> สาย</span><span class="absent"><b>${m.absent}</b> ขาด</span><span><b>${fmtHours(m.workedMin)}</b> ชั่วโมง</span></div>
+    <div class="pm-detail-readiness ${readiness.tone}"><span class="pm-readiness-mark">${attentionCount?"!":"✓"}</span><div><b>${readiness.title}</b><small>${readiness.copy}</small></div><span class="pm-readiness-period">งวด ${PM_TH_MON[r.m]} ${r.y+543}</span></div>
+    <div class="pm-detail-stats"><span class="worked"><small>มาทำงาน</small><b>${m.present+m.late}</b><em>วัน</em></span><span class="late"><small>เข้างานสาย</small><b>${m.late}</b><em>วัน</em></span><span class="absent"><small>ขาด/ไม่มีเวลา</small><b>${m.absent}</b><em>วัน</em></span><span class="hours"><small>เวลาทำงาน</small><b>${fmtHours(m.workedMin)}</b><em>รวม</em></span></div>
     <div class="pm-recent-label">ทั้งเดือน ${PM_TH_MON[r.m]} ${r.y+543} ${toggle}<span>${hint}</span></div>${bodyView}`;
   host.querySelectorAll("[data-pmview]").forEach(b=>b.onclick=()=>{ pmDetailView=b.dataset.pmview; pmRenderDetail(); });
   if(!isTable){

@@ -46,6 +46,8 @@ const checks = [
   ['approved leave suppresses dashboard clock actions', app.includes('tc-leave') && app.includes('ลางานอนุมัติ') && app.includes('leaveApproved')],
   ['team daily dialog uses the selected compact audit table treatment', app.includes('team-day-audit-table') && app.includes('team-day-summary') && css.includes('team-day-audit-table')],
   ['Timesheet and Payroll edits refresh their data surface in place instead of rebuilding the page', app.includes('refreshOwnerTimesheetInPlace') && app.includes('refreshPayrollPreviewInPlace') && app.includes('refreshPayrollReview=()=>{ closeModal(); void refreshPayrollPreviewInPlace(); }')],
+  ['Timesheet roster exposes an explicit actionable status for each employee', app.includes('pm-row-state') && app.includes('พร้อมตรวจ') && css.includes('.pm-row-state.urgent')],
+  ['Timesheet detail has a readiness brief before the calendar or editable table', app.includes('pm-detail-readiness') && app.includes('พร้อมส่ง Payroll') && css.includes('.pm-detail-readiness')],
   ['settings icons use legible outline treatment', app.includes('return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"')],
 ];
 let failed = 0;
