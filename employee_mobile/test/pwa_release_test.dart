@@ -17,4 +17,16 @@ void main() {
     expect(source, contains('เปิดทำงานวันหยุด'));
     expect(source, isNot(contains("'ค่าแรงวันนี้'")));
   });
+
+  test('keeps the Work Time calendar typography compact on a phone', () {
+    final source = File('lib/main.dart').readAsStringSync();
+    final workTimeSource = source.substring(
+      source.indexOf('class _MonthCalendarState'),
+      source.indexOf('class _RequestsPage'),
+    );
+
+    expect(workTimeSource, contains('fontSize: 17,'));
+    expect(workTimeSource, contains('fontSize: 14,'));
+    expect(workTimeSource, isNot(contains('fontSize: 19,')));
+  });
 }

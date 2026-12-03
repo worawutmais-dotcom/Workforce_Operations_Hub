@@ -1813,7 +1813,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                     '${_thMonths[_month - 1]} ${_year + 543}',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      fontSize: 16,
+                      fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -1928,7 +1928,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
           value,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 19,
+            fontSize: 17,
             fontWeight: FontWeight.w800,
             letterSpacing: -.3,
           ),
@@ -2270,7 +2270,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                 child: Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -2319,7 +2319,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
           Text(
             value,
             style: TextStyle(
-              fontSize: 15,
+              fontSize: 14,
               fontWeight: FontWeight.w600,
               color: color,
             ),
