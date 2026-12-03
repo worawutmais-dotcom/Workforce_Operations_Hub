@@ -50,6 +50,7 @@ const checks = [
   ['Timesheet detail has a readiness brief before the calendar or editable table', app.includes('pm-detail-readiness') && app.includes('พร้อมส่ง Payroll') && css.includes('.pm-detail-readiness')],
   ['Timesheet uses a right-side employee status rail without a duplicate review queue', app.includes('ts-detail-main') && app.includes('ts-status-rail') && !app.includes('ts-review-rail') && !app.includes('pmRenderReviewQueue') && css.includes('.ts-status-rail')],
   ['Admin contrast hierarchy covers every operational route in both themes', css.includes('admin-contrast-pass-v1') && css.includes('--admin-text-primary') && css.includes('--admin-text-secondary') && css.includes('--admin-text-support') && css.includes('--admin-text-quiet') && ['#page-dashboard','#page-owner','#page-people','#page-payroll','#page-settings'].every((route) => css.includes(`${route} :is(`)) && css.includes(':root[data-theme="dark"] #page-dashboard :is(')],
+  ['Admin decision text uses a true near-black light-mode primary', css.includes('--admin-text-primary:#08131f') && css.includes('--admin-text-secondary:#24394d')],
   ['settings icons use legible outline treatment', app.includes('return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"')],
 ];
 let failed = 0;

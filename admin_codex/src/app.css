@@ -4327,7 +4327,7 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
    Four text roles are deliberately separate from semantic status colours:
    primary = decision data, secondary = structural labels, support = metadata,
    quiet = helper copy.  Do not promote every small label to primary. */
-:root{--admin-text-primary:#13293f;--admin-text-secondary:#31506b;--admin-text-support:#5a7186;--admin-text-quiet:#7a8d9e}
+:root{--admin-text-primary:#08131f;--admin-text-secondary:#24394d;--admin-text-support:#4f667a;--admin-text-quiet:#718497}
 :root[data-theme="dark"]{--admin-text-primary:#edf4fb;--admin-text-secondary:#c7d7e7;--admin-text-support:#9fb2c7;--admin-text-quiet:#7890aa}
 
 /* Highest emphasis: names, concrete values, and decisions an operator acts on. */
