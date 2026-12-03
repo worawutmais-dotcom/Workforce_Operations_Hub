@@ -4336,6 +4336,19 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root[data-theme="dark"] #page-settings .settings-holiday-panel .holiday-delete{background:#b43540!important;border-color:#d05563!important;color:#fff!important}
 /* Settings fold/advanced helper captions were pinned to light-mode muted hex. */
 :root[data-theme="dark"] #page-settings .settings-fold summary small,:root[data-theme="dark"] #page-settings .advanced-settings summary small{color:var(--dark-muted)!important}
+/* Remaining low-contrast secondary captions pinned to light-mode muted hex. */
+:root[data-theme="dark"] #page-people .pc-identity span,:root[data-theme="dark"] #page-people .pc-complete span{color:var(--dark-muted)!important}
+:root[data-theme="dark"] #page-settings .settings-command p,:root[data-theme="dark"] #page-settings .settings-command-card small,:root[data-theme="dark"] #page-settings .settings-workspace>.panel .head .sub{color:var(--dark-muted)!important}
+:root[data-theme="dark"] .bvn-route .empty{color:var(--dark-muted)!important}
+/* OT multiplier calendar: day numbers now use theme-aware --c-red/--c-blue/--ink
+   inline (see otCalRender). Amber/premium cells keep their own dark fg (col[1]),
+   so no blanket colour override here — that forced white onto light amber cells. */
+/* Team-row clock-in/out time cells, urgent badge, and "finished" status
+   label kept hardcoded light tints / dark accent colours. */
+:root[data-theme="dark"] #page-dashboard .tc-clock-cell{background:var(--dark-raised)!important}
+:root[data-theme="dark"] #page-dashboard .tc-clock-cell.tc-clock-in{background:#122b22!important}
+:root[data-theme="dark"] #page-dashboard .wq-urgent{background:#3a1c22!important;color:#f3a0ab!important}
+:root[data-theme="dark"] #page-dashboard .finished{color:#7fb4e6!important}
 
 /* admin-contrast-pass-v1
    Four text roles are deliberately separate from semantic status colours:
@@ -7254,7 +7267,7 @@ function otCalRender(){
     const dayLabel=(h&&h.name)?h.name:(eff.derived?(eff.isHoliday?"วันหยุด":dow===0?"อาทิตย์":"เสาร์"):"");
     html+=`<div class="otcal-day" data-date="${iso}" tabindex="0" role="button"
       style="position:relative;min-height:46px;border-radius:8px;padding:5px 6px;cursor:pointer;background:${bg};border:.5px solid ${col?"transparent":"var(--line)"}">
-      <div style="font-size:12px;color:${col?fg:(dow===0?"#c0392b":dow===6?"#2f6be0":"var(--ink)")}">${d}</div>
+      <div style="font-size:12px;color:${col?fg:(dow===0?"var(--c-red)":dow===6?"var(--c-blue)":"var(--ink)")}">${d}</div>
       ${m>1?`<div style="position:absolute;right:5px;bottom:4px;font-size:13px;font-weight:600;color:${fg};opacity:${eff.derived?.72:1}">×${m}</div>`:""}
       ${dayLabel?`<div style="font-size:9px;line-height:1.1;margin-top:1px;color:${col?fg:"var(--muted)"};overflow:hidden;max-height:20px">${esc(dayLabel)}</div>`:""}
     </div>`;

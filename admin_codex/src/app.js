@@ -2757,7 +2757,7 @@ function otCalRender(){
     const dayLabel=(h&&h.name)?h.name:(eff.derived?(eff.isHoliday?"วันหยุด":dow===0?"อาทิตย์":"เสาร์"):"");
     html+=`<div class="otcal-day" data-date="${iso}" tabindex="0" role="button"
       style="position:relative;min-height:46px;border-radius:8px;padding:5px 6px;cursor:pointer;background:${bg};border:.5px solid ${col?"transparent":"var(--line)"}">
-      <div style="font-size:12px;color:${col?fg:(dow===0?"#c0392b":dow===6?"#2f6be0":"var(--ink)")}">${d}</div>
+      <div style="font-size:12px;color:${col?fg:(dow===0?"var(--c-red)":dow===6?"var(--c-blue)":"var(--ink)")}">${d}</div>
       ${m>1?`<div style="position:absolute;right:5px;bottom:4px;font-size:13px;font-weight:600;color:${fg};opacity:${eff.derived?.72:1}">×${m}</div>`:""}
       ${dayLabel?`<div style="font-size:9px;line-height:1.1;margin-top:1px;color:${col?fg:"var(--muted)"};overflow:hidden;max-height:20px">${esc(dayLabel)}</div>`:""}
     </div>`;
