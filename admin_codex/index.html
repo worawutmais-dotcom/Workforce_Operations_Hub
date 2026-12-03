@@ -4836,6 +4836,7 @@ async function loadEmployees(force){
   return state.employees;
 }
 function empName(id){ const e=state.empById[id]; return e?e.name:id; }
+function empNationalId(id){ const e=state.empById[id]; return e&&e.nationalId?String(e.nationalId):""; }
 
 /* =================================================================
    DASHBOARD
@@ -6426,7 +6427,8 @@ async function doPreview(btn){
         <div class="payroll-metric"><span>พนักงานที่คำนวณได้</span><b>${fmtInt((data.lines||[]).length)} คน</b><em>มีเรตค่าจ้างและเวลาเข้าครบ</em></div>
         <div class="payroll-metric"><span>รายได้รวม</span><b>${fmtBaht(data.totalGross)}</b><em>ก่อนหักรายการ</em></div>
         <div class="payroll-metric"><span>ยอดหักรวม</span><b>${fmtBaht((data.totalAdvance||0)+(data.totalSso||0)+(data.totalOther||0))}</b><em>เบิกล่วงหน้า / ปกส. / อื่นๆ</em></div>
-        <div class="payroll-metric"><span>ยอดจ่ายสุทธิ</span><b>${fmtBaht(data.totalNet!=null?data.totalNet:data.totalGross)}</b><em>${incompleteCount?`ตัดเวลาไม่ครบ ${fmtInt(incompleteCount)} วัน`:pendingOtCount?`OT รออนุมัติ ${fmtInt(pendingOtCount)} คน`:`ไม่มีเวลาค้างตรวจ`}</em></div>`;
+        <div class="payroll-metric"><span>ยอดจ่ายสุทธิ</span><b>${fmtBaht(data.totalNet!=null?data.totalNet:data.totalGross)}</b><em>${incompleteCount?`ตัดเวลาไม่ครบ ${fmtInt(incompleteCount)} วัน`:pendingOtCount?`OT รออนุมัติ ${fmtInt(pendingOtCount)} คน`:`ไม่มีเวลาค้างตรวจ`}</em></div>
+        <div class="payroll-metric"><span>เงินนำส่ง ปกส. (สปส.1-10)</span><b>${fmtBaht((data.totalSso||0)*2)}</b><em>ลูกจ้าง ${fmtBaht(data.totalSso||0)} + นายจ้าง ${fmtBaht(data.totalSso||0)}</em></div>`;
       box.innerHTML=`<div class="payroll-readiness ${readyCount?"":"is-blocked"}"><div><span class="ready-dot"></span><b>${payrollReady?"พร้อมออกสลิปทั้งงวด":readyCount?`ออกสลิปได้ ${fmtInt(readyCount)} คนที่พร้อม`:"ยังไม่มีคนพร้อมออกสลิป"}</b><span class="sub"> · ${incompleteCount?`ตัดเวลาไม่ครบ ${fmtInt(incompleteCount)} วันแล้ว`:pendingOtCount?`OT รออนุมัติ ${fmtInt(pendingOtCount)} คน`:"ตรวจสถานะรายบุคคลด้านล่าง"}</span></div>${payrollReady?"":`<div class="toolbar"><button class="btn ghost sm" data-nav="owner">ดู Timesheet</button><button class="btn ghost sm" data-nav="payrules">ตั้งเรต</button></div>`}</div><section class="payroll-action-queue" aria-label="งานที่ต้องจัดการก่อนออกสลิป"><div class="payroll-action-queue-head"><div><b>งานที่ต้องจัดการ</b><small>แก้เฉพาะรายการที่ทำให้งวดหยุดหรือรออนุมัติ</small></div><span>${fmtInt(Math.max(0,payrollRows.length-readyCount))} รายการ</span></div><div class="payroll-status-rail"><div class="payroll-state ready"><span>พร้อมออกสลิป</span><b>${fmtInt(readyCount)}</b><small>คำนวณจากเวลาเข้าครบ</small></div><button class="payroll-state review" data-payroll-nav="owner"><span>ตัดออกอัตโนมัติ</span><b>${fmtInt(incompleteCount)}</b><small>ยังแสดงใน Timesheet</small></button><button class="payroll-state waiting" data-payroll-nav="approvals"><span>OT รออนุมัติ</span><b>${fmtInt(pendingOtCount)}</b><small>ยังไม่นำไปคิดเงิน</small></button><button class="payroll-state blocked" data-payroll-nav="payrules"><span>ต้องตั้งเรต</span><b>${fmtInt(missingRateCount)}</b><small>แก้ก่อนออกสลิป</small></button></div></section>`+lateAbsenceNotice+((data.shortfallPolicy&&data.shortfallPolicy!=="none"&&(data.shortDaysCount||0)>0)?`<div class="notice" style="margin:0 0 12px;border-color:#f0d49a;background:#fff7ea"><div><b>นโยบายไม่ครบกะ:</b> ${data.shortfallPolicy==="deduct_wage"?"ตัดค่าแรงตามสัดส่วน":"หัก OT เท่าชั่วโมงที่ขาด"} · มี ${fmtInt(data.shortDaysCount)} วันที่ไม่ครบกะในงวดนี้${(data.totalShortfallDeduction||0)>0?` · ตัดค่าแรงรวม −${fmtBaht(data.totalShortfallDeduction)}`:""}</div></div>`:"")+incWarn+`
         <div class="payroll-table-tools"><span class="table-caption">รายการในงวด <b>${fmtInt(payrollRows.length)}</b> คน · เรียงตามผู้ที่ต้องดำเนินการ</span><div class="payroll-filter-set" role="group" aria-label="กรองรายการเงินเดือน"><button class="active" data-payroll-filter="all">ทั้งหมด ${fmtInt(payrollRows.length)}</button><button data-payroll-filter="action">ต้องจัดการ ${fmtInt(Math.max(0,payrollRows.length-readyCount))}</button><button data-payroll-filter="ready">พร้อมออกสลิป ${fmtInt(readyCount)}</button></div></div>
         <table><thead><tr><th>พนักงาน</th><th>ความพร้อม</th><th class="num">วันทำงาน</th><th class="num">ชม.ปกติ</th><th class="num">OT</th>
@@ -6447,6 +6449,7 @@ async function doPreview(btn){
           <td class="num" style="font-weight:800;padding:13px 14px">${fmtBaht(data.totalNet!=null?data.totalNet:data.totalGross)}</td><td></td></tr></tfoot></table><div class="payroll-table-empty" id="payrollTableEmpty">ไม่มีรายการในตัวกรองนี้</div>
         <div class="body toolbar" style="border-top:1px solid var(--line)">
           <button class="btn sub sm" id="exportPrev">ส่งออก Excel (CSV)</button>
+          <button class="btn sub sm" id="exportSso">สปส.1-10 (CSV)</button>
           <button class="btn sub sm" id="printSum">พิมพ์สรุป (PDF)</button>
           ${readyPayrollRows.length?`<button class="btn sm" id="reviewReadyPayslips">ตรวจสลิปที่พร้อม ${fmtInt(readyPayrollRows.length)} คน</button>`:""}
           <div class="spacer"></div>
@@ -6467,6 +6470,7 @@ async function doPreview(btn){
       });
       $("#reviewReadyPayslips") && ($("#reviewReadyPayslips").onclick=()=>readyPayslipReviewDialog(readyPayrollRows,lastPreview.period));
       $("#exportPrev").onclick=()=>exportCSV(lastPreview, "preview");
+      $("#exportSso").onclick=()=>exportSsoFiling(lastPreview);
       $("#printSum").onclick=()=>printMonthlySummary(data);
       box.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>go(b.dataset.nav));
     }catch(err){ toast(err.message,"bad"); $("#previewResult").innerHTML=`<div class="empty">${esc(err.message)}</div>`; if(summary) summary.innerHTML=`<div class="payroll-loading">ยังคำนวณงวดนี้ไม่ได้: ${esc(err.message)}</div>`; }
@@ -6725,6 +6729,25 @@ function exportCSV(data, kind){
     l.regularMinutes||0, l.otMinutes||0, l.baseGross||0, l.otGross||0, l.grossPay||0,
     l.advanceDeduction||0, l.sso||0, l.otherDeduction||0, (l.netPay!=null?l.netPay:l.grossPay)||0]));
   downloadCSV((data.payrollId||("payroll_"+kind+"_"+(data.startDate||todayISO())))+".csv", rows);
+}
+// Monthly ประกันสังคม (สปส.1-10) filing sheet: one row per employee with the
+// wage base, employee 5% and the matching employer 5% (same rate, same 750 cap),
+// so the owner can file both sides. Only lines that actually incur SSO are listed.
+function exportSsoFiling(data){
+  const lines=(data&&data.lines||[]).filter(l=>Number(l.sso||0)>0);
+  if(!lines.length){ toast("งวดนี้ไม่มีรายการที่ต้องนำส่งประกันสังคม","bad"); return; }
+  const period=data.payrollId||((data.startDate||"")+".."+(data.endDate||""));
+  let totWage=0,totEmp=0,totEr=0,missingId=0;
+  const rows=[["งวด","เลขบัตรประชาชน","รหัสพนักงาน","ชื่อ-สกุล","ค่าจ้างฐาน (บาท)","เงินสมทบลูกจ้าง 5% (บาท)","เงินสมทบนายจ้าง 5% (บาท)","รวมนำส่ง (บาท)"]];
+  lines.forEach(l=>{
+    const emp=Number(l.sso||0), er=emp, wage=Number(l.baseGross||0), nid=empNationalId(l.employeeId);
+    if(!nid) missingId++;
+    totWage+=wage; totEmp+=emp; totEr+=er;
+    rows.push([period, nid||"(ยังไม่ระบุ)", l.employeeId, empName(l.employeeId), wage, emp, er, emp+er]);
+  });
+  rows.push(["รวม","","","", totWage, totEmp, totEr, totEmp+totEr]);
+  downloadCSV("sso_filing_"+(data.startDate||todayISO())+".csv", rows,
+    missingId?`ส่งออกแล้ว · ${fmtInt(missingId)} คนยังไม่มีเลขบัตรประชาชน ต้องเติมก่อนยื่น`:"ส่งออกไฟล์นำส่งประกันสังคมแล้ว");
 }
 // Export the full employee directory (no password values — hashes stay server-only).
 function exportEmployeesCSV(){
