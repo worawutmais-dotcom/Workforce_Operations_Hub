@@ -40,6 +40,8 @@ mobile_toolchain/
 # Machine-specific Flutter/Android paths (points at the local SDKs)
 employee_mobile/android/local.properties
 employee_mobile/.flutter-plugins*
+# Per-machine build/version marker. The release pipeline recreates it.
+employee_mobile/.last_build_id
 
 # ───────── Build caches / tooling ─────────
 .gradle_bvn/
@@ -48,6 +50,9 @@ employee_mobile/.flutter-plugins*
 .agents/
 .worktrees/
 .superpowers/
+
+# Supabase CLI project linkage and update-cache state are machine-specific.
+supabase/.temp/
 
 # ───────── Scratch / generated output ─────────
 tmp/
