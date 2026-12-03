@@ -3,8 +3,16 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const releaseTool = path.resolve('tools', 'prepare_pwa_release.mjs');
+// Resolve beside this test rather than from the caller's current directory.
+// The release checks are also run directly from employee_mobile during PWA
+// work, where `path.resolve('tools', ...)` would otherwise point to a
+// non-existent nested tools folder.
+const releaseTool = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  'prepare_pwa_release.mjs',
+);
 const sandbox = mkdtempSync(path.join(os.tmpdir(), 'bvn-pwa-release-'));
 
 try {
