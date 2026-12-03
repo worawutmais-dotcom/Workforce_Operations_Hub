@@ -2185,7 +2185,10 @@ class _MonthCalendarState extends State<_MonthCalendar> {
         ),
       );
     }
-    if (adminOtOpen && !holidayOpen) {
+    // When an OT duration exists, its row carries the multiplier and Admin
+    // state below. Avoid a second, redundant detail row that makes the phone
+    // screen unnecessarily tall.
+    if (ot == 0 && adminOtOpen && !holidayOpen) {
       rows.add(
         _detailLine(
           Icons.verified_rounded,
@@ -2194,7 +2197,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
           _greenDeep,
         ),
       );
-    } else if (multiplier > 1) {
+    } else if (ot == 0 && multiplier > 1) {
       rows.add(
         _detailLine(
           Icons.more_time,
@@ -2241,14 +2244,11 @@ class _MonthCalendarState extends State<_MonthCalendar> {
       );
     }
     if (ot > 0) {
-      rows.add(
-        _detailLine(
-          Icons.more_time,
-          'OT',
-          '${(ot / 60).toStringAsFixed(1)} ชม.',
-          _orange,
-        ),
-      );
+      final otLabel = multiplier > 1 ? 'OT ×$multiplierText' : 'OT';
+      final otValue =
+          '${(ot / 60).toStringAsFixed(1)} ชม.'
+          '${adminOtOpen && !holidayOpen ? ' · Admin เปิด' : ''}';
+      rows.add(_detailLine(Icons.more_time, otLabel, otValue, _orange));
     }
     if (checkIn.isEmpty && status != 'leave' && holiday.isEmpty) {
       rows.add(
@@ -2296,7 +2296,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                 ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           ...rows,
         ],
       ),
@@ -2306,11 +2306,11 @@ class _MonthCalendarState extends State<_MonthCalendar> {
   Widget _detailLine(IconData icon, String label, String value, Color color) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 10),
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 8),
           Text(
             label,
             style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),

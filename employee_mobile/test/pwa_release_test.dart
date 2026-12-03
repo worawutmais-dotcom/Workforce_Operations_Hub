@@ -29,4 +29,16 @@ void main() {
     expect(workTimeSource, contains('fontSize: 14,'));
     expect(workTimeSource, isNot(contains('fontSize: 19,')));
   });
+
+  test('folds an OT multiplier into the actual OT row', () {
+    final source = File('lib/main.dart').readAsStringSync();
+    final workTimeSource = source.substring(
+      source.indexOf('class _MonthCalendarState'),
+      source.indexOf('class _RequestsPage'),
+    );
+
+    expect(workTimeSource, contains('if (ot == 0 && adminOtOpen'));
+    expect(workTimeSource, contains('final otLabel = multiplier > 1'));
+    expect(workTimeSource, contains(r"'OT ×$multiplierText'"));
+  });
 }
