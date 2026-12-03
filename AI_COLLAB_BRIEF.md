@@ -1,5 +1,7 @@
 # AI Collaboration Brief — Workforce Operations Hub
 
+> 💰 **เงินเดือน: รีวิวโดยเจ้าหน้าที่เงินเดือน (HR) → [`PAYROLL_REVIEW_HR.md`](PAYROLL_REVIEW_HR.md)** — มี 2 ข้อ CRITICAL (วันลามีค่าจ้างไม่ถูกจ่ายสำหรับรายวัน · หักค่าจ้างเต็มวันจากมาสาย) + ฐาน SSO รวม OT · แก้ก่อนใช้จริง
+>
 > 🚩 **CODEX: อ่าน [`HANDOFF_PLAN_FOR_CODEX.md`](HANDOFF_PLAN_FOR_CODEX.md) ก่อนแก้โค้ดทุกครั้ง** (แผนแก้ไข P0–P3 + กฎกระบวนการ) จนกว่าทุกข้อจะ ✅ · และ **อัปเดต changelog ด้านล่างนี้ทุก commit**
 
 ## Product scope
