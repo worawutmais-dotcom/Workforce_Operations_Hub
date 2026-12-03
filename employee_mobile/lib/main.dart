@@ -1866,9 +1866,12 @@ class _MonthCalendarState extends State<_MonthCalendar> {
               crossAxisCount: 7,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 3,
-              crossAxisSpacing: 3,
-              childAspectRatio: 1.22,
+              // Keep enough vertical room for the small OT multiplier marker.
+              // A fixed taller cell prevents it from colliding with the date on
+              // narrow installed-PWA viewports.
+              mainAxisSpacing: 4,
+              crossAxisSpacing: 4,
+              childAspectRatio: .98,
               children: [
                 for (var i = 0; i < first; i++) const SizedBox.shrink(),
                 for (final d in _days) _dayCell(d),
@@ -1884,7 +1887,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                 _legend(const Color(0xFFFBD5D5), 'ขาด/ไม่ครบ'),
                 _legend(const Color(0xFFD5E3FF), 'ลา'),
                 _legend(const Color(0xFFE7DFF6), 'วันหยุด'),
-                _legend(const Color(0xFFD1FAE5), 'เปิด OT'),
+                _legend(const Color(0xFFD1FAE5), 'เปิด OT ×…'),
                 _legend(const Color(0xFFEDEFF2), 'เสาร์-อาทิตย์'),
               ],
             ),
@@ -1975,6 +1978,9 @@ class _MonthCalendarState extends State<_MonthCalendar> {
     final hasStatus = st.label.isNotEmpty;
     final wd = DateTime.parse(date).weekday % 7; // 0=Sun..6=Sat
     final weekend = wd == 0 || wd == 6;
+    final multiplier = _dayMultiplier(d);
+    final adminOtOpen = d['adminOtOpen'] == true;
+    final showOtMultiplier = multiplier > 1;
     final bg = hasStatus
         ? st.bg
         : (weekend ? const Color(0xFFEDEFF2) : Colors.transparent);
@@ -2040,11 +2046,57 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                 ],
               ),
             ),
+            if (showOtMultiplier)
+              Positioned(
+                top: 3,
+                right: 3,
+                child: _otMultiplierBadge(multiplier, adminOpened: adminOtOpen),
+              ),
           ],
         ),
       ),
     );
   }
+
+  double _dayMultiplier(Map<String, dynamic> d) {
+    final raw = d['multiplier'];
+    return raw is num ? raw.toDouble() : double.tryParse('$raw') ?? 1;
+  }
+
+  String _multiplierText(double multiplier) =>
+      multiplier == multiplier.roundToDouble()
+      ? multiplier.toInt().toString()
+      : multiplier.toStringAsFixed(1);
+
+  Widget _otMultiplierBadge(double multiplier, {required bool adminOpened}) =>
+      Semantics(
+        label: adminOpened
+            ? 'Admin เปิด OT ตัวคูณ ×${_multiplierText(multiplier)}'
+            : 'ตัวคูณ OT ×${_multiplierText(multiplier)}',
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+          decoration: BoxDecoration(
+            color: adminOpened ? _greenDeep : const Color(0xFF6C53B9),
+            borderRadius: BorderRadius.circular(99),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .12),
+                blurRadius: 3,
+                offset: const Offset(0, 1),
+              ),
+            ],
+          ),
+          child: Text(
+            '×${_multiplierText(multiplier)}',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 8.5,
+              height: 1.1,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      );
 
   Widget _dot(Color c) => Container(
     width: 5,
@@ -2113,6 +2165,9 @@ class _MonthCalendarState extends State<_MonthCalendar> {
     final ot = (d['otMinutes'] as num?)?.round() ?? 0;
     final holiday = '${d['holidayName'] ?? ''}';
     final holidayOpen = d['holidayOpen'] == true;
+    final adminOtOpen = d['adminOtOpen'] == true;
+    final multiplier = _dayMultiplier(d);
+    final multiplierText = _multiplierText(multiplier);
     final leaveType = '${d['leaveType'] ?? ''}';
     final status = '${d['status']}';
     final title =
@@ -2123,8 +2178,29 @@ class _MonthCalendarState extends State<_MonthCalendar> {
         _detailLine(
           holidayOpen ? Icons.event_available : Icons.event_busy,
           holidayOpen ? 'เปิดทำงานวันหยุด' : 'วันหยุด',
-          holidayOpen ? '$holiday · Admin เปิดให้ทำงานวันนี้' : '$holiday · ยังไม่เปิด OT',
+          holidayOpen
+              ? '$holiday · Admin เปิด OT ×$multiplierText'
+              : '$holiday · ยังไม่เปิด OT',
           holidayOpen ? _greenDeep : const Color(0xFF5F6B7E),
+        ),
+      );
+    }
+    if (adminOtOpen && !holidayOpen) {
+      rows.add(
+        _detailLine(
+          Icons.verified_rounded,
+          'เปิด OT โดย Admin',
+          'ทำงานวันนี้ได้ · ตัวคูณ OT ×$multiplierText',
+          _greenDeep,
+        ),
+      );
+    } else if (multiplier > 1) {
+      rows.add(
+        _detailLine(
+          Icons.more_time,
+          'ตัวคูณ OT วันนี้',
+          'OT ×$multiplierText ตามนโยบายวันทำงาน',
+          const Color(0xFF6C53B9),
         ),
       );
     }

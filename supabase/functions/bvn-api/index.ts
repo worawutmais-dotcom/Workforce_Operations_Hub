@@ -1438,7 +1438,11 @@ const H: Record<string, (p: any) => Promise<Response>> = {
         else if (dow === 0) dayMult = num(s.ot_sunday_multiplier) || 2;
         else if (dow === 6 && s.ot_saturday_enabled === "true") dayMult = num(s.ot_saturday_multiplier) || 1.5;
       }
-      days.push({ date: dateStr, day: dn, dow, status, checkIn: inStr, checkOut: outStr, workedMinutes: worked, otMinutes: ot, late, holidayName: isHoliday ? holidayName : "", holidayOpen, holidayMultiplier: holidayOpen ? num(holMult[dateStr]) : 0, leaveType, multiplier: dayMult });
+      // Explicit calendar entries are surfaced separately from the multiplier
+      // so the employee app can distinguish an Admin-open day from an automatic
+      // Sunday/Saturday rule without exposing money amounts.
+      const adminOtOpen = num(holMult[dateStr]) > 0;
+      days.push({ date: dateStr, day: dn, dow, status, checkIn: inStr, checkOut: outStr, workedMinutes: worked, otMinutes: ot, late, holidayName: isHoliday ? holidayName : "", holidayOpen, holidayMultiplier: holidayOpen ? num(holMult[dateStr]) : 0, adminOtOpen, leaveType, multiplier: dayMult });
     }
     return reply(true, "ok", { year, month, shiftStart: s.shift_start, shiftEnd: s.shift_end, shift_start: s.shift_start, shift_end: s.shift_end, days });
   },

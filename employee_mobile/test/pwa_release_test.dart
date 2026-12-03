@@ -8,12 +8,13 @@ void main() {
     expect(kPwaVersionName, '1.0.18');
   });
 
-  test('does not expose internal pay multipliers in the employee calendar', () {
+  test('shows OT multiplier and the admin-open status without pay amounts', () {
     final source = File('lib/main.dart').readAsStringSync();
 
     expect(source, isNot(contains('×N = ค่าแรงพิเศษ')));
-    expect(source, isNot(contains('_multBadge(')));
+    expect(source, contains('_otMultiplierBadge('));
+    expect(source, contains('Admin เปิด OT ×'));
+    expect(source, contains('เปิดทำงานวันหยุด'));
     expect(source, isNot(contains("'ค่าแรงวันนี้'")));
-    expect(source, isNot(contains('Admin เปิด OT ×')));
   });
 }
