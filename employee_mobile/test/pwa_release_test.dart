@@ -30,7 +30,7 @@ void main() {
     expect(workTimeSource, isNot(contains('fontSize: 19,')));
   });
 
-  test('folds an OT multiplier into the actual OT row', () {
+  test('shows an OT multiplier only for a date explicitly opened by Admin', () {
     final source = File('lib/main.dart').readAsStringSync();
     final workTimeSource = source.substring(
       source.indexOf('class _MonthCalendarState'),
@@ -38,7 +38,18 @@ void main() {
     );
 
     expect(workTimeSource, contains('if (ot == 0 && adminOtOpen'));
-    expect(workTimeSource, contains('final otLabel = multiplier > 1'));
+    expect(
+      workTimeSource,
+      contains('final showOtMultiplier = adminOtOpen && multiplier > 1;'),
+    );
+    expect(
+      workTimeSource,
+      contains('final otLabel = adminOtOpen && multiplier > 1'),
+    );
     expect(workTimeSource, contains(r"'OT ×$multiplierText'"));
+    expect(
+      workTimeSource,
+      isNot(contains(r"'OT ×$multiplierText ตามนโยบายวันทำงาน'")),
+    );
   });
 }

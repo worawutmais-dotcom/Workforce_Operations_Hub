@@ -1980,7 +1980,9 @@ class _MonthCalendarState extends State<_MonthCalendar> {
     final weekend = wd == 0 || wd == 6;
     final multiplier = _dayMultiplier(d);
     final adminOtOpen = d['adminOtOpen'] == true;
-    final showOtMultiplier = multiplier > 1;
+    // A premium policy alone must not look like a date the Admin opened for OT.
+    // Keep the employee calendar aligned with the explicit Admin calendar setup.
+    final showOtMultiplier = adminOtOpen && multiplier > 1;
     final bg = hasStatus
         ? st.bg
         : (weekend ? const Color(0xFFEDEFF2) : Colors.transparent);
@@ -2197,15 +2199,6 @@ class _MonthCalendarState extends State<_MonthCalendar> {
           _greenDeep,
         ),
       );
-    } else if (ot == 0 && multiplier > 1) {
-      rows.add(
-        _detailLine(
-          Icons.more_time,
-          'ตัวคูณ OT วันนี้',
-          'OT ×$multiplierText ตามนโยบายวันทำงาน',
-          const Color(0xFF6C53B9),
-        ),
-      );
     }
     if (status == 'leave') {
       rows.add(
@@ -2244,7 +2237,9 @@ class _MonthCalendarState extends State<_MonthCalendar> {
       );
     }
     if (ot > 0) {
-      final otLabel = multiplier > 1 ? 'OT ×$multiplierText' : 'OT';
+      final otLabel = adminOtOpen && multiplier > 1
+          ? 'OT ×$multiplierText'
+          : 'OT';
       final otValue =
           '${(ot / 60).toStringAsFixed(1)} ชม.'
           '${adminOtOpen && !holidayOpen ? ' · Admin เปิด' : ''}';
