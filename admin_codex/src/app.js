@@ -602,6 +602,14 @@ async function loadEmployees(force){
 }
 function empName(id){ const e=state.empById[id]; return e?e.name:id; }
 function empNationalId(id){ const e=state.empById[id]; return e&&e.nationalId?String(e.nationalId):""; }
+// Convert any pay basis to an equivalent day rate, for minimum-wage checks.
+function effectiveDailyRate(basis,rate,standardHours,daysPerMonth){
+  const b=String(basis||"").toLowerCase(), rt=Number(rate)||0;
+  if(b==="daily") return rt;
+  if(b==="hourly") return rt*((Number(standardHours)||8));
+  if(b==="monthly") return rt/((Number(daysPerMonth)||30));
+  return 0;
+}
 
 /* =================================================================
    DASHBOARD
@@ -2584,14 +2592,20 @@ async function renderPayrules(){
   setRouteShell(node,"payrules");
   skeleton(node);
   try{
-    const data=await api("admin_list_pay_rules");
+    const [data,setRes]=await Promise.all([
+      api("admin_list_pay_rules"),
+      api("admin_get_settings").catch(()=>({settings:{}})),
+    ]);
     payRulesCache=data.rules||[];
+    const minWage=Number((setRes&&setRes.settings&&setRes.settings.min_wage_daily)||0);
+    const belowMin=minWage>0?payRulesCache.filter(r=>r.hasRule&&r.status==="active"&&effectiveDailyRate(r.payBasis,r.baseRate,r.standardHours,r.daysPerMonth)<minWage).length:0;
     const withRule=payRulesCache.filter(r=>r.hasRule).length;
     const missing=payRulesCache.filter(r=>r.status==="active"&&!r.hasRule).length;
     node.innerHTML=`
       ${groupTabsHtml("payrules")}
       <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">นโยบายค่าจ้าง</div><h2>อัตราค่าจ้างและสิทธิ์ OT</h2><p>กำหนดอัตรารายบุคคลก่อน แล้วจึงใช้กติกาส่วนกลางสำหรับ OT ที่อนุมัติแล้ว</p></div><div class="directory-count"><b>${fmtInt(missing)}</b> คนยังไม่ตั้งเรต</div></div>
       <div class="notice blue"><b>ส่วนที่ 1 · อัตราค่าจ้างรายบุคคล</b> — กำหนด 1 เรต/คน เพื่อใช้คำนวณค่าแรงฐานและสิทธิ์ OT · ตั้งแล้ว <b>${fmtInt(withRule)}</b> คน${missing?` · <span style="color:#b45309">ยังไม่ตั้ง ${fmtInt(missing)} คน</span>`:""}</div>
+      ${belowMin?`<div class="notice" style="border-color:#e6a4a4;background:#fdeeee"><div>⚠ <b>${fmtInt(belowMin)} คน</b> มีเรตค่าจ้างต่ำกว่าค่าจ้างขั้นต่ำ (${fmtBaht(minWage)}/วัน) ที่ตั้งไว้ — ตรวจสอบและปรับให้เป็นไปตามกฎหมาย (ดูเครื่องหมายในคอลัมน์อัตราฐาน)</div></div>`:""}
       <div class="panel"><div class="head"><h2>อัตราค่าจ้างพนักงาน</h2><span class="sub" style="margin-left:8px">เลือกพนักงาน แล้วตั้งเรตหรือแก้ไขในหน้าต่างเดียว</span></div>
         <div class="body flush"><table id="ruleTable">
           <thead><tr><th>พนักงาน</th><th>รูปแบบ</th><th class="num">อัตราฐาน</th><th class="num">ชม./วัน</th><th>OT</th><th>วันพิเศษ</th><th>สถานะ</th><th data-nosort></th></tr></thead>
@@ -2621,7 +2635,7 @@ async function renderPayrules(){
     tb.innerHTML=payRulesCache.map(r=>`<tr data-id="${esc(r.employeeId)}">
         <td class="person">${esc(r.name)}<span class="sub">${esc(r.employeeId)}${r.role?" · "+esc(r.role):""}</span></td>
         <td>${r.hasRule?basisLabel(r.payBasis):'<span class="sub">ยังไม่ตั้ง</span>'}</td>
-        <td class="num">${r.hasRule?fmtBaht(r.baseRate):"—"}</td>
+        <td class="num">${r.hasRule?fmtBaht(r.baseRate)+(minWage>0&&r.status==="active"&&effectiveDailyRate(r.payBasis,r.baseRate,r.standardHours,r.daysPerMonth)<minWage?` <span title="ต่ำกว่าค่าจ้างขั้นต่ำ ${fmtBaht(minWage)}/วัน" style="color:#c0392b;font-weight:700">⚠</span>`:""):"—"}</td>
         <td class="num">${r.hasRule?r.standardHours:"—"}</td>
         <td>${r.hasRule?(r.otEnabled?`<span class="badge">×${r.otMultiplier}</span>`:'<span class="badge grey">ปิด</span>'):"—"}</td>
         <td>${r.hasRule&&r.premiumDate?`${esc(r.premiumDate)} <span class="sub">×${r.premiumMultiplier}</span>`:"—"}</td>
@@ -3296,6 +3310,7 @@ function settingsDialog(s){
   sg.append(
     field("อัตราประกันสังคม (%)", `<input id="sSsoRate" type="number" min="0" max="100" step="0.5" value="${esc(s.sso_rate||"5")}">`),
     field("เพดานต่อเดือน (บาท)", `<input id="sSsoCap" type="number" min="0" step="1" value="${esc(s.sso_cap||"750")}">`),
+    field("ค่าจ้างขั้นต่ำ/วัน (บาท)", `<input id="sMinWage" type="number" min="0" step="1" value="${esc(s.min_wage_daily||"")}" placeholder="เช่น 370">`, "ใช้เตือนเมื่อตั้งเรตต่ำกว่าขั้นต่ำของจังหวัด · เว้นว่าง = ปิด"),
   );
   body.append(sg);
   body.append(el(`<div style="border-top:1px solid var(--line);margin:14px 0 2px;padding-top:12px"><div class="label">โควตาวันลาต่อปี (วัน)</div></div>`));
@@ -3349,7 +3364,7 @@ function settingsDialog(s){
     const lateAbsenceDays=Number($("#sLateAbsence").value);
     if(!Number.isInteger(lateAbsenceDays)||lateAbsenceDays<1||lateAbsenceDays>31){ toast("มาสายสะสมต้องเป็นจำนวนเต็ม 1–31 วัน","bad"); return; }
     try{ await api("admin_save_settings",{settings:{pay_frequency:$("#sFreq").value, pay_day_1:$("#sPay1").value.trim(), pay_day_2:$("#sPay2").value.trim(), workdays,
-        sso_enabled:$("#sSso").checked, sso_rate:$("#sSsoRate").value, sso_cap:$("#sSsoCap").value,
+        sso_enabled:$("#sSso").checked, sso_rate:$("#sSsoRate").value, sso_cap:$("#sSsoCap").value, min_wage_daily:$("#sMinWage").value.trim(),
         quota_sick:$("#sQSick").value, quota_personal:$("#sQPer").value, quota_vacation:$("#sQVac").value,
         shift_start:$("#sShift").value, shift_end:$("#sShiftEnd").value, shift_grace_min:$("#sGrace").value, late_absence_days:lateAbsenceDays, lunch_break_min:$("#sLunch").value, ot_threshold_hours:$("#sOtTh").value, ot_cutoff_day:$("#sOtCut").value, holiday_ot_enabled:$("#sHolOt").checked, payroll_shortfall_policy:$("#sShort").value,
         remind_before_min:$("#sRemBef").value, remind_checkout_after_min:$("#sRemOut").value}});
