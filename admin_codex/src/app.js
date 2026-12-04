@@ -630,7 +630,8 @@ function lineIcon(kind){
     bill:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6"/>',
     shield:'<path d="M12 3 19 6v5c0 4.5-2.8 7.6-7 10-4.2-2.4-7-5.5-7-10V6l7-3Z"/><path d="m9.2 12 1.8 1.8 3.9-4"/>',
     pin:'<path d="M12 21s6-5.2 6-11a6 6 0 0 0-12 0c0 5.8 6 11 6 11Z"/><circle cx="12" cy="10" r="2"/>',
-    file:'<path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v5h5M9 12h6M9 16h6"/>'
+    file:'<path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v5h5M9 12h6M9 16h6"/>',
+    edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'
   };
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[kind]||paths.pulse}</svg>`;
 }
@@ -860,7 +861,7 @@ async function renderDashboard(data, preloaded={}){
       // an overlapping work queue, not a mutually exclusive attendance state,
       // so it remains a red alert in the legend and does not distort the ring.
       const _overviewLegend=[
-        {tone:"ok",label:"ลงเวลาแล้ว",value:_present,color:"#16a34a"},
+        {tone:"ok",label:"เข้างานแล้ว",value:_present,color:"#16a34a"},
         {tone:"out",label:"ยังไม่เข้า",value:_nAbsent,color:"#f59e0b"},
         ...( _nLeave?[{tone:"leave",label:"ลา",value:_nLeave,color:"#8b5cf6"}]:[] ),
         {tone:"review",label:"ต้องตรวจ",value:Number(data.exceptions)||0,color:"#dc2626",alert:true}
@@ -868,7 +869,20 @@ async function renderDashboard(data, preloaded={}){
       const _attendanceTotal=Math.max(1,_present+_nAbsent+_nLeave);
       const _segs=_overviewLegend.filter(item=>!item.alert).map(item=>[item.color,item.value]);
       let _acc=0; const _stops=_segs.filter(s=>s[1]>0).map(([c,v])=>{const a0=_acc/_attendanceTotal*360;_acc+=v;const a1=_acc/_attendanceTotal*360;return `${c} ${a0.toFixed(1)}deg ${a1.toFixed(1)}deg`;}).join(",")||"#e5e9f0 0deg 360deg";
-      const overviewLegendHtml=_overviewLegend.map(item=>`<span class="${item.tone}${item.alert?" is-alert":""}"><i></i>${item.label} <b>${fmtInt(item.value)}</b></span>`).join("");
+      // Ring states (mutually exclusive slices) and the overlapping review alert
+      // are presented as two distinct groups so no legend colour looks like a ring
+      // slice that isn't there; the alert is a real shortcut into the review desk.
+      const _ringLegend=_overviewLegend.filter(i=>!i.alert);
+      const _alertLegend=_overviewLegend.filter(i=>i.alert&&i.value>0);
+      const overviewLegendHtml=
+        `<div class="oal-group oal-ring"><small class="oal-cap">สถานะในวงกลม</small>`
+        +_ringLegend.map(item=>`<span class="${item.tone}"><i></i>${item.label} <b>${fmtInt(item.value)}</b></span>`).join("")
+        +`</div>`
+        +(_alertLegend.length
+          ?`<div class="oal-group oal-alert"><small class="oal-cap">ต้องจัดการแยก (ไม่อยู่ในวง)</small>`
+            +_alertLegend.map(item=>`<button type="button" class="${item.tone} is-alert" data-nav="owner"><i></i>${item.label} <b>${fmtInt(item.value)}</b><em>ตรวจ ›</em></button>`).join("")
+            +`</div>`
+          :"");
       const _acts=[];
       team.forEach(e=>{ const t=todayByEmp[e.id]; if(!t)return; const late=t.checkIn&&pmHM(t.checkIn)>dashShiftMin;
         if(t.checkOut) _acts.push({time:t.checkOut,name:e.name,label:"ออกงาน",tone:"out"});
@@ -1376,7 +1390,6 @@ async function renderPeople(){
       <div id="pwReqPanel"></div>
       <div id="identityReqPanel"></div>
       <div class="people-directory-dossier">
-        <section class="panel people-dossier-top" style="margin:0"><div id="pDetail"></div></section>
         <section class="panel people-directory" style="margin:0">
           <div class="head">
             <div class="people-directory-title"><h2>ทะเบียนพนักงาน</h2><span class="sub">จัดการข้อมูลและสิทธิการใช้งาน</span></div>
@@ -1391,6 +1404,7 @@ async function renderPeople(){
           </div>
           <div class="employee-table-wrap"><div id="pList"></div></div>
         </section>
+        <section class="panel people-dossier-top" style="margin:0"><div id="pDetail"></div></section>
       </div>`;
     const drawDetail=()=>{
       const host=$("#pDetail"), e=emps.find(x=>x.id===_peopleSel); if(!host) return;
@@ -1418,6 +1432,7 @@ async function renderPeople(){
         row.setAttribute("aria-selected",String(selected));
       });
       drawDetail();
+      const d=$("#pDetail"); if(d&&d.scrollIntoView) d.scrollIntoView({behavior:"smooth",block:"nearest"});
     };
     const drawList=(q="")=>{
       q=q.trim().toLowerCase();
@@ -2070,6 +2085,7 @@ async function renderPayroll(){
     </section>
     <section class="payroll-flow" id="payrollFlow" aria-label="ขั้นตอนการออกสลิป"><button type="button" class="payroll-flow-step active" data-flow-focus="period"><span>1</span><div><b>เลือกงวด</b><small>กำหนดวันเริ่มและสิ้นสุด</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="owner"><span>2</span><div><b>ตรวจเวลา</b><small>เวลาไม่ครบตัดจากยอดอัตโนมัติ · เปิดหน้าตรวจเวลา</small></div></button><button type="button" class="payroll-flow-step" data-flow-focus="result"><span>3</span><div><b>ตรวจยอด</b><small>ตรวจและปรับยอดรายคน</small></div></button><button type="button" class="payroll-flow-step" id="flowIssue" disabled><span>4</span><div><b>ออกสลิป</b><small>พร้อมเมื่อไม่มีรายการค้าง</small></div></button></section>
     </div>
+    <div id="payrollCashHero"></div>
     <section class="payroll-summary" id="payrollSummary"><div class="payroll-loading">กำลังคำนวณงวดปัจจุบัน…</div></section>
     <div class="notice">สุทธิที่แสดงคือ <b>ยอดโอนจริง</b> — รายได้รวม − เบิกล่วงหน้า − ประกันสังคม − <b>ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)</b> − หักอื่นๆ · คำนวณภาษีแบบขั้นบันไดแล้ว</div>
     <div class="panel"><div class="head"><h2>รายละเอียดงวดและสลิป</h2><span class="sub" style="margin-left:8px">ตรวจความครบถ้วนก่อนออกสลิป</span></div>
@@ -2211,18 +2227,23 @@ async function doPreview(btn){
         const notReady=payrollRows.length-readyPayrollRows.length;
         const sm=flowIssue.querySelector("small");
         if(sm) sm.textContent=readyPayrollRows.length?`ออกได้ ${fmtInt(readyPayrollRows.length)} คนที่พร้อม${notReady>0?` · อีก ${fmtInt(notReady)} ติดเงื่อนไข`:""}`:"ยังไม่มีคนพร้อมออกสลิป";
-        flowIssue.onclick=flowIssue.disabled?null:()=>readyPayslipReviewDialog(readyPayrollRows,lastPreview.period);
+        // ขั้น 4 ของแถบขั้นตอนทำหน้าที่นำทางไปยังปุ่มออกสลิปจริง (บนการ์ดพร้อมดำเนินการ)
+        // เพื่อไม่ให้มีปุ่มเปิด dialog ซ้ำหลายจุดในหน้าเดียว.
+        flowIssue.onclick=flowIssue.disabled?null:()=>{ const b=summary?.querySelector('[data-payroll-desk-action="issue"]'); if(b){ b.scrollIntoView({behavior:"smooth",block:"center"}); b.focus(); } };
       }
       const lateAbsenceHasDeduct=Number(data.totalLateAbsenceDeduction||0)>0;
       const lateAbsenceNotice=Number(data.lateAbsenceDays||0)>0?`<div class="notice" style="margin:0 0 12px;border-color:${lateAbsenceHasDeduct?"#e6a4a4":"#f0d49a"};background:${lateAbsenceHasDeduct?"#fdeeee":"#fff7ea"}"><div><b>นโยบายมาสายสะสม:</b> สาย ${fmtInt(data.lateDaysCount||0)} วัน · ทุก ${fmtInt(data.lateAbsenceThreshold||4)} วันเท่ากับขาด 1 วัน · คิดขาดงานเทียบเท่า ${fmtInt(data.lateAbsenceDays)} วัน${lateAbsenceHasDeduct?` · หักค่าแรงรวม −${fmtBaht(data.totalLateAbsenceDeduction)}`:""}${lateAbsenceHasDeduct?`<br><span style="font-size:11px;color:#9a4b4b">⚠ การหักค่าจ้างเต็มวันจากการมาสายสะสม เป็นการหักเกินกว่าเวลาที่ขาดจริง — ตาม พ.ร.บ.คุ้มครองแรงงาน ม.76 นายจ้างหักค่าจ้างได้เฉพาะกรณีที่กฎหมายกำหนด ควรมีข้อบังคับการทำงาน/หนังสือยินยอมของลูกจ้างรองรับก่อนใช้ หรือปรับนโยบายเป็นหักเฉพาะเวลาที่สายจริง</span>`:""}</div></div>`:"";
+      const cashPending=incompleteCount||pendingOtCount||missingRateCount;
+      const cashHero=$("#payrollCashHero");
+      if(cashHero) cashHero.innerHTML=`<section class="payroll-cash-hero ${cashPending?"is-pending":""}" aria-label="ยอดเงินที่ต้องเตรียมโอน">
+          <div class="pch-main"><span>ยอดต้องโอนให้พนักงานงวดนี้</span><b>${fmtBaht(data.totalNet!=null?data.totalNet:data.totalGross)}</b><small>${fmtInt((data.lines||[]).length)} คน · งวด ${fmtDate(data.startDate)} – ${fmtDate(data.endDate)} · ${cashPending?"ยอดอาจเปลี่ยนหลังเคลียร์รายการค้าง":"คำนวณภาษีแล้ว พร้อมโอน"}</small></div>
+          <div class="pch-side"><div><span>นำส่งสรรพากร (ภ.ง.ด.1)</span><b>${fmtBaht(data.totalWht||0)}</b></div><div><span>นำส่ง ปกส. (สปส.1-10)</span><b>${fmtBaht((data.totalSso||0)*2)}</b></div></div>
+        </section>`;
       if(summary) summary.innerHTML=`
-        <section class="payroll-readiness-desk ${readyPayrollRows.length?"is-ready":"is-blocked"}"><div class="payroll-readiness-copy"><span>${readyPayrollRows.length?"พร้อมดำเนินการ":"ยังออกสลิปไม่ได้"}</span><b>${readyPayrollRows.length?`ออกสลิปได้ ${fmtInt(readyPayrollRows.length)} คน`:"ตรวจ Timesheet และตั้งเรตก่อน"}</b><small>${payrollRows.length?`จากพนักงานในงวด ${fmtInt(payrollRows.length)} คน`:"ยังไม่มีข้อมูลในงวดนี้"}</small></div><div class="payroll-readiness-action">${readyPayrollRows.length?`<button class="btn" data-payroll-desk-action="issue">ตรวจสลิปที่พร้อม</button>`:`<button class="btn sub" data-payroll-desk-action="review">ดูรายการที่ต้องแก้</button>`}</div></section>
+        <section class="payroll-readiness-desk ${readyPayrollRows.length?"is-ready":"is-blocked"}"><div class="payroll-readiness-copy"><span>${readyPayrollRows.length?"พร้อมดำเนินการ":"ยังออกสลิปไม่ได้"}</span><b>${readyPayrollRows.length?`ออกสลิปได้ ${fmtInt(readyPayrollRows.length)} คน`:"ตรวจ Timesheet และตั้งเรตก่อน"}</b><small>${payrollRows.length?`จากพนักงานในงวด ${fmtInt(payrollRows.length)} คน`:"ยังไม่มีข้อมูลในงวดนี้"}</small></div><div class="payroll-readiness-action">${readyPayrollRows.length?`<button class="btn" data-payroll-desk-action="issue">ตรวจและออกสลิป ${fmtInt(readyPayrollRows.length)} คน</button>`:`<button class="btn sub" data-payroll-desk-action="review">ดูรายการที่ต้องแก้</button>`}</div></section>
         <div class="payroll-metric"><span>พนักงานที่คำนวณได้</span><b>${fmtInt((data.lines||[]).length)} คน</b><em>มีเรตค่าจ้างและเวลาเข้าครบ</em></div>
         <div class="payroll-metric"><span>รายได้รวม</span><b>${fmtBaht(data.totalGross)}</b><em>ก่อนหักรายการ</em></div>
-        <div class="payroll-metric"><span>ยอดหักรวม</span><b>${fmtBaht((data.totalAdvance||0)+(data.totalSso||0)+(data.totalWht||0)+(data.totalOther||0))}</b><em>เบิก / ปกส. / ภาษี / อื่นๆ</em></div>
-        <div class="payroll-metric is-net"><span>ยอดจ่ายสุทธิจริง</span><b>${fmtBaht(data.totalNet!=null?data.totalNet:data.totalGross)}</b><em>${incompleteCount?`ตัดเวลาไม่ครบ ${fmtInt(incompleteCount)} วัน`:pendingOtCount?`OT รออนุมัติ ${fmtInt(pendingOtCount)} คน`:`คำนวณภาษีแล้ว · พร้อมโอน`}</em></div>
-        <div class="payroll-metric"><span>ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)</span><b>${fmtBaht(data.totalWht||0)}</b><em>${(data.totalWht||0)>0?"นำส่งสรรพากรภายในวันที่ 7":"ต่ำกว่าเกณฑ์ภาษี · 0 บาท"}</em></div>
-        <div class="payroll-metric"><span>เงินนำส่ง ปกส. (สปส.1-10)</span><b>${fmtBaht((data.totalSso||0)*2)}</b><em>ลูกจ้าง ${fmtBaht(data.totalSso||0)} + นายจ้าง ${fmtBaht(data.totalSso||0)}</em></div>`;
+        <div class="payroll-metric"><span>ยอดหักรวม</span><b>${fmtBaht((data.totalAdvance||0)+(data.totalSso||0)+(data.totalWht||0)+(data.totalOther||0))}</b><em>เบิก / ปกส. / ภาษี / อื่นๆ</em></div>`;
       box.innerHTML=`<div class="payroll-readiness ${readyCount?"":"is-blocked"}"><div><span class="ready-dot"></span><b>${payrollReady?"พร้อมออกสลิปทั้งงวด":readyCount?`ออกสลิปได้ ${fmtInt(readyCount)} คนที่พร้อม`:"ยังไม่มีคนพร้อมออกสลิป"}</b><span class="sub"> · ${incompleteCount?`ตัดเวลาไม่ครบ ${fmtInt(incompleteCount)} วันแล้ว`:pendingOtCount?`OT รออนุมัติ ${fmtInt(pendingOtCount)} คน`:"ตรวจสถานะรายบุคคลด้านล่าง"}</span></div>${payrollReady?"":`<div class="toolbar"><button class="btn ghost sm" data-nav="owner">ดู Timesheet</button><button class="btn ghost sm" data-nav="payrules">ตั้งเรต</button></div>`}</div><section class="payroll-action-queue" aria-label="งานที่ต้องจัดการก่อนออกสลิป"><div class="payroll-action-queue-head"><div><b>งานที่ต้องจัดการ</b><small>แก้เฉพาะรายการที่ทำให้งวดหยุดหรือรออนุมัติ</small></div><span>${fmtInt(Math.max(0,payrollRows.length-readyCount))} รายการ</span></div><div class="payroll-status-rail"><div class="payroll-state ready"><span>พร้อมออกสลิป</span><b>${fmtInt(readyCount)}</b><small>คำนวณจากเวลาเข้าครบ</small></div><button class="payroll-state review" data-payroll-nav="owner"><span>ตัดออกอัตโนมัติ</span><b>${fmtInt(incompleteCount)}</b><small>ยังแสดงใน Timesheet</small></button><button class="payroll-state waiting" data-payroll-nav="approvals"><span>OT รออนุมัติ</span><b>${fmtInt(pendingOtCount)}</b><small>ยังไม่นำไปคิดเงิน</small></button><button class="payroll-state blocked" data-payroll-nav="payrules"><span>ต้องตั้งเรต</span><b>${fmtInt(missingRateCount)}</b><small>แก้ก่อนออกสลิป</small></button></div></section>`+lateAbsenceNotice+((data.shortfallPolicy&&data.shortfallPolicy!=="none"&&(data.shortDaysCount||0)>0)?`<div class="notice" style="margin:0 0 12px;border-color:#f0d49a;background:#fff7ea"><div><b>นโยบายไม่ครบกะ:</b> ${data.shortfallPolicy==="deduct_wage"?"ตัดค่าแรงตามสัดส่วน":"หัก OT เท่าชั่วโมงที่ขาด"} · มี ${fmtInt(data.shortDaysCount)} วันที่ไม่ครบกะในงวดนี้${(data.totalShortfallDeduction||0)>0?` · ตัดค่าแรงรวม −${fmtBaht(data.totalShortfallDeduction)}`:""}</div></div>`:"")+incWarn+`
         <div class="payroll-table-tools"><span class="table-caption">รายการในงวด <b>${fmtInt(payrollRows.length)}</b> คน · เรียงตามผู้ที่ต้องดำเนินการ</span><div class="payroll-filter-set" role="group" aria-label="กรองรายการเงินเดือน"><button class="active" data-payroll-filter="all">ทั้งหมด ${fmtInt(payrollRows.length)}</button><button data-payroll-filter="action">ต้องจัดการ ${fmtInt(Math.max(0,payrollRows.length-readyCount))}</button><button data-payroll-filter="ready">พร้อมออกสลิป ${fmtInt(readyCount)}</button></div></div>
         <div class="payroll-pay-scroll"><table class="payroll-pay-table"><thead><tr><th>พนักงาน</th><th>ความพร้อม</th><th class="num">วันทำงาน</th><th class="num">ชม.ปกติ</th><th class="num">OT</th>
@@ -2244,7 +2265,6 @@ async function doPreview(btn){
           <button class="btn sub sm" id="exportPrev">ส่งออก Excel (CSV)</button>
           <button class="btn sub sm" id="exportSso">สปส.1-10 (CSV)</button>
           <button class="btn sub sm" id="printSum">พิมพ์สรุป (PDF)</button>
-          ${readyPayrollRows.length?`<button class="btn sm" id="reviewReadyPayslips">ตรวจสลิปที่พร้อม ${fmtInt(readyPayrollRows.length)} คน</button>`:""}
           <div class="spacer"></div>
           ${payrollReady?`<span class="sub">เปิด Timesheet เพื่อแก้รายการและออกสลิปเป็นรายพนักงาน</span>`:`<button class="btn sub" disabled>แก้ Timesheet ก่อนออกสลิป</button>`}
         </div>`;
@@ -2261,7 +2281,6 @@ async function doPreview(btn){
         if(b.dataset.payrollNav==="owner") ownerState.filter="review";
         go(b.dataset.payrollNav);
       });
-      $("#reviewReadyPayslips") && ($("#reviewReadyPayslips").onclick=()=>readyPayslipReviewDialog(readyPayrollRows,lastPreview.period));
       $("#exportPrev").onclick=()=>exportCSV(lastPreview, "preview");
       $("#exportSso").onclick=()=>exportSsoFiling(lastPreview);
       $("#printSum").onclick=()=>printMonthlySummary(data);
@@ -3164,7 +3183,7 @@ function pmRenderDetail(){
   const toggle=`<span class="pm-view-toggle" role="group" aria-label="สลับมุมมอง"><button type="button" data-pmview="calendar" class="${isTable?"":"active"}">ปฏิทิน</button><button type="button" data-pmview="table" class="${isTable?"active":""}">ตาราง</button></span>`;
   const bodyView=isTable
     ? `${canEdit?`<div class="pm-ts-toolbar"><button id="pmSaveAll" class="btn sm" type="button" disabled>บันทึกทั้งหมด</button><span class="pm-ts-dirty" id="pmDirtyCount">ยังไม่มีการแก้ไข</span></div>`:""}<div class="pm-ts-table-wrap"><table class="pm-ts-table"><thead><tr><th>วันที่</th><th>สถานะ</th><th>เวลาเข้า</th><th>เวลาออก</th><th class="num">ชม.</th><th></th></tr></thead><tbody>${tableRows}</tbody></table></div>`
-    : `<div class="pm-recent-days">${days}</div>`;
+    : `<div class="pm-cal-legend" aria-label="คำอธิบายสีสถานะ"><span class="pm-lg present">ครบ</span><span class="pm-lg ot">OT</span><span class="pm-lg late">สาย / ต้องตรวจ</span><span class="pm-lg absent">ขาด</span><span class="pm-lg off">หยุด</span><span class="pm-lg waiting">รอ</span><span class="pm-lg today">วันนี้</span></div><div class="pm-recent-days">${days}</div>`;
   const hint=canEdit?(isTable?"แก้เวลาในช่องแล้วกดบันทึก · เว้นว่างแล้วบันทึกเพื่อลบ":"คลิกวันเพื่อแก้ไข/ลบเวลา"):"คลิกวันเพื่อดูรายละเอียด";
   host.innerHTML=`<div class="pm-detail-head"><div class="pm-av">${esc((m.e.name||m.e.id).slice(0,2))}</div><div><b>${esc(m.e.name||m.e.id)}</b><span>${esc(m.e.id)}${m.e.role?` · ${esc(m.e.role)}`:""}</span></div><div class="pm-detail-total"><small>ประมาณการงวดนี้</small><b>${fmtBaht(net)}</b></div><button class="btn sub sm" id="pmPrintTs" type="button">พิมพ์</button><button class="btn sm" id="pmIssueSlip" type="button">ออกสลิป</button></div>
     <div class="pm-detail-readiness ${readiness.tone}"><span class="pm-readiness-mark">${attentionCount?"!":"✓"}</span><div><b>${readiness.title}</b><small>${readiness.copy}</small></div><span class="pm-readiness-period">งวด ${PM_TH_MON[r.m]} ${r.y+543}</span></div>
@@ -3966,7 +3985,7 @@ async function renderSettings(){
     <nav class="settings-section-nav" aria-label="หมวดการตั้งค่า"><button type="button" class="active" data-settings-section="policy"><span>01</span><b>นโยบายบริษัท</b><small>กะงาน ประกันสังคม และพื้นที่เช็กอิน</small></button><button type="button" data-settings-section="admins"><span>02</span><b>ทีมผู้ดูแล</b><small>บัญชีและสิทธิ์การเข้าถึง</small></button><button type="button" data-settings-section="calendar"><span>03</span><b>ปฏิทินบริษัท</b><small>วันหยุดที่ใช้คำนวณรอบงาน</small></button><button type="button" data-settings-section="system"><span>04</span><b>สำรองและระบบ</b><small>กู้คืนข้อมูลและคำสั่งเสี่ยง</small></button></nav>
     <div class="set-tab active" data-tabpanel="policy">
     <div class="setting-group-label">นโยบายและเวลา</div>
-    <section class="settings-command settings-policy-console settings-simple-layout" aria-label="สิ่งที่มีผลต่อเวลาและสลิป"><header class="settings-policy-console-head"><div><span class="settings-kicker">ค่าที่ใช้งานจริง</span><h3>นโยบายที่ใช้คำนวณรอบงาน</h3><p>ตรวจค่าเวลาและเงินสมทบที่มีผลต่อ Timesheet และสลิป</p></div><button type="button" class="btn sub sm" data-settings-action="document">ข้อมูลบริษัท</button></header><div class="settings-core-grid settings-policy-grid policy-snapshot-grid" aria-label="สรุปนโยบาย"><article class="panel settings-policy-item policy-snapshot-item is-work"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("clock")}</span><div><h2>กะงานและเวลา</h2><small>เวลาเข้าออกและเกณฑ์ OT</small></div></div><div class="spacer"></div><button class="btn sub sm" id="editWorkRules" data-settings-action="work">แก้ไข</button></div><div class="body"><span class="settings-policy-status" id="settingsWorkStatus">กำลังโหลดนโยบาย…</span><div id="workRulesSummary"><div class="empty">กำลังโหลดการตั้งค่าเวลาทำงาน…</div></div></div></article><article class="panel settings-policy-item policy-snapshot-item is-social"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("bill")}</span><div><h2>ประกันสังคม</h2><small>อัตราหักและเพดานต่อเดือน</small></div></div><div class="spacer"></div><button class="btn sub sm" id="editSocialSecurity" data-settings-action="social">แก้ไข</button></div><div class="body"><span class="settings-policy-status" id="settingsSsoStatus">กำลังโหลดนโยบาย…</span><div id="socialSecuritySummary"><div class="empty">กำลังโหลดนโยบายประกันสังคม…</div></div></div></article></div></section>
+    <section class="settings-command settings-policy-console settings-simple-layout" aria-label="สิ่งที่มีผลต่อเวลาและสลิป"><header class="settings-policy-console-head"><div><span class="settings-kicker">ค่าที่ใช้งานจริง</span><h3>นโยบายที่ใช้คำนวณรอบงาน</h3><p>ตรวจค่าเวลาและเงินสมทบที่มีผลต่อ Timesheet และสลิป</p></div><button type="button" class="btn sub sm" data-settings-action="document">ข้อมูลบริษัท</button></header><div class="settings-core-grid settings-policy-grid policy-snapshot-grid" aria-label="สรุปนโยบาย"><article class="panel settings-policy-item policy-snapshot-item is-work"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("clock")}</span><div><h2>กะงานและเวลา</h2><small>เวลาเข้าออกและเกณฑ์ OT</small></div></div><div class="spacer"></div><button class="btn sub sm settings-edit-btn" id="editWorkRules" data-settings-action="work">${lineIcon("edit")} แก้ไขและบันทึก</button></div><div class="body"><span class="settings-policy-status" id="settingsWorkStatus">กำลังโหลดนโยบาย…</span><div id="workRulesSummary"><div class="empty">กำลังโหลดการตั้งค่าเวลาทำงาน…</div></div></div></article><article class="panel settings-policy-item policy-snapshot-item is-social"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("bill")}</span><div><h2>ประกันสังคม</h2><small>อัตราหักและเพดานต่อเดือน</small></div></div><div class="spacer"></div><button class="btn sub sm settings-edit-btn" id="editSocialSecurity" data-settings-action="social">${lineIcon("edit")} แก้ไขและบันทึก</button></div><div class="body"><span class="settings-policy-status" id="settingsSsoStatus">กำลังโหลดนโยบาย…</span><div id="socialSecuritySummary"><div class="empty">กำลังโหลดนโยบายประกันสังคม…</div></div></div></article></div></section>
     <div class="setting-group-label">จุดเช็กอินที่อนุญาต</div>
     <section class="panel site-policy" aria-label="จุดเช็กอินที่อนุญาต"><div class="head"><div><b>จุดเช็กอินที่อนุญาต</b><span class="sub" style="margin-left:8px">นโยบายพื้นที่สำหรับการลงเวลา</span></div><div class="spacer"></div><button class="btn ok sm" id="siteAddBtn">เพิ่มจุด</button></div><div class="site-policy-note">พนักงานเช็กอินและเช็กเอาต์ได้เมื่ออยู่ในรัศมีของจุดที่เปิดใช้งาน</div><div class="body flush"><table id="siteTable"><thead><tr><th>พื้นที่</th><th class="num">รัศมี</th><th>สถานะ</th><th data-nosort></th></tr></thead><tbody id="siteRows"><tr><td colspan="4"><div class="empty">กำลังโหลดจุดเช็กอิน…</div></td></tr></tbody></table></div></section>
     </div>
@@ -4082,7 +4101,7 @@ function socialSecurityDialog(s){
   const enabled=String(s.sso_enabled).toLowerCase()==="true";
   const body=el(`<div><div class="notice blue"><div><b>ใช้กับสลิปทุกคนในทุกงวด</b><br><span class="sub">ระบบคำนวณจากรายได้ก่อนหักตามอัตราและเพดานที่กำหนด ไม่สามารถเปลี่ยนแยกรายสลิปได้</span></div></div><label class="check" style="margin:14px 0"><input type="checkbox" id="policySso" ${enabled?"checked":""}> หักเงินสมทบกองทุนประกันสังคม</label><div class="grid2"><div class="field"><label>อัตราเงินสมทบ (%)</label><input id="policySsoRate" type="number" min="0" max="100" step="0.5" value="${esc(s.sso_rate||"5")}"></div><div class="field"><label>เพดานเงินสมทบต่อเดือน (บาท)</label><input id="policySsoCap" type="number" min="0" step="1" value="${esc(s.sso_cap||"750")}"></div></div></div>`);
   const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
-  const save=el(`<button class="btn">บันทึกนโยบาย</button>`);
+  const save=el(`<button class="btn">บันทึกประกันสังคม</button>`);
   save.onclick=()=>withBtn(save,async()=>{try{await api("admin_save_settings",{settings:{sso_enabled:$("#policySso").checked,sso_rate:$("#policySsoRate").value,sso_cap:$("#policySsoCap").value}}); clearApiReadCache(); closeModal(); toast("บันทึกนโยบายประกันสังคมแล้ว","good"); loadSettingsCommandSummary(); loadSocialSecuritySummary();}catch(err){toast(err.message,"bad");}});
   openModal("ตั้งค่าประกันสังคม",body,[cancel,save]);
 }
