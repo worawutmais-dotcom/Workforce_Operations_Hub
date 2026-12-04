@@ -327,7 +327,22 @@ class BvnApi {
       'reason': reason,
     });
     _invalidate('leave-calendar:$token');
+    _invalidate('leave-balance:$token');
   }
+
+  /// Remaining leave by type for the signed-in employee. Falls back to an empty
+  /// map on an older backend so the leave form stays usable without balances.
+  Future<Map<String, dynamic>> leaveBalance(String token) => _cached(
+    'leave-balance:$token',
+    const Duration(seconds: 30),
+    () async =>
+        ((await post({
+              'action': 'employee_leave_balance',
+              'mobileToken': token,
+            }))['data']
+            as Map<String, dynamic>?) ??
+        <String, dynamic>{},
+  );
 
   Future<List<Map<String, dynamic>>> leaveCalendar(String token) =>
       _cached('leave-calendar:$token', const Duration(seconds: 30), () async {

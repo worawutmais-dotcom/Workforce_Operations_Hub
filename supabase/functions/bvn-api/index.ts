@@ -1545,6 +1545,25 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const { data } = await db.from("leave_requests").select("*").eq("employee_id", e.employee_id);
     return reply(true, "ok", { employeeId: e.employee_id, requests: (data || []).map((r: any) => ({ requestId: r.request_id, leaveType: r.leave_type, startDate: r.start_date, endDate: r.end_date, status: r.status })) });
   },
+  // Employee-facing leave balance: the same quota settings and day-counting the
+  // Admin "leave usage" report uses, but scoped to the signed-in employee so the
+  // leave form can show remaining days before a request is sent. No schema change.
+  async employee_leave_balance(p) {
+    const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");
+    const s = await settingsMap(), year = new Date().getFullYear();
+    const quota = { sick: num(s.quota_sick), personal: num(s.quota_personal), vacation: num(s.quota_vacation) };
+    const { data: lv } = await db.from("leave_requests").select("leave_type,start_date,end_date,status").eq("employee_id", e.employee_id);
+    const keyOf = (t: string) => (t.includes("ป่วย") ? "sick" : t.includes("พักร้อน") ? "vacation" : t.includes("กิจ") ? "personal" : "other");
+    const used = { sick: 0, personal: 0, vacation: 0, other: 0 };
+    const pending = { sick: 0, personal: 0, vacation: 0, other: 0 };
+    (lv || []).forEach((r: any) => {
+      const st = new Date(r.start_date); if (isNaN(+st) || st.getFullYear() !== year) return;
+      const days = Math.max(1, Math.round((+new Date(r.end_date) - +st) / 86400000) + 1);
+      const bucket = (r.status === "approved") ? used : (r.status === "pending") ? pending : null;
+      if (bucket) bucket[keyOf(String(r.leave_type || ""))] += days;
+    });
+    return reply(true, "ok", { year, quota, used, pending });
+  },
   async time_request(p) {
     const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");
     return reply(false, "แอปไม่รับคำขอแก้ไขเวลาแล้ว เวลาทำงานจะบันทึกจากการเช็กอินและเช็กเอาต์");

@@ -637,6 +637,10 @@ class _LoginPageState extends State<LoginPage> {
   );
 }
 
+/// Distinct GPS failure causes so the employee gets a specific explanation and
+/// the right one-tap fix instead of a transient, generic error toast.
+enum _GpsIssue { serviceOff, denied, deniedForever, mocked }
+
 class EmployeeShell extends StatefulWidget {
   const EmployeeShell({
     super.key,
@@ -786,15 +790,20 @@ class _EmployeeShellState extends State<EmployeeShell>
         eventType: type,
       )) {
         if (!await Geolocator.isLocationServiceEnabled()) {
-          throw Exception('กรุณาเปิด Location/GPS');
+          if (mounted) await _showGpsHelp(_GpsIssue.serviceOff, type);
+          return;
         }
         var permission = await Geolocator.checkPermission();
         if (permission == LocationPermission.denied) {
           permission = await Geolocator.requestPermission();
         }
-        if (permission == LocationPermission.denied ||
-            permission == LocationPermission.deniedForever) {
-          throw Exception('ต้องอนุญาต GPS ตามสิทธิ์ของคุณ');
+        if (permission == LocationPermission.deniedForever) {
+          if (mounted) await _showGpsHelp(_GpsIssue.deniedForever, type);
+          return;
+        }
+        if (permission == LocationPermission.denied) {
+          if (mounted) await _showGpsHelp(_GpsIssue.denied, type);
+          return;
         }
         p = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(
@@ -804,9 +813,8 @@ class _EmployeeShellState extends State<EmployeeShell>
       }
       final mocked = p?.isMocked ?? false;
       if (mocked) {
-        throw Exception(
-          'ตรวจพบการปลอมตำแหน่ง (Mock location) — ปิดแอปจำลองตำแหน่งก่อนลงเวลา',
-        );
+        if (mounted) await _showGpsHelp(_GpsIssue.mocked, type);
+        return;
       }
       final res = await BvnApi().attendance(
         token: widget.token,
@@ -850,6 +858,69 @@ class _EmployeeShellState extends State<EmployeeShell>
       }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _showGpsHelp(_GpsIssue issue, String type) async {
+    final (String title, String body, String actionLabel) = switch (issue) {
+      _GpsIssue.serviceOff => (
+        'ยังเปิด GPS ไม่ได้',
+        'เครื่องของคุณปิดบริการระบุตำแหน่ง (GPS) อยู่ เปิด GPS ในการตั้งค่า '
+            'แล้วกลับมากดลงเวลาอีกครั้ง',
+        'เปิดตั้งค่าตำแหน่ง',
+      ),
+      _GpsIssue.denied => (
+        'ต้องอนุญาตให้เข้าถึงตำแหน่ง',
+        'แอปใช้ตำแหน่งเพื่อยืนยันว่าคุณอยู่ในพื้นที่ที่อนุญาตให้ลงเวลาเท่านั้น '
+            'กด "ลองใหม่" แล้วเลือกอนุญาตตำแหน่ง',
+        'ลองใหม่',
+      ),
+      _GpsIssue.deniedForever => (
+        'ตำแหน่งถูกปิดถาวร',
+        'เครื่องนี้ปฏิเสธการเข้าถึงตำแหน่งแบบถาวร เปิดสิทธิ์ตำแหน่งให้แอปในหน้า '
+            'ตั้งค่า แล้วกลับมาลงเวลาใหม่',
+        'เปิดการตั้งค่าแอป',
+      ),
+      _GpsIssue.mocked => (
+        'ตรวจพบการปลอมตำแหน่ง',
+        'ระบบพบแอปจำลองตำแหน่ง (Mock location) กำลังทำงาน ปิดแอปจำลองตำแหน่ง '
+            'ก่อน แล้วลงเวลาอีกครั้ง',
+        'เข้าใจแล้ว',
+      ),
+    };
+    final act = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: Icon(
+          issue == _GpsIssue.mocked
+              ? Icons.gpp_maybe_rounded
+              : Icons.location_off_rounded,
+          color: kDanger,
+        ),
+        title: Text(title, style: const TextStyle(fontSize: 17)),
+        content: Text(body, style: const TextStyle(fontSize: 13, height: 1.4)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('ปิด'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(actionLabel),
+          ),
+        ],
+      ),
+    );
+    if (act != true || !mounted) return;
+    switch (issue) {
+      case _GpsIssue.serviceOff:
+        await Geolocator.openLocationSettings();
+      case _GpsIssue.deniedForever:
+        await Geolocator.openAppSettings();
+      case _GpsIssue.denied:
+        if (mounted) await _attendance(type);
+      case _GpsIssue.mocked:
+        break;
     }
   }
 
@@ -1258,7 +1329,31 @@ class _Today extends StatelessWidget {
             height: mapHeight,
             child: _CheckInMap(token: token),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 18),
+          if (!hasFinished)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 15,
+                    color: _greenDeep,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    hasStarted ? 'ขั้นต่อไป: เช็กเอาต์ออกงาน' : 'ขั้นต่อไป: เช็กอินเข้างาน',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: _greenDeep,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (!hasFinished) const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
             height: 52,
@@ -2206,7 +2301,8 @@ class _MonthCalendarState extends State<_MonthCalendar> {
         const SizedBox(width: 10),
         Expanded(
           child: Text(
-            'แอปจะเตือนก่อนถึงเวลาเข้างาน $_shiftStart น. และเตือนให้เช็กเอาต์หลังเลิกงาน',
+            'เปิด "การเตือนลงเวลา" ในเมนูบัญชี เพื่อให้แอปเตือนก่อนถึงเวลาเข้างาน '
+            '$_shiftStart น. และเตือนให้เช็กเอาต์หลังเลิกงาน',
             style: const TextStyle(fontSize: 12.5, color: Color(0xFF0A5B3B)),
           ),
         ),
@@ -2678,11 +2774,35 @@ class _LeaveFormState extends State<_LeaveForm> {
   DateTime? _start, _end;
   bool _sending = false;
   final _reason = TextEditingController();
+  Map<String, dynamic>? _balance;
+  @override
+  void initState() {
+    super.initState();
+    _loadBalance();
+  }
+
   @override
   void dispose() {
     _reason.dispose();
     super.dispose();
   }
+
+  Future<void> _loadBalance() async {
+    try {
+      final b = await BvnApi().leaveBalance(widget.token);
+      if (mounted) setState(() => _balance = b);
+    } catch (_) {
+      // Older backend without the balance action: keep the form fully usable.
+    }
+  }
+
+  static String _balanceKey(String type) => type.contains('ป่วย')
+      ? 'sick'
+      : type.contains('พักร้อน')
+      ? 'vacation'
+      : type.contains('กิจ')
+      ? 'personal'
+      : 'other';
 
   Future<void> _pick(bool start) async {
     final d = await showDatePicker(
@@ -2721,6 +2841,7 @@ class _LeaveFormState extends State<_LeaveForm> {
           _end = null;
           _reason.clear();
         });
+        _loadBalance();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('ส่งคำขอลาแล้ว กำลังเปิดหน้าติดตามสถานะ'),
@@ -2801,6 +2922,97 @@ class _LeaveFormState extends State<_LeaveForm> {
     ),
   );
 
+  Widget? _balanceCard(BuildContext context) {
+    final b = _balance;
+    if (b == null) return null;
+    final quota = b['quota'] as Map<String, dynamic>?;
+    final used = b['used'] as Map<String, dynamic>?;
+    final pending = b['pending'] as Map<String, dynamic>?;
+    if (quota == null && used == null) return null;
+    int n(Map<String, dynamic>? m, String k) => (m?[k] as num?)?.round() ?? 0;
+    final year = (b['year'] as num?)?.round();
+    Widget tile(String label, String key) {
+      final q = n(quota, key), u = n(used, key), pend = n(pending, key);
+      final remaining = (q - u) < 0 ? 0 : (q - u);
+      final selected = _balanceKey(_type) == key;
+      final big = q > 0 ? '$remaining' : '$u';
+      final sub = q > 0 ? 'จาก $q วัน' : 'ใช้ไปแล้ว';
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+          decoration: BoxDecoration(
+            color: selected ? _greenDeep.withValues(alpha: .09) : Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected ? _greenDeep.withValues(alpha: .45) : kHair,
+            ),
+          ),
+          child: Column(
+            children: [
+              Text(
+                label,
+                style: const TextStyle(fontSize: 11, color: kMuted),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                big,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: selected ? _greenDeep : kInk,
+                ),
+              ),
+              Text(sub, style: const TextStyle(fontSize: 10, color: kMuted)),
+              if (pend > 0)
+                Text(
+                  'รออนุมัติ $pend',
+                  style: const TextStyle(fontSize: 10, color: Color(0xFFad620d)),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F9FB),
+        borderRadius: BorderRadius.circular(kRadiusSm),
+        border: Border.all(color: kHair),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.event_available_rounded, size: 15, color: kMuted),
+              const SizedBox(width: 5),
+              Text(
+                'วันลาคงเหลือ${year != null ? ' ปี ${year + 543}' : ''}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: kMuted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              tile('ลาป่วย', 'sick'),
+              const SizedBox(width: 7),
+              tile('ลากิจ', 'personal'),
+              const SizedBox(width: 7),
+              tile('ลาพักร้อน', 'vacation'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const types = ['ลาป่วย', 'ลากิจ', 'ลาพักร้อน', 'ลาอื่น ๆ'];
@@ -2811,6 +3023,10 @@ class _LeaveFormState extends State<_LeaveForm> {
           'ขอลางาน',
           style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
         ),
+        if (_balanceCard(context) case final card?) ...[
+          const SizedBox(height: 12),
+          card,
+        ],
         const SizedBox(height: 14),
         Text(
           'ประเภทการลา',
@@ -2939,9 +3155,14 @@ class AccountScreen extends StatelessWidget {
     final displayRole = role.trim().isEmpty ? 'พนักงาน' : role.trim();
     return SafeArea(
       minimum: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: IntrinsicHeight(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
           const SectionLabel('ข้อมูลการทำงานของฉัน'),
           const SizedBox(height: 6),
           Container(
@@ -3056,6 +3277,22 @@ class AccountScreen extends StatelessWidget {
                   'ขอให้ผู้ดูแลช่วยเมื่อเข้าไม่ได้',
                   () => _requestResetDialog(context),
                 ),
+                const Divider(height: 1, indent: 52),
+                _accountTile(
+                  context,
+                  Icons.notifications_active_outlined,
+                  'การเตือนลงเวลา',
+                  'เปิดแจ้งเตือนก่อนเข้างานและให้เช็กเอาต์',
+                  () => _reminderDialog(context),
+                ),
+                const Divider(height: 1, indent: 52),
+                _accountTile(
+                  context,
+                  Icons.phonelink_setup_outlined,
+                  'ย้ายไปอุปกรณ์ใหม่',
+                  'ล็อกอินเครื่องใหม่ · เครื่องนี้จะถูกออกจากระบบ',
+                  () => _deviceMoveDialog(context),
+                ),
               ],
             ),
           ),
@@ -3077,7 +3314,11 @@ class AccountScreen extends StatelessWidget {
               style: const TextStyle(fontSize: 10.5, color: kMuted),
             ),
           ),
-        ],
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -3224,6 +3465,117 @@ class AccountScreen extends StatelessWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
+  }
+
+  Future<void> _reminderDialog(BuildContext context) async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) {
+        String perm = pwaNotificationPermission;
+        return StatefulBuilder(
+          builder: (context, setLocal) {
+            final granted = perm == 'granted';
+            final denied = perm == 'denied';
+            final unsupported = perm == 'unsupported';
+            final (String statusText, Color statusColor) = granted
+                ? ('เปิดการแจ้งเตือนแล้ว', _greenDeep)
+                : denied
+                ? ('ถูกปิดไว้ · เปิดสิทธิ์แจ้งเตือนในเบราว์เซอร์', kDanger)
+                : unsupported
+                ? ('อุปกรณ์/เบราว์เซอร์นี้ยังไม่รองรับ', kMuted)
+                : ('ยังไม่ได้เปิด', const Color(0xFFad620d));
+            return AlertDialog(
+              icon: const Icon(
+                Icons.notifications_active_rounded,
+                color: _greenDeep,
+              ),
+              title: const Text('การเตือนลงเวลา', style: TextStyle(fontSize: 17)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'เปิดการแจ้งเตือนเพื่อให้แอปเตือนก่อนถึงเวลาเข้างาน และเตือน'
+                    'ให้เช็กเอาต์หลังเลิกงาน ได้ผลดีที่สุดเมื่อเพิ่มแอปไว้บน'
+                    'หน้าจอหลัก',
+                    style: TextStyle(fontSize: 13, height: 1.4),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: .10),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.circle, size: 9, color: statusColor),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            statusText,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: statusColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('ปิด'),
+                ),
+                if (!granted && !denied && !unsupported)
+                  FilledButton(
+                    onPressed: () async {
+                      final r = await requestPwaNotificationPermission();
+                      setLocal(() => perm = r);
+                    },
+                    child: const Text('เปิดการแจ้งเตือน'),
+                  ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _deviceMoveDialog(BuildContext context) async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.phonelink_setup_rounded, color: kBrandDeep),
+        title: const Text('ย้ายไปอุปกรณ์ใหม่', style: TextStyle(fontSize: 17)),
+        content: const Text(
+          'ติดตั้งแอปบนเครื่องใหม่ แล้วเข้าสู่ระบบด้วยรหัสพนักงานและรหัสผ่านเดิม '
+          'ระบบจะออกจากระบบเครื่องนี้ให้อัตโนมัติเพื่อความปลอดภัย\n\n'
+          'ต้องการออกจากระบบเครื่องนี้ตอนนี้เลยไหม?',
+          style: TextStyle(fontSize: 13, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('ไว้ก่อน'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: kDanger),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('ออกจากระบบเครื่องนี้'),
+          ),
+        ],
+      ),
+    );
+    if (go == true) await onLogout();
   }
 
   Future<void> _identityDialog(BuildContext context) async {
