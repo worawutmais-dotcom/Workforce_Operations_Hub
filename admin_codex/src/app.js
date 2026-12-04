@@ -369,12 +369,12 @@ const LEGACY_ROUTE_REDIRECT={employees:"people",approvals:"people",invoices:"das
 const PAGES = {
   // Compatibility copy retained for the admin redesign contract:
   // ทะเบียนพนักงาน ข้อมูลเอกสาร และคิวอนุมัติ
-  dashboard:{title:"Dashboard", sub:"ภาพรวมทีมและงานที่ต้องตัดสินใจ", load:()=>renderDashboard()},
-  owner:{title:"Timesheet", sub:"ตรวจเวลาเข้า–ออกและแก้ไขเฉพาะรายการที่ได้รับอนุญาต", load:()=>renderOwner()},
-  people:{title:"Employee", sub:"ทะเบียนพนักงาน ข้อมูลเอกสาร และข้อมูลการจ้าง", load:()=>renderPeople()},
-  employees:{title:"พนักงาน", sub:"สร้าง แก้ไข ปิดใช้งาน และตั้งรหัสผ่าน", load:()=>renderEmployees()},
+  dashboard:{title:"หน้าหลัก", sub:"ภาพรวมทีมและงานที่ต้องตัดสินใจ", load:()=>renderDashboard()},
+  owner:{title:"ตรวจเวลา", sub:"ตรวจเวลาเข้า–ออกและแก้ไขเฉพาะรายการที่ได้รับอนุญาต", load:()=>renderOwner()},
+  people:{title:"พนักงาน", sub:"ทะเบียนพนักงาน ข้อมูลเอกสาร และข้อมูลการจ้าง", load:()=>renderPeople()},
+  employees:{title:"จัดการบัญชีพนักงาน", sub:"สร้าง แก้ไข ปิดใช้งาน และตั้งรหัสผ่าน", load:()=>renderEmployees()},
   approvals:{title:"งานรออนุมัติ", sub:"คำขอลา OT และรายการที่ต้องตัดสินใจ", load:()=>renderApprovals()},
-  payroll:{title:"Payroll run", sub:"ตรวจ Timesheet ปรับรายการ และออกสลิป", load:()=>renderPayroll()},
+  payroll:{title:"จ่ายเงินเดือน", sub:"ตรวจเวลา ปรับรายการ และออกสลิป", load:()=>renderPayroll()},
   advances:{title:"เงินล่วงหน้า", sub:"รายการค้างอนุมัติ จ่าย และหักคืน", load:()=>renderAdvances()},
   payrules:{title:"ค่าจ้างและ OT", sub:"นโยบายบริษัทและอัตราค่าจ้างรายบุคคล", load:()=>renderPayrules()},
   settings:{title:"ตั้งค่าระบบ", sub:"บริษัท เอกสาร นโยบาย ความปลอดภัย และข้อมูล", load:()=>renderSettings()},
@@ -2026,12 +2026,26 @@ function payrollMonthRange(value){
   const padded=String(month).padStart(2,"0");
   return {start:`${year}-${padded}-01`,end:`${year}-${padded}-${String(endDay).padStart(2,"0")}`,label:`${month}/${year+543} (เต็มเดือน)`};
 }
+// เลือกงวดเป็นเดือน/ปี พ.ศ. เอง — native <input type=month/date> ถูก browser บังคับแสดงเป็น ค.ศ.
+// เสมอ ทำให้ปีปนกันในหน้าจอ.  เราจึงสร้าง <select> เดือน (ชื่อไทย) + ปี (พ.ศ.) ที่คุมข้อความได้.
+function payrollMonthYearOptions(selYYYYMM){
+  const sel=/^(\d{4})-(\d{2})$/.test(selYYYYMM||"")?selYYYYMM:todayISO().slice(0,7);
+  const selY=Number(sel.slice(0,4)), selM=Number(sel.slice(5,7)), nowY=Number(todayISO().slice(0,4));
+  let months="",years="";
+  for(let i=0;i<12;i++) months+=`<option value="${String(i+1).padStart(2,"0")}"${i+1===selM?" selected":""}>${OTCAL_TH_MON[i]}</option>`;
+  for(let y=nowY+1;y>=nowY-4;y--) years+=`<option value="${y}"${y===selY?" selected":""}>${y+543}</option>`;
+  return {months,years};
+}
 function syncPayrollPeriod(range, activeKind=""){
-  const start=$("#pStart"),end=$("#pEnd"),month=$("#pMonth"),label=$("#payrollPeriodLabel");
+  const start=$("#pStart"),end=$("#pEnd"),mSel=$("#pMonthSel"),ySel=$("#pYearSel"),label=$("#payrollPeriodLabel");
   if(!start||!end) return;
   start.value=range.start; end.value=range.end;
   const exactMonth=payrollMonthRange(range.start.slice(0,7));
-  if(month) month.value=exactMonth&&exactMonth.start===range.start&&exactMonth.end===range.end?range.start.slice(0,7):"";
+  const isWholeMonth=exactMonth&&exactMonth.start===range.start&&exactMonth.end===range.end;
+  if(mSel&&ySel&&isWholeMonth){ mSel.value=range.start.slice(5,7); ySel.value=range.start.slice(0,4); }
+  const startEcho=$("#pStartEcho"), endEcho=$("#pEndEcho");
+  if(startEcho) startEcho.textContent=fmtDate(range.start);
+  if(endEcho) endEcho.textContent=fmtDate(range.end);
   if(label) label.textContent=range.label||`${fmtDate(range.start)} – ${fmtDate(range.end)}`;
   document.querySelectorAll("[data-payroll-period]").forEach(button=>button.classList.toggle("active",button.dataset.payrollPeriod===activeKind));
 }
@@ -2044,6 +2058,7 @@ async function renderPayroll(){
   const node=$("#page-payroll");
   setRouteShell(node,"payroll");
   const initialKind=defaultPayrollPeriod(), current=payrollRange(initialKind), t=current.end, first=current.start;
+  const moOpts=payrollMonthYearOptions(first.slice(0,7));
   const periodHint="เปิดงวดเดือนก่อนเต็มเดือนให้แล้ว · เลือกเดือนได้ทันที หรือกำหนดช่วงเองได้";
   node.innerHTML=`
     ${groupTabsHtml("payroll")}
@@ -2051,9 +2066,9 @@ async function renderPayroll(){
     <div class="payroll-control-desk">
     <section class="payroll-workbench finance-workbench compact" aria-label="กำหนดงวดเงินเดือน">
       <div><div class="payroll-kicker"><i></i>งวดเงินเดือน</div><p style="margin:3px 0 0;font-size:12px;color:var(--muted)">${periodHint}</p></div>
-      <div class="payroll-period"><div class="period-presets" role="group" aria-label="เลือกงวด"><button class="${initialKind==="current"?"active":""}" data-payroll-period="current">1–วันนี้</button><button class="${initialKind==="previous"?"active":""}" data-payroll-period="previous">เดือนก่อนเต็มเดือน</button></div><label class="payroll-month-picker">เลือกเดือน<input type="month" id="pMonth" value="${first.slice(0,7)}"></label><label>เริ่ม<input type="date" id="pStart" value="${first}"></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"></label><button class="btn sm" id="previewBtn">คำนวณงวด</button><button class="btn sub sm" id="addPayrollAdjustment">ปรับยอดงวดนี้</button><small class="payroll-period-label" id="payrollPeriodLabel">${esc(current.label)}</small></div>
+      <div class="payroll-period"><div class="period-presets" role="group" aria-label="เลือกงวด"><button class="${initialKind==="current"?"active":""}" data-payroll-period="current">1–วันนี้</button><button class="${initialKind==="previous"?"active":""}" data-payroll-period="previous">เดือนก่อนเต็มเดือน</button></div><label class="payroll-month-picker">เลือกเดือน (พ.ศ.)<span class="th-month-pick"><select id="pMonthSel">${moOpts.months}</select><select id="pYearSel">${moOpts.years}</select></span></label><button type="button" class="payroll-custom-toggle" id="pCustomToggle">กำหนดช่วงเอง ▾</button><div class="payroll-custom-range" id="pCustomRange" hidden><label>เริ่ม<input type="date" id="pStart" value="${first}"><small class="th-date-echo" id="pStartEcho">${fmtDate(first)}</small></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"><small class="th-date-echo" id="pEndEcho">${fmtDate(t)}</small></label></div><button class="btn sm" id="previewBtn">คำนวณงวด</button><button class="btn sub sm" id="addPayrollAdjustment">ปรับยอดงวดนี้</button><small class="payroll-period-label" id="payrollPeriodLabel">${esc(current.label)}</small></div>
     </section>
-    <section class="payroll-flow" id="payrollFlow" aria-label="ขั้นตอนการออกสลิป"><button type="button" class="payroll-flow-step active" data-flow-focus="period"><span>1</span><div><b>เลือกงวด</b><small>กำหนดวันเริ่มและสิ้นสุด</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="owner"><span>2</span><div><b>ดู Timesheet</b><small>เวลาไม่ครบตัดจากยอดอัตโนมัติ</small></div></button><button type="button" class="payroll-flow-step" data-flow-focus="result"><span>3</span><div><b>ตรวจและปรับยอด</b><small>ตรวจ Timesheet รายคน</small></div></button><button type="button" class="payroll-flow-step" id="flowIssue" disabled><span>4</span><div><b>ออกสลิป</b><small>พร้อมเมื่อไม่มีรายการค้าง</small></div></button></section>
+    <section class="payroll-flow" id="payrollFlow" aria-label="ขั้นตอนการออกสลิป"><button type="button" class="payroll-flow-step active" data-flow-focus="period"><span>1</span><div><b>เลือกงวด</b><small>กำหนดวันเริ่มและสิ้นสุด</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="owner"><span>2</span><div><b>ตรวจเวลา</b><small>เวลาไม่ครบตัดจากยอดอัตโนมัติ · เปิดหน้าตรวจเวลา</small></div></button><button type="button" class="payroll-flow-step" data-flow-focus="result"><span>3</span><div><b>ตรวจยอด</b><small>ตรวจและปรับยอดรายคน</small></div></button><button type="button" class="payroll-flow-step" id="flowIssue" disabled><span>4</span><div><b>ออกสลิป</b><small>พร้อมเมื่อไม่มีรายการค้าง</small></div></button></section>
     </div>
     <section class="payroll-summary" id="payrollSummary"><div class="payroll-loading">กำลังคำนวณงวดปัจจุบัน…</div></section>
     <div class="notice">สุทธิที่แสดงคือ <b>ยอดโอนจริง</b> — รายได้รวม − เบิกล่วงหน้า − ประกันสังคม − <b>ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)</b> − หักอื่นๆ · คำนวณภาษีแบบขั้นบันไดแล้ว</div>
@@ -2063,12 +2078,15 @@ async function renderPayroll(){
   $("#previewBtn").onclick=e=>doPreview(e.target);
   $("#addPayrollAdjustment").onclick=()=>addPayrollAdjustmentDialog();
   node.querySelectorAll("[data-payroll-period]").forEach(b=>b.onclick=()=>applyPayrollPeriod(b.dataset.payrollPeriod));
-  $("#pMonth").onchange=e=>{
-    const range=payrollMonthRange(e.target.value);
+  const onMonthYear=()=>{
+    const range=payrollMonthRange(`${$("#pYearSel").value}-${$("#pMonthSel").value}`);
     if(!range) return;
     syncPayrollPeriod(range);
     void doPreview($("#previewBtn"));
   };
+  $("#pMonthSel").onchange=onMonthYear;
+  $("#pYearSel").onchange=onMonthYear;
+  $("#pCustomToggle").onclick=()=>{ const box=$("#pCustomRange"); if(box){ box.hidden=!box.hidden; } };
   node.querySelectorAll("[data-flow-focus]").forEach(button=>button.onclick=()=>{
     const target=button.dataset.flowFocus==="period"?$("#pStart"):$("#previewResult");
     target?.scrollIntoView({behavior:"smooth",block:"center"});
@@ -2946,10 +2964,10 @@ async function renderOwner(){
     const wdLabel=(s.workdays||"").split(",").filter(x=>x!=="").map(d=>DOW_SHORT[+d]).join(" ")||"—";
     const paydayText=s.pay_frequency==="semimonthly"?(payDayLabel(s.pay_day_2)+" และ "+payDayLabel(s.pay_day_1)):(s.pay_frequency==="weekly"?"ทุกวันศุกร์":payDayLabel(s.pay_day_1));
     node.innerHTML=`
-      <div class="directory-page-head bvn-page-head timesheet-page-head"><div><div class="route-eyebrow">ทะเบียนเวลาทำงาน</div><h2>Timesheet</h2><p>ตรวจทั้งเดือน เลือกพนักงาน และแก้ไขเวลาได้จากหน้าเดียว</p></div>
+      <div class="directory-page-head bvn-page-head timesheet-page-head"><div><div class="route-eyebrow">ทะเบียนเวลาทำงาน</div><h2>ตรวจเวลา</h2><p>ตรวจทั้งเดือน เลือกพนักงาน และแก้ไขเวลาได้จากหน้าเดียว</p></div>
         <div class="time-month-nav" id="pmNav"><button class="btn sub sm" id="pmPrev" aria-label="เดือนก่อน" title="เดือนก่อน">‹</button><b id="pmLabel" style="min-width:120px;text-align:center">—</b><button class="btn sub sm" id="pmNext" aria-label="เดือนถัดไป" title="เดือนถัดไป">›</button></div>
       </div>
-      <section class="ts-unified-intro" aria-label="ขั้นตอนใช้งาน Timesheet"><span><b>1</b>เลือกเดือนและพนักงาน</span><i></i><span><b>2</b>ตรวจเวลาเข้า–ออก</span><i></i><span><b>3</b>แก้ไขเฉพาะรายการที่จำเป็น</span><i></i><span><b>4</b>ส่งต่อ Payroll</span></section>
+      <section class="payroll-flow journey-flow" aria-label="ขั้นตอนจ่ายเงินเดือน"><button type="button" class="payroll-flow-step complete" data-flow-nav="payroll"><span>1</span><div><b>เลือกงวด</b><small>เลือกเดือนที่จ่าย · ไปหน้าจ่ายเงินเดือน</small></div></button><button type="button" class="payroll-flow-step active"><span>2</span><div><b>ตรวจเวลา</b><small>เช็กเข้า–ออกให้ครบ · อยู่หน้านี้</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="payroll"><span>3</span><div><b>ตรวจยอด</b><small>ดูและปรับยอดเงิน</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="payroll"><span>4</span><div><b>ออกสลิป</b><small>ยืนยันและออกสลิป</small></div></button></section>
 
       <div class="ts-exception-view">
         <div class="ts-exception-note ts-operator-brief"><div><span class="ts-operator-kicker">REVIEW DESK</span><b>ตรวจข้อยกเว้นก่อนปิดงวด</b><span id="pmShiftNote">กำลังโหลดเกณฑ์เวลา…</span></div><span class="ts-operator-guide">ดูทุกวันในเดือนที่เลือก <i>›</i> แก้เฉพาะวันที่ต้องตรวจ <i>›</i> ส่งต่อ Payroll</span></div>
@@ -2963,6 +2981,7 @@ async function renderOwner(){
     // Timesheet is a single monthly review surface. A selected employee opens
     // daily details inline, so there is no duplicate attendance ledger below.
     if(!ownerState.pmMonth) ownerState.pmMonth=new Date();
+    node.querySelectorAll("[data-flow-nav]").forEach(b=>b.onclick=()=>go(b.dataset.flowNav));
     $("#pmPrev").onclick=()=>shiftPersonMonth(-1);
     $("#pmNext").onclick=()=>shiftPersonMonth(1);
     loadPersonMonth();

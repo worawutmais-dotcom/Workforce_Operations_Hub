@@ -128,7 +128,7 @@ const required = [
   'aria-label="ลบวันหยุด ${esc(h.name)}"',
   'id="advToPayroll"',
   'ตรวจยอดหักใน Payroll',
-  'ts-unified-intro',
+  'journey-flow',
   'data-ts-edit',
   'ตัดออกอัตโนมัติ',
   'ยังแสดงใน Timesheet',

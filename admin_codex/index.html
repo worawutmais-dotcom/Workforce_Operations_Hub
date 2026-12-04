@@ -373,6 +373,9 @@
   .payroll-kicker{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}.payroll-kicker i{display:block;width:7px;height:7px;border-radius:50%;background:var(--green)}
   .payroll-workbench h2{margin:5px 0 3px;font-size:16px}.payroll-workbench p{margin:0;font-size:12px;color:var(--muted)}
   .payroll-period{display:flex;align-items:end;gap:8px;flex-wrap:wrap}.payroll-period label{font-size:11px;color:var(--muted)}.payroll-period input{margin-top:3px;min-width:142px}
+  .th-month-pick{display:flex;gap:6px;margin-top:3px}.th-month-pick select{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--card);color:var(--ink);font:600 13px inherit;cursor:pointer}.th-month-pick select:focus{outline:2px solid var(--blue);outline-offset:1px}
+  .payroll-custom-toggle{align-self:end;border:1px dashed var(--line);background:transparent;color:var(--muted);border-radius:8px;padding:8px 10px;font:600 11px inherit;cursor:pointer}.payroll-custom-toggle:hover{border-style:solid;color:var(--ink)}
+  .payroll-custom-range{display:flex;gap:10px;flex-wrap:wrap;width:100%;margin-top:4px;padding-top:8px;border-top:1px dashed var(--line)}.payroll-custom-range[hidden]{display:none}.th-date-echo{display:block;margin-top:3px;font-size:11px;font-weight:600;color:var(--blue)}
   .period-presets,.time-range{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.period-presets button,.time-range button{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:7px;padding:6px 8px;font:600 11px inherit;cursor:pointer}.period-presets button.active,.time-range button.active{background:var(--blue);border-color:var(--blue);color:#fff}.time-range{padding:3px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}.time-range label{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:4px}.time-range input{height:27px;max-width:130px;padding:3px 5px;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--ink);font:11px inherit}
   .payroll-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin:0 0 12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--line)}
   .payroll-metric{min-height:74px;padding:13px 15px;background:var(--surface)}.payroll-metric span{display:block;font-size:11px;color:var(--muted)}.payroll-metric b{display:block;margin-top:5px;font-size:17px;line-height:1.1;letter-spacing:-.02em}.payroll-metric em{display:block;margin-top:3px;font-size:11px;color:var(--muted);font-style:normal}
@@ -1980,6 +1983,21 @@
   #page-payroll .payroll-flow-step:disabled small{color:#8a9cad}
   @media(max-width:840px){#page-payroll .payroll-flow{grid-template-columns:1fr 1fr}#page-payroll .payroll-flow-step:nth-child(2){border-right:0}#page-payroll .payroll-flow-step:nth-child(-n+2){border-bottom:1px solid #dbe6ef}}
   @media(max-width:500px){#page-payroll .payroll-flow{grid-template-columns:1fr}#page-payroll .payroll-flow-step{border-right:0;border-bottom:1px solid #dbe6ef}#page-payroll .payroll-flow-step:last-child{border-bottom:0}}
+  /* ขั้นตอนจ่ายเงินเดือนร่วมหน้าตรวจเวลา — ใช้หน้าตาเดียวกับ payroll-flow เพื่อให้รู้ว่าทั้งสองหน้าคือกระบวนการเดียว */
+  #page-owner .journey-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 14px;overflow:hidden;border:1px solid #d5e2ec;border-radius:10px;background:#fff}
+  #page-owner .journey-flow .payroll-flow-step{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:9px;min-height:64px;padding:10px 13px;border:0;border-right:1px solid #dbe6ef;background:#fff;color:#294862;font:inherit;text-align:left;cursor:pointer}
+  #page-owner .journey-flow .payroll-flow-step:last-child{border-right:0}
+  #page-owner .journey-flow .payroll-flow-step:hover:not(:disabled){background:#f5f9fd}
+  #page-owner .journey-flow .payroll-flow-step:focus-visible{outline:2px solid var(--c-teal);outline-offset:-2px}
+  #page-owner .journey-flow .payroll-flow-step>span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#e6eef5;color:#365a78;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
+  #page-owner .journey-flow .payroll-flow-step b,#page-owner .journey-flow .payroll-flow-step small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #page-owner .journey-flow .payroll-flow-step b{color:var(--c-navy);font-size:12px;font-weight:600}
+  #page-owner .journey-flow .payroll-flow-step small{margin-top:3px;color:#48647e;font-size:10px;line-height:1.3}
+  #page-owner .journey-flow .payroll-flow-step.active{background:#f4f8fc;box-shadow:inset 0 2px 0 var(--c-teal)}
+  #page-owner .journey-flow .payroll-flow-step.active>span{background:var(--c-teal);color:#fff}
+  #page-owner .journey-flow .payroll-flow-step.complete>span{background:#e4f6ea;color:#08704e}
+  @media(max-width:840px){#page-owner .journey-flow{grid-template-columns:1fr 1fr}#page-owner .journey-flow .payroll-flow-step:nth-child(2){border-right:0}#page-owner .journey-flow .payroll-flow-step:nth-child(-n+2){border-bottom:1px solid #dbe6ef}}
+  @media(max-width:500px){#page-owner .journey-flow{grid-template-columns:1fr}#page-owner .journey-flow .payroll-flow-step{border-right:0;border-bottom:1px solid #dbe6ef}#page-owner .journey-flow .payroll-flow-step:last-child{border-bottom:0}}
   @media(max-width:980px){#page-dashboard .cc-lower{grid-template-columns:1fr!important}.pr-top{max-width:430px}}
 
   /* Console colour pass: an ink-blue neutral ramp gives Thai copy a clearer
@@ -3904,6 +3922,12 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root[data-theme="dark"] #page-owner :is(.ts-exception-note,.flow-steps,.pm-detail,.pm-detail-head,.pm-detail-stats,.pm-recent-label,.pm-recent-days,.time-ledger-status),:root[data-theme="dark"] #page-people :is(.people-dossier-top,.people-dossier-header,.people-dossier-tabs,.people-dossier-body,.people-tools,.pc-complete,.pc-status-grid>span,.pc-leave span,.pc-todos,.pc-todos button,.pc-clear,.employee-table-wrap),:root[data-theme="dark"] #page-payroll :is(.payroll-workbench,.payroll-flow,.payroll-flow-step,.payroll-readiness-desk,.payroll-readiness,.payroll-action-queue,.payroll-metric,.payroll-loading,.payroll-table-tools,.period-presets button){background:var(--dark-surface)!important;border-color:var(--dark-line)!important;color:var(--dark-text)!important;box-shadow:none!important}
 :root[data-theme="dark"] #page-owner .ts-exception-note,:root[data-theme="dark"] #page-people .people-dossier-header,:root[data-theme="dark"] #page-payroll .payroll-workbench{border:1px solid var(--dark-line)!important;border-radius:10px!important}
 :root[data-theme="dark"] #page-owner .flow-steps,:root[data-theme="dark"] #page-people .people-dossier-tabs,:root[data-theme="dark"] #page-payroll .payroll-flow{border:1px solid var(--dark-line)!important;border-radius:9px!important;overflow:hidden!important}
+:root[data-theme="dark"] #page-owner .journey-flow{border:1px solid var(--dark-line)!important;border-radius:9px!important;overflow:hidden!important;background:var(--dark-surface)!important}
+:root[data-theme="dark"] #page-owner .journey-flow .payroll-flow-step{background:var(--dark-surface)!important;border-color:var(--dark-line)!important;color:var(--dark-text)!important}
+:root[data-theme="dark"] #page-owner .journey-flow .payroll-flow-step b{color:var(--dark-text)!important}
+:root[data-theme="dark"] #page-owner .journey-flow .payroll-flow-step small{color:var(--dark-muted)!important}
+:root[data-theme="dark"] #page-owner .journey-flow .payroll-flow-step>span{background:var(--dark-line)!important;color:var(--dark-text)!important}
+:root[data-theme="dark"] #page-owner .journey-flow .payroll-flow-step.active>span{background:var(--c-teal)!important;color:#fff!important}
 :root[data-theme="dark"] #page-owner .flow-steps .step,:root[data-theme="dark"] #page-owner .flow-steps .line{color:var(--dark-muted)!important;background:var(--dark-line)!important}
 :root[data-theme="dark"] #page-owner .pm-day{background:#111f31!important;border-color:var(--dark-line)!important;color:var(--dark-text)!important}:root[data-theme="dark"] #page-owner .pm-day small,:root[data-theme="dark"] #page-owner .pm-day em{color:var(--dark-muted)!important}:root[data-theme="dark"] #page-owner .pm-day.today{background:#173653!important;border-color:#4d9bdd!important}:root[data-theme="dark"] #page-owner .pm-day.absent,:root[data-theme="dark"] #page-owner .pm-day.review{background:#311d29!important}
 :root[data-theme="dark"] #page-owner :is(.pm-exception-row,.pm-person,.time-ledger tbody tr,.ts-review-list>*){background:var(--dark-surface)!important;border-color:var(--dark-line)!important;color:var(--dark-text)!important}:root[data-theme="dark"] #page-owner :is(.pm-exception-row:hover,.time-ledger tbody tr:hover){background:var(--dark-hover)!important}
@@ -4479,11 +4503,11 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
     <div class="brand">BVN PACKAGE<small>OPERATIONS CONSOLE</small></div>
     <nav class="nav" id="nav" aria-label="เมนูผู้ดูแลระบบ">
       <div class="nav-section">การปฏิบัติงาน</div>
-      <button data-page="dashboard" class="active" aria-current="page"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span> Dashboard</button>
-      <button data-page="owner"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V5l7-3 7 3v16M9 9h.01M15 9h.01M9 13h.01M15 13h.01M10 21v-4h4v4"/></svg></span> Timesheet</button>
-      <button data-page="people"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 5.5a3 3 0 0 1 0 5M18 21v-2a6 6 0 0 0-2.7-5"/></svg></span> Employee</button>
+      <button data-page="dashboard" class="active" aria-current="page"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span> หน้าหลัก</button>
+      <button data-page="owner"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V5l7-3 7 3v16M9 9h.01M15 9h.01M9 13h.01M15 13h.01M10 21v-4h4v4"/></svg></span> ตรวจเวลา</button>
+      <button data-page="people"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 5.5a3 3 0 0 1 0 5M18 21v-2a6 6 0 0 0-2.7-5"/></svg></span> พนักงาน</button>
       <div class="nav-section">เงินเดือน</div>
-      <button data-page="payroll"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h18v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M16 15h2"/><path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/></svg></span> Payroll run <span class="pill" id="navAdvances" style="display:none">0</span></button>
+      <button data-page="payroll"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h18v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M16 15h2"/><path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/></svg></span> จ่ายเงินเดือน <span class="pill" id="navAdvances" style="display:none">0</span></button>
       <button data-page="payrules" data-grp-child style="display:none"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/></svg></span> ค่าจ้างและ OT</button>
       <div class="nav-section">ระบบ</div>
       <button data-page="settings"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.12 2.12-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.04 1.56V20.3h-3v-.08A1.7 1.7 0 0 0 10.66 18.7a1.7 1.7 0 0 0-1.88.34l-.06.06-2.12-2.12.06-.06A1.7 1.7 0 0 0 7 15.04 1.7 1.7 0 0 0 5.44 14H5.3v-3h.14A1.7 1.7 0 0 0 7 9.96a1.7 1.7 0 0 0-.34-1.88l-.06-.06L8.72 5.9l.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 11.7 4.74V4.7h3v.04a1.7 1.7 0 0 0 1.04 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.12 2.12-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.96 11h.04v3h-.04A1.7 1.7 0 0 0 19.4 15z"/></svg></span> ตั้งค่า</button>
@@ -4499,7 +4523,7 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
     <div class="topbar">
       <button class="menu-btn" id="menuBtn" aria-label="เปิดหรือปิดเมนู" aria-expanded="false">☰</button>
       <div>
-        <div class="page-title" id="pageTitle">Dashboard</div>
+        <div class="page-title" id="pageTitle">หน้าหลัก</div>
         <div class="page-sub" id="pageSub">ภาพรวมทีมและงานที่ต้องตัดสินใจ</div>
       </div>
       <div class="spacer"></div>
@@ -4902,12 +4926,12 @@ const LEGACY_ROUTE_REDIRECT={employees:"people",approvals:"people",invoices:"das
 const PAGES = {
   // Compatibility copy retained for the admin redesign contract:
   // ทะเบียนพนักงาน ข้อมูลเอกสาร และคิวอนุมัติ
-  dashboard:{title:"Dashboard", sub:"ภาพรวมทีมและงานที่ต้องตัดสินใจ", load:()=>renderDashboard()},
-  owner:{title:"Timesheet", sub:"ตรวจเวลาเข้า–ออกและแก้ไขเฉพาะรายการที่ได้รับอนุญาต", load:()=>renderOwner()},
-  people:{title:"Employee", sub:"ทะเบียนพนักงาน ข้อมูลเอกสาร และข้อมูลการจ้าง", load:()=>renderPeople()},
-  employees:{title:"พนักงาน", sub:"สร้าง แก้ไข ปิดใช้งาน และตั้งรหัสผ่าน", load:()=>renderEmployees()},
+  dashboard:{title:"หน้าหลัก", sub:"ภาพรวมทีมและงานที่ต้องตัดสินใจ", load:()=>renderDashboard()},
+  owner:{title:"ตรวจเวลา", sub:"ตรวจเวลาเข้า–ออกและแก้ไขเฉพาะรายการที่ได้รับอนุญาต", load:()=>renderOwner()},
+  people:{title:"พนักงาน", sub:"ทะเบียนพนักงาน ข้อมูลเอกสาร และข้อมูลการจ้าง", load:()=>renderPeople()},
+  employees:{title:"จัดการบัญชีพนักงาน", sub:"สร้าง แก้ไข ปิดใช้งาน และตั้งรหัสผ่าน", load:()=>renderEmployees()},
   approvals:{title:"งานรออนุมัติ", sub:"คำขอลา OT และรายการที่ต้องตัดสินใจ", load:()=>renderApprovals()},
-  payroll:{title:"Payroll run", sub:"ตรวจ Timesheet ปรับรายการ และออกสลิป", load:()=>renderPayroll()},
+  payroll:{title:"จ่ายเงินเดือน", sub:"ตรวจเวลา ปรับรายการ และออกสลิป", load:()=>renderPayroll()},
   advances:{title:"เงินล่วงหน้า", sub:"รายการค้างอนุมัติ จ่าย และหักคืน", load:()=>renderAdvances()},
   payrules:{title:"ค่าจ้างและ OT", sub:"นโยบายบริษัทและอัตราค่าจ้างรายบุคคล", load:()=>renderPayrules()},
   settings:{title:"ตั้งค่าระบบ", sub:"บริษัท เอกสาร นโยบาย ความปลอดภัย และข้อมูล", load:()=>renderSettings()},
@@ -6559,12 +6583,26 @@ function payrollMonthRange(value){
   const padded=String(month).padStart(2,"0");
   return {start:`${year}-${padded}-01`,end:`${year}-${padded}-${String(endDay).padStart(2,"0")}`,label:`${month}/${year+543} (เต็มเดือน)`};
 }
+// เลือกงวดเป็นเดือน/ปี พ.ศ. เอง — native <input type=month/date> ถูก browser บังคับแสดงเป็น ค.ศ.
+// เสมอ ทำให้ปีปนกันในหน้าจอ.  เราจึงสร้าง <select> เดือน (ชื่อไทย) + ปี (พ.ศ.) ที่คุมข้อความได้.
+function payrollMonthYearOptions(selYYYYMM){
+  const sel=/^(\d{4})-(\d{2})$/.test(selYYYYMM||"")?selYYYYMM:todayISO().slice(0,7);
+  const selY=Number(sel.slice(0,4)), selM=Number(sel.slice(5,7)), nowY=Number(todayISO().slice(0,4));
+  let months="",years="";
+  for(let i=0;i<12;i++) months+=`<option value="${String(i+1).padStart(2,"0")}"${i+1===selM?" selected":""}>${OTCAL_TH_MON[i]}</option>`;
+  for(let y=nowY+1;y>=nowY-4;y--) years+=`<option value="${y}"${y===selY?" selected":""}>${y+543}</option>`;
+  return {months,years};
+}
 function syncPayrollPeriod(range, activeKind=""){
-  const start=$("#pStart"),end=$("#pEnd"),month=$("#pMonth"),label=$("#payrollPeriodLabel");
+  const start=$("#pStart"),end=$("#pEnd"),mSel=$("#pMonthSel"),ySel=$("#pYearSel"),label=$("#payrollPeriodLabel");
   if(!start||!end) return;
   start.value=range.start; end.value=range.end;
   const exactMonth=payrollMonthRange(range.start.slice(0,7));
-  if(month) month.value=exactMonth&&exactMonth.start===range.start&&exactMonth.end===range.end?range.start.slice(0,7):"";
+  const isWholeMonth=exactMonth&&exactMonth.start===range.start&&exactMonth.end===range.end;
+  if(mSel&&ySel&&isWholeMonth){ mSel.value=range.start.slice(5,7); ySel.value=range.start.slice(0,4); }
+  const startEcho=$("#pStartEcho"), endEcho=$("#pEndEcho");
+  if(startEcho) startEcho.textContent=fmtDate(range.start);
+  if(endEcho) endEcho.textContent=fmtDate(range.end);
   if(label) label.textContent=range.label||`${fmtDate(range.start)} – ${fmtDate(range.end)}`;
   document.querySelectorAll("[data-payroll-period]").forEach(button=>button.classList.toggle("active",button.dataset.payrollPeriod===activeKind));
 }
@@ -6577,6 +6615,7 @@ async function renderPayroll(){
   const node=$("#page-payroll");
   setRouteShell(node,"payroll");
   const initialKind=defaultPayrollPeriod(), current=payrollRange(initialKind), t=current.end, first=current.start;
+  const moOpts=payrollMonthYearOptions(first.slice(0,7));
   const periodHint="เปิดงวดเดือนก่อนเต็มเดือนให้แล้ว · เลือกเดือนได้ทันที หรือกำหนดช่วงเองได้";
   node.innerHTML=`
     ${groupTabsHtml("payroll")}
@@ -6584,9 +6623,9 @@ async function renderPayroll(){
     <div class="payroll-control-desk">
     <section class="payroll-workbench finance-workbench compact" aria-label="กำหนดงวดเงินเดือน">
       <div><div class="payroll-kicker"><i></i>งวดเงินเดือน</div><p style="margin:3px 0 0;font-size:12px;color:var(--muted)">${periodHint}</p></div>
-      <div class="payroll-period"><div class="period-presets" role="group" aria-label="เลือกงวด"><button class="${initialKind==="current"?"active":""}" data-payroll-period="current">1–วันนี้</button><button class="${initialKind==="previous"?"active":""}" data-payroll-period="previous">เดือนก่อนเต็มเดือน</button></div><label class="payroll-month-picker">เลือกเดือน<input type="month" id="pMonth" value="${first.slice(0,7)}"></label><label>เริ่ม<input type="date" id="pStart" value="${first}"></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"></label><button class="btn sm" id="previewBtn">คำนวณงวด</button><button class="btn sub sm" id="addPayrollAdjustment">ปรับยอดงวดนี้</button><small class="payroll-period-label" id="payrollPeriodLabel">${esc(current.label)}</small></div>
+      <div class="payroll-period"><div class="period-presets" role="group" aria-label="เลือกงวด"><button class="${initialKind==="current"?"active":""}" data-payroll-period="current">1–วันนี้</button><button class="${initialKind==="previous"?"active":""}" data-payroll-period="previous">เดือนก่อนเต็มเดือน</button></div><label class="payroll-month-picker">เลือกเดือน (พ.ศ.)<span class="th-month-pick"><select id="pMonthSel">${moOpts.months}</select><select id="pYearSel">${moOpts.years}</select></span></label><button type="button" class="payroll-custom-toggle" id="pCustomToggle">กำหนดช่วงเอง ▾</button><div class="payroll-custom-range" id="pCustomRange" hidden><label>เริ่ม<input type="date" id="pStart" value="${first}"><small class="th-date-echo" id="pStartEcho">${fmtDate(first)}</small></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"><small class="th-date-echo" id="pEndEcho">${fmtDate(t)}</small></label></div><button class="btn sm" id="previewBtn">คำนวณงวด</button><button class="btn sub sm" id="addPayrollAdjustment">ปรับยอดงวดนี้</button><small class="payroll-period-label" id="payrollPeriodLabel">${esc(current.label)}</small></div>
     </section>
-    <section class="payroll-flow" id="payrollFlow" aria-label="ขั้นตอนการออกสลิป"><button type="button" class="payroll-flow-step active" data-flow-focus="period"><span>1</span><div><b>เลือกงวด</b><small>กำหนดวันเริ่มและสิ้นสุด</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="owner"><span>2</span><div><b>ดู Timesheet</b><small>เวลาไม่ครบตัดจากยอดอัตโนมัติ</small></div></button><button type="button" class="payroll-flow-step" data-flow-focus="result"><span>3</span><div><b>ตรวจและปรับยอด</b><small>ตรวจ Timesheet รายคน</small></div></button><button type="button" class="payroll-flow-step" id="flowIssue" disabled><span>4</span><div><b>ออกสลิป</b><small>พร้อมเมื่อไม่มีรายการค้าง</small></div></button></section>
+    <section class="payroll-flow" id="payrollFlow" aria-label="ขั้นตอนการออกสลิป"><button type="button" class="payroll-flow-step active" data-flow-focus="period"><span>1</span><div><b>เลือกงวด</b><small>กำหนดวันเริ่มและสิ้นสุด</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="owner"><span>2</span><div><b>ตรวจเวลา</b><small>เวลาไม่ครบตัดจากยอดอัตโนมัติ · เปิดหน้าตรวจเวลา</small></div></button><button type="button" class="payroll-flow-step" data-flow-focus="result"><span>3</span><div><b>ตรวจยอด</b><small>ตรวจและปรับยอดรายคน</small></div></button><button type="button" class="payroll-flow-step" id="flowIssue" disabled><span>4</span><div><b>ออกสลิป</b><small>พร้อมเมื่อไม่มีรายการค้าง</small></div></button></section>
     </div>
     <section class="payroll-summary" id="payrollSummary"><div class="payroll-loading">กำลังคำนวณงวดปัจจุบัน…</div></section>
     <div class="notice">สุทธิที่แสดงคือ <b>ยอดโอนจริง</b> — รายได้รวม − เบิกล่วงหน้า − ประกันสังคม − <b>ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)</b> − หักอื่นๆ · คำนวณภาษีแบบขั้นบันไดแล้ว</div>
@@ -6596,12 +6635,15 @@ async function renderPayroll(){
   $("#previewBtn").onclick=e=>doPreview(e.target);
   $("#addPayrollAdjustment").onclick=()=>addPayrollAdjustmentDialog();
   node.querySelectorAll("[data-payroll-period]").forEach(b=>b.onclick=()=>applyPayrollPeriod(b.dataset.payrollPeriod));
-  $("#pMonth").onchange=e=>{
-    const range=payrollMonthRange(e.target.value);
+  const onMonthYear=()=>{
+    const range=payrollMonthRange(`${$("#pYearSel").value}-${$("#pMonthSel").value}`);
     if(!range) return;
     syncPayrollPeriod(range);
     void doPreview($("#previewBtn"));
   };
+  $("#pMonthSel").onchange=onMonthYear;
+  $("#pYearSel").onchange=onMonthYear;
+  $("#pCustomToggle").onclick=()=>{ const box=$("#pCustomRange"); if(box){ box.hidden=!box.hidden; } };
   node.querySelectorAll("[data-flow-focus]").forEach(button=>button.onclick=()=>{
     const target=button.dataset.flowFocus==="period"?$("#pStart"):$("#previewResult");
     target?.scrollIntoView({behavior:"smooth",block:"center"});
@@ -7479,10 +7521,10 @@ async function renderOwner(){
     const wdLabel=(s.workdays||"").split(",").filter(x=>x!=="").map(d=>DOW_SHORT[+d]).join(" ")||"—";
     const paydayText=s.pay_frequency==="semimonthly"?(payDayLabel(s.pay_day_2)+" และ "+payDayLabel(s.pay_day_1)):(s.pay_frequency==="weekly"?"ทุกวันศุกร์":payDayLabel(s.pay_day_1));
     node.innerHTML=`
-      <div class="directory-page-head bvn-page-head timesheet-page-head"><div><div class="route-eyebrow">ทะเบียนเวลาทำงาน</div><h2>Timesheet</h2><p>ตรวจทั้งเดือน เลือกพนักงาน และแก้ไขเวลาได้จากหน้าเดียว</p></div>
+      <div class="directory-page-head bvn-page-head timesheet-page-head"><div><div class="route-eyebrow">ทะเบียนเวลาทำงาน</div><h2>ตรวจเวลา</h2><p>ตรวจทั้งเดือน เลือกพนักงาน และแก้ไขเวลาได้จากหน้าเดียว</p></div>
         <div class="time-month-nav" id="pmNav"><button class="btn sub sm" id="pmPrev" aria-label="เดือนก่อน" title="เดือนก่อน">‹</button><b id="pmLabel" style="min-width:120px;text-align:center">—</b><button class="btn sub sm" id="pmNext" aria-label="เดือนถัดไป" title="เดือนถัดไป">›</button></div>
       </div>
-      <section class="ts-unified-intro" aria-label="ขั้นตอนใช้งาน Timesheet"><span><b>1</b>เลือกเดือนและพนักงาน</span><i></i><span><b>2</b>ตรวจเวลาเข้า–ออก</span><i></i><span><b>3</b>แก้ไขเฉพาะรายการที่จำเป็น</span><i></i><span><b>4</b>ส่งต่อ Payroll</span></section>
+      <section class="payroll-flow journey-flow" aria-label="ขั้นตอนจ่ายเงินเดือน"><button type="button" class="payroll-flow-step complete" data-flow-nav="payroll"><span>1</span><div><b>เลือกงวด</b><small>เลือกเดือนที่จ่าย · ไปหน้าจ่ายเงินเดือน</small></div></button><button type="button" class="payroll-flow-step active"><span>2</span><div><b>ตรวจเวลา</b><small>เช็กเข้า–ออกให้ครบ · อยู่หน้านี้</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="payroll"><span>3</span><div><b>ตรวจยอด</b><small>ดูและปรับยอดเงิน</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="payroll"><span>4</span><div><b>ออกสลิป</b><small>ยืนยันและออกสลิป</small></div></button></section>
 
       <div class="ts-exception-view">
         <div class="ts-exception-note ts-operator-brief"><div><span class="ts-operator-kicker">REVIEW DESK</span><b>ตรวจข้อยกเว้นก่อนปิดงวด</b><span id="pmShiftNote">กำลังโหลดเกณฑ์เวลา…</span></div><span class="ts-operator-guide">ดูทุกวันในเดือนที่เลือก <i>›</i> แก้เฉพาะวันที่ต้องตรวจ <i>›</i> ส่งต่อ Payroll</span></div>
@@ -7496,6 +7538,7 @@ async function renderOwner(){
     // Timesheet is a single monthly review surface. A selected employee opens
     // daily details inline, so there is no duplicate attendance ledger below.
     if(!ownerState.pmMonth) ownerState.pmMonth=new Date();
+    node.querySelectorAll("[data-flow-nav]").forEach(b=>b.onclick=()=>go(b.dataset.flowNav));
     $("#pmPrev").onclick=()=>shiftPersonMonth(-1);
     $("#pmNext").onclick=()=>shiftPersonMonth(1);
     loadPersonMonth();
