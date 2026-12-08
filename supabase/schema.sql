@@ -135,7 +135,8 @@ create table if not exists leave_requests (
   status      text not null default 'pending',           -- pending | approved | rejected
   submitted_at timestamptz,
   reviewed_by text default '',
-  reviewed_at timestamptz
+  reviewed_at timestamptz,
+  reviewer_note text default ''
 );
 create index if not exists leave_status_idx on leave_requests (status);
 

@@ -6,7 +6,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
 # PWA release label shown to employees in Account. Web delivery is the only
 # supported distribution channel; this is not an APK or store build number.
-version: 1.0.21+21
+version: 1.0.22+22
 
 environment:
   sdk: ^3.13.7

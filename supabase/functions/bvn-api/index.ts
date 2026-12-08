@@ -393,7 +393,7 @@ async function previewPayroll(start: string, end: string) {
     const checkInMinute = (Number(checkInParts[0]) || 0) * 60 + (Number(checkInParts[1]) || 0);
     const isLate = checkInMinute > shiftMinute + shiftGrace;
     line.workDays += 1; line.regularMinutes += workedReg;
-    if (isLate) line.lateDays += 1;
+    if (isLate) { line.lateDays += 1; line.lateMinutes = (line.lateMinutes || 0) + Math.max(0, checkInMinute - shiftMinute - shiftGrace); }
     if (shortfall > 0) { line.shortfallMinutes += shortfall; line.shortDays += 1; }
     if (basis === "daily") {
       const full = rate;
@@ -416,18 +416,23 @@ async function previewPayroll(start: string, end: string) {
       line.shortfallDeduction += ded;
     }
   });
-  // Apply the attendance policy only after normal base pay is known for every
-  // pay basis.  This preserves the actual worked-day count while making the
-  // absence-equivalent and monetary deduction explicit on the payroll line.
+  // Late arrivals beyond the daily grace are charged by the ACTUAL minutes
+  // missed, prorated against the standard shift — never as a whole absent day.
+  // Deducting more than the unworked time (the old "N lates = 1 absent day"
+  // rule) risks Labour Protection Act s.76. When the shortfall policy already
+  // pays strictly by worked minutes (deduct_wage), lateness is captured there,
+  // so no separate late charge is applied (avoids double counting).
   Object.values(result).forEach((line: any) => {
     const r = ruleBy[line.employeeId]; if (!r) return;
-    const absenceDays = Math.floor((line.lateDays || 0) / lateAbsenceThreshold);
-    line.lateAbsenceDays = absenceDays;
-    if (!absenceDays) return;
-    const basis = lc(r.pay_basis), rate = num(r.base_rate), stdHours = num(r.standard_hours) || 8;
+    line.lateAbsenceDays = 0; // deprecated: lateness is now prorated per minute
+    const lateMin = Math.max(0, Math.round(line.lateMinutes || 0));
+    line.lateMinutes = lateMin;
+    if (!lateMin || shortfallPolicy === "deduct_wage") { line.lateAbsenceDeduction = 0; return; }
+    const basis = lc(r.pay_basis), rate = num(r.base_rate), stdMin = (num(r.standard_hours) || 8) * 60;
     const dayRate = basis === "monthly" ? rate / (num(r.days_per_month) || 30)
-      : basis === "hourly" ? rate * stdHours : rate;
-    const deduction = Math.min(Math.max(0, line.baseGross), Math.max(0, dayRate * absenceDays));
+      : basis === "hourly" ? rate * (num(r.standard_hours) || 8) : rate;
+    const perMin = stdMin > 0 ? dayRate / stdMin : 0;
+    const deduction = Math.min(Math.max(0, line.baseGross), round(perMin * lateMin));
     line.baseGross -= deduction;
     line.lateAbsenceDeduction = deduction;
   });
@@ -544,7 +549,7 @@ async function previewPayroll(start: string, end: string) {
     // exact oldest-first calculation is also used by the lock operation.
     const adv = calculatedAdv;
     const net = round(Math.max(0, gross - adv - sso - other - wht));
-    return { ...line, adjustmentEarnings, adjustmentDeductions, baseGross, otGross, grossPay: gross, advanceDeduction: adv, sso, wht, otherDeduction: other, netPay: net, draftReview: !!draftByEmployee[line.employeeId], draftBaseGrossOverride: draft.base_gross_override != null ? baseGross : null, draftOtGrossOverride: draft.ot_gross_override != null ? otGross : null, ssoEnabled, draftNote: String(draft.note || ""), shortfallMinutes: Math.round(line.shortfallMinutes || 0), shortDays: line.shortDays || 0, shortfallDeduction: round(line.shortfallDeduction || 0), otTrimmedMinutes: Math.round(line.otTrimmedMinutes || 0), lateDays: line.lateDays || 0, lateAbsenceDays: line.lateAbsenceDays || 0, lateAbsenceDeduction: round(line.lateAbsenceDeduction || 0) };
+    return { ...line, adjustmentEarnings, adjustmentDeductions, baseGross, otGross, grossPay: gross, advanceDeduction: adv, sso, wht, otherDeduction: other, netPay: net, draftReview: !!draftByEmployee[line.employeeId], draftBaseGrossOverride: draft.base_gross_override != null ? baseGross : null, draftOtGrossOverride: draft.ot_gross_override != null ? otGross : null, ssoEnabled, draftNote: String(draft.note || ""), shortfallMinutes: Math.round(line.shortfallMinutes || 0), shortDays: line.shortDays || 0, shortfallDeduction: round(line.shortfallDeduction || 0), otTrimmedMinutes: Math.round(line.otTrimmedMinutes || 0), lateDays: line.lateDays || 0, lateMinutes: Math.round(line.lateMinutes || 0), lateAbsenceDays: line.lateAbsenceDays || 0, lateAbsenceDeduction: round(line.lateAbsenceDeduction || 0) };
   });
   const sum = (k: string) => round(lines.reduce((s: number, l: any) => s + (l[k] || 0), 0));
   return {
@@ -555,7 +560,7 @@ async function previewPayroll(start: string, end: string) {
     shortfallPolicy,
     lateAbsenceThreshold,
     totalGross: sum("grossPay"), totalAdvance: sum("advanceDeduction"), totalSso: sum("sso"), totalWht: sum("wht"), totalOther: sum("otherDeduction"), totalNet: sum("netPay"),
-    totalShortfallDeduction: sum("shortfallDeduction"), shortDaysCount: lines.reduce((s: number, l: any) => s + (l.shortDays || 0), 0), lateDaysCount: lines.reduce((s: number, l: any) => s + (l.lateDays || 0), 0), lateAbsenceDays: lines.reduce((s: number, l: any) => s + (l.lateAbsenceDays || 0), 0), totalLateAbsenceDeduction: sum("lateAbsenceDeduction"),
+    totalShortfallDeduction: sum("shortfallDeduction"), shortDaysCount: lines.reduce((s: number, l: any) => s + (l.shortDays || 0), 0), lateDaysCount: lines.reduce((s: number, l: any) => s + (l.lateDays || 0), 0), totalLateMinutes: lines.reduce((s: number, l: any) => s + (l.lateMinutes || 0), 0), lateAbsenceDays: lines.reduce((s: number, l: any) => s + (l.lateAbsenceDays || 0), 0), totalLateAbsenceDeduction: sum("lateAbsenceDeduction"),
   };
 }
 
@@ -1011,15 +1016,18 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   async admin_list_leave_requests(p) {
     await verify(p.adminToken, OPS);
     const { data } = await db.from("leave_requests").select("*").order("submitted_at", { ascending: false });
-    return reply(true, "ok", { requests: (data || []).map((r: any) => ({ requestId: r.request_id, employeeId: r.employee_id, leaveType: r.leave_type, startDate: r.start_date, endDate: r.end_date, reason: r.reason, status: r.status, submittedAt: r.submitted_at, reviewedBy: r.reviewed_by, reviewedAt: r.reviewed_at })) });
+    return reply(true, "ok", { requests: (data || []).map((r: any) => ({ requestId: r.request_id, employeeId: r.employee_id, leaveType: r.leave_type, startDate: r.start_date, endDate: r.end_date, reason: r.reason, status: r.status, submittedAt: r.submitted_at, reviewedBy: r.reviewed_by, reviewedAt: r.reviewed_at, reviewerNote: r.reviewer_note || "" })) });
   },
   async admin_review_leave(p) {
     const a = await verify(p.adminToken, OPS);
-    const id = String(p.requestId || ""), decision = lc(p.decision);
+    const id = String(p.requestId || ""), decision = lc(p.decision), note = String(p.note || "").trim();
     if (!id || !["approved", "rejected"].includes(decision)) return reply(false, "คำสั่งไม่ถูกต้อง");
     const { data } = await db.from("leave_requests").update({ status: decision, reviewed_by: a.display_name, reviewed_at: nowISO() }).eq("request_id", id).eq("status", "pending").select();
     if (!data || !data.length) return reply(false, "ไม่พบคำขอที่รออนุมัติ");
-    audit(a.display_name, "leave_" + decision, id, ""); return reply(true, "บันทึกการตัดสินใจแล้ว");
+    // reviewer_note is optional until patch_leave_reviewer_note.sql is applied;
+    // storing it must never block or undo the decision above.
+    if (note) { const upd = await db.from("leave_requests").update({ reviewer_note: note }).eq("request_id", id); if (upd.error) console.warn("leave reviewer_note not stored (column missing?)", upd.error.message); }
+    audit(a.display_name, "leave_" + decision, id, note); return reply(true, "บันทึกการตัดสินใจแล้ว");
   },
   async admin_leave_usage(p) {
     await verify(p.adminToken, OPS);
@@ -1543,7 +1551,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   async leave_calendar(p) {
     const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");
     const { data } = await db.from("leave_requests").select("*").eq("employee_id", e.employee_id);
-    return reply(true, "ok", { employeeId: e.employee_id, requests: (data || []).map((r: any) => ({ requestId: r.request_id, leaveType: r.leave_type, startDate: r.start_date, endDate: r.end_date, status: r.status })) });
+    return reply(true, "ok", { employeeId: e.employee_id, requests: (data || []).map((r: any) => ({ requestId: r.request_id, leaveType: r.leave_type, startDate: r.start_date, endDate: r.end_date, status: r.status, reviewerNote: r.reviewer_note || "" })) });
   },
   // Employee-facing leave balance: the same quota settings and day-counting the
   // Admin "leave usage" report uses, but scoped to the signed-in employee so the

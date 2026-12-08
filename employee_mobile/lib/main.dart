@@ -2631,6 +2631,41 @@ class _RequestsPageState extends State<_RequestsPage> {
                     ),
                   ),
                 ],
+                if ('${item['status'] ?? ''}' == 'rejected' &&
+                    '${item['reviewerNote'] ?? ''}'.trim().isNotEmpty) ...[
+                  const SizedBox(height: 7),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFDECEC),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.info_outline,
+                          size: 15,
+                          color: Color(0xFFC23636),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'เหตุผล: ${item['reviewerNote']}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              height: 1.4,
+                              color: Color(0xFFC23636),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
