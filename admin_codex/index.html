@@ -6863,6 +6863,7 @@ async function doPreview(btn){
         <div class="body toolbar" style="border-top:1px solid var(--line)">
           <button class="btn sub sm" id="exportPrev">ส่งออก Excel (CSV)</button>
           <button class="btn sub sm" id="exportSso">สปส.1-10 (CSV)</button>
+          <button class="btn sub sm" id="exportPnd">ภ.ง.ด.1 (CSV)</button>
           <button class="btn sub sm" id="printSum">พิมพ์สรุป (PDF)</button>
           <div class="spacer"></div>
           ${payrollReady?`<span class="sub">เปิด Timesheet เพื่อแก้รายการและออกสลิปเป็นรายพนักงาน</span>`:`<button class="btn sub" disabled>แก้ Timesheet ก่อนออกสลิป</button>`}
@@ -6882,6 +6883,7 @@ async function doPreview(btn){
       });
       $("#exportPrev").onclick=()=>exportCSV(lastPreview, "preview");
       $("#exportSso").onclick=()=>exportSsoFiling(lastPreview);
+      $("#exportPnd").onclick=()=>exportPndFiling(lastPreview);
       $("#printSum").onclick=()=>printMonthlySummary(data);
       box.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>go(b.dataset.nav));
     }catch(err){ toast(err.message,"bad"); $("#previewResult").innerHTML=`<div class="empty">${esc(err.message)}</div>`; if(summary) summary.innerHTML=`<div class="payroll-loading">ยังคำนวณงวดนี้ไม่ได้: ${esc(err.message)}</div>`; }
@@ -7163,6 +7165,25 @@ function exportSsoFiling(data){
   rows.push(["รวม","","","", totWage, totEmp, totEr, totEmp+totEr]);
   downloadCSV("sso_filing_"+(data.startDate||todayISO())+".csv", rows,
     missingId?`ส่งออกแล้ว · ${fmtInt(missingId)} คนยังไม่มีเลขบัตรประชาชน ต้องเติมก่อนยื่น`:"ส่งออกไฟล์นำส่งประกันสังคมแล้ว");
+}
+// Monthly ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1) filing sheet: one row per employee whose
+// pay this period incurs withholding, with the period income and the tax withheld,
+// so the owner can file ภ.ง.ด.1. Mirrors the สปส.1-10 export; only taxed lines show.
+function exportPndFiling(data){
+  const lines=(data&&data.lines||[]).filter(l=>Number(l.wht||0)>0);
+  if(!lines.length){ toast("งวดนี้ไม่มีรายการที่ต้องหักภาษี ณ ที่จ่าย","bad"); return; }
+  const period=data.payrollId||((data.startDate||"")+".."+(data.endDate||""));
+  let totIncome=0,totTax=0,missingId=0;
+  const rows=[["งวด","เลขบัตรประชาชน","รหัสพนักงาน","ชื่อ-สกุล","เงินได้ (บาท)","ภาษีหัก ณ ที่จ่าย (บาท)"]];
+  lines.forEach(l=>{
+    const income=Number(l.grossPay||0), tax=Number(l.wht||0), nid=empNationalId(l.employeeId);
+    if(!nid) missingId++;
+    totIncome+=income; totTax+=tax;
+    rows.push([period, nid||"(ยังไม่ระบุ)", l.employeeId, empName(l.employeeId), income, tax]);
+  });
+  rows.push(["รวม","","","", totIncome, totTax]);
+  downloadCSV("pnd1_filing_"+(data.startDate||todayISO())+".csv", rows,
+    missingId?`ส่งออกแล้ว · ${fmtInt(missingId)} คนยังไม่มีเลขบัตรประชาชน ต้องเติมก่อนยื่น`:"ส่งออกไฟล์ยื่นภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1) แล้ว");
 }
 // Export the full employee directory (no password values — hashes stay server-only).
 function exportEmployeesCSV(){
@@ -8315,8 +8336,8 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
   // place of the employee's name on a document sent to that employee.
   const payloadName=(l.employeeName||l.name)&&String(l.employeeName||l.name)!==String(l.employeeId)?(l.employeeName||l.name):"";
   const employeeName=String(state.empById[l.employeeId]?.name||payloadName||"ไม่พบชื่อพนักงาน").trim();
-  const gross=Number(l.grossPay||0), adv=Number(l.advanceDeduction||0), sso=Number(l.sso||0), other=Number(l.otherDeduction||0), lateAbsenceDeduction=Number(l.lateAbsenceDeduction||0);
-  const net=l.netPay!=null?Number(l.netPay):Math.max(0,gross-adv-sso-other);
+  const gross=Number(l.grossPay||0), adv=Number(l.advanceDeduction||0), sso=Number(l.sso||0), wht=Number(l.wht||0), other=Number(l.otherDeduction||0), lateAbsenceDeduction=Number(l.lateAbsenceDeduction||0);
+  const net=l.netPay!=null?Number(l.netPay):Math.max(0,gross-adv-sso-wht-other);
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8">
     <title>${documentTitle} ${esc(employeeName)}</title>
     <style>
@@ -8358,6 +8379,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
         <div><span>รวมรายได้ก่อนหัก</span><span>${money(gross)}</span></div>
         <div class="ded"><span>หักเงินล่วงหน้า</span><span>${adv?"-"+money(adv):money(0)}</span></div>
         <div class="ded"><span>เงินสมทบกองทุนประกันสังคม</span><span>${sso?"-"+money(sso):money(0)}</span></div>
+        ${wht?`<div class="ded"><span>ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)</span><span>-${money(wht)}</span></div>`:""}
         ${other?`<div class="ded"><span>รายการหักอื่น</span><span>-${money(other)}</span></div>`:""}
         <div class="grand"><span>เงินได้สุทธิ</span><span>฿${money(net)}</span></div>
       </div>
