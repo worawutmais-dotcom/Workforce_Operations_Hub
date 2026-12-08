@@ -19,15 +19,15 @@
 
 <!-- ============ LOGIN ============ -->
 <div id="login">
-  <form class="login-card" id="loginForm" autocomplete="on">
+  <form class="login-card" id="loginForm" autocomplete="on" novalidate>
     <div class="logo">BVN PACKAGE<small>Operations Console · ศูนย์ปฏิบัติการร้าน</small></div>
     <div class="field">
-      <label>ชื่อผู้ใช้</label>
-      <input id="inUser" type="text" placeholder="ชื่อผู้ใช้ที่ผู้ดูแลสร้างให้" autocomplete="username" required>
+      <label for="inUser">ชื่อผู้ใช้</label>
+      <input id="inUser" type="text" placeholder="ชื่อผู้ใช้ที่ผู้ดูแลสร้างให้" autocomplete="username" required aria-required="true" aria-describedby="loginErr">
     </div>
     <div class="field">
-      <label>รหัสผ่าน</label>
-      <input id="inPass" type="password" placeholder="รหัสผ่าน" autocomplete="current-password" required>
+      <label for="inPass">รหัสผ่าน</label>
+      <input id="inPass" type="password" placeholder="รหัสผ่าน" autocomplete="current-password" required aria-required="true" aria-describedby="loginErr">
     </div>
     <div class="login-err" id="loginErr" role="alert" aria-live="assertive"></div>
     <button class="btn block" id="loginBtn" type="submit">เข้าสู่ศูนย์ปฏิบัติการ</button>
@@ -35,11 +35,11 @@
     <details style="margin-top:14px;border-top:1px dashed var(--line);padding-top:10px">
       <summary style="font-size:12px;color:var(--muted);cursor:pointer;text-align:center">ตั้งค่าการเชื่อมต่อสำหรับผู้ดูแลระบบ</summary>
       <div class="field">
-        <label>Endpoint (Apps Script /exec หรือ Supabase function)</label>
+        <label for="inEndpoint">Endpoint (Apps Script /exec หรือ Supabase function)</label>
         <input id="inEndpoint" type="url" placeholder="https://....supabase.co/functions/v1/...">
       </div>
       <div class="field">
-        <label>Supabase apikey (เฉพาะเมื่อใช้ Supabase)</label>
+        <label for="inApikey">Supabase apikey (เฉพาะเมื่อใช้ Supabase)</label>
         <input id="inApikey" type="text" placeholder="sb_publishable_... (เว้นว่างถ้าใช้ Apps Script)">
       </div>
       <div class="hint" style="margin-top:8px">ใช้เฉพาะเมื่อผู้ดูแลระบบแจ้ง endpoint ใหม่ · apikey คือ publishable key ของ Supabase (public ไม่ลับ) จำเป็นสำหรับ endpoint แบบ Supabase</div>

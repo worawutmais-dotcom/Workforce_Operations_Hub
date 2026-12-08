@@ -309,7 +309,15 @@ async function doLogin(e){
     try{
       // This Codex console never accepts a master API key. The backend issues
       // only a revocable session after it verifies username/password.
-      if(!username||!password){ errBox.textContent="กรอกชื่อผู้ใช้และรหัสผ่าน"; return; }
+      if(!username||!password){
+        errBox.textContent="กรอกชื่อผู้ใช้และรหัสผ่าน";
+        const first=!username?$("#inUser"):$("#inPass");
+        $("#inUser").setAttribute("aria-invalid",String(!username));
+        $("#inPass").setAttribute("aria-invalid",String(!password));
+        first&&first.focus();
+        return;
+      }
+      $("#inUser").removeAttribute("aria-invalid"); $("#inPass").removeAttribute("aria-invalid");
       clearApiReadCache();
       state.token="";
       const login=await api("admin_console_login",{username, password});
@@ -2273,7 +2281,7 @@ async function doPreview(btn){
             <td class="num">${l.grossPay!=null?fmtBaht(l.grossPay):"—"}</td>
             <td class="num" title="เบิก ${fmtBaht(l.advanceDeduction||0)} · ปกส. ${fmtBaht(l.sso||0)} · ภาษี ${fmtBaht(l.wht||0)} · อื่นๆ ${fmtBaht(l.otherDeduction||0)}">${((l.advanceDeduction||0)+(l.sso||0)+(l.wht||0)+(l.otherDeduction||0))?'-'+fmtBaht((l.advanceDeduction||0)+(l.sso||0)+(l.wht||0)+(l.otherDeduction||0)):"—"}</td>
             <td class="num net-col"><b>${l.grossPay!=null?fmtBaht(l.netPay!=null?l.netPay:l.grossPay):"—"}</b></td>
-            <td class="num">${row.target==="slip"?`<button class="btn sub sm" data-timesheet="${idx}">ตรวจสลิป</button>`:`<button class="btn sub sm" data-payroll-nav="${esc(row.target)}">${esc(row.action)}</button>`}</td></tr>`; }).join("")}
+            <td class="num">${row.target==="slip"?`<button class="btn sub sm" data-timesheet="${idx}">ตรวจเวลารายคน</button>`:`<button class="btn sub sm" data-payroll-nav="${esc(row.target)}">${esc(row.action)}</button>`}</td></tr>`; }).join("")}
         </tbody>
         <tfoot><tr><td colspan="5" style="text-align:right;font-weight:700;padding:13px 14px">รวมทั้งงวด</td>
           <td class="num" style="padding:13px 14px">${fmtBaht(data.totalGross)}</td>
