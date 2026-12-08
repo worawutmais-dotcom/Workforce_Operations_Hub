@@ -628,6 +628,13 @@ class _LoginPageState extends State<LoginPage> {
                     _submitting ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบ',
                   ),
                 ),
+                const SizedBox(height: 10),
+                Center(
+                  child: TextButton(
+                    onPressed: _submitting ? null : () => _showLoginHelp(context),
+                    child: const Text('ลืมรหัสผ่าน / ติดต่อผู้ดูแล'),
+                  ),
+                ),
               ],
             ),
           ),
@@ -635,6 +642,45 @@ class _LoginPageState extends State<LoginPage> {
       ),
     ),
   );
+}
+
+void _showLoginHelp(BuildContext context) {
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('เข้าระบบไม่ได้?'),
+      content: const Text(
+        'บัญชีพนักงานออกให้โดยผู้ดูแล/เจ้าของร้านเท่านั้น หากลืมรหัสผ่าน '
+        'หรือรหัสพนักงาน หรือเข้าระบบไม่ได้ ให้ติดต่อผู้ดูแลร้านเพื่อขอรหัสผ่านใหม่ '
+        'ผู้ดูแลจะออกรหัสใหม่ให้จากหน้าจัดการพนักงานได้ทันที',
+        style: TextStyle(height: 1.5),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('เข้าใจแล้ว'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Formats an ISO "YYYY-MM-DD" date as a Thai Buddhist-era short date
+/// (e.g. "5 ม.ค. 2569"). Returns the raw input unchanged if it is not an ISO
+/// date, so partial/placeholder values still render. The stored value is never
+/// changed — this is display only.
+String thaiBuddhistDate(String iso) {
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(iso);
+  if (m == null) return iso.isEmpty ? '—' : iso;
+  const months = [
+    'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
+    'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.',
+  ];
+  final year = int.parse(m.group(1)!);
+  final month = int.parse(m.group(2)!);
+  final day = int.parse(m.group(3)!);
+  if (month < 1 || month > 12) return iso;
+  return '$day ${months[month - 1]} ${year + 543}';
 }
 
 /// Distinct GPS failure causes so the employee gets a specific explanation and
@@ -831,7 +877,9 @@ class _EmployeeShellState extends State<EmployeeShell>
             (res['data'] as Map<String, dynamic>?)?['overtime']
                 as Map<String, dynamic>?;
         final otMin = (ot?['overtimeMinutes'] as num?)?.round() ?? 0;
-        String msg = 'บันทึกเวลาเข้าระบบแล้ว';
+        String msg = type == 'check_in'
+            ? 'บันทึกเวลาเข้างานแล้ว'
+            : 'บันทึกเวลาออกงานแล้ว';
         if (type == 'check_out' && otMin > 0) {
           final h = otMin ~/ 60, m = otMin % 60;
           final dur = h > 0
@@ -846,14 +894,26 @@ class _EmployeeShellState extends State<EmployeeShell>
         );
       }
     } on BvnApiException catch (e) {
+      // The server responded with a definite rejection (e.g. outside the
+      // allowed area). Nothing was recorded, so this is a clear "cannot save".
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+            .showSnackBar(SnackBar(content: Text('บันทึกไม่ได้ · ${e.message}')));
       }
-    } catch (e) {
+    } catch (_) {
+      // Likely a dropped connection / timeout: the server MAY already have
+      // recorded the event. Re-check status before letting the employee resend
+      // so a retry cannot create a duplicate check-in/out.
+      await _refresh();
+      final recorded = type == 'check_in' ? _in != null : _out != null;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+          SnackBar(
+            content: Text(recorded
+                ? 'บันทึกแล้ว · ระบบยืนยันเวลาให้เรียบร้อย ไม่ต้องกดซ้ำ'
+                : 'ยังไม่ยืนยันว่าบันทึก · ตรวจอินเทอร์เน็ตแล้วลองใหม่ได้ ระบบกันรายการซ้ำให้'),
+            duration: const Duration(seconds: 5),
+          ),
         );
       }
     } finally {
@@ -1084,15 +1144,26 @@ class _Today extends StatelessWidget {
 
     final now = DateTime.now();
     if (checkOut != null) return 'เช็กเอาต์แล้ว · บันทึกเวลาวันนี้ครบถ้วน';
+    final startAt = at(shiftStart);
+    var endAt = at(shiftEnd);
+    // Overnight shift (e.g. 22:00–06:00): the end time falls on the next day.
+    if (!endAt.isAfter(startAt)) endAt = endAt.add(const Duration(days: 1));
     if (checkIn != null) {
-      final mins = at(shiftEnd).difference(now).inMinutes;
+      final mins = endAt.difference(now).inMinutes;
       return mins > 0
           ? 'กำลังทำงาน · เลิกงาน $shiftEnd (อีก ${_dur(mins)})'
           : 'เลยเวลาเลิกงาน $shiftEnd แล้ว · กรุณาเช็กเอาต์';
     }
-    final mins = at(shiftStart).difference(now).inMinutes;
-    if (mins > 0) return 'เริ่มงาน $shiftStart · อีก ${_dur(mins)}';
-    return 'ถึงเวลาเริ่มงานแล้ว · กรุณาเช็กอิน';
+    final toStart = startAt.difference(now).inMinutes;
+    if (toStart > 0) return 'เริ่มงาน $shiftStart · อีก ${_dur(toStart)}';
+    // Shift has already started and not checked in. If it is also past the end
+    // of the shift, the whole shift was missed — point the way forward instead
+    // of telling the employee it is "time to start work".
+    if (now.isAfter(endAt)) {
+      return 'เลยเวลากะวันนี้ ($shiftStart–$shiftEnd) แล้ว · ยังไม่มีการเช็กอิน หากลืม ให้แจ้งผู้ดูแลเพื่อบันทึกย้อนหลัง';
+    }
+    final left = endAt.difference(now).inMinutes;
+    return 'ถึงเวลาเข้างานแล้ว · กรุณาเช็กอิน (เหลือถึงเลิกงาน ${_dur(left)})';
   }
 
   String _dur(int mins) {
@@ -1377,7 +1448,7 @@ class _Today extends StatelessWidget {
                             ),
                           )
                         : const Icon(Icons.login_rounded, size: 19),
-                    label: Text(busy ? 'กำลังตรวจสอบ…' : 'เช็กอินเข้างาน'),
+                    label: Text(busy ? 'กำลังส่ง…' : 'เช็กอินเข้างาน'),
                   )
                 : FilledButton.icon(
                     onPressed: busy ? null : onOut,
@@ -1392,7 +1463,7 @@ class _Today extends StatelessWidget {
                             ),
                           )
                         : const Icon(Icons.logout_rounded, size: 19),
-                    label: Text(busy ? 'กำลังตรวจสอบ…' : 'เช็กเอาต์ออกงาน'),
+                    label: Text(busy ? 'กำลังส่ง…' : 'เช็กเอาต์ออกงาน'),
                   ),
           ),
         ],
@@ -2613,7 +2684,7 @@ class _RequestsPageState extends State<_RequestsPage> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${item['startDate'] ?? '—'} ถึง ${item['endDate'] ?? '—'}',
+                  '${thaiBuddhistDate('${item['startDate'] ?? ''}')} ถึง ${thaiBuddhistDate('${item['endDate'] ?? ''}')}',
                   style: TextStyle(
                     fontSize: 12,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -2810,6 +2881,7 @@ class _LeaveFormState extends State<_LeaveForm> {
   bool _sending = false;
   final _reason = TextEditingController();
   Map<String, dynamic>? _balance;
+  bool _balanceError = false;
   @override
   void initState() {
     super.initState();
@@ -2825,9 +2897,15 @@ class _LeaveFormState extends State<_LeaveForm> {
   Future<void> _loadBalance() async {
     try {
       final b = await BvnApi().leaveBalance(widget.token);
-      if (mounted) setState(() => _balance = b);
+      if (mounted) setState(() { _balance = b; _balanceError = false; });
+    } on BvnApiException catch (e) {
+      // An older backend without the balance action stays silent and fully
+      // usable. A real failure is surfaced as "can't check" — never as 0.
+      final unsupported =
+          RegExp(r'unsupported', caseSensitive: false).hasMatch(e.message);
+      if (mounted) setState(() => _balanceError = !unsupported);
     } catch (_) {
-      // Older backend without the balance action: keep the form fully usable.
+      if (mounted) setState(() => _balanceError = true);
     }
   }
 
@@ -3061,6 +3139,42 @@ class _LeaveFormState extends State<_LeaveForm> {
         if (_balanceCard(context) case final card?) ...[
           const SizedBox(height: 12),
           card,
+        ] else if (_balance == null && _balanceError) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF7EA),
+              borderRadius: BorderRadius.circular(kRadiusSm),
+              border: Border.all(color: const Color(0xFFEBD5A8)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.info_outline, size: 16, color: Color(0xFFad620d)),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'ยังตรวจสอบสิทธิวันลาคงเหลือไม่ได้ · ยังส่งคำขอได้ตามปกติ',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF8a5a12)),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _loadBalance,
+                  child: const Text('ลองใหม่'),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (_start != null && _end != null && !_end!.isBefore(_start!)) ...[
+          const SizedBox(height: 10),
+          Builder(builder: (context) {
+            final days = _end!.difference(_start!).inDays + 1;
+            return Text(
+              'คำขอนี้ครอบคลุม $days วัน (นับรวมวันหยุด) · ระบบจะหักสิทธิตามวันทำงานจริงเมื่ออนุมัติ',
+              style: const TextStyle(fontSize: 12, color: kMuted, height: 1.4),
+            );
+          }),
         ],
         const SizedBox(height: 14),
         Text(
