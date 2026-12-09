@@ -6966,7 +6966,10 @@ async function payrollTimesheetDialog(line, period){
     const rows=reviewDays.map(d=>{
       const special=specialByDate[d.date], premium=special?`×${special.multiplier}`:"—";
       const short=d.status==="complete"&&d.workedMinutes>0&&d.workedMinutes<STD;
-      const status=d.status!=="complete"?`<div class="ts-auto-cut-cell"><span class="badge amber">ตัดจากยอดอัตโนมัติ</span><small>ไม่นับค่าแรงวันที่นี้ · เวลาเข้า–ออกไม่ครบ</small></div>`:short?`<span class="badge amber">ไม่ครบกะ</span>`:`<span class="badge"><span class="dot"></span>ครบ</span>`;
+      // Say briefly WHY the day is incomplete so the reviewer knows what to fix
+      // (missing check-in vs check-out vs no punch at all) instead of a generic label.
+      const incReason=d.checkIn&&!d.checkOut?"ลืมเช็กเอาต์ · ไม่มีเวลาออก":!d.checkIn&&d.checkOut?"ไม่มีเวลาเข้า":"ไม่มีการลงเวลา";
+      const status=d.status!=="complete"?`<div class="ts-auto-cut-cell"><span class="badge amber">ตัดจากยอดอัตโนมัติ</span><small>ไม่นับค่าแรงวันที่นี้ · ${incReason}</small></div>`:short?`<span class="badge amber">ไม่ครบกะ</span>`:`<span class="badge"><span class="dot"></span>ครบ</span>`;
       const worked=d.workedMinutes?(short?`<span style="color:#c9780f;font-weight:700">${fmtHours(d.workedMinutes)}</span> <small style="color:#c9780f">−${fmtHours(STD-d.workedMinutes)}</small>`:fmtHours(d.workedMinutes)):"—";
       const incomplete=d.status!=="complete";
       const manage=incomplete?`<div class="row-actions ts-review-actions"><span>ไม่ต้องกดตัด</span><button type="button" class="btn sub sm" data-ts-edit="${esc(d.date)}" title="ใช้เมื่อบันทึกเวลาเดิมไม่ถูกต้อง">แก้ไขเวลา</button></div>`:"—";
@@ -7748,7 +7751,7 @@ async function loadPersonMonth(){
     const emps=(state.employees||[]).filter(e=>String(e.status||"").toLowerCase()==="active");
     pmModel=emps.map(e=>{
       const rec=byEmp[e.id]||{};
-      let present=0,late=0,absent=0,incomplete=0,workedMin=0,full8=0;
+      let present=0,late=0,absent=0,incomplete=0,workedMin=0,full8=0,incNoOut=0,incNoIn=0;
       const cells=[];
       for(let dn=1;dn<=r.lastD;dn++){
         const dt=new Date(r.y,r.m,dn), iso=`${r.y}-${String(r.m+1).padStart(2,"0")}-${String(dn).padStart(2,"0")}`;
@@ -7759,12 +7762,12 @@ async function loadPersonMonth(){
           const lateFlag=d.checkIn && pmHM(d.checkIn)>shiftMin;
           if(d.status==="complete"){ if(ws>=480) full8++; ot=ws>540;
             if(lateFlag){ late++; base="late"; } else { present++; base="present"; } }
-          else { incomplete++; base="late"; }
+          else { incomplete++; base="late"; if(d.checkIn&&!d.checkOut) incNoOut++; else if(!d.checkIn&&d.checkOut) incNoIn++; }
         } else if(isWork && !future){ absent++; base="absent"; }
         else base=isWork?"future":"off";
         cells.push({dn,iso,dow,base,ot,d,isToday:iso===today,holName:holName||""});
       }
-      return {e,present,late,absent,incomplete,workedMin,full8,cells,pl:payBy[e.id]||{}};
+      return {e,present,late,absent,incomplete,incNoOut,incNoIn,workedMin,full8,cells,pl:payBy[e.id]||{}};
     });
     { const sn=$("#pmShiftNote"); if(sn) sn.textContent=`เกณฑ์สาย: เข้าหลัง ${ownerState.pmShift}`; }
     if(!ownerState.pmSel){ const best=pmModel.slice().sort((a,b)=>b.workedMin-a.workedMin)[0]; ownerState.pmSel=best?best.e.id:null; }
@@ -7777,9 +7780,12 @@ function pmRenderMatrix(){
   if(!pmModel.length){ host.innerHTML=`<div class="empty">ไม่มีพนักงานที่ใช้งานอยู่</div>`; return; }
   const ordered=pmModel.slice().sort((a,b)=>(b.incomplete-a.incomplete)||(b.absent-a.absent)||(b.late-a.late)||(a.workedMin-b.workedMin));
   const score=m=>{ const expected=Math.max(1,m.present+m.late+m.absent); return Math.max(0,Math.round(((m.present+Math.max(0,m.late-m.incomplete)*.6)/expected)*100)); };
-  const summary=m=>`${m.incomplete?`เวลาไม่ครบ ${m.incomplete} · `:""}มา ${m.present+m.late} · สาย ${m.late} · ขาด ${m.absent}`;
+  // Briefly name the dominant incomplete reason (missing check-out vs check-in)
+  // so the reviewer knows what to fix before opening the person's detail.
+  const incKind=m=>m.incomplete&&m.incNoOut===m.incomplete?"ลืมเช็กเอาต์":m.incomplete&&m.incNoIn===m.incomplete?"ไม่มีเวลาเข้า":"";
+  const summary=m=>`${m.incomplete?`เวลาไม่ครบ ${m.incomplete}${incKind(m)?` (${incKind(m)})`:""} · `:""}มา ${m.present+m.late} · สาย ${m.late} · ขาด ${m.absent}`;
   const rows=ordered.map((m,i)=>{ const active=ownerState.pmSel===m.e.id, pct=score(m), needs=m.incomplete+m.absent+m.late;
-    const status=m.incomplete?{label:`เวลาไม่ครบ ${m.incomplete}`,tone:"urgent"}:m.absent?{label:`ขาด ${m.absent}`,tone:"missing"}:m.late?{label:`สาย ${m.late}`,tone:"late"}:{label:"พร้อมตรวจ",tone:"ready"};
+    const status=m.incomplete?{label:`เวลาไม่ครบ ${m.incomplete}${incKind(m)?` · ${incKind(m)}`:""}`,tone:"urgent"}:m.absent?{label:`ขาด ${m.absent}`,tone:"missing"}:m.late?{label:`สาย ${m.late}`,tone:"late"}:{label:"พร้อมตรวจ",tone:"ready"};
     return `<button class="pm-exception-row pm-line${active?" active":""}" data-pm-emp="${esc(m.e.id)}" type="button" title="ดูรายละเอียดและแก้ไขเวลาของ ${esc(m.e.name||m.e.id)}">
       <span class="pm-rank">${i+1}</span><span class="pm-av">${esc((m.e.name||m.e.id).trim().slice(0,2))}</span>
       <span class="pm-nm"><b>${esc(m.e.name||m.e.id)}</b><span>${esc(m.e.id)}${m.e.role?` · ${esc(m.e.role)}`:""}</span></span>
@@ -8569,6 +8575,7 @@ async function renderAudit(){
         <div class="body" style="padding:12px 16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)">
           <div class="subtabs" id="auditFilters" style="flex-wrap:wrap"></div>
           <div class="spacer"></div>
+          <label class="sub" style="display:flex;gap:6px;align-items:center">ผู้ทำ <select id="auditActor" style="border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card);color:var(--ink)"></select></label>
           <label class="sub" style="display:flex;gap:6px;align-items:center">ตั้งแต่ <input type="date" id="auditFrom" style="border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card);color:var(--ink)"></label>
           <label class="sub" style="display:flex;gap:6px;align-items:center">ถึง <input type="date" id="auditTo" style="border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card);color:var(--ink)"></label>
           <button class="btn ghost" id="auditClear" type="button">ล้างตัวกรอง</button>
@@ -8583,13 +8590,20 @@ async function renderAudit(){
     let actFilter="";
     $("#auditFilters").innerHTML=`<button class="active" data-act="">ทั้งหมด</button>`+
       actions.map(a=>`<button data-act="${esc(a)}">${esc(AUDIT_LABEL[a]||a)} <span class="sub">${actionCounts[a]}</span></button>`).join("");
+    // Dedicated "who did it" filter — distinct actors, sorted by frequency.
+    const actorCounts={}; entries.forEach(e=>{ const a=e.actor||"—"; actorCounts[a]=(actorCounts[a]||0)+1; });
+    const actors=Object.keys(actorCounts).sort((a,b)=>actorCounts[b]-actorCounts[a]);
+    $("#auditActor").innerHTML=`<option value="">ทุกคน</option>`+
+      actors.map(a=>`<option value="${esc(a)}">${esc(a)} (${actorCounts[a]})</option>`).join("");
     const draw=()=>{
       const q=($("#auditSearch").value||"").trim().toLowerCase();
+      const actorSel=$("#auditActor").value;
       const from=$("#auditFrom").value, to=$("#auditTo").value;
       const fromT=from?new Date(from+"T00:00:00").getTime():null;
       const toT=to?new Date(to+"T23:59:59").getTime():null;
       const list=entries.filter(e=>{
         if(actFilter && e.action!==actFilter) return false;
+        if(actorSel && (e.actor||"—")!==actorSel) return false;
         if(q && !(e.actor+e.action+(AUDIT_LABEL[e.action]||"")+e.target+e.detail).toLowerCase().includes(q)) return false;
         if(fromT||toT){ const t=new Date(e.at).getTime(); if(isNaN(t)) return false; if(fromT&&t<fromT) return false; if(toT&&t>toT) return false; }
         return true;
@@ -8606,11 +8620,12 @@ async function renderAudit(){
     };
     draw();
     $("#auditSearch").oninput=draw;
+    $("#auditActor").onchange=draw;
     $("#auditFrom").onchange=draw;
     $("#auditTo").onchange=draw;
     $("#auditFilters").onclick=ev=>{ const b=ev.target.closest("button[data-act]"); if(!b) return;
       actFilter=b.dataset.act; $("#auditFilters").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b)); draw(); };
-    $("#auditClear").onclick=()=>{ actFilter=""; $("#auditSearch").value=""; $("#auditFrom").value=""; $("#auditTo").value="";
+    $("#auditClear").onclick=()=>{ actFilter=""; $("#auditSearch").value=""; $("#auditActor").value=""; $("#auditFrom").value=""; $("#auditTo").value="";
       $("#auditFilters").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x.dataset.act==="")); draw(); };
   }catch(err){ errorBox(node, err, renderAudit); }
 }
