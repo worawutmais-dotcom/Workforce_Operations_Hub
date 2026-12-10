@@ -3596,7 +3596,15 @@ function siteDialog(site){
   const save=el(`<button class="btn ok">บันทึก</button>`);
   save.onclick=()=>withBtn(save, async ()=>{
     const lat=parseFloat(body.querySelector("#tLat").value), lng=parseFloat(body.querySelector("#tLng").value), radius=parseFloat(body.querySelector("#tRad").value);
-    if(!body.querySelector("#tSite").value.trim()||isNaN(lat)||isNaN(lng)||!(radius>0)){ toast("กรอกชื่อ/พิกัด/รัศมีให้ครบ","bad"); return; }
+    // #7 — point to the exact field that is wrong (name empty / bad coords /
+    // bad radius) and focus it, instead of a single generic "fill everything".
+    body.querySelectorAll("[aria-invalid]").forEach(x=>x.removeAttribute("aria-invalid"));
+    const bad=(sel,msg)=>{ const f=body.querySelector(sel); if(f){ f.setAttribute("aria-invalid","true"); f.focus(); } toast(msg,"bad"); };
+    if(!body.querySelector("#tName").value.trim()){ bad("#tName","กรอกชื่อพื้นที่ / สาขา"); return; }
+    if(!body.querySelector("#tSite").value.trim()){ bad("#tSite","กรอกรหัสจุด (siteId)"); return; }
+    if(isNaN(lat)||lat<-90||lat>90){ bad("#tLat","Latitude ไม่ถูกต้อง (ต้องอยู่ระหว่าง -90 ถึง 90) — วางพิกัดจาก Google Maps ได้"); return; }
+    if(isNaN(lng)||lng<-180||lng>180){ bad("#tLng","Longitude ไม่ถูกต้อง (ต้องอยู่ระหว่าง -180 ถึง 180)"); return; }
+    if(!(radius>0)){ bad("#tRad","รัศมีต้องมากกว่า 0 เมตร"); return; }
     try{ await api("admin_save_site",{siteId:body.querySelector("#tSite").value.trim(), name:body.querySelector("#tName").value.trim(), lat, lng, radius, active: isNew?true:body.querySelector("#tActive").checked});
       closeModal(); toast("บันทึกจุดเช็กอินแล้ว","good"); loadSites();
     }catch(err){ toast(err.message,"bad"); }
@@ -4246,15 +4254,38 @@ async function loadWorkRulesSummary(){
     box.innerHTML=`<div class="policy-brief policy-brief-work"><div class="policy-brief-main"><span class="policy-time">${esc(normaliseTime(s.shift_start,"09:00"))}–${esc(normaliseTime(s.shift_end,"18:00"))}</span><small>เวลาทำงานมาตรฐาน</small></div><div class="policy-brief-list"><span>ผ่อนผัน <b>${esc(s.shift_grace_min||"5")} นาที</b></span><span>พัก <b>${esc(s.lunch_break_min||"60")} นาที</b></span><span>OT <b>เกิน ${esc(s.ot_threshold_hours||"8")} ชม.</b></span><span>วันทำงาน <b>${days}</b></span></div></div>`;
   }catch(err){ box.innerHTML=`<div class="empty">${esc(err.message)}</div>`; }
 }
-async function importHolidays(btn){
+async function importHolidays(_btn){
+  // #8 — impact before confirm. The raw prompt() gave no idea what the import
+  // would touch; this modal shows which dates for the chosen year already exist
+  // (kept, not duplicated) so the admin sees the overlap before committing.
   const yNow=new Date().getFullYear();
-  const y=prompt("เติมวันหยุดมาตรฐานของบริษัท ปี (ค.ศ.):", String(yNow));
-  if(!y) return;
-  await withBtn(btn, async ()=>{
-    try{ const r=await api("admin_import_holidays",{year:parseInt(y,10)||yNow, reviewer:state.reviewer||"Admin"});
-      toast(r.message||("เพิ่ม "+(r.added||0)+" วัน"),"good"); loadHolidays();
+  let existing=[];
+  try{ existing=(await api("admin_list_holidays")).holidays||[]; }catch(_){ existing=[]; }
+  const body=el(`<div>
+    <div class="field"><label for="impYear">ปี (ค.ศ.) ที่จะเติมวันหยุดมาตรฐาน</label>
+      <select id="impYear">${[yNow-1,yNow,yNow+1].map(y=>`<option value="${y}"${y===yNow?" selected":""}>${y} (พ.ศ. ${y+543})</option>`).join("")}</select></div>
+    <div class="notice blue" id="impImpact"></div>
+    <div class="sub" style="margin-top:8px">ระบบจะเพิ่มเฉพาะวันหยุดราชการมาตรฐานที่<b>ยังไม่มี</b> วันที่มีอยู่แล้วจะถูกเก็บไว้ (ไม่ซ้ำ ไม่ทับชื่อเดิม)</div>
+  </div>`);
+  const drawImpact=()=>{
+    const y=parseInt(body.querySelector("#impYear").value,10)||yNow;
+    const inYear=existing.filter(h=>String(h.date||"").slice(0,4)===String(y));
+    const box=body.querySelector("#impImpact");
+    box.innerHTML=inYear.length
+      ? `ปี ${y} มีวันหยุดในระบบแล้ว <b>${fmtInt(inYear.length)}</b> วัน — จะคงไว้ทั้งหมด:<div class="sub" style="margin-top:4px;line-height:1.7">${inYear.slice(0,20).map(h=>`${fmtDate(h.date)} ${esc(h.name||"")}`).join(" · ")}${inYear.length>20?` … และอีก ${fmtInt(inYear.length-20)} วัน`:""}</div>`
+      : `ปี ${y} ยังไม่มีวันหยุดในระบบ — จะเพิ่มชุดวันหยุดมาตรฐานเข้าไปใหม่ทั้งหมด`;
+  };
+  body.querySelector("#impYear").onchange=drawImpact;
+  drawImpact();
+  const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
+  const ok=el(`<button class="btn ok">เติมวันหยุดปีนี้</button>`);
+  ok.onclick=()=>withBtn(ok, async ()=>{
+    const y=parseInt(body.querySelector("#impYear").value,10)||yNow;
+    try{ const r=await api("admin_import_holidays",{year:y, reviewer:state.reviewer||"Admin"});
+      closeModal(); toast(r.message||("เพิ่ม "+(r.added||0)+" วัน"),"good"); loadHolidays();
     }catch(err){ toast(err.message,"bad"); }
   });
+  openModal("เติมวันหยุดมาตรฐาน", body, [cancel, ok]);
 }
 async function loadHolidays(){
   const tb=$("#holRows"); if(!tb) return;
