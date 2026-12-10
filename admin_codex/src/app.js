@@ -1475,7 +1475,7 @@ async function renderPeople(){
           <td class="num">${pc?`<span class="badge amber">${fmtInt(pc)}</span>`:`<span class="sub">—</span>`}</td>
           <td><div class="employee-actions"><button class="employee-icon-btn p-cal" data-emp="${esc(e.id)}" title="ปฏิทินเวลางาน" aria-label="ปฏิทิน ${esc(e.name)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg></button><button class="employee-icon-btn p-menu" data-emp="${esc(e.id)}" aria-label="จัดการ ${esc(e.name)}" title="จัดการ">⋯</button></div></td>
         </tr>`;
-      }).join("")}</tbody></table>`:`<div class="empty">ไม่พบพนักงานตามคำค้นหา</div>`;
+      }).join("")}</tbody></table>`:`<div class="empty">${!emps.length?"ยังไม่มีพนักงานในระบบ — กด “เพิ่มพนักงาน” เพื่อเริ่มต้น":q?`ไม่พบพนักงานตามคำค้นหา “${esc(q)}”`:"ไม่มีพนักงานในตัวกรองนี้ — ลองเลือก “ทั้งหมด”"}</div>`;
       const menuFor=(id)=>{ const emp=state.empById[id]; if(!emp) return []; return [
         {label:"ดูปฏิทินรายคน", fn:()=>openAttendanceCalendar(id)},
         {label:"แก้ไขข้อมูล", fn:()=>employeeDialog(emp)},
@@ -1910,7 +1910,7 @@ async function renderApprovals(){
           <div style="flex:1;min-width:0"><b style="font-weight:600">${esc(i.name)}</b> <span class="sub" style="font-weight:400">${esc(i.eid)}</span><div class="sub" style="margin-top:1px">${i.detail}</div>${i.status==='pending'?`<div class="approval-impact ${i.kind==='ot'?'ot':''}">${esc(i.impact)}</div>`:''}</div>
           ${i.status==='pending'?`<div class="approval-actions"><button class="btn ok sm" data-ap="${idx}">อนุมัติ</button><button class="btn danger sm" data-rj="${idx}">ปฏิเสธ</button></div>`:statusBadge(i.status)}
         </div>`).join("")
-        : `<div class="empty">ไม่มีคำขอ${decided?'':'ที่รอตัดสินใจ'}</div>`;
+        : `<div class="empty">${!items.length?"ยังไม่มีคำขอจากพนักงาน":(filter!=='all'||!decided)?"ไม่พบคำขอตามตัวกรองนี้ — ลองเลือก “ทั้งหมด” หรือเปิด “แสดงที่ตัดสินใจแล้ว”":"ไม่มีคำขอที่รอตัดสินใจ"}</div>`;
       box.querySelectorAll("[data-ap]").forEach(b=>b.onclick=()=>list[+b.dataset.ap].review(b,"approved"));
       box.querySelectorAll("[data-rj]").forEach(b=>b.onclick=()=>list[+b.dataset.rj].review(b,"rejected"));
     };
@@ -2413,14 +2413,16 @@ async function payrollTimesheetDialog(line, period){
     // a premium instead of inventing a value in the client.
     (attendance.days||[]).forEach(d=>{
       const holiday=holidayByDate[d.date], dow=new Date(d.date+"T00:00:00Z").getUTCDay();
-      let multiplier=1, label="";
+      let multiplier=1, label="", source="";
       if(policy.ot_auto_apply!=="false"){
-        if(holiday&&Number(holiday.multiplier)>0){ multiplier=Number(holiday.multiplier); label=holiday.name||"วันพิเศษ"; }
-        else if(holiday){ multiplier=Number(policy.holiday_multiplier)||2; label=holiday.name||"วันหยุด"; }
-        else if(dow===0){ multiplier=Number(policy.ot_sunday_multiplier)||2; label="วันอาทิตย์"; }
-        else if(dow===6&&policy.ot_saturday_enabled==="true"){ multiplier=Number(policy.ot_saturday_multiplier)||1.5; label="วันเสาร์"; }
+        if(holiday&&Number(holiday.multiplier)>0){ multiplier=Number(holiday.multiplier); label=holiday.name||"วันพิเศษ"; source="day"; }
+        else if(holiday){ multiplier=Number(policy.holiday_multiplier)||2; label=holiday.name||"วันหยุด"; source="policy"; }
+        else if(dow===0){ multiplier=Number(policy.ot_sunday_multiplier)||2; label="วันอาทิตย์"; source="policy"; }
+        else if(dow===6&&policy.ot_saturday_enabled==="true"){ multiplier=Number(policy.ot_saturday_multiplier)||1.5; label="วันเสาร์"; source="policy"; }
       }
-      if(multiplier>1) specialByDate[d.date]={label,multiplier};
+      // #6 — say whether the premium came from the OT policy defaults or an
+      // explicit per-day rate the admin set, so reviewers can trust the number.
+      if(multiplier>1) specialByDate[d.date]={label,multiplier,source};
     });
     const STD=480; // 8h standard shift for the "ไม่ครบ 8 ชม" row marker (display only)
     const reviewDays=(attendance.days||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
@@ -2434,7 +2436,8 @@ async function payrollTimesheetDialog(line, period){
       const worked=d.workedMinutes?(short?`<span style="color:#c9780f;font-weight:700">${fmtHours(d.workedMinutes)}</span> <small style="color:#c9780f">−${fmtHours(STD-d.workedMinutes)}</small>`:fmtHours(d.workedMinutes)):"—";
       const incomplete=d.status!=="complete";
       const manage=incomplete?`<div class="row-actions ts-review-actions"><span>ไม่ต้องกดตัด</span><button type="button" class="btn sub sm" data-ts-edit="${esc(d.date)}" title="ใช้เมื่อบันทึกเวลาเดิมไม่ถูกต้อง">แก้ไขเวลา</button></div>`:"—";
-      return `<tr${incomplete?' class="ts-incomplete-row"':''}><td>${fmtDate(d.date)}</td><td class="num">${esc(d.checkIn||"—")}</td><td class="num">${esc(d.checkOut||"—")}</td><td class="num">${worked}</td><td>${special?`${esc(special.label)} <b>${premium}</b>`:"—"}</td><td>${status}</td><td>${manage}</td></tr>`;
+      const srcNote=special?(special.source==="day"?`<small class="sub" title="อัตราที่ตั้งเฉพาะวันนี้">กำหนดเฉพาะวัน · มีผล ${fmtDate(d.date)}</small>`:`<small class="sub" title="มาจากนโยบาย OT">ตามนโยบาย</small>`):"";
+      return `<tr${incomplete?' class="ts-incomplete-row"':''}><td>${fmtDate(d.date)}</td><td class="num">${esc(d.checkIn||"—")}</td><td class="num">${esc(d.checkOut||"—")}</td><td class="num">${worked}</td><td>${special?`${esc(special.label)} <b>${premium}</b>${srcNote?`<br>${srcNote}`:""}`:"—"}</td><td>${status}</td><td>${manage}</td></tr>`;
     }).join("");
     const calculatedBase=Number(line.baseGross||0), calculatedOt=Number(line.otGross||0), adv=Number(line.advanceDeduction||0), sso=Number(line.sso||0);
     const startBase=line.draftBaseGrossOverride!=null?Number(line.draftBaseGrossOverride):calculatedBase;
