@@ -1407,7 +1407,11 @@ const H: Record<string, (p: any) => Promise<Response>> = {
 
   async admin_list_audit_log(p) {
     await verify(p.adminToken, ["owner", "manager"]);
-    return reply(true, "Audit log is disabled in minimal-data mode", { entries: [] });
+    // Minimal-data mode still records financial actions only (see audit()); list
+    // the most recent 500 so owners/managers can review them.
+    const { data, error } = await db.from("audit_log").select("ts,actor,action,target,detail").order("ts", { ascending: false }).limit(500);
+    if (error) return reply(false, error.message);
+    return reply(true, "ok", { financialOnly: true, entries: (data || []).map((r: any) => ({ at: r.ts, actor: r.actor || "", action: r.action || "", target: r.target || "", detail: r.detail || "" })) });
   },
   async admin_list_password_requests(p) {
     await verify(p.adminToken, OPS);

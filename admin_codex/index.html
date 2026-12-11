@@ -8658,7 +8658,7 @@ async function renderAudit(){
     const entries=data.entries||[];
     node.innerHTML=`
       ${groupTabsHtml("audit")}
-      <div class="notice blue">บันทึกการกระทำสำคัญทั้งหมด (เก็บถาวรใน Sheet) — ใช้ตรวจสอบย้อนหลังว่าใครทำอะไร</div>
+      <div class="notice blue">บันทึกเฉพาะการกระทำด้านการเงิน (เรตค่าจ้าง · ล็อก/จ่ายงวด · ออกสลิป · เบิก · อนุมัติเวลา · ใบแจ้งหนี้) — แสดง 500 รายการล่าสุด ใช้ตรวจสอบย้อนหลังว่าใครทำอะไร</div>
       <div class="panel"><div class="head"><h2>ประวัติการใช้งาน</h2><span class="sub" id="auditCount" style="margin-left:8px">${fmtInt(entries.length)} รายการล่าสุด</span><div class="spacer"></div>
         <input type="search" id="auditSearch" placeholder="ค้นหา ผู้ทำ / การกระทำ / เป้าหมาย" style="width:240px;border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:var(--card);color:var(--ink)"></div>
         <div class="body" style="padding:12px 16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)">
