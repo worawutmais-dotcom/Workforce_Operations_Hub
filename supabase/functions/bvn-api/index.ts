@@ -89,7 +89,7 @@ const REALTIME_MUTATIONS = new Set([
   "admin_confirm_factory_reset", "admin_save_holiday", "admin_delete_holiday", "admin_import_holidays",
   "admin_record_attendance", "admin_record_attendance_correction", "admin_void_attendance_day", "admin_set_attendance_time",
   "admin_review_leave", "admin_review_time_request", "admin_add_overtime", "admin_upsert_pay_rule",
-  "admin_save_payroll_draft", "admin_lock_payroll", "admin_mark_payroll_paid", "admin_create_invoice",
+  "admin_save_payroll_draft", "admin_lock_payroll", "admin_unlock_payroll", "admin_mark_payroll_paid", "admin_create_invoice",
   "admin_update_invoice_status", "admin_decide_advance", "admin_mark_advance_paid", "admin_save_site",
   "admin_upsert_admin_user", "admin_delete_admin_user", "employee_submit_identity", "attendance",
   "leave_request", "time_request", "employee_submit_advance", "employee_request_password_reset",
@@ -147,7 +147,7 @@ const FIN = ["owner", "manager", "finance"];
 // small while preserving enough history to investigate a payroll result. Admin
 // edits to recorded times feed payroll, so who changed a time (and when) is kept.
 const FINANCIAL_AUDIT_ACTIONS = new Set([
-  "pay_rule_saved", "payroll_locked", "payroll_paid", "payslip_issued",
+  "pay_rule_saved", "payroll_locked", "payroll_unlocked", "payroll_paid", "payslip_issued",
   "advance_approved", "advance_rejected", "advance_paid",
   "time_request_approved", "time_request_rejected",
   "invoice_created", "invoice_issued", "invoice_paid", "invoice_void",
@@ -244,6 +244,16 @@ async function autoOvertime(employeeId: string, checkoutMs: number) {
   return { overtimeMinutes: overage, status: "pending" };
 }
 
+// Monthly salary for a payroll range: a whole calendar month pays the full
+// salary; any other range pays salary ÷ daysPerMonth per calendar day, capped
+// at one month's salary.
+function monthlyBaseForRange(salary: number, daysPerMonth: number, start: string, end: string): number {
+  const s = new Date(start + "T00:00:00Z"), e = new Date(end + "T00:00:00Z");
+  const lastOfMonth = new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + 1, 0));
+  if (s.getUTCDate() === 1 && e.getTime() === lastOfMonth.getTime()) return salary;
+  const days = Math.round((e.getTime() - s.getTime()) / 86400000) + 1;
+  return round(Math.min(salary, (salary / (daysPerMonth || 30)) * Math.max(0, days)));
+}
 function otHourly(rule: any): number {
   const basis = lc(rule.pay_basis), rate = num(rule.base_rate), hours = num(rule.standard_hours) || 8;
   if (basis === "monthly") return rate / (num(rule.days_per_month) || 30) / hours;
@@ -338,7 +348,7 @@ async function attendanceBefore(cutoff: string) {
 
 // ---------- payroll preview (ported from adminPreviewPayroll_) ----------
 async function previewPayroll(start: string, end: string) {
-  const [rulesRes, logsRes, otRes, settings, holMult, draftRes, adjustmentRes, leaveRes] = await Promise.all([
+  const [rulesRes, logsRes, otRes, settings, holMult, draftRes, adjustmentRes, leaveRes, empRes, holNameRes] = await Promise.all([
     db.from("payroll_rules").select("*"),
     db.from("attendance_log").select("employee_id,event_type,event_time").eq("validity", "accepted")
       .gte("event_time", start + "T00:00:00+07:00").lte("event_time", end + "T23:59:59+07:00"),
@@ -351,8 +361,14 @@ async function previewPayroll(start: string, end: string) {
     db.from("payroll_draft_adjustments").select("*").eq("period_start", start).eq("period_end", end),
     db.from("payroll_adjustments").select("*").eq("target_start", start).eq("target_end", end).eq("status", "pending"),
     db.from("leave_requests").select("employee_id,leave_type,start_date,end_date").eq("status", "approved"),
+    db.from("employees").select("employee_id,status"),
+    db.from("holidays").select("date,name").gte("date", start).lte("date", end),
   ]);
   const holidayDays = new Set(Object.keys(holMult));
+  // Real day-off holidays (a "กำหนด OT รายวัน" row only sets an OT rate).
+  const offHolidays = new Set((holNameRes.data || []).filter((h: any) => String(h.name || "") !== "กำหนด OT รายวัน").map((h: any) => String(h.date)));
+  const activeEmp = new Set((empRes.data || []).filter((e: any) => String(e.status || "active").toLowerCase() === "active").map((e: any) => e.employee_id));
+  const completeDaysByEmp: Record<string, Set<string>> = {};
   const ruleBy: Record<string, any> = {};
   (rulesRes.data || []).forEach((r: any) => (ruleBy[r.employee_id] = r));
   const byDay: Record<string, any> = {};
@@ -384,6 +400,7 @@ async function previewPayroll(start: string, end: string) {
   Object.values(byDay).forEach((it: any) => {
     if (!it.inTs || !it.outTs || it.outTs <= it.inTs) { incompleteByEmp[it.employeeId] = (incompleteByEmp[it.employeeId] || 0) + 1; return; }
     const rule = ruleBy[it.employeeId]; if (!rule) return;
+    (completeDaysByEmp[it.employeeId] = completeDaysByEmp[it.employeeId] || new Set()).add(it.date);
     const line = result[it.employeeId] || { employeeId: it.employeeId, regularMinutes: 0, workDays: 0, otMinutes: 0, baseGross: 0, otGross: 0, shortfallMinutes: 0, shortDays: 0, shortfallDeduction: 0, otTrimmedMinutes: 0, lateDays: 0, lateAbsenceDays: 0, lateAbsenceDeduction: 0 };
     const basis = lc(rule.pay_basis), rate = num(rule.base_rate), std = (num(rule.standard_hours) || 8) * 60;
     const minutes = Math.round((it.outTs - it.inTs) / 60000);
@@ -405,9 +422,17 @@ async function previewPayroll(start: string, end: string) {
     }
     result[it.employeeId] = line;
   });
+  // Every ACTIVE monthly employee gets a line even with no attendance at all,
+  // so absence is deducted instead of the person silently dropping out.
+  Object.values(ruleBy).forEach((r: any) => {
+    if (lc(r.pay_basis) !== "monthly" || !activeEmp.has(r.employee_id) || result[r.employee_id]) return;
+    result[r.employee_id] = { employeeId: r.employee_id, regularMinutes: 0, workDays: 0, otMinutes: 0, baseGross: 0, otGross: 0, shortfallMinutes: 0, shortDays: 0, shortfallDeduction: 0, otTrimmedMinutes: 0, lateDays: 0, lateAbsenceDays: 0, lateAbsenceDeduction: 0 };
+  });
   Object.values(result).forEach((line: any) => {
     const r = ruleBy[line.employeeId]; if (!(r && lc(r.pay_basis) === "monthly")) return;
-    line.baseGross = num(r.base_rate);
+    // Full calendar month = full salary; a partial range is prorated by
+    // calendar days (salary ÷ days_per_month × days), capped at the salary.
+    line.baseGross = monthlyBaseForRange(num(r.base_rate), num(r.days_per_month) || 30, start, end);
     if (shortfallPolicy === "deduct_wage" && line.shortfallMinutes > 0) {
       const dpm = num(r.days_per_month) || 30, std = (num(r.standard_hours) || 8) * 60;
       const dailyRate = dpm > 0 ? num(r.base_rate) / dpm : 0;
@@ -451,6 +476,7 @@ async function previewPayroll(start: string, end: string) {
     // only the holidays inside this period.
     const yearHolidays = new Set([...Object.keys(await holidayMap(payYear)), ...holidayDays]);
     const inPeriod: Record<string, Record<string, number>> = {};
+    const leaveDatesByEmp: Record<string, Set<string>> = {};
     const priorInYear: Record<string, Record<string, number>> = {};
     (leaveRes.data || []).forEach((r: any) => {
       const type = lkey(r.leave_type); if (type === "other") return;
@@ -466,12 +492,17 @@ async function previewPayroll(start: string, end: string) {
         if (!bucket) continue; // leave dated after this period hasn't consumed quota yet
         const emp = (bucket[r.employee_id] = bucket[r.employee_id] || {});
         emp[type] = (emp[type] || 0) + 1;
+        if (bucket === inPeriod) (leaveDatesByEmp[r.employee_id] = leaveDatesByEmp[r.employee_id] || new Set()).add(iso);
       }
     });
     Object.keys(inPeriod).forEach((emp) => {
       const rule = ruleBy[emp]; if (!rule) return;
-      const basis = lc(rule.pay_basis); if (basis !== "daily" && basis !== "hourly") return;
-      const dayRate = basis === "hourly" ? num(rule.base_rate) * (num(rule.standard_hours) || 8) : num(rule.base_rate);
+      const basis = lc(rule.pay_basis);
+      // Monthly salary already covers paid leave: count the days (so they are
+      // not treated as absence) but add no extra pay.
+      if (basis === "monthly" && !result[emp]) return;
+      if (basis !== "daily" && basis !== "hourly" && basis !== "monthly") return;
+      const dayRate = basis === "monthly" ? 0 : basis === "hourly" ? num(rule.base_rate) * (num(rule.standard_hours) || 8) : num(rule.base_rate);
       const line = result[emp] || { employeeId: emp, regularMinutes: 0, workDays: 0, otMinutes: 0, baseGross: 0, otGross: 0, shortfallMinutes: 0, shortDays: 0, shortfallDeduction: 0, otTrimmedMinutes: 0, lateDays: 0, lateAbsenceDays: 0, lateAbsenceDeduction: 0 };
       let paidDays = 0, unpaidDays = 0;
       Object.keys(inPeriod[emp]).forEach((type) => {
@@ -485,6 +516,34 @@ async function previewPayroll(start: string, end: string) {
       line.paidLeaveDays = (line.paidLeaveDays || 0) + paidDays;
       line.unpaidLeaveDays = (line.unpaidLeaveDays || 0) + unpaidDays;
       result[emp] = line;
+    });
+    // Monthly absence: each scheduled workday up to today (not a day-off
+    // holiday) with no complete attendance, no incomplete record (those block
+    // the lock and are reviewed in Timesheet) and no approved leave is an
+    // absent day, plus over-quota (unpaid) leave days. Deduct salary ÷
+    // days_per_month per absent day.
+    const today = todayISO();
+    const incompleteDates: Record<string, Set<string>> = {};
+    Object.values(byDay).forEach((it: any) => { if (!it.inTs || !it.outTs || it.outTs <= it.inTs) (incompleteDates[it.employeeId] = incompleteDates[it.employeeId] || new Set()).add(it.date); });
+    Object.values(result).forEach((line: any) => {
+      const r = ruleBy[line.employeeId]; if (!(r && lc(r.pay_basis) === "monthly")) return;
+      let scheduled = 0, absent = 0;
+      for (let t = new Date(start + "T00:00:00Z").getTime(); ; t += 86400000) {
+        const iso = new Date(t).toISOString().slice(0, 10);
+        if (iso > end) break;
+        if (!workdaySet.has(String(weekdayOf(iso))) || offHolidays.has(iso)) continue;
+        scheduled += 1;
+        if (iso > today) continue;
+        if (completeDaysByEmp[line.employeeId]?.has(iso) || incompleteDates[line.employeeId]?.has(iso) || leaveDatesByEmp[line.employeeId]?.has(iso)) continue;
+        absent += 1;
+      }
+      absent += line.unpaidLeaveDays || 0;
+      const dpm = num(r.days_per_month) || 30;
+      const ded = Math.min(Math.max(0, line.baseGross), round((num(r.base_rate) / dpm) * absent));
+      line.scheduledDays = scheduled;
+      line.absentDays = absent;
+      line.absenceDeduction = ded;
+      line.baseGross -= ded;
     });
   }
   (otRes.data || []).forEach((r: any) => {
@@ -1297,6 +1356,34 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (payrollId) q = q.eq("payroll_id", payrollId);
     const [{ data }, names] = await Promise.all([q, nameMap()]);
     return reply(true, "ok", { issues: (data || []).map((r: any) => ({ payrollId: r.payroll_id, employeeId: r.employee_id, name: names[r.employee_id]?.name || r.employee_id, issuedAt: r.issued_at || "", issuedBy: r.issued_by || "", issueCount: num(r.issue_count) || 1 })) });
+  },
+  // Unlock a locked (unpaid) payroll period so it can be corrected and locked
+  // again. Owner only, reason required. dryRun returns the impact first.
+  async admin_unlock_payroll(p) {
+    const a = await verify(p.adminToken, ["owner"]);
+    const id = String(p.payrollId || "");
+    const { data: per } = await db.from("payroll_periods").select("payroll_id,start_date,end_date,payment_status").eq("payroll_id", id).maybeSingle();
+    if (!per) return reply(false, "ไม่พบงวดนี้");
+    if (String(per.payment_status || "unpaid") === "paid") return reply(false, "งวดนี้บันทึกว่าจ่ายแล้ว — ปลดล็อกไม่ได้");
+    if (p.dryRun) {
+      const [adv, adj, slips] = await Promise.all([
+        db.from("advances").select("advance_id", { count: "exact", head: true }).eq("settled_payroll", id).eq("status", "settled"),
+        db.from("payroll_adjustments").select("adjustment_id", { count: "exact", head: true }).eq("applied_payroll_id", id).eq("status", "applied"),
+        db.from("payslip_issues").select("payroll_id", { count: "exact", head: true }).eq("payroll_id", id),
+      ]);
+      return reply(true, "ok", { dryRun: true, payrollId: id, startDate: per.start_date, endDate: per.end_date, advancesReopened: adv.count || 0, adjustmentsReopened: adj.count || 0, payslipsVoided: slips.count || 0 });
+    }
+    const reason = String(p.reason || "").trim();
+    if (reason.length < 5) return reply(false, "ระบุเหตุผลการปลดล็อกอย่างน้อย 5 ตัวอักษร");
+    const { data, error } = await db.rpc("unlock_payroll_commit", { p_payroll_id: id });
+    if (error) {
+      if (/PERIOD_PAID/.test(error.message || "")) return reply(false, "งวดนี้บันทึกว่าจ่ายแล้ว — ปลดล็อกไม่ได้");
+      if (/PERIOD_NOT_FOUND/.test(error.message || "")) return reply(false, "ไม่พบงวดนี้");
+      return reply(false, error.message || "ปลดล็อกไม่สำเร็จ");
+    }
+    const r: any = data || {};
+    audit(a.display_name, "payroll_unlocked", id, `${reason} · เบิกคืนสถานะ ${r.advancesReopened || 0} · ปรับยอด ${r.adjustmentsReopened || 0} · สลิปยกเลิก ${r.payslipsVoided || 0}`);
+    return reply(true, "ปลดล็อกงวดแล้ว", { payrollId: id, ...r });
   },
   async admin_mark_payroll_paid(p) {
     const a = await verify(p.adminToken, FIN);
