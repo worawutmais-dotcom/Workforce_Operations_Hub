@@ -916,6 +916,9 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     audit(a.display_name, "holiday_saved", date, String(p.name || "") + (row.multiplier ? " ×" + row.multiplier : "")); return reply(true, "บันทึกวันหยุดแล้ว");
   },
   async admin_delete_holiday(p) { const a = await verify(p.adminToken, ["owner"]); await db.from("holidays").delete().eq("date", String(p.date || "")); audit(a.display_name, "holiday_deleted", String(p.date || "")); return reply(true, "ลบวันหยุดแล้ว"); },
+  // Read-only impact preview (separate action so an older deploy rejects it
+  // instead of silently performing a real import).
+  async admin_preview_holiday_import(p) { return H.admin_import_holidays({ ...p, dryRun: true }); },
   async admin_import_holidays(p) {
     const a = await verify(p.adminToken, ["owner"]); const y = Number(p.year) || new Date().getFullYear();
     const fixed: [string, string][] = [
@@ -934,6 +937,15 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     // a plain import keeps any per-day multiplier an admin already set.
     const dm = Math.max(0, num(p.defaultMultiplier));
     const rows = all.map(([date, name]) => dm > 0 ? ({ date, name, multiplier: dm }) : ({ date, name }));
+    // Dry run: report exactly which dates are new vs already present (upsert
+    // would overwrite the existing name), without writing or auditing.
+    if (p.dryRun) {
+      const { data: ex } = await db.from("holidays").select("date,name").in("date", all.map(([d]) => d));
+      const exMap = new Map((ex || []).map((r: any) => [String(r.date).slice(0, 10), String(r.name || "")]));
+      const fresh = all.filter(([d]) => !exMap.has(d)).map(([date, name]) => ({ date, name }));
+      const overlap = all.filter(([d]) => exMap.has(d)).map(([date, name]) => ({ date, name, existingName: exMap.get(date) || "", renamed: (exMap.get(date) || "") !== name }));
+      return reply(true, "ตรวจผลกระทบแล้ว", { year: y, dryRun: true, total: all.length, fresh, overlap, hasLunar: !!lunar[y] });
+    }
     await db.from("holidays").upsert(rows, { onConflict: "date" });
     const hasLunar = !!lunar[y];
     audit(a.display_name, "holidays_imported", String(y), `${all.length} วัน` + (dm > 0 ? ` ×${dm}` : ""));

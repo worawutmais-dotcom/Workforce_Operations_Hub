@@ -4709,6 +4709,8 @@ function fmtDate(iso){ if(!iso) return "—"; const d=new Date(iso+"T00:00:00+07
 
 /* ---------- toast ---------- */
 let toastTimer;
+/* Field-level validation: mark + focus the offending input, then toast. Clears prior marks inside the same root. */
+function fieldBad(sel,msg,root=document){ root.querySelectorAll('[aria-invalid="true"]').forEach(x=>x.removeAttribute("aria-invalid")); const f=root.querySelector(sel); if(f){ f.setAttribute("aria-invalid","true"); f.focus(); } toast(msg,"bad"); }
 function toast(msg, kind=""){
   const t=$("#toast"); t.className="toast show "+kind; t.textContent=msg;
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),3200);
@@ -6285,7 +6287,8 @@ async function employeeOnboardingDialog(){
     const save=el(`<button class="btn">สร้างพนักงาน</button>`);
     save.onclick=()=>withBtn(save,async()=>{
       const baseRate=Number($("#obRate").value), standardHours=Number($("#obHours").value), otMultiplier=Number($("#obOtMul").value), daysPerMonth=Number($("#obDays").value);
-      if(!Number.isFinite(baseRate)||baseRate<=0||!Number.isFinite(standardHours)||standardHours<=0){toast("กรอกอัตราค่าจ้างและชั่วโมงทำงานให้ถูกต้อง","bad");return;}
+      if(!Number.isFinite(baseRate)||baseRate<=0){fieldBad("#obRate","อัตราค่าจ้างต้องมากกว่า 0 บาท");return;}
+      if(!Number.isFinite(standardHours)||standardHours<=0){fieldBad("#obHours","ชั่วโมงทำงานต่อวันต้องมากกว่า 0");return;}
       try{
         const created=await api("admin_upsert_employee",{name:draft.name,role:draft.role,department:draft.department,nationalId:draft.nationalId,phone:draft.phone,locationRequired:draft.locationRequired,password:draft.password,updatedBy:state.reviewer||"Admin"});
         const employeeId=created.employee?.id;
@@ -6358,7 +6361,7 @@ function employeeDialog(emp){
   const save=el(`<button class="btn">${isEdit?"บันทึก":"สร้างพนักงาน"}</button>`);
   save.onclick=()=>withBtn(save, async ()=>{
     const name=$("#fName").value.trim();
-    if(!name){ toast("ต้องกรอกชื่อพนักงาน","bad"); return; }
+    if(!name){ fieldBad("#fName","ต้องกรอกชื่อพนักงาน"); return; }
     const fields={
       name, role:$("#fRole").value.trim(), department:$("#fDept").value.trim(), nationalId:$("#fNationalId").value.replace(/[^0-9]/g,""), phone:$("#fPhone").value.trim(),
       locationRequired:$("#fLoc").checked, password:$("#fPw").value.trim(), updatedBy:state.reviewer||"Admin",
@@ -6603,9 +6606,9 @@ async function addOvertimeDialog(){
   const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
   ok.onclick=()=>withBtn(ok, async ()=>{
     const employeeId=$("#otEmp").value, workDate=$("#otDate").value, requestedMinutes=Number($("#otMin").value), reason=$("#otReason").value.trim();
-    if(!employeeId){ toast("เลือกพนักงานก่อน","bad"); return; }
-    if(!workDate){ toast("เลือกวันที่","bad"); return; }
-    if(!(requestedMinutes>0&&requestedMinutes<=1440)){ toast("จำนวนนาทีต้องอยู่ระหว่าง 1–1440","bad"); return; }
+    if(!employeeId){ fieldBad("#otEmp","เลือกพนักงานก่อน"); return; }
+    if(!workDate){ fieldBad("#otDate","เลือกวันที่"); return; }
+    if(!(requestedMinutes>0&&requestedMinutes<=1440)){ fieldBad("#otMin","จำนวนนาทีต้องอยู่ระหว่าง 1–1440"); return; }
     try{
       await api("admin_add_overtime",{employeeId, workDate, requestedMinutes, reason, reviewer:state.reviewer||"Admin"});
       closeModal(); toast("ส่ง OT รออนุมัติแล้ว","good"); renderApprovals();
@@ -7312,8 +7315,9 @@ function attendanceExportDialog(defaultStart=null,defaultEnd=null){
   const run=el(`<button class="btn">ส่งออก CSV</button>`);
   run.onclick=()=>withBtn(run, async()=>{
     const s=body.querySelector("#attExpStart").value, e=body.querySelector("#attExpEnd").value;
-    if(!s||!e){ toast("กรุณาเลือกช่วงวันที่","bad"); return; }
-    if(s>e){ toast("วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด","bad"); return; }
+    if(!s){ fieldBad("#attExpStart","เลือกวันที่เริ่ม",body); return; }
+    if(!e){ fieldBad("#attExpEnd","เลือกวันที่สิ้นสุด",body); return; }
+    if(s>e){ fieldBad("#attExpEnd","วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด",body); return; }
     await exportAttendanceCSV(s,e); closeModal();
   });
   openModal("ส่งออกเวลาเข้า-ออก", body, [cancel, run]);
@@ -7626,7 +7630,7 @@ function payRuleDialog(r){
   updOt();
   ok.onclick=()=>withBtn(ok, async ()=>{
     const baseRate=parseFloat(body.querySelector("#rRate").value);
-    if(!(baseRate>=0)){ toast("กรอกอัตราฐานให้ถูกต้อง","bad"); return; }
+    if(!(baseRate>=0)){ fieldBad("#rRate","อัตราฐานต้องเป็นตัวเลขตั้งแต่ 0 บาทขึ้นไป",body); return; }
     try{
       await api("admin_upsert_pay_rule",{
         employeeId:r.employeeId, payBasis:body.querySelector("#rBasis").value, baseRate,
@@ -8579,7 +8583,10 @@ async function newInvoiceDialog(){
   const save=el(`<button class="btn">สร้างใบแจ้งหนี้</button>`);
   save.onclick=()=>withBtn(save, async ()=>{
     const customer=$("#iCust").value.trim(), description=$("#iDesc").value.trim(), subtotal=parseFloat($("#iSub").value), dueDate=$("#iDue").value;
-    if(!customer||!description||!(subtotal>=0)||!dueDate){ toast("กรอกข้อมูลให้ครบ","bad"); return; }
+    if(!customer){ fieldBad("#iCust","กรอกชื่อลูกค้า"); return; }
+    if(!description){ fieldBad("#iDesc","กรอกรายละเอียด"); return; }
+    if(!(subtotal>=0)){ fieldBad("#iSub","ยอดก่อน VAT ต้องเป็นตัวเลขตั้งแต่ 0 บาทขึ้นไป"); return; }
+    if(!dueDate){ fieldBad("#iDue","เลือกวันครบกำหนด"); return; }
     try{ await api("admin_create_invoice",{customer, description, subtotal, dueDate});
       closeModal(); renderInvoices(); toast("สร้างใบแจ้งหนี้แล้ว (สถานะ: ร่าง)","good");
     }catch(err){ toast(err.message,"bad"); }
@@ -8864,10 +8871,22 @@ async function importHolidays(_btn){
     <div class="field"><label for="impYear">ปี (ค.ศ.) ที่จะเติมวันหยุดมาตรฐาน</label>
       <select id="impYear">${[yNow-1,yNow,yNow+1].map(y=>`<option value="${y}"${y===yNow?" selected":""}>${y} (พ.ศ. ${y+543})</option>`).join("")}</select></div>
     <div class="notice blue" id="impImpact"></div>
-    <div class="sub" style="margin-top:8px">ระบบจะเพิ่มเฉพาะวันหยุดราชการมาตรฐานที่<b>ยังไม่มี</b> วันที่มีอยู่แล้วจะถูกเก็บไว้ (ไม่ซ้ำ ไม่ทับชื่อเดิม)</div>
+    <div class="sub" style="margin-top:8px">วันที่ตรงกับวันหยุดที่มีอยู่แล้วจะไม่ซ้ำ แต่ชื่อวันหยุดจะถูกปรับเป็นชื่อมาตรฐาน</div>
   </div>`);
-  const drawImpact=()=>{
-    const y=parseInt(body.querySelector("#impYear").value,10)||yNow;
+  let seq=0;
+  const drawImpact=async()=>{
+    const y=parseInt(body.querySelector("#impYear").value,10)||yNow, my=++seq;
+    const box0=body.querySelector("#impImpact"); box0.textContent="กำลังตรวจผลกระทบ…";
+    // Exact server dry-run (new vs overlap/renamed); falls back to the local
+    // existing-list view if the deployed function predates the preview action.
+    try{ const r=await api("admin_preview_holiday_import",{year:y}); if(my!==seq) return;
+      if(r&&r.dryRun){ const fresh=r.fresh||[], ov=r.overlap||[], ren=ov.filter(o=>o.renamed);
+        box0.innerHTML=`ปี ${y}: จะเพิ่มใหม่ <b>${fmtInt(fresh.length)}</b> วัน · มีอยู่แล้ว <b>${fmtInt(ov.length)}</b> วัน${ren.length?` (จะเปลี่ยนชื่อ <b>${fmtInt(ren.length)}</b> วัน)`:""}`
+          +(fresh.length?`<div class="sub" style="margin-top:4px;line-height:1.7">ใหม่: ${fresh.map(h=>`${fmtDate(h.date)} ${esc(h.name)}`).join(" · ")}</div>`:"")
+          +(ren.length?`<div class="sub" style="margin-top:4px;line-height:1.7">เปลี่ยนชื่อ: ${ren.map(o=>`${fmtDate(o.date)} "${esc(o.existingName)}" → "${esc(o.name)}"`).join(" · ")}</div>`:"")
+          +(r.hasLunar?"":`<div class="sub" style="margin-top:4px">ปีนี้ยังไม่มีวันพระในชุดมาตรฐาน — เพิ่มเองภายหลัง</div>`);
+        return; }
+    }catch(_){ if(my!==seq) return; }
     const inYear=existing.filter(h=>String(h.date||"").slice(0,4)===String(y));
     const box=body.querySelector("#impImpact");
     box.innerHTML=inYear.length
