@@ -55,7 +55,7 @@ async function lockedPayrollForDate(workDate: string): Promise<string> {
 }
 async function ensurePayrollDateEditable(workDate: string): Promise<void> {
   const payrollId = await lockedPayrollForDate(workDate);
-  if (payrollId) throw new Error(`งวด ${payrollId} ถูกล็อกแล้ว แก้เวลาไม่ได้ ให้บันทึกรายการปรับในงวดถัดไป`);
+  if (payrollId) throw new Error(`งวด ${payrollId} ถูกล็อกแล้ว แก้เวลาไม่ได้ — ให้ owner ปลดล็อกงวด (ถ้ายังไม่จ่าย) หรือบันทึกรายการปรับในงวดถัดไป`);
 }
 function otCutoffBlocked(workDate: string, settings: Record<string, string>): boolean {
   const cutoff = Math.floor(num(settings.ot_cutoff_day));
@@ -1100,6 +1100,16 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const a = await verify(p.adminToken, OPS);
     const id = String(p.requestId || ""), decision = lc(p.decision), note = String(p.note || "").trim();
     if (!id || !["approved", "rejected"].includes(decision)) return reply(false, "คำสั่งไม่ถูกต้อง");
+    // Approving leave changes pay for its dates; a locked period's amounts are
+    // a fixed snapshot, so the approval would silently never be paid. Ask the
+    // owner to unlock first (same rule as attendance edits and OT).
+    if (decision === "approved") {
+      const { data: req } = await db.from("leave_requests").select("start_date,end_date").eq("request_id", id).maybeSingle();
+      if (req) {
+        const { data: hit } = await db.from("payroll_periods").select("payroll_id").lte("start_date", String(req.end_date)).gte("end_date", String(req.start_date)).limit(1);
+        if (hit && hit.length) return reply(false, `วันลานี้อยู่ในงวด ${hit[0].payroll_id} ที่ล็อกแล้ว — ให้ owner ปลดล็อกงวดก่อนอนุมัติ (ถ้ายังไม่จ่าย) หรือบันทึกรายการปรับในงวดถัดไป`);
+      }
+    }
     const { data } = await db.from("leave_requests").update({ status: decision, reviewed_by: a.display_name, reviewed_at: nowISO() }).eq("request_id", id).eq("status", "pending").select();
     if (!data || !data.length) return reply(false, "ไม่พบคำขอที่รออนุมัติ");
     // reviewer_note is optional until patch_leave_reviewer_note.sql is applied;
