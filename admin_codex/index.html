@@ -6958,7 +6958,7 @@ async function payrollNetDiffDialog(preview){
     const curByEmp={}; (preview.lines||[]).forEach(l=>curByEmp[l.employeeId]=l);
     const ids=Array.from(new Set([...(preview.lines||[]).map(l=>l.employeeId),...(prev.lines||[]).map(l=>l.employeeId)]));
     const comp=[["grossPay","รายได้"],["advanceDeduction","เบิก"],["sso","ปกส."],["wht","ภาษี"],["otherDeduction","อื่นๆ"]];
-    const money=v=>`${v>0?"+":"−"}${fmtBaht(Math.abs(Math.round(v)))}`;
+    const money=v=>`${v>0?"+":"−"}${fmtBaht(Math.abs(Math.round(v*100)/100))}`;
     let sumNew=0,sumOld=0,sumDiff=0;
     const rows=ids.map(id=>{
       const c=curByEmp[id],p=prevByEmp[id];
