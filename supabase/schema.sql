@@ -84,7 +84,8 @@ create table if not exists payroll_rules (
   updated_at         timestamptz,
   updated_by         text default '',
   other_deduction    numeric(12,2) not null default 0,
-  days_per_month     numeric(5,2) not null default 30
+  days_per_month     numeric(5,2) not null default 30,
+  effective_from     date
 );
 
 create table if not exists payroll_periods (

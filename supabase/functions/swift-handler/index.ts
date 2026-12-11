@@ -1137,6 +1137,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
         payBasis: r ? r.pay_basis : "", baseRate: r ? num(r.base_rate) : null, standardHours: r ? num(r.standard_hours) : 8,
         otEnabled: r ? !!r.ot_enabled : false, otMultiplier: r ? num(r.ot_multiplier) : 1.5, premiumDate: r ? r.premium_date || "" : "",
         premiumMultiplier: r ? num(r.premium_multiplier) : 1, otherDeduction: r ? num(r.other_deduction) : 0, daysPerMonth: r ? num(r.days_per_month) : 30,
+        effectiveFrom: r && r.effective_from ? String(r.effective_from).slice(0, 10) : "",
         updatedAt: r ? r.updated_at || "" : "", updatedBy: r ? r.updated_by || "" : "" };
     }).sort((a, b) => (a.status === b.status ? a.employeeId.localeCompare(b.employeeId) : a.status === "active" ? -1 : 1));
     return reply(true, "ok", { rules: out });
@@ -1147,9 +1148,13 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!["daily", "hourly", "monthly"].includes(basis)) return reply(false, "รูปแบบค่าจ้างไม่ถูกต้อง");
     if (num(p.baseRate) < 0 || num(p.standardHours) <= 0 || num(p.standardHours) > 24 || num(p.otMultiplier) < 0 || num(p.premiumMultiplier) < 0) return reply(false, "ตั้งค่าอัตราค่าจ้างไม่ถูกต้อง");
     const row = { employee_id: id, pay_basis: basis, base_rate: num(p.baseRate), standard_hours: num(p.standardHours) || 8, ot_enabled: p.otEnabled === true, ot_multiplier: num(p.otMultiplier) || 1.5, premium_date: String(p.premiumDate || ""), premium_multiplier: num(p.premiumMultiplier) || 1, other_deduction: num(p.otherDeduction), days_per_month: num(p.daysPerMonth) || 30, updated_at: nowISO(), updated_by: a.display_name };
-    const { error } = await db.from("payroll_rules").upsert(row, { onConflict: "employee_id" });
+    const eff = String(p.effectiveFrom || "");
+    if (eff && !/^\d{4}-\d{2}-\d{2}$/.test(eff)) return reply(false, "วันที่มีผลไม่ถูกต้อง");
+    let { error } = await db.from("payroll_rules").upsert(eff ? { ...row, effective_from: eff } : row, { onConflict: "employee_id" });
+    // Tolerate a database that has not yet run the effective_from migration.
+    if (error && eff && /effective_from/.test(error.message || "")) ({ error } = await db.from("payroll_rules").upsert(row, { onConflict: "employee_id" }));
     if (error) return reply(false, error.message);
-    audit(a.display_name, "pay_rule_saved", id, basis + " @ " + row.base_rate);
+    audit(a.display_name, "pay_rule_saved", id, basis + " @ " + row.base_rate + (eff ? " มีผล " + eff : ""));
     return reply(true, "บันทึกเรตค่าจ้างแล้ว", { employeeId: id });
   },
 
