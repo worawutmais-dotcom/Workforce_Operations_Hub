@@ -13,7 +13,7 @@ const dayRateOf = ({ basis, rate, standardHours = 8, daysPerMonth = 30 }) => {
 };
 const applyLatePenalty = ({ baseGross, lateMinutes, shortfallPolicy = 'none', standardHours = 8, ...pay }) => {
   const lateMin = Math.max(0, Math.round(lateMinutes || 0));
-  if (!lateMin || shortfallPolicy === 'deduct_wage') return { deduction: 0, baseGross: round(baseGross) };
+  if (!lateMin || shortfallPolicy === 'deduct_wage' || pay.basis === 'hourly') return { deduction: 0, baseGross: round(baseGross) };
   const stdMin = (standardHours || 8) * 60;
   const perMin = stdMin > 0 ? dayRateOf({ ...pay, standardHours }) / stdMin : 0;
   const deduction = Math.min(Math.max(0, baseGross), round(perMin * lateMin));
@@ -36,10 +36,10 @@ r = applyLatePenalty({ basis: 'monthly', rate: 15000, daysPerMonth: 30, baseGros
 eq('monthly 120 late minutes', r.deduction, 125);
 eq('monthly base after 120 late minutes', r.baseGross, 14875);
 
-// hourly 60/h, 8h => dayRate 480 over 480 min => exactly 1 baht/min
+// hourly staff are paid only for worked minutes, so lateness is already unpaid: no extra charge
 r = applyLatePenalty({ basis: 'hourly', rate: 60, standardHours: 8, baseGross: 2400, lateMinutes: 30 });
-eq('hourly 30 late minutes', r.deduction, 30);
-eq('hourly base after 30 late minutes', r.baseGross, 2370);
+eq('hourly 30 late minutes', r.deduction, 0);
+eq('hourly base after 30 late minutes', r.baseGross, 2400);
 
 // no lateness => no deduction
 r = applyLatePenalty({ basis: 'daily', rate: 500, baseGross: 500, lateMinutes: 0 });

@@ -427,8 +427,10 @@ async function previewPayroll(start: string, end: string) {
     line.lateAbsenceDays = 0; // deprecated: lateness is now prorated per minute
     const lateMin = Math.max(0, Math.round(line.lateMinutes || 0));
     line.lateMinutes = lateMin;
-    if (!lateMin || shortfallPolicy === "deduct_wage") { line.lateAbsenceDeduction = 0; return; }
     const basis = lc(r.pay_basis), rate = num(r.base_rate), stdMin = (num(r.standard_hours) || 8) * 60;
+    // Hourly staff are already paid only for minutes actually worked, so a late
+    // arrival is unpaid time already — charging it again would double-deduct.
+    if (!lateMin || shortfallPolicy === "deduct_wage" || basis === "hourly") { line.lateAbsenceDeduction = 0; return; }
     const dayRate = basis === "monthly" ? rate / (num(r.days_per_month) || 30)
       : basis === "hourly" ? rate * (num(r.standard_hours) || 8) : rate;
     const perMin = stdMin > 0 ? dayRate / stdMin : 0;
@@ -445,6 +447,9 @@ async function previewPayroll(start: string, end: string) {
     const lquota: Record<string, number> = { sick: num(settings.quota_sick) || 30, personal: num(settings.quota_personal) || 3, vacation: num(settings.quota_vacation) || 6 };
     const lkey = (t: string) => { const x = String(t || ""); return x.includes("ป่วย") ? "sick" : x.includes("พักร้อน") ? "vacation" : x.includes("กิจ") ? "personal" : "other"; };
     const payYear = Number(String(start).slice(0, 4));
+    // Quota usage earlier in the year must skip that year's holidays too, not
+    // only the holidays inside this period.
+    const yearHolidays = new Set([...Object.keys(await holidayMap(payYear)), ...holidayDays]);
     const inPeriod: Record<string, Record<string, number>> = {};
     const priorInYear: Record<string, Record<string, number>> = {};
     (leaveRes.data || []).forEach((r: any) => {
@@ -453,8 +458,10 @@ async function previewPayroll(start: string, end: string) {
         const iso = new Date(t).toISOString().slice(0, 10);
         if (iso > String(r.end_date)) break;
         if (Number(iso.slice(0, 4)) !== payYear) continue;
-        const dow = new Date(iso + "T00:00:00+07:00").getDay();
-        if (!workdaySet.has(String(dow)) || holidayDays.has(iso)) continue;
+        // Plain-date weekday: getDay() on a +07:00 timestamp in the UTC Edge
+        // runtime returned the PREVIOUS weekday (Mon leave read as Sun).
+        const dow = weekdayOf(iso);
+        if (!workdaySet.has(String(dow)) || yearHolidays.has(iso)) continue;
         const bucket = (iso >= start && iso <= end) ? inPeriod : (iso < start ? priorInYear : null);
         if (!bucket) continue; // leave dated after this period hasn't consumed quota yet
         const emp = (bucket[r.employee_id] = bucket[r.employee_id] || {});
