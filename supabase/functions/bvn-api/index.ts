@@ -836,6 +836,15 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       const n = Number(inc.late_absence_days);
       if (!Number.isInteger(n) || n < 1 || n > 31) return reply(false, "จำนวนวันมาสายสะสมต้องเป็นจำนวนเต็ม 1–31 วัน");
     }
+    // Labour law: OT on a normal working day pays at least 1.5×. When Saturday
+    // is a workday, Saturday OT is workday OT and may not go below that.
+    if (["ot_saturday_enabled", "ot_saturday_multiplier", "workdays"].some((k) => Object.prototype.hasOwnProperty.call(inc, k))) {
+      const cur = await settingsMap(), get = (k: string) => String(Object.prototype.hasOwnProperty.call(inc, k) ? inc[k] : cur[k] ?? "");
+      const satWorkday = get("workdays").split(",").map((x) => x.trim()).includes("6");
+      const satMult = Number(get("ot_saturday_multiplier") || "1.5");
+      if (satWorkday && get("ot_saturday_enabled") === "true" && !(satMult >= 1.5))
+        return reply(false, "วันเสาร์เป็นวันทำงาน ตัวคูณ OT วันเสาร์ต้องไม่ต่ำกว่า 1.5 เท่า (กฎหมายแรงงาน)");
+    }
     const rows = Object.keys(inc).filter((k) => !["action", "adminToken", "settings"].includes(k)).map((k) => ({ key: k, value: String(inc[k] ?? "") }));
     if (rows.length) { const { error } = await db.from("settings").upsert(rows, { onConflict: "key" }); if (error) return reply(false, error.message); }
     return reply(true, "บันทึกการตั้งค่าแล้ว");

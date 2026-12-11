@@ -2907,6 +2907,9 @@ async function renderOtRules(){
     <div class="notice blue" style="margin-top:14px">ลำดับ: ตัวคูณในปฏิทิน (รายวัน) → วันหยุดนักขัตฤกษ์ → เสาร์/อาทิตย์ → OT ปกติ</div>
     <div class="toolbar" style="margin-top:12px"><button class="btn" id="otSave">บันทึกกติกา</button></div>`;
   $("#otSave").onclick=(e)=>withBtn(e.target, async()=>{
+    const satWorkday=String(v("workdays","1,2,3,4,5")).split(",").map(x=>x.trim()).includes("6");
+    if(satWorkday && $("#otSatOn").checked && !(Number($("#otSat").value||"1.5")>=1.5))
+      return fieldBad("#otSat","วันเสาร์เป็นวันทำงาน ตัวคูณ OT วันเสาร์ต้องไม่ต่ำกว่า 1.5 เท่า (กฎหมายแรงงาน)");
     try{
       await api("admin_save_settings",{settings:{
         ot_auto_apply:$("#otAuto").checked?"true":"false",
