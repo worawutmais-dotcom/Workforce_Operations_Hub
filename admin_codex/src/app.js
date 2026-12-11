@@ -2119,7 +2119,11 @@ async function renderPayroll(){
     <div class="notice">สุทธิที่แสดงคือ <b>ยอดโอนจริง</b> — รายได้รวม − เบิกล่วงหน้า − ประกันสังคม − <b>ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)</b> − หักอื่นๆ · คำนวณภาษีแบบขั้นบันไดแล้ว</div>
     <div class="panel"><div class="head"><h2>รายละเอียดงวดและสลิป</h2><span class="sub" style="margin-left:8px">ตรวจความครบถ้วนก่อนออกสลิป</span></div>
       <div class="body flush" id="previewResult"></div>
+    </div>
+    <div class="panel"><div class="head"><h2>งวดที่ล็อกแล้ว</h2><span class="sub" style="margin-left:8px">ตรวจงวด / ออกสลิป · บันทึกการจ่ายเงิน · ปลดล็อก (owner, งวดที่ยังไม่จ่าย)</span></div>
+      <div class="body flush" id="histResult"><div class="empty">กำลังโหลด…</div></div>
     </div>`;
+  void loadPayrollHistory();
   $("#previewBtn").onclick=e=>doPreview(e.target);
   $("#addPayrollAdjustment").onclick=()=>addPayrollAdjustmentDialog();
   node.querySelectorAll("[data-payroll-period]").forEach(b=>b.onclick=()=>applyPayrollPeriod(b.dataset.payrollPeriod));
@@ -2587,7 +2591,7 @@ async function doLock(btn){
 }
 
 async function loadPayrollHistory(){
-  const box=$("#histResult");
+  const box=$("#histResult"); if(!box) return;
   try{
     const data=await api("admin_list_payrolls");
     const periods=data.periods||[];
@@ -2596,13 +2600,33 @@ async function loadPayrollHistory(){
         <td>${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}</td>
         <td>${p.paymentStatus==="paid"?'<span class="badge good">จ่ายแล้ว</span>':'<span class="badge amber">ล็อกแล้ว · ยังไม่จ่าย</span>'}</td>
         <td>${fmtDateTime(p.lockedAt)}</td><td>${esc(p.lockedBy||"—")}</td>
-        <td><div class="row-actions"><button class="btn sub sm" data-pid="${esc(p.payrollId)}">ตรวจงวด / ออกสลิป</button>${state.role==="owner"&&p.paymentStatus!=="paid"?`<button class="btn sub sm" data-unlock="${esc(p.payrollId)}">ปลดล็อก</button>`:""}</div></td></tr>`).join("")}</tbody></table>`
+        <td><div class="row-actions"><button class="btn sub sm" data-pid="${esc(p.payrollId)}">ตรวจงวด / ออกสลิป</button>${p.paymentStatus!=="paid"?`<button class="btn ok sm" data-paid="${esc(p.payrollId)}">บันทึกว่าจ่ายแล้ว</button>`:`<span class="sub">${p.paidAt?fmtDateTime(p.paidAt):""}${p.paymentReference?" · ref "+esc(p.paymentReference):""}</span>`}${state.role==="owner"&&p.paymentStatus!=="paid"?`<button class="btn sub sm" data-unlock="${esc(p.payrollId)}">ปลดล็อก</button>`:""}</div></td></tr>`).join("")}</tbody></table>`
       : `<div class="empty">ยังไม่มีงวดที่ล็อก</div>`;
     box.querySelectorAll("[data-pid]").forEach(b=>b.onclick=()=>viewSnapshot(b.dataset.pid));
     box.querySelectorAll("[data-unlock]").forEach(b=>b.onclick=()=>unlockPayrollDialog(b.dataset.unlock));
+    box.querySelectorAll("[data-paid]").forEach(b=>b.onclick=()=>markPayrollPaidDialog(periods.find(p=>p.payrollId===b.dataset.paid)));
   }catch(err){ box.innerHTML=`<div class="empty">${esc(err.message)}</div>`; }
 }
 
+// Record that a locked period's salaries were actually transferred. Once paid
+// the period can no longer be unlocked.
+function markPayrollPaidDialog(p){
+  if(!p) return;
+  const body=el(`<div class="stack">
+    <div class="notice blue">บันทึกว่าโอนเงินเดือนงวด <b>${esc(p.payrollId)}</b> (${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}) แล้ว — หลังบันทึก งวดนี้จะปลดล็อกไม่ได้</div>
+    <div class="field"><label for="ppRef">เลขอ้างอิงการโอน / หมายเหตุ</label><input id="ppRef" maxlength="160" placeholder="เช่น เลขที่รายการโอน หรือ โอน KBank 12 ธ.ค."></div>
+  </div>`);
+  const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
+  const ok=el(`<button class="btn ok">บันทึกว่าจ่ายแล้ว</button>`);
+  ok.onclick=()=>withBtn(ok, async()=>{
+    const paymentReference=body.querySelector("#ppRef").value.trim();
+    if(!paymentReference){ fieldBad("#ppRef","กรอกเลขอ้างอิงการโอนก่อน",body); return; }
+    try{ await api("admin_mark_payroll_paid",{payrollId:p.payrollId,paymentReference});
+      closeModal(); toast("บันทึกการจ่ายงวด "+p.payrollId+" แล้ว","good"); loadPayrollHistory();
+    }catch(err){ toast(err.message,"bad"); }
+  });
+  openModal("บันทึกการจ่ายเงินเดือน", body, [cancel, ok]);
+}
 // Owner-only: reopen a locked, unpaid period. Shows the exact impact from a
 // server dry-run, requires a reason, and (when payslips were issued) an
 // explicit acknowledgement that those payslips become void.
@@ -3608,7 +3632,7 @@ function workScheduleDialog(s){
 async function lockFromOwner(p){
   if(!await confirmDialog("ล็อกงวดเงินเดือน", `ล็อกงวด <b>${fmtDate(p.start)} – ${fmtDate(p.end)}</b> และบันทึกเป็น snapshot ถาวร?<br>หลังล็อกยอดในงวดนี้จะแก้ไขไม่ได้ (เป็นการบันทึกยอด ไม่ใช่การจ่ายเงินจริง)`, {okText:"ล็อกงวด"})) return;
   try{ const d=await api("admin_lock_payroll",{startDate:p.start, endDate:p.end, lockedBy:state.reviewer||"Admin"});
-    toast("ล็อกงวดแล้ว: "+d.payrollId,"good");
+    toast("ล็อกงวดแล้ว: "+d.payrollId,"good"); loadPayrollHistory();
   }catch(err){ toast(err.message,"bad"); }
 }
 
