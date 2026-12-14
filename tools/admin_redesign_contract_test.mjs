@@ -33,7 +33,7 @@ const required = [
   'data-adv-filter',
   'ล็อกแล้ว · ยังไม่จ่าย',
   'ทีมวันนี้',
-  'คลิกเพื่อดูประวัติ · คลิกขวาเพื่อแก้ไขข้อมูล',
+  'คลิกชื่อเพื่อดูประวัติ · ปุ่ม ⋯ เพื่อบันทึกเวลาหรือแก้ข้อมูล',
   'employee-review-modal',
   'employee-review-summary',
   'employeeReviewHistory',

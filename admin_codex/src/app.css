@@ -4655,3 +4655,15 @@ html:root[data-theme="dark"] #page-dashboard .team-matrix .tm-name,html:root[dat
 .session-warn b{font-weight:700}
 .session-warn .btn{white-space:nowrap}
 :root[data-theme="dark"] .session-warn{background:#2b2312;border-color:#6b4c14;color:#f3c27a}
+
+/* Visible row menu button (right-click is only a shortcut) — 2026-12-14 */
+.row-menu-btn{flex:0 0 auto;width:30px;height:30px;margin-left:6px;border:1px solid #dbe4ed;border-radius:7px;background:#fff;color:#3d5670;font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.row-menu-btn:hover{background:#eef3f8;border-color:#b9c8d8}
+.row-menu-btn:focus-visible{outline:2px solid #1d4e89;outline-offset:2px}
+:root[data-theme="dark"] .row-menu-btn{background:var(--dark-raised);border-color:var(--dark-line);color:var(--dark-text)}
+:root[data-theme="dark"] .row-menu-btn:hover{background:var(--dark-hover)}
+html:root #page-dashboard .cc-work .team-row .tc-actions{display:flex!important;align-items:center;justify-content:flex-end;gap:6px}
+html:root #page-dashboard .cc-work .team-row .tc-actions .row-menu-btn{margin-left:0}
+/* Team rows: header and rows share one fixed template so the actions column
+   (Check-In + ⋯) always fits inside the panel. */
+@media(min-width:761px){html:root #page-dashboard .cc-work .team-row,html:root #page-dashboard .cc-work .team-register-head{grid-template-columns:30px minmax(80px,1fr) 64px 64px 96px 148px!important;column-gap:8px!important}html:root #page-dashboard .cc-work .team-row>.tc-time-flow{grid-column:3 / span 2!important;min-width:0}}

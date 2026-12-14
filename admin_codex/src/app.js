@@ -1093,7 +1093,7 @@ async function renderDashboard(data, preloaded={}){
           </section>
           <section class="cc-main cc-team-first focused-team-layout dashboard-flat-workspace dashboard-expanded-workspace dash-work">
             <div class="cc-main-col cc-work cc-team-primary">
-            <div class="panel team-register hr-team"><div class="head"><div><b>ทีมวันนี้</b><span class="sub" style="margin-left:8px">คลิกเพื่อดูประวัติ · คลิกขวาเพื่อแก้ไขข้อมูล</span></div><div class="spacer"></div><div class="team-status-summary" aria-label="สรุปสถานะทีม"><span class="not-in">ยังไม่เข้า <b>${fmtInt(cOut)}</b></span><span class="working">ทำงาน <b>${fmtInt(cOn+cLate)}</b></span><span class="finished">ออกแล้ว <b>${fmtInt(cDone)}</b></span></div></div><div class="body"><div class="team-register-head"><span></span><span>พนักงาน</span><span>เข้างาน</span><span>ออกงาน</span><span>สถานะ</span><span>การทำงาน</span></div><div class="team-grid">${teamHtml}</div></div></div>
+            <div class="panel team-register hr-team"><div class="head"><div><b>ทีมวันนี้</b><span class="sub" style="margin-left:8px">คลิกชื่อเพื่อดูประวัติ · ปุ่ม ⋯ เพื่อบันทึกเวลาหรือแก้ข้อมูล</span></div><div class="spacer"></div><div class="team-status-summary" aria-label="สรุปสถานะทีม"><span class="not-in">ยังไม่เข้า <b>${fmtInt(cOut)}</b></span><span class="working">ทำงาน <b>${fmtInt(cOn+cLate)}</b></span><span class="finished">ออกแล้ว <b>${fmtInt(cDone)}</b></span></div></div><div class="body"><div class="team-register-head"><span></span><span>พนักงาน</span><span>เข้างาน</span><span>ออกงาน</span><span>สถานะ</span><span>การทำงาน</span></div><div class="team-grid">${teamHtml}</div></div></div>
             <div class="panel cc-decide cc-work-queue-left"><div class="head"><div class="wq-title"><b>งานที่ต้องจัดการ</b><span>${fmtInt(actionQueue.length)} รายการ</span></div><div class="spacer"></div><button class="btn ok sm" type="button" data-act="ot">+ บันทึก OT</button></div><div class="body flush work-queue">${workQueueHtml}</div></div>
             </div>
           </section>
@@ -1178,7 +1178,7 @@ async function renderDashboard(data, preloaded={}){
         {label:"ลงเวลาออก", fn:()=>quickClock(id,"check_out")},
         {label:"เปิดปฏิทินการทำงาน", fn:()=>openAttendanceCalendar(id, attendanceDays, attendanceD, owner)},
         ...(emp?[{label:"แก้ไขข้อมูลพนักงาน", fn:()=>employeeDialog(emp)}]:[]),
-      ]);
+      ], {button:true, into:".tc-actions"});
     });
     node.querySelectorAll('[data-act="clock"]').forEach(b=>b.onclick=()=>adminAttendanceDialog());
     node.querySelectorAll('[data-act="emp"]').forEach(b=>b.onclick=()=>employeeDialog(null));
@@ -4708,8 +4708,16 @@ function syncQuickAction(){
 }
 
 /* ---------- reusable right-click row menu ---------- */
-function attachRowMenu(tr, items){
+function attachRowMenu(tr, items, opts={}){
   tr.addEventListener("contextmenu",(e)=>{ e.preventDefault(); openRowMenu(e.clientX, e.clientY, items); });
+  // Right-click is a shortcut, never the only way in: rows whose actions are not
+  // otherwise visible get an explicit "⋯" button that opens the same menu.
+  if(opts.button && !tr.querySelector(".row-menu-btn")){
+    const b=el(`<button type="button" class="row-menu-btn" aria-label="เมนูจัดการ" title="จัดการ (บันทึกเวลา · ปฏิทิน · แก้ข้อมูล)">⋯</button>`);
+    b.onclick=(e)=>{ e.stopPropagation(); const r=b.getBoundingClientRect(); openRowMenu(r.left, r.bottom+4, items); };
+    b.onkeydown=(e)=>e.stopPropagation();
+    (opts.into&&tr.querySelector(opts.into)||tr).append(b);
+  }
 }
 function openRowMenu(x, y, items){
   closeRowMenu();
