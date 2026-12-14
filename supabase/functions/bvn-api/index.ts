@@ -235,6 +235,14 @@ function classifyLeaveDays(dates: string[], type: ReturnType<typeof leaveType>, 
   }
   return { paid, unpaid };
 }
+function summarizeLeave(rows: { start_date: string; end_date: string; leave_type: string }[], from: string, to: string, settings: Record<string, string>, holidays: Record<string, string>) {
+  const dates = { sick: new Set<string>(), personal: new Set<string>(), vacation: new Set<string>(), other: new Set<string>() };
+  for (const row of rows) {
+    const bucket = dates[leaveType(row.leave_type || "")];
+    for (const date of leaveDates(row.start_date, row.end_date || row.start_date, from, to, settings, holidays)) bucket.add(date);
+  }
+  return { sick: dates.sick.size, personal: dates.personal.size, vacation: dates.vacation.size, other: dates.other.size };
+}
 // Resolve the OT pay multiplier for one work date, by priority:
 //   1) explicit per-day value in the calendar (holidays.multiplier > 0)
 //   2) holidays must be explicitly opened by an owner (0/empty means closed)
@@ -658,7 +666,7 @@ async function previewPayroll(start: string, end: string) {
 const H: Record<string, (p: any) => Promise<Response>> = {
   async version() {
     const s = await settingsMap();
-    return reply(true, "ok", { backendVersion: BACKEND_VERSION, sourceRevision: "2026-12-14-leave-workdays-accrual", capabilities: { employeeIdentity: true, employeeDelete: true, attendanceCorrection: false, attendanceEdit: true, otCalendar: true, timesheetReview: true, payrollReview: true, payrollPaymentControl: true, employeeDeleteRemovesAttendance: true, factoryResetWhereFix: true, payrollShortfallPolicy: true, payrollLateAbsencePolicy: true, payslipFinanceSession: true, employeeDeletePassword: true, adminRealtimeBroadcast: true }, employeeChannel: "pwa", pwaVersionCode: num(s.app_version_code), pwaVersionName: s.app_version_name || "", pwaReleaseNotes: s.app_update_notes || "" });
+    return reply(true, "ok", { backendVersion: BACKEND_VERSION, sourceRevision: "2026-12-14-leave-workdays-accrual-v2", capabilities: { employeeIdentity: true, employeeDelete: true, attendanceCorrection: false, attendanceEdit: true, otCalendar: true, timesheetReview: true, payrollReview: true, payrollPaymentControl: true, employeeDeleteRemovesAttendance: true, factoryResetWhereFix: true, payrollShortfallPolicy: true, payrollLateAbsencePolicy: true, payslipFinanceSession: true, employeeDeletePassword: true, adminRealtimeBroadcast: true }, employeeChannel: "pwa", pwaVersionCode: num(s.app_version_code), pwaVersionName: s.app_version_name || "", pwaReleaseNotes: s.app_update_notes || "" });
   },
   async public_branding() {
     const s = await settingsMap();
@@ -1158,14 +1166,13 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const holidays = await leaveHolidays(from, to);
     const [{ data: lv, error }, names] = await Promise.all([db.from("leave_requests").select("*").eq("status", "approved").gte("end_date", from).lte("start_date", to), nameMap()]);
     if (error) throw error;
-    const used: Record<string, any> = {};
-    (lv || []).forEach((r: any) => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.start_date)) || String(r.start_date) > year + "-12-31" || String(r.end_date || r.start_date) < year + "-01-01") return;
-      const days = leaveDates(r.start_date, r.end_date || r.start_date, from, to, s, holidays).length;
-      (used[r.employee_id] = used[r.employee_id] || { sick: 0, personal: 0, vacation: 0, other: 0 })[leaveType(String(r.leave_type || ""))] += days;
-    });
+    const requests = new Map<string, NonNullable<typeof lv>>();
+    for (const row of lv || []) {
+      if (!requests.has(row.employee_id)) requests.set(row.employee_id, []);
+      requests.get(row.employee_id)!.push(row);
+    }
     const rows = Object.keys(names).filter((id) => names[id].status === "active").map((id) => {
-      const u = used[id] || { sick: 0, personal: 0, vacation: 0, other: 0 };
+      const u = summarizeLeave(requests.get(id) || [], from, to, s, holidays);
       return { employeeId: id, name: names[id].name, usedSick: u.sick, usedPersonal: u.personal, usedVacation: u.vacation, usedOther: u.other };
     }).sort((a, b) => a.employeeId.localeCompare(b.employeeId));
     return reply(true, "ok", { year, quota, rows });
@@ -1724,14 +1731,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const holidays = await leaveHolidays(from, to);
     const { data: lv, error } = await db.from("leave_requests").select("leave_type,start_date,end_date,status").eq("employee_id", e.employee_id).in("status", ["approved", "pending"]).gte("end_date", from).lte("start_date", to);
     if (error) throw error;
-    const used = { sick: 0, personal: 0, vacation: 0, other: 0 };
-    const pending = { sick: 0, personal: 0, vacation: 0, other: 0 };
-    (lv || []).forEach((r: any) => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.start_date)) || String(r.start_date) > year + "-12-31" || String(r.end_date || r.start_date) < year + "-01-01") return;
-      const days = leaveDates(r.start_date, r.end_date || r.start_date, from, to, s, holidays).length;
-      const bucket = (r.status === "approved") ? used : (r.status === "pending") ? pending : null;
-      if (bucket) bucket[leaveType(String(r.leave_type || ""))] += days;
-    });
+    const used = summarizeLeave((lv || []).filter(r => r.status === "approved"), from, to, s, holidays);
+    const pending = summarizeLeave((lv || []).filter(r => r.status === "pending"), from, to, s, holidays);
     const selectedFrom = String(p.startDate || ""), selectedTo = String(p.endDate || "");
     let selectedWorkdays: number | undefined;
     if (/^\d{4}-\d{2}-\d{2}$/.test(selectedFrom) && /^\d{4}-\d{2}-\d{2}$/.test(selectedTo)
