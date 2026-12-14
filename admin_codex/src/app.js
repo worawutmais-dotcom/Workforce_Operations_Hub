@@ -1032,11 +1032,13 @@ async function renderDashboard(data, preloaded={}){
             <aside class="focused-attention" aria-label="ประเด็นที่ต้องดูแลก่อน"><div class="focused-attention-head"><div><b>ประเด็นที่ต้องดูแลก่อน</b><span>รายการที่กระทบการลงเวลาและกำลังคน</span></div><em>${priorityAttentionLabel}</em></div>${priorityAttentionHtml}</aside>
             <div class="focused-attendance-shift"><span>กะงานวันนี้</span><b>${esc(dashShiftStart)}–${esc(shiftEnd)} น.</b><small>ผ่อนผันสาย ${fmtInt(dashGrace)} นาที</small></div>
           </section>
-          <section class="cc-main cc-team-first focused-team-layout calendar-team-side-by-side dashboard-flat-workspace dashboard-expanded-workspace">
+          <section class="cc-main cc-team-first focused-team-layout dashboard-flat-workspace dashboard-expanded-workspace dash-work">
             <div class="cc-main-col cc-work cc-team-primary">
             <div class="panel team-register hr-team"><div class="head"><div><b>ทีมวันนี้</b><span class="sub" style="margin-left:8px">คลิกเพื่อดูประวัติ · คลิกขวาเพื่อแก้ไขข้อมูล</span></div><div class="spacer"></div><div class="team-status-summary" aria-label="สรุปสถานะทีม"><span class="not-in">ยังไม่เข้า <b>${fmtInt(cOut)}</b></span><span class="working">ทำงาน <b>${fmtInt(cOn+cLate)}</b></span><span class="finished">ออกแล้ว <b>${fmtInt(cDone)}</b></span></div></div><div class="body"><div class="team-register-head"><span></span><span>พนักงาน</span><span>เข้างาน</span><span>ออกงาน</span><span>สถานะ</span><span>การทำงาน</span></div><div class="team-grid">${teamHtml}</div></div></div>
             <div class="panel cc-decide cc-work-queue-left"><div class="head"><div class="wq-title"><b>งานที่ต้องจัดการ</b><span>${fmtInt(actionQueue.length)} รายการ</span></div><div class="spacer"></div><button class="btn ok sm" type="button" data-act="ot">+ บันทึก OT</button></div><div class="body flush work-queue">${workQueueHtml}</div></div>
             </div>
+          </section>
+          <section class="dash-cal-full">
             ${canOperations?`<aside class="dashboard-calendar-rail" aria-label="ปฏิทินทีม">${dashboardTeamCalendarHtml(calendarMonth, team, calendarDays, String(dashSettings.workdays||"1,2,3,4,5"), leaves, holidayD.holidays||[], times)}</aside>`:""}
           </section>
         </div>`;
@@ -1431,6 +1433,17 @@ async function renderPeople(){
         </section>
         <section class="panel people-dossier-top" style="margin:0"><div id="pDetail"></div></section>
       </div>`;
+    // Leave rights for the selected employee: remaining days first, with what was
+    // used and the entitlement underneath. Vacation accrues 1 day per month.
+    const leaveQuotaHtml=(u,q)=>{
+      const tile=(label,used,quota,note)=>{ const rem=Math.max(0,(quota||0)-(used||0));
+        return `<span class="${quota&&rem===0?"is-out":""}"><small>${label}</small><b>${quota?fmtInt(rem):fmtInt(used||0)}<em>${quota?"วันคงเหลือ":"วันที่ใช้"}</em></b><small>${note}</small></span>`; };
+      return `<div class="pc-section"><div class="pc-section-head"><b>สิทธิการลาปี ${new Date().getFullYear()+543}</b><span>นับเฉพาะวันทำงาน</span></div><div class="pc-leave pc-leave-quota">
+        ${tile("ลาป่วย",u.usedSick,q.sick,`ใช้ ${fmtInt(u.usedSick||0)} จาก ${fmtInt(q.sick||0)} วัน`)}
+        ${tile("ลากิจ",u.usedPersonal,q.personal,`ใช้ ${fmtInt(u.usedPersonal||0)} จาก ${fmtInt(q.personal||0)} วัน`)}
+        ${tile("ลาพักร้อน",u.usedVacation,q.vacation,`ใช้ ${fmtInt(u.usedVacation||0)} · สะสม ${fmtInt(q.vacation||0)}/12`)}
+      </div>${(u.usedOther||0)>0?`<small class="pc-leave-other">ลาอื่น ๆ (ไม่ได้รับค่าจ้าง) ${fmtInt(u.usedOther)} วัน</small>`:""}</div>`;
+    };
     const drawDetail=()=>{
       const host=$("#pDetail"), e=emps.find(x=>x.id===_peopleSel); if(!host) return;
       if(!e){ host.innerHTML=`<div class="empty">เลือกพนักงานเพื่อดูรายละเอียด</div>`; return; }
@@ -1439,12 +1452,12 @@ async function renderPeople(){
       const usage=(usageD.rows||[]).find(x=>x.employeeId===e.id)||{};
       const todo=[]; if(!e.phone) todo.push(["โทรศัพท์","เพิ่มช่องทางติดต่อ"]); if(!e.nationalId) todo.push(["เอกสาร","บันทึกเลขบัตรประชาชน"]); if(!e.role||e.role==="Employee") todo.push(["ตำแหน่ง","ระบุตำแหน่งงาน"]); if(pending) todo.push(["งานค้าง",`รอจัดการ ${pending} รายการ`]);
       host.innerHTML=`<div class="people-dossier-header"><div class="pc-identity"><div class="employee-avatar">${esc((e.name||e.id).trim().slice(0,2))}</div><div><b>${esc(e.name||e.id)}</b><span>${esc(e.id)} · ${active?"ใช้งาน":"ปิดใช้งาน"}</span><small>${esc(e.role||"ยังไม่ระบุตำแหน่ง")}${e.department?` · ${esc(e.department)}`:""}</small></div></div><div class="people-dossier-facts"><span><small>ข้อมูลติดต่อ</small><b>${e.phone?esc(e.phone):"ยังไม่ระบุ"}</b></span><span><small>เอกสาร</small><b class="${e.nationalId?"good":"warn"}">${e.nationalId?"ครบแล้ว":"รอติดตาม"}</b></span><span><small>การลงเวลา</small><b>${e.locationRequired?"เช็กตามพื้นที่":"ไม่บังคับพื้นที่"}</b></span></div><div class="pc-actions"><button class="btn sub sm" id="pDetailCalendar">ปฏิทินเวลา</button><button class="btn sm" id="pDetailEdit">แก้ไขข้อมูล</button><button class="employee-icon-btn" id="pDetailMenu" title="จัดการ">⋯</button></div></div>
-        <div class="people-dossier-tabs" role="tablist"><button class="active" type="button">ภาพรวม</button><button type="button" id="pDetailAttendance">เวลาเข้างาน</button><button type="button" id="pDetailRequests">คำขอ <b>${fmtInt(pending)}</b></button><button type="button" id="pDetailDocuments">เอกสาร</button></div>
+        <div class="people-dossier-tabs people-dossier-actions" aria-label="ทางลัดของพนักงาน"><button type="button" id="pDetailAttendance" title="เปิดปฏิทินเวลาเข้างานรายวัน">ปฏิทินเวลาเข้างาน ↗</button><button type="button" id="pDetailRequests" title="ไปหน้าหลักเพื่ออนุมัติคำขอ" ${pending?"":"disabled"}>คำขอรออนุมัติ <b>${fmtInt(pending)}</b>${pending?" ↗":""}</button><button type="button" id="pDetailDocuments" title="แก้ชื่อ ตำแหน่ง เบอร์โทร เลขบัตร">แก้ข้อมูล / เอกสาร ↗</button></div>
         <div class="people-dossier-body"><div class="pc-complete"><div><span>ความครบถ้วนของโปรไฟล์</span><b>${percent}%</b></div><i><em style="width:${percent}%"></em></i><small>กรอกแล้ว ${complete} จาก ${fields.length} รายการหลัก</small></div>
-        <div class="pc-section"><div class="pc-section-head"><b>สิทธิการลาปีนี้</b><span>ใช้แล้ว</span></div><div class="pc-leave"><span><b>${fmtInt(usage.usedSick||0)}</b><small>ลาป่วย</small></span><span><b>${fmtInt(usage.usedPersonal||0)}</b><small>ลากิจ</small></span><span><b>${fmtInt(usage.usedVacation||0)}</b><small>พักร้อน</small></span></div></div>
+        ${leaveQuotaHtml(usage, usageD.quota||{})}
         <div class="pc-section"><div class="pc-section-head"><b>งานที่ต้องจัดการ</b><span>${todo.length?`${todo.length} รายการ`:"พร้อม"}</span></div>${todo.length?`<div class="pc-todos">${todo.map(x=>`<button type="button" data-pc-action="edit"><i>!</i><span><b>${x[0]}</b><small>${x[1]}</small></span><em>›</em></button>`).join("")}</div>`:`<div class="pc-clear"><i>✓</i><span>ข้อมูลสำคัญพร้อมใช้งาน</span></div>`}</div></div>`;
       $("#pDetailEdit").onclick=()=>employeeDialog(e); $("#pDetailCalendar").onclick=()=>openAttendanceCalendar(e.id);
-      $("#pDetailAttendance").onclick=()=>openAttendanceCalendar(e.id); $("#pDetailRequests").onclick=()=>toast(pending?`มีคำขอที่เกี่ยวข้อง ${pending} รายการ`:"ไม่มีคำขอค้างของพนักงานรายนี้","info"); $("#pDetailDocuments").onclick=()=>employeeDialog(e);
+      $("#pDetailAttendance").onclick=()=>openAttendanceCalendar(e.id); $("#pDetailRequests").onclick=()=>{ if(pending) go("dashboard"); }; $("#pDetailDocuments").onclick=()=>employeeDialog(e);
       host.querySelectorAll("[data-pc-action]").forEach(b=>b.onclick=()=>employeeDialog(e));
       $("#pDetailMenu").onclick=()=>employeeDialog(e);
     };
@@ -1477,7 +1490,7 @@ async function renderPeople(){
           <td>${esc(e.phone||"—")}<span class="employee-meta ${e.nationalId&&e.phone?"is-ready":"is-missing"}">บัตรประชาชน ${e.nationalId?"•••••••••"+esc(String(e.nationalId).slice(-4)):"ยังไม่ระบุ"}</span></td>
           <td><span class="employee-policy"><i class="dot ${e.locationRequired?"gps":""}"></i>${e.locationRequired?"เช็กอินตามพื้นที่":"ไม่บังคับตำแหน่ง"}</span></td>
           <td class="num">${pc?`<span class="badge amber">${fmtInt(pc)}</span>`:`<span class="sub">—</span>`}</td>
-          <td><div class="employee-actions"><button class="employee-icon-btn p-cal" data-emp="${esc(e.id)}" title="ปฏิทินเวลางาน" aria-label="ปฏิทิน ${esc(e.name)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg></button><button class="employee-icon-btn p-menu" data-emp="${esc(e.id)}" aria-label="จัดการ ${esc(e.name)}" title="จัดการ">⋯</button></div></td>
+          <td><div class="employee-actions"><button class="employee-icon-btn p-cal" data-emp="${esc(e.id)}" title="ดูปฏิทินเวลาเข้างาน" aria-label="ปฏิทินเวลาเข้างาน ${esc(e.name)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg><span>ปฏิทิน</span></button><button class="employee-icon-btn p-menu" data-emp="${esc(e.id)}" aria-label="เมนูจัดการ ${esc(e.name)}" title="แก้ไข · ปิดใช้งาน · ลบ">จัดการ ▾</button></div></td>
         </tr>`;
       }).join("")}</tbody></table>`:`<div class="empty">${!emps.length?"ยังไม่มีพนักงานในระบบ — กด “เพิ่มพนักงาน” เพื่อเริ่มต้น":q?`ไม่พบพนักงานตามคำค้นหา “${esc(q)}”`:"ไม่มีพนักงานในตัวกรองนี้ — ลองเลือก “ทั้งหมด”"}</div>`;
       const menuFor=(id)=>{ const emp=state.empById[id]; if(!emp) return []; return [

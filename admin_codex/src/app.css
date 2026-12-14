@@ -4517,3 +4517,81 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 :root[data-theme="dark"] .btn.danger{background:#4a1d24!important;border-color:#7a2d38!important;color:#ffc2ca!important}
 :root[data-theme="dark"] .btn.danger:hover{background:#5c242d!important}
 :root[data-theme="dark"] #page-owner .journey-flow .payroll-flow-step.active>span{color:#06201c!important}
+
+/* People: leave entitlement tiles + labelled actions (2026-12-14) */
+#page-people .pc-leave-quota{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+#page-people .pc-leave-quota>span{display:grid!important;gap:3px!important;padding:10px 12px!important;border-radius:8px!important;background:var(--line-soft,#f2f6f9)!important;text-align:left!important}
+#page-people .pc-leave-quota>span>small{font-size:11px!important;color:var(--muted,#64748b)!important}
+#page-people .pc-leave-quota>span>small:first-child{font-weight:600!important;color:var(--ink,#1f2d3a)!important}
+#page-people .pc-leave-quota>span>b{display:flex!important;align-items:baseline!important;gap:5px!important;font-size:22px!important;line-height:1.1!important;color:#1d4e89!important}
+#page-people .pc-leave-quota>span>b em{font-style:normal!important;font-size:11px!important;font-weight:500!important;color:var(--muted,#64748b)!important}
+#page-people .pc-leave-quota>span.is-out>b{color:#b4453f!important}
+#page-people .pc-leave-other{display:block;margin-top:6px;font-size:11px;color:var(--muted,#64748b)}
+#page-people .employee-icon-btn.p-cal,#page-people .employee-icon-btn.p-menu{width:auto!important;min-width:0!important;display:inline-flex!important;align-items:center!important;gap:5px!important;padding:4px 9px!important;border:1px solid var(--line,#d8e2ec)!important;border-radius:6px!important;font-size:12px!important;white-space:nowrap!important}
+#page-people .employee-actions{display:flex!important;gap:6px!important;justify-content:flex-end!important}
+#page-people .people-dossier-actions{display:flex!important;flex-wrap:wrap!important;gap:8px!important}
+#page-people .people-dossier-actions button{border:1px solid var(--line,#d8e2ec)!important;border-radius:6px!important;padding:6px 11px!important;background:transparent!important;cursor:pointer}
+#page-people .people-dossier-actions button:hover:not(:disabled){border-color:#1d4e89!important;color:#1d4e89!important}
+#page-people .people-dossier-actions button:disabled{opacity:.55;cursor:default}
+:root[data-theme="dark"] #page-people .pc-leave-quota>span{background:var(--dark-raised)!important}
+:root[data-theme="dark"] #page-people .pc-leave-quota>span>small:first-child{color:var(--dark-text)!important}
+:root[data-theme="dark"] #page-people .pc-leave-quota>span>small,:root[data-theme="dark"] #page-people .pc-leave-quota>span>b em,:root[data-theme="dark"] #page-people .pc-leave-other{color:var(--dark-muted)!important}
+:root[data-theme="dark"] #page-people .pc-leave-quota>span>b{color:#9cc8f5!important}
+:root[data-theme="dark"] #page-people .pc-leave-quota>span.is-out>b{color:#ff9fab!important}
+:root[data-theme="dark"] #page-people :is(.employee-icon-btn.p-cal,.employee-icon-btn.p-menu,.people-dossier-actions button){border-color:var(--dark-line)!important;color:var(--dark-text)!important}
+
+/* ===== Dashboard layout + minimal pass (2026-12-14) =====
+   Row 1: ทีมวันนี้ | งานที่ต้องจัดการ  (side by side)
+   Row 2: ปฏิทินทีม full width
+   Minimal: one neutral border, one accent (#1d4e89 / dark #5aa6e8), no
+   coloured top rules, consistent 12px radius-free panels and spacing. */
+html:root #page-dashboard .dash-work.dashboard-expanded-workspace{display:block!important;grid-template-columns:none!important;margin-top:18px!important}
+html:root #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .cc-team-primary.cc-work.cc-main-col{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr)!important;gap:16px!important;align-items:start!important}
+html:root #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .cc-team-primary.cc-work>.panel{margin:0!important;min-width:0!important}
+html:root #page-dashboard .dash-cal-full{display:block!important;margin-top:16px!important}
+html:root #page-dashboard .dash-cal-full .dashboard-calendar-rail{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;position:static!important}
+html:root #page-dashboard .dash-cal-full .dashboard-team-calendar{width:100%!important;max-width:none!important;height:auto!important}
+@media(max-width:1100px){html:root #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .cc-team-primary.cc-work.cc-main-col{grid-template-columns:1fr!important}}
+
+/* minimal panels: same palette, quieter chrome */
+html:root #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .panel,html:root #page-dashboard .dash-cal-full .dashboard-team-calendar{border:1px solid #dbe4ed!important;border-top:1px solid #dbe4ed!important;border-radius:10px!important;box-shadow:none!important;background:#fff!important;overflow:hidden}
+html:root #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .panel>.head,html:root #page-dashboard .dash-cal-full .dashboard-team-calendar>.head{min-height:52px!important;padding:12px 16px!important;background:#fff!important;border-bottom:1px solid #e8eef4!important}
+html:root #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .panel>.head b,html:root #page-dashboard .dash-cal-full .dashboard-team-calendar>.head b{font-size:15px!important;font-weight:650!important;color:#132d46!important}
+html:root #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .panel>.head .sub,html:root #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .wq-title span{font-size:11px!important;color:#6b7f93!important}
+html:root #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .team-register-head{background:#f7f9fb!important;border-top:0!important}
+html:root #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .team-row{border-left:0!important}
+html:root #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .team-row:hover{background:#f6f9fc!important}
+
+/* dark */
+html:root[data-theme="dark"] #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .panel,html:root[data-theme="dark"] #page-dashboard .dash-cal-full .dashboard-team-calendar{border-color:var(--dark-line)!important;background:var(--dark-surface)!important}
+html:root[data-theme="dark"] #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .panel>.head,html:root[data-theme="dark"] #page-dashboard .dash-cal-full .dashboard-team-calendar>.head{background:var(--dark-surface)!important;border-bottom-color:var(--dark-line)!important}
+html:root[data-theme="dark"] #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .panel>.head b,html:root[data-theme="dark"] #page-dashboard .dash-cal-full .dashboard-team-calendar>.head b{color:var(--dark-text)!important}
+html:root[data-theme="dark"] #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .panel>.head .sub,html:root[data-theme="dark"] #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .wq-title span{color:var(--dark-muted)!important}
+html:root[data-theme="dark"] #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .team-register-head{background:var(--dark-raised)!important}
+html:root[data-theme="dark"] #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .team-row:hover{background:var(--dark-hover)!important}
+html:root #page-dashboard .dashboard-operations-canvas>.dash-cal-full{order:5!important}
+html:root #page-dashboard .dash-work.dashboard-expanded-workspace.cc-main .cc-team-primary.cc-work>.panel{padding:0!important}
+/* calendar: neutral cells, status as a thin top line + coloured count */
+html:root #page-dashboard .dash-cal-full .dashboard-team-calendar.team-calendar-split{border-top:1px solid #dbe4ed!important}
+html:root #page-dashboard .dash-cal-full .calendar-owner-summary>*{border-left:0!important;border:1px solid #e8eef4!important;background:#fafcfd!important;box-shadow:none!important}
+html:root #page-dashboard .dash-cal-full .team-cal-day:not(.blank){background:#fff!important;border:1px solid #e3eaf1!important;box-shadow:none!important}
+html:root #page-dashboard .dash-cal-full .team-cal-day.ok:not(.blank){box-shadow:inset 0 3px 0 #2fa36b!important}
+html:root #page-dashboard .dash-cal-full .team-cal-day.warn:not(.blank){box-shadow:inset 0 3px 0 #e0a24a!important}
+html:root #page-dashboard .dash-cal-full .team-cal-day.off:not(.blank),html:root #page-dashboard .dash-cal-full .team-cal-day.weekend:not(.blank){background:#f6f8fa!important}
+html:root #page-dashboard .dash-cal-full .team-cal-day.today{border:2px solid #1d4e89!important}
+html:root[data-theme="dark"] #page-dashboard .dash-cal-full .dashboard-team-calendar.team-calendar-split{border-top-color:var(--dark-line)!important}
+html:root[data-theme="dark"] #page-dashboard .dash-cal-full .calendar-owner-summary>*{border-color:var(--dark-line)!important;background:var(--dark-raised)!important}
+html:root[data-theme="dark"] #page-dashboard .dash-cal-full .team-cal-day:not(.blank){background:var(--dark-surface)!important;border-color:var(--dark-line)!important}
+html:root[data-theme="dark"] #page-dashboard .dash-cal-full .team-cal-day.off:not(.blank),html:root[data-theme="dark"] #page-dashboard .dash-cal-full .team-cal-day.weekend:not(.blank){background:var(--dark-raised)!important}
+html:root[data-theme="dark"] #page-dashboard .dash-cal-full .team-cal-day.today{border-color:#5aa6e8!important}
+html:root #page-dashboard .dash-cal-full .team-cal-split-body{display:block!important;grid-template-columns:none!important}
+html:root #page-dashboard .dash-cal-full .team-leave-side{display:none!important}
+html:root #page-dashboard .dash-cal-full .team-cal-month{width:100%!important;max-width:none!important}
+html:root[data-theme="dark"] #page-dashboard .tc-clock-cell>i{border-color:var(--dark-surface)!important}
+html:root[data-theme="dark"] #page-dashboard .calendar-event-details{display:block!important}
+html:root[data-theme="dark"] #page-dashboard .calendar-event-row{display:grid!important;grid-template-columns:96px minmax(0,1fr) auto!important;align-items:center!important;gap:8px!important;width:100%!important;padding:7px 0!important;border:0!important;border-top:1px solid var(--dark-line)!important;font:inherit!important;text-align:left!important;cursor:pointer}
+html:root[data-theme="dark"] #page-dashboard .calendar-event-row:hover{background:var(--dark-hover)!important}
+#page-people .pc-leave-quota>span{padding:9px 10px!important;min-width:0!important}
+#page-people .pc-leave-quota>span>b{display:block!important;white-space:nowrap!important;font-size:24px!important}
+#page-people .pc-leave-quota>span>b em{display:block!important;margin-top:1px!important;font-size:10px!important;white-space:nowrap!important}
+#page-people .pc-leave-quota>span>small:last-child{font-size:10px!important;line-height:1.35!important}
