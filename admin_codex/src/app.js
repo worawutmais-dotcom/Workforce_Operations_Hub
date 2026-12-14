@@ -81,6 +81,8 @@ function applyAdminTheme(theme){
   const button=$("#themeToggle"), label=$("#themeToggleText");
   if(button){ button.setAttribute("aria-pressed",String(dark)); button.setAttribute("aria-label",dark?"เปิดโหมดสว่าง":"เปิดโหมดมืด"); }
   if(label) label.textContent=dark?"สว่าง":"มืด";
+  // The OT calendar paints colours inline; repaint it for the new theme.
+  if(typeof otCalRender==="function" && document.querySelector(".otcal-day")) try{ otCalRender(); }catch(_){ /* calendar not mounted */ }
 }
 function initAdminTheme(){
   let saved="light";
@@ -2925,7 +2927,10 @@ async function renderOtRules(){
 let _otCalMonth=null, _otHolidays=[];
 const OTCAL_TH_MON=["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
 const OT_COLORS={1.5:["#C0DD97","#27500A"],2:["#FAC775","#633806"],3:["#F09595","#791F1F"]};
-function otMulColor(m){ if(!m||m<=1) return null; if(m>=3) return OT_COLORS[3]; if(m>=2) return OT_COLORS[2]; return OT_COLORS[1.5]; }
+// Dark theme: same hue per multiplier, as deep tints with light text, so the
+// calendar keeps its colour meaning without bright pastel blocks.
+const OT_COLORS_DARK={1.5:["#26401a","#c5e59e"],2:["#4a3410","#fbd08a"],3:["#4d1f22","#f7a8a8"]};
+function otMulColor(m){ if(!m||m<=1) return null; const P=document.documentElement.dataset.theme==="dark"?OT_COLORS_DARK:OT_COLORS; if(m>=3) return P[3]; if(m>=2) return P[2]; return P[1.5]; }
 let _otRules={};
 async function otCalLoad(){
   try{ const d=await api("admin_list_holidays"); _otHolidays=d.holidays||[]; }

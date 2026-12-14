@@ -4490,3 +4490,30 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 
 @media(max-width:1080px){#page-owner .ts-detail-layout{grid-template-columns:1fr!important}#page-owner .ts-status-rail{position:static;order:2}.ts-status-rail .pm-exception-host{max-height:none}}
 @media(max-width:700px){#page-owner .ts-status-rail .pm-row-state{display:inline-flex!important}#page-owner .ts-status-rail .pm-exception-row.pm-line{grid-template-columns:18px 28px minmax(0,1fr) auto!important}.ts-status-rail .pm-pct{display:none!important}}
+
+/* ===== Dark-mode repairs (2026-12-14) =====
+   Many component rules are scoped to :root:not([data-theme="dark"]), so in
+   dark mode some controls fell back to browser defaults (white outset button
+   borders) or kept light-only colours. Found by a computed-style audit of every
+   page; each rule below targets one flagged element. Light mode is untouched. */
+:root[data-theme="dark"] #page-dashboard .focused-attention-row{border:0!important;border-bottom:1px solid var(--dark-line)!important;background:transparent!important;color:var(--dark-text)!important;font-family:inherit!important;text-align:left!important;cursor:pointer}
+:root[data-theme="dark"] #page-dashboard .focused-attention-row:last-child{border-bottom:0!important}
+:root[data-theme="dark"] #page-dashboard .focused-attention-row:hover{background:var(--dark-hover)!important}
+:root[data-theme="dark"] .presence-dot{border-color:var(--dark-surface)!important}
+:root[data-theme="dark"] #page-dashboard .team-cal-sum .s-ok{border-color:#1f5a47!important;color:#8fe0bd!important}
+:root[data-theme="dark"] #page-dashboard .team-cal-sum .s-run{border-color:#2a4f7c!important;color:#9cc8f5!important}
+:root[data-theme="dark"] #page-dashboard .team-cal-sum .s-warn{border-color:#6a4a18!important;color:#f3c27a!important}
+:root[data-theme="dark"] #page-owner .pm-detail-head>.pm-av,:root[data-theme="dark"] .pm-exception-row .pm-av{background:var(--dark-raised)!important;color:#8fe0d4!important}
+:root[data-theme="dark"] #page-owner .is-ready .pm-readiness-mark{background:#123a2a!important;color:#7fdcae!important}
+:root[data-theme="dark"] #page-owner .needs-review .pm-readiness-mark{background:#3d2c10!important;color:#f3c27a!important}
+:root[data-theme="dark"] #page-owner .pm-view-toggle{border-color:var(--dark-line)!important}
+:root[data-theme="dark"] #page-owner .pm-view-toggle button{background:var(--dark-raised)!important;color:var(--dark-muted)!important}
+:root[data-theme="dark"] #page-owner .pm-view-toggle button.active{background:#1d6f6a!important;color:#fff!important}
+:root[data-theme="dark"] #page-people .pc-section{border-color:var(--dark-line)!important}
+:root[data-theme="dark"] #page-people .employee-avatar{background:var(--dark-raised)!important;color:#d5e9fb!important}
+:root[data-theme="dark"] .payroll-flow-step>span{background:#123a2a!important;color:#7fdcae!important}
+:root[data-theme="dark"] .payroll-flow-step:not(.active):not(.complete)>span{background:var(--dark-raised)!important;color:var(--dark-muted)!important}
+:root[data-theme="dark"] #page-settings .settings-fold{border-color:var(--dark-line)!important;background:transparent!important}
+:root[data-theme="dark"] .btn.danger{background:#4a1d24!important;border-color:#7a2d38!important;color:#ffc2ca!important}
+:root[data-theme="dark"] .btn.danger:hover{background:#5c242d!important}
+:root[data-theme="dark"] #page-owner .journey-flow .payroll-flow-step.active>span{color:#06201c!important}
