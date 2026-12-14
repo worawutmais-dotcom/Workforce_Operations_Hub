@@ -17,7 +17,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       # The admin console is built from admin_codex/src/*; index.html must be a fresh build.
       - name: Admin build is fresh (index.html == build from src/)
@@ -61,6 +61,9 @@ jobs:
 
       - name: Payroll period policy
         run: node tools/payroll_period_policy_test.mjs
+
+      - name: Leave workdays and vacation accrual
+        run: node tools/leave_workdays_test.mjs
 
       - name: Shortfall policy
         run: node tools/shortfall_policy_test.mjs
