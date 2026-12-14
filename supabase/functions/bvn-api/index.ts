@@ -196,6 +196,24 @@ async function holidayMultMap(start: string, end: string): Promise<Record<string
 }
 // Weekday (0=Sun..6=Sat) of a plain 'YYYY-MM-DD' calendar date, timezone-safe.
 function weekdayOf(date: string): number { return new Date(date + "T00:00:00Z").getUTCDay(); }
+// Leave is counted in WORKING days (labour law; same rule as payroll):
+// scheduled workdays inside the given year, minus public holidays (calendar
+// rows used only to set a daily OT multiplier are not days off).
+async function leaveWorkdayCounter(year: number, settings: Record<string, string>) {
+  const workdays = new Set(String(settings.workdays || "1,2,3,4,5").split(",").map((x) => x.trim()).filter(Boolean));
+  const hol = await holidayMap(year);
+  const off = new Set(Object.keys(hol).filter((d) => !String(hol[d] || "").includes("กำหนด OT รายวัน")));
+  return (startDate: string, endDate: string): number => {
+    let n = 0;
+    const from = String(startDate) < year + "-01-01" ? year + "-01-01" : String(startDate);
+    const to = String(endDate) > year + "-12-31" ? year + "-12-31" : String(endDate);
+    for (let t = Date.parse(from + "T00:00:00Z"), e = Date.parse(to + "T00:00:00Z"); t <= e; t += 86400000) {
+      const iso = new Date(t).toISOString().slice(0, 10);
+      if (workdays.has(String(weekdayOf(iso))) && !off.has(iso)) n++;
+    }
+    return n;
+  };
+}
 // Resolve the OT pay multiplier for one work date, by priority:
 //   1) explicit per-day value in the calendar (holidays.multiplier > 0)
 //   2) holidays must be explicitly opened by an owner (0/empty means closed)
@@ -1128,14 +1146,15 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   },
   async admin_leave_usage(p) {
     await verify(p.adminToken, OPS);
-    const s = await settingsMap(), year = new Date().getFullYear();
+    const s = await settingsMap(), year = Number(todayISO().slice(0, 4));
     const quota = { sick: num(s.quota_sick), personal: num(s.quota_personal), vacation: num(s.quota_vacation) };
+    const countDays = await leaveWorkdayCounter(year, s);
     const [{ data: lv }, names] = await Promise.all([db.from("leave_requests").select("*").eq("status", "approved"), nameMap()]);
     const key = (t: string) => (t.includes("ป่วย") ? "sick" : t.includes("พักร้อน") ? "vacation" : t.includes("กิจ") ? "personal" : "other");
     const used: Record<string, any> = {};
     (lv || []).forEach((r: any) => {
-      const st = new Date(r.start_date); if (isNaN(+st) || st.getFullYear() !== year) return;
-      const days = Math.max(1, Math.round((+new Date(r.end_date) - +st) / 86400000) + 1);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.start_date)) || String(r.start_date) > year + "-12-31" || String(r.end_date || r.start_date) < year + "-01-01") return;
+      const days = countDays(String(r.start_date), String(r.end_date || r.start_date));
       (used[r.employee_id] = used[r.employee_id] || { sick: 0, personal: 0, vacation: 0, other: 0 })[key(String(r.leave_type || ""))] += days;
     });
     const rows = Object.keys(names).filter((id) => names[id].status === "active").map((id) => {
@@ -1692,15 +1711,16 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   // leave form can show remaining days before a request is sent. No schema change.
   async employee_leave_balance(p) {
     const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");
-    const s = await settingsMap(), year = new Date().getFullYear();
+    const s = await settingsMap(), year = Number(todayISO().slice(0, 4));
     const quota = { sick: num(s.quota_sick), personal: num(s.quota_personal), vacation: num(s.quota_vacation) };
+    const countDays = await leaveWorkdayCounter(year, s);
     const { data: lv } = await db.from("leave_requests").select("leave_type,start_date,end_date,status").eq("employee_id", e.employee_id);
     const keyOf = (t: string) => (t.includes("ป่วย") ? "sick" : t.includes("พักร้อน") ? "vacation" : t.includes("กิจ") ? "personal" : "other");
     const used = { sick: 0, personal: 0, vacation: 0, other: 0 };
     const pending = { sick: 0, personal: 0, vacation: 0, other: 0 };
     (lv || []).forEach((r: any) => {
-      const st = new Date(r.start_date); if (isNaN(+st) || st.getFullYear() !== year) return;
-      const days = Math.max(1, Math.round((+new Date(r.end_date) - +st) / 86400000) + 1);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.start_date)) || String(r.start_date) > year + "-12-31" || String(r.end_date || r.start_date) < year + "-01-01") return;
+      const days = countDays(String(r.start_date), String(r.end_date || r.start_date));
       const bucket = (r.status === "approved") ? used : (r.status === "pending") ? pending : null;
       if (bucket) bucket[keyOf(String(r.leave_type || ""))] += days;
     });

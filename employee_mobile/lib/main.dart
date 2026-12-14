@@ -3114,8 +3114,9 @@ class _LeaveFormState extends State<_LeaveForm> {
           const SizedBox(height: 8),
           Row(
             children: [
-              tile('ลาป่วย', 'sick'),
-              const SizedBox(width: 7),
+              // Sick leave is a statutory right taken as needed, not an
+              // allowance to use up, so its remaining count is not shown here
+              // (the admin quota table still tracks it).
               tile('ลากิจ', 'personal'),
               const SizedBox(width: 7),
               tile('ลาพักร้อน', 'vacation'),
@@ -3171,7 +3172,7 @@ class _LeaveFormState extends State<_LeaveForm> {
           Builder(builder: (context) {
             final days = _end!.difference(_start!).inDays + 1;
             return Text(
-              'คำขอนี้ครอบคลุม $days วัน (นับรวมวันหยุด) · ระบบจะหักสิทธิตามวันทำงานจริงเมื่ออนุมัติ',
+              'ช่วงวันที่เลือก $days วัน (รวมวันหยุด) · ระบบนับสิทธิลาเฉพาะวันทำงาน',
               style: const TextStyle(fontSize: 12, color: kMuted, height: 1.4),
             );
           }),
@@ -3207,6 +3208,30 @@ class _LeaveFormState extends State<_LeaveForm> {
               ),
           ],
         ),
+        if (_type == 'ลาป่วย') ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF7F9FB),
+              borderRadius: BorderRadius.circular(kRadiusSm),
+              border: Border.all(color: kHair),
+            ),
+            child: const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline, size: 16, color: kMuted),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'ลาป่วยตามที่ป่วยจริง · ลาตั้งแต่ 3 วันทำงานขึ้นไป ต้องแสดงใบรับรองแพทย์',
+                    style: TextStyle(fontSize: 12, color: kMuted, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
         Row(
           children: [
