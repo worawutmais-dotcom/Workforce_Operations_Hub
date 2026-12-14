@@ -4687,3 +4687,9 @@ html:root #page-dashboard .cc-work .team-row .tc-actions .row-menu-btn{margin-le
    was nearly invisible on the green card (owner screenshot 2026-12-14). */
 html:root #page-payroll .payroll-cash-hero .pch-main small,html:root[data-theme="dark"] #page-payroll .payroll-cash-hero .pch-main small{color:rgba(255,255,255,.88)!important;opacity:1!important;font-size:13px}
 html:root #page-payroll .payroll-cash-hero .pch-side span,html:root[data-theme="dark"] #page-payroll .payroll-cash-hero .pch-side span{color:rgba(255,255,255,.9)!important;opacity:1!important}
+
+/* Settings: keep the wipe-all command folded away (2026-12-14) */
+.settings-danger-fold{margin-top:10px}
+.settings-danger-fold>summary{cursor:pointer;font-size:13px;color:#b91c1c;padding:10px 12px;border:1px dashed #fecaca;border-radius:8px;list-style-position:inside}
+.settings-danger-fold[open]>summary{margin-bottom:10px}
+:root[data-theme="dark"] .settings-danger-fold>summary{color:#f7a8a8;border-color:#6b2a2d}

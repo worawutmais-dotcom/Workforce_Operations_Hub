@@ -1008,12 +1008,14 @@ async function renderDashboard(data, preloaded={}){
       // before it becomes a payroll or staffing issue?  It is intentionally a
       // compact summary of live data, not a second generic notification panel.
       const priorityAttention=[];
-      incompleteRows.forEach(d=>priorityAttention.push({
+      // One summary line, not one row per person: the per-person list with
+      // its actions lives in "งานที่ต้องจัดการ" (owner review: no duplicates).
+      if(incompleteRows.length) priorityAttention.push({
         tone:"review", icon:"clock", priority:0,
-        name:d.name||empName(d.employeeId)||d.employeeId,
-        detail:`${fmtDate(d.date)} · เวลาเข้า–ออกไม่ครบ`,
+        name:`เวลาเข้า–ออกไม่ครบ ${fmtInt(incompleteRows.length)} รายการ`,
+        detail:`${fmtInt(new Set(incompleteRows.map(d=>d.employeeId)).size)} คน · รายชื่ออยู่ในงานที่ต้องจัดการ`,
         impact:"อาจตัดจากงวดเงินเดือน", cta:"ตรวจเวลา", target:"owner", filter:"review"
-      }));
+      });
       team.filter(e=>tstat(e)==="late").forEach(e=>{
         const t=todayByEmp[e.id]||{};
         priorityAttention.push({tone:"late",icon:"alert",priority:1,name:e.name||e.id,detail:`เข้างาน ${t.checkIn||"—"} · มาสาย`,impact:"ตรวจเหตุผลก่อนปิดวัน",cta:"ดูเวลา",target:"owner",filter:""});
@@ -4402,11 +4404,13 @@ async function renderSettings(){
       <div class="body"><p class="sub" style="margin:0">ฐานข้อมูลเก็บเวลาเข้า–ออกย้อนหลัง 6 เดือนเท่านั้น ข้อมูลที่เก่ากว่านั้นต้องดาวน์โหลดเป็นไฟล์ JSON ลงเครื่องและเลือกไฟล์กลับมาเพื่อตรวจสอบก่อนระบบอนุญาตให้ล้าง</p>
       <input id="verifyAttendanceArchiveFile" type="file" accept="application/json,.json" style="display:none"><div class="notice blue" id="attendanceArchiveStatus" style="margin-top:12px">ยังไม่ได้สร้าง Archive ในรอบนี้</div><div class="toolbar" style="margin-top:12px"><button class="btn danger sm" id="purgeOldAttendance" disabled>ล้างเวลาเกิน 6 เดือน</button></div></div>
     </div>
+    <details class="settings-danger-fold"><summary>แสดงคำสั่งล้างข้อมูลทั้งหมด (ใช้เมื่อเริ่มใช้งานจริงเท่านั้น)</summary>
     <div class="panel" style="border-color:#fecaca"><div class="head"><h2 style="color:#b91c1c">เริ่มเก็บข้อมูลใหม่</h2><span class="sub" style="margin-left:8px">ล้างเฉพาะข้อมูลปฏิบัติการแบบถาวร</span>
       <div class="spacer"></div><button class="btn danger sm" id="factoryResetBtn">ล้างข้อมูล</button></div>
       <div class="body"><p class="sub" style="margin:0">ลบพนักงาน, ไซต์, เวลาเข้าออก, คำขอ, เงินล่วงหน้า, งวดเงินเดือน, ใบแจ้งหนี้, วันหยุด, token พนักงาน และบันทึกการใช้งานทั้งหมด แต่เก็บบัญชี Admin และข้อมูลบริษัท/หัวบิลไว้</p>
       <div class="notice" style="margin-top:12px;border-color:#fecaca;background:#fff7f7;color:#991b1b">คำสั่งนี้ย้อนกลับไม่ได้ ต้องสำรอง JSON ก่อน และยืนยันรหัสผ่าน Owner สองรอบภายใน 10 นาที</div></div>
     </div>
+    </details>
     <details class="panel advanced-settings"><summary><span><b>การเชื่อมต่อขั้นสูง</b><small>สำหรับผู้ดูแลระบบเมื่อเปลี่ยน endpoint/หลังบ้าน</small></span><span aria-hidden="true">⌄</span></summary>
       <div class="body">
         <div class="field"><label>Endpoint (/exec หรือ Supabase function)</label><input id="setEndpoint" type="url" value="${esc(state.endpoint||"")}"></div>
