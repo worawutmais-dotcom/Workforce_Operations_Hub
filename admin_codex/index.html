@@ -8147,7 +8147,7 @@ function settingsDialog(s){
   qg.append(
     field("ลาป่วย", `<input id="sQSick" type="number" min="0" step="1" value="${esc(s.quota_sick||"30")}">`),
     field("ลากิจ", `<input id="sQPer" type="number" min="0" step="1" value="${esc(s.quota_personal||"6")}">`),
-    field("ลาพักร้อน", `<input id="sQVac" type="number" min="0" step="1" value="${esc(s.quota_vacation||"6")}">`),
+    field("ลาพักร้อน", `<span>สะสม 1 วันต้นเดือน สูงสุด 12 วันต่อปี</span>`),
   );
   body.append(qg);
   body.append(el(`<div style="border-top:1px solid var(--line);margin:14px 0 2px;padding-top:12px"><div class="label">เวลาทำงาน / OT</div></div>`));
@@ -8191,7 +8191,7 @@ function settingsDialog(s){
     const workdays=[...body.querySelectorAll('#sWd input:checked')].map(c=>c.value).join(",");
     try{ await api("admin_save_settings",{settings:{pay_frequency:$("#sFreq").value, pay_day_1:$("#sPay1").value.trim(), pay_day_2:$("#sPay2").value.trim(), workdays,
         sso_enabled:$("#sSso").checked, sso_rate:$("#sSsoRate").value, sso_cap:$("#sSsoCap").value, min_wage_daily:$("#sMinWage").value.trim(),
-        quota_sick:$("#sQSick").value, quota_personal:$("#sQPer").value, quota_vacation:$("#sQVac").value,
+        quota_sick:$("#sQSick").value, quota_personal:$("#sQPer").value,
         shift_start:$("#sShift").value, shift_end:$("#sShiftEnd").value, shift_grace_min:$("#sGrace").value, lunch_break_min:$("#sLunch").value, ot_threshold_hours:$("#sOtTh").value, ot_cutoff_day:$("#sOtCut").value, holiday_ot_enabled:$("#sHolOt").checked, payroll_shortfall_policy:$("#sShort").value,
         remind_before_min:$("#sRemBef").value, remind_checkout_after_min:$("#sRemOut").value}});
       closeModal(); toast("บันทึกการตั้งค่าแล้ว","good"); renderOwner();

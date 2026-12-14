@@ -330,6 +330,17 @@ class BvnApi {
     _invalidate('leave-balance:$token');
   }
 
+  Future<int?> leaveWorkdays(String token, DateTime start, DateTime end) async {
+    final response = await post({
+      'action': 'employee_leave_balance',
+      'mobileToken': token,
+      'startDate': start.toIso8601String().substring(0, 10),
+      'endDate': end.toIso8601String().substring(0, 10),
+    });
+    final data = response['data'];
+    return data is Map ? (data['selectedWorkdays'] as num?)?.toInt() : null;
+  }
+
   /// Remaining leave by type for the signed-in employee. Falls back to an empty
   /// map on an older backend so the leave form stays usable without balances.
   Future<Map<String, dynamic>> leaveBalance(String token) => _cached(

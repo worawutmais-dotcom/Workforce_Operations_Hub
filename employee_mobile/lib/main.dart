@@ -2882,6 +2882,8 @@ class _LeaveFormState extends State<_LeaveForm> {
   final _reason = TextEditingController();
   Map<String, dynamic>? _balance;
   bool _balanceError = false;
+  int? _selectedWorkdays;
+  bool _checkingWorkdays = false;
   @override
   void initState() {
     super.initState();
@@ -2926,7 +2928,29 @@ class _LeaveFormState extends State<_LeaveForm> {
       firstDate: DateTime.now().subtract(const Duration(days: 1)),
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
-    if (d != null) setState(() => start ? _start = d : _end = d);
+    if (d == null || !mounted) return;
+    setState(() {
+      if (start) {
+        _start = d;
+      } else {
+        _end = d;
+      }
+      _selectedWorkdays = null;
+      _checkingWorkdays = _days > 0;
+    });
+    final from = _start, to = _end;
+    if (!_checkingWorkdays || from == null || to == null) return;
+    int? count;
+    try {
+      count = await BvnApi().leaveWorkdays(widget.token, from, to);
+    } catch (_) {
+      // Keep the form usable and avoid displaying an unverified count.
+    }
+    if (!mounted || from != _start || to != _end) return;
+    setState(() {
+      _selectedWorkdays = count;
+      _checkingWorkdays = false;
+    });
   }
 
   Future<void> _send() async {
@@ -3258,7 +3282,11 @@ class _LeaveFormState extends State<_LeaveForm> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    'รวม $_days วัน',
+                    _checkingWorkdays
+                        ? 'กำลังนับวันทำงาน…'
+                        : _selectedWorkdays == null
+                        ? 'ยังตรวจสอบจำนวนวันทำงานไม่ได้'
+                        : 'นับสิทธิลา $_selectedWorkdays วันทำงาน',
                     style: const TextStyle(
                       color: Color(0xFF1B4FD6),
                       fontWeight: FontWeight.w600,

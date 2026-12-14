@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('exposes the installed PWA release label without APK metadata', () {
-    expect(kPwaVersionName, '1.0.23');
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(pubspec, contains('version: ${kPwaVersionName}+'));
   });
 
   test('shows OT multiplier and the admin-open status without pay amounts', () {
