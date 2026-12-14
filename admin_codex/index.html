@@ -4691,6 +4691,16 @@ html:root #page-dashboard .cc-work .team-row .tc-actions .row-menu-btn{margin-le
 .site-map-picker .hint{margin-top:6px}
 :root[data-theme="dark"] .site-map{border-color:var(--dark-line);background:var(--dark-raised)}
 :root[data-theme="dark"] .site-map-loading{color:var(--dark-muted)}
+
+/* Payroll → time review return bar (2026-12-14) */
+.payroll-return-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px 10px 14px;border:1px solid #c9dcf0;border-radius:10px;background:#f1f7fd;color:#1d4e89;font-size:13px}
+.payroll-return-bar b{font-weight:700}
+:root[data-theme="dark"] .payroll-return-bar{background:#14283f;border-color:#24496f;color:#a9d7ff}
+
+/* Payroll cash hero: the period/people line inherited a grey body colour and
+   was nearly invisible on the green card (owner screenshot 2026-12-14). */
+html:root #page-payroll .payroll-cash-hero .pch-main small,html:root[data-theme="dark"] #page-payroll .payroll-cash-hero .pch-main small{color:rgba(255,255,255,.88)!important;opacity:1!important;font-size:13px}
+html:root #page-payroll .payroll-cash-hero .pch-side span,html:root[data-theme="dark"] #page-payroll .payroll-cash-hero .pch-side span{color:rgba(255,255,255,.9)!important;opacity:1!important}
 </style>
 </head>
 <body>
@@ -5613,7 +5623,10 @@ async function renderDashboard(data, preloaded={}){
     // HR needs to know whether attendance is ready for payroll before leaving
     // the dashboard. This is a summary read only; the payroll page remains the
     // sole place that can calculate, lock, pay, or issue a statement.
-    const owner=canFinance ? await optional(true,"admin_owner_overview",{}) : {};
+    const [owner, payrollList]=canFinance ? await Promise.all([optional(true,"admin_owner_overview",{}), optional(true,"admin_list_payrolls",{periods:[]})]) : [{}, {periods:[]}];
+    // Locked but not yet marked paid for more than a day: easy to forget, and
+    // employees ask "was I paid?". Surface it in the work queue (owner review).
+    const unpaidLocked=(payrollList.periods||[]).filter(p=>p.status==="locked"&&p.paymentStatus!=="paid"&&p.lockedAt&&(Date.now()-Date.parse(p.lockedAt))>24*3600*1000);
     $("#asof").innerHTML = "ข้อมูลล่าสุด<br>"+fmtDateTime(data.asOf);
     const present=Number(data.present||0), total=Number(data.totalEmployees||0);
     const absent=Math.max(0,total-present);
@@ -5784,6 +5797,7 @@ async function renderDashboard(data, preloaded={}){
       pendT.filter(r=>String(r.requestType||"").toLowerCase()==="overtime").forEach(r=>actionQueue.push({kind:"ot",name:empName(r.employeeId),detail:`${fmtDate(r.workDate)} · ${fmtHours(r.requestedMinutes)} · รออนุมัติก่อนนำไปคำนวณเงินเดือน`,cta:"อนุมัติ OT",target:"dashboard-approvals",requestId:r.requestId,priority:1}));
       dashboardTeam.filter(e=>!e.nationalId||!e.phone).forEach(e=>actionQueue.push({kind:"profile",name:e.name||e.id,detail:`ข้อมูลเอกสารยังไม่ครบ · ${!e.nationalId?"ยังไม่มีเลขบัตรประชาชน":"ยังไม่มีเบอร์โทรศัพท์"}`,cta:"จัดการข้อมูล",target:"people",priority:2}));
       pendL.forEach(r=>actionQueue.push({kind:"leave",name:empName(r.employeeId),detail:`${fmtDate(r.startDate||r.leaveDate||r.workDate)} · คำขอลารออนุมัติ`,cta:"พิจารณา",target:"dashboard-approvals",requestId:r.requestId,priority:2}));
+      unpaidLocked.forEach(p=>actionQueue.push({kind:"payroll",name:`งวด ${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}`,detail:`ล็อกมาแล้ว ${fmtInt(Math.floor((Date.now()-Date.parse(p.lockedAt))/86400000))} วัน · ยังไม่บันทึกว่าจ่ายเงิน`,cta:"บันทึกการจ่าย",target:"payroll",priority:1}));
       if(canFinance&&actionQueue.length===0&&payrollEligible>0) actionQueue.push({kind:"payroll",name:"งวดเงินเดือนปัจจุบัน",detail:`คำนวณได้ ${fmtInt(payrollEligible)} คน · พร้อมตรวจและออกสลิป`,cta:"ออกสลิป",target:"payroll",priority:3});
       actionQueue.sort((a,b)=>a.priority-b.priority);
       // The top strip answers the owner's first question: what needs attention
@@ -6947,7 +6961,11 @@ function payrollMonthYearOptions(selYYYYMM){
   for(let y=nowY+1;y>=nowY-4;y--) years+=`<option value="${y}"${y===selY?" selected":""}>${y+543}</option>`;
   return {months,years};
 }
+// Payroll flow return path (owner review 2026-12-14): remember the period the
+// operator is working on so a trip to ตรวจเวลา and back keeps it.
+let _payrollLastRange=null, _payrollReturnBanner=false;
 function syncPayrollPeriod(range, activeKind=""){
+  if(range&&range.start&&range.end) _payrollLastRange={start:range.start,end:range.end,label:range.label||"",kind:activeKind};
   const start=$("#pStart"),end=$("#pEnd"),mSel=$("#pMonthSel"),ySel=$("#pYearSel"),label=$("#payrollPeriodLabel");
   if(!start||!end) return;
   start.value=range.start; end.value=range.end;
@@ -6967,6 +6985,7 @@ function applyPayrollPeriod(kind){
 }
 async function renderPayroll(){
   const node=$("#page-payroll");
+  _payrollReturnBanner=false;
   setRouteShell(node,"payroll");
   const initialKind=defaultPayrollPeriod(), current=payrollRange(initialKind), t=current.end, first=current.start;
   const moOpts=payrollMonthYearOptions(first.slice(0,7));
@@ -6977,7 +6996,7 @@ async function renderPayroll(){
     <div class="payroll-control-desk">
     <section class="payroll-workbench finance-workbench compact" aria-label="กำหนดงวดเงินเดือน">
       <div><div class="payroll-kicker"><i></i>งวดเงินเดือน</div><p style="margin:3px 0 0;font-size:12px;color:var(--muted)">${periodHint}</p></div>
-      <div class="payroll-period"><div class="period-presets" role="group" aria-label="เลือกงวด"><button class="${initialKind==="current"?"active":""}" data-payroll-period="current">1–วันนี้</button><button class="${initialKind==="previous"?"active":""}" data-payroll-period="previous">เดือนก่อนเต็มเดือน</button></div><label class="payroll-month-picker">เลือกเดือน (พ.ศ.)<span class="th-month-pick"><select id="pMonthSel">${moOpts.months}</select><select id="pYearSel">${moOpts.years}</select></span></label><button type="button" class="payroll-custom-toggle" id="pCustomToggle">กำหนดช่วงเอง ▾</button><div class="payroll-custom-range" id="pCustomRange" hidden><label>เริ่ม<input type="date" id="pStart" value="${first}"><small class="th-date-echo" id="pStartEcho">${fmtDate(first)}</small></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"><small class="th-date-echo" id="pEndEcho">${fmtDate(t)}</small></label></div><button class="btn sm" id="previewBtn">คำนวณงวด</button><button class="btn sub sm" id="addPayrollAdjustment">ปรับยอดงวดนี้</button><small class="payroll-period-label" id="payrollPeriodLabel">${esc(current.label)}</small></div>
+      <div class="payroll-period"><div class="period-presets" role="group" aria-label="เลือกงวด"><button class="${initialKind==="current"?"active":""}" data-payroll-period="current">1–วันนี้</button><button class="${initialKind==="previous"?"active":""}" data-payroll-period="previous">เดือนก่อนเต็มเดือน</button></div><label class="payroll-month-picker">เลือกเดือน (พ.ศ.)<span class="th-month-pick"><select id="pMonthSel">${moOpts.months}</select><select id="pYearSel">${moOpts.years}</select></span></label><button type="button" class="payroll-custom-toggle" id="pCustomToggle">กำหนดช่วงเอง ▾</button><div class="payroll-custom-range" id="pCustomRange" hidden><label>เริ่ม<input type="date" id="pStart" value="${first}"><small class="th-date-echo" id="pStartEcho">${fmtDate(first)}</small></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"><small class="th-date-echo" id="pEndEcho">${fmtDate(t)}</small></label></div><button class="btn sub sm" id="previewBtn">คำนวณงวด</button><button class="btn sub sm" id="addPayrollAdjustment">ปรับยอดงวดนี้</button><small class="payroll-period-label" id="payrollPeriodLabel">${esc(current.label)}</small></div>
     </section>
     <section class="payroll-flow" id="payrollFlow" aria-label="ขั้นตอนการออกสลิป"><button type="button" class="payroll-flow-step active" data-flow-focus="period"><span>1</span><div><b>เลือกงวด</b><small>กำหนดวันเริ่มและสิ้นสุด</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="owner"><span>2</span><div><b>ตรวจเวลา</b><small>เวลาไม่ครบตัดจากยอดอัตโนมัติ · เปิดหน้าตรวจเวลา</small></div></button><button type="button" class="payroll-flow-step" data-flow-focus="result"><span>3</span><div><b>ตรวจยอด</b><small>ตรวจและปรับยอดรายคน</small></div></button><button type="button" class="payroll-flow-step" id="flowIssue" disabled><span>4</span><div><b>ออกสลิป</b><small>พร้อมเมื่อไม่มีรายการค้าง</small></div></button></section>
     </div>
@@ -7008,7 +7027,13 @@ async function renderPayroll(){
     target?.scrollIntoView({behavior:"smooth",block:"center"});
     if(button.dataset.flowFocus==="period") $("#pStart")?.focus();
   });
-  node.querySelectorAll("[data-flow-nav]").forEach(button=>button.onclick=()=>{ ownerState.filter="review"; go(button.dataset.flowNav); });
+  node.querySelectorAll("[data-flow-nav]").forEach(button=>button.onclick=()=>{
+    ownerState.filter="review";
+    const st=$("#pStart")?.value, en=$("#pEnd")?.value;
+    if(st&&en){ _payrollLastRange={..._payrollLastRange,start:st,end:en}; _payrollReturnBanner=true; const d=new Date(st+"T00:00:00"); ownerState.pmMonth=new Date(d.getFullYear(),d.getMonth(),1); ownerState.pmSel=null; }
+    go(button.dataset.flowNav);
+  });
+  if(_payrollLastRange&&_payrollLastRange.start&&_payrollLastRange.end) syncPayrollPeriod(_payrollLastRange,_payrollLastRange.kind||"");
   [$("#pStart"),$("#pEnd")].forEach(input=>input.onchange=()=>{
     const range={start:$("#pStart").value,end:$("#pEnd").value,label:"กำหนดช่วงเอง"};
     syncPayrollPeriod(range);
@@ -7101,7 +7126,7 @@ async function doPreview(btn){
       const ruleByEmp={}; (rulesData.rules||[]).forEach(r=>ruleByEmp[r.employeeId]=r);
       // #6 — single rate per person: a rate whose effective date falls after the period start is applied to the WHOLE period. Flag it.
       const lateRates=(rulesData.rules||[]).filter(r=>r.hasRule&&r.effectiveFrom&&r.effectiveFrom>data.startDate&&lineByEmpIds.has(r.employeeId));
-      const overlapWarn=lockedOverlap.length?`<div class="notice" style="border-color:#e6a4a4;background:#fdeeee">⛔ ช่วงนี้ทับกับงวดที่ล็อกแล้ว: <b>${lockedOverlap.map(p=>`${esc(p.payrollId)} (${fmtDate(p.startDate)} – ${fmtDate(p.endDate)})`).join(" · ")}</b> — ยอดด้านล่างนับวันในงวดเดิมซ้ำ และจะล็อกงวดนี้ไม่ได้${nextFree&&nextFree<=endDate?` <button class="btn sm" id="pFixOverlap" type="button">เริ่มงวดใหม่ ${fmtDate(nextFree)}</button>`:""}</div>`:"";
+      const overlapWarn=lockedOverlap.length?`<div class="notice" style="border-color:#e6a4a4;background:#fdeeee">⛔ ช่วงนี้ทับกับงวดที่ล็อกแล้ว: <b>${lockedOverlap.map(p=>`${esc(p.payrollId)} (${fmtDate(p.startDate)} – ${fmtDate(p.endDate)})`).join(" · ")}</b> — ยอดด้านล่างนับวันในงวดเดิมซ้ำ และจะล็อกงวดนี้ไม่ได้${nextFree&&nextFree<=endDate?` <button class="btn sub sm" id="pFixOverlap" type="button">เริ่มงวดใหม่ ${fmtDate(nextFree)}</button>`:""}</div>`:"";
       // Monthly staff: absent scheduled days (no attendance/leave, up to today) are deducted at salary ÷ days/month.
       const absLines=(data.lines||[]).filter(l=>l.absentDays>0);
       const absWarn=absLines.length?`<div class="notice blue">หักขาดงาน (พนักงานรายเดือน · เงินเดือน ÷ วัน/เดือน × วันขาด): ${absLines.map(l=>`<b>${esc(empName(l.employeeId))}</b> ขาด ${fmtInt(l.absentDays)} วัน จาก ${fmtInt(l.scheduledDays||0)} วันทำงาน = −${fmtBaht(l.absenceDeduction||0)}`).join(" · ")}</div>`:"";
@@ -8052,6 +8077,7 @@ async function renderOwner(){
       </div>
       <section class="payroll-flow journey-flow" aria-label="ขั้นตอนจ่ายเงินเดือน"><button type="button" class="payroll-flow-step complete" data-flow-nav="payroll"><span>1</span><div><b>เลือกงวด</b><small>เลือกเดือนที่จ่าย · ไปหน้าจ่ายเงินเดือน</small></div></button><button type="button" class="payroll-flow-step active"><span>2</span><div><b>ตรวจเวลา</b><small>เช็กเข้า–ออกให้ครบ · อยู่หน้านี้</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="payroll"><span>3</span><div><b>ตรวจยอด</b><small>ดูและปรับยอดเงิน</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="payroll"><span>4</span><div><b>ออกสลิป</b><small>ยืนยันและออกสลิป</small></div></button></section>
 
+      ${_payrollReturnBanner&&_payrollLastRange?`<div class="payroll-return-bar" role="status"><span>กำลังตรวจเวลาสำหรับงวด <b>${fmtDate(_payrollLastRange.start)} – ${fmtDate(_payrollLastRange.end)}</b> · ตรวจเสร็จแล้วกลับไปขั้นที่ 3 ตรวจยอด</span><button type="button" class="btn sm" id="payrollReturnBtn">← กลับไปงวดเงินเดือน</button></div>`:""}
       <div class="ts-exception-view">
         <div class="ts-exception-note ts-operator-brief"><div><span class="ts-operator-kicker">REVIEW DESK</span><b>ตรวจข้อยกเว้นก่อนปิดงวด</b><span id="pmShiftNote">กำลังโหลดเกณฑ์เวลา…</span></div><span class="ts-operator-guide">ดูทุกวันในเดือนที่เลือก <i>›</i> แก้เฉพาะวันที่ต้องตรวจ <i>›</i> ส่งต่อ Payroll</span></div>
         <div class="ts-exception-layout ts-detail-layout">
@@ -8065,6 +8091,7 @@ async function renderOwner(){
     // daily details inline, so there is no duplicate attendance ledger below.
     if(!ownerState.pmMonth) ownerState.pmMonth=new Date();
     node.querySelectorAll("[data-flow-nav]").forEach(b=>b.onclick=()=>go(b.dataset.flowNav));
+    const backToPayroll=node.querySelector("#payrollReturnBtn"); if(backToPayroll) backToPayroll.onclick=()=>go("payroll");
     $("#pmPrev").onclick=()=>shiftPersonMonth(-1);
     $("#pmNext").onclick=()=>shiftPersonMonth(1);
     loadPersonMonth();
