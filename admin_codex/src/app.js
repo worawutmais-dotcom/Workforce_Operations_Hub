@@ -3089,7 +3089,7 @@ function otCalRender(){
       style="position:relative;min-height:46px;border-radius:8px;padding:5px 6px;cursor:pointer;background:${bg};border:.5px solid ${col?"transparent":"var(--line)"}">
       <div style="font-size:12px;color:${col?fg:(dow===0?"var(--c-red)":dow===6?"var(--c-blue)":"var(--ink)")}">${d}</div>
       ${m>1?`<div style="position:absolute;right:5px;bottom:4px;font-size:13px;font-weight:600;color:${fg};opacity:${eff.derived?.72:1}">×${m}</div>`:""}
-      ${dayLabel?`<div style="font-size:9px;line-height:1.1;margin-top:1px;color:${col?fg:"var(--muted)"};overflow:hidden;max-height:20px">${esc(dayLabel)}</div>`:""}
+      ${dayLabel?`<div style="font-size:10px;line-height:1.15;margin-top:1px;padding-right:30px;color:${col?fg:"var(--muted)"};overflow:hidden;max-height:24px">${esc(dayLabel)}</div>`:""}
     </div>`;
   }
   grid.innerHTML=html;

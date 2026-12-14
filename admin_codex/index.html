@@ -4680,7 +4680,7 @@ html:root #page-dashboard .cc-work .team-row .tc-actions{display:flex!important;
 html:root #page-dashboard .cc-work .team-row .tc-actions .row-menu-btn{margin-left:0}
 /* Team rows: header and rows share one fixed template so the actions column
    (Check-In + ⋯) always fits inside the panel. */
-@media(min-width:761px){html:root #page-dashboard .cc-work .team-row,html:root #page-dashboard .cc-work .team-register-head{grid-template-columns:30px minmax(80px,1fr) 64px 64px 96px 148px!important;column-gap:8px!important}html:root #page-dashboard .cc-work .team-row>.tc-time-flow{grid-column:3 / span 2!important;min-width:0}}
+@media(min-width:761px){html:root #page-dashboard .cc-work .team-row,html:root #page-dashboard .cc-work .team-register-head{grid-template-columns:30px minmax(80px,1fr) 64px 64px 104px 180px!important;column-gap:8px!important}html:root #page-dashboard .cc-work .team-row>.tc-time-flow{grid-column:3 / span 2!important;min-width:0}}
 
 /* Check-in point map picker (2026-12-14) */
 .site-map-picker{margin:4px 0 12px}
@@ -4707,6 +4707,34 @@ html:root #page-payroll .payroll-cash-hero .pch-side span,html:root[data-theme="
 .settings-danger-fold>summary{cursor:pointer;font-size:13px;color:#b91c1c;padding:10px 12px;border:1px dashed #fecaca;border-radius:8px;list-style-position:inside}
 .settings-danger-fold[open]>summary{margin-bottom:10px}
 :root[data-theme="dark"] .settings-danger-fold>summary{color:#f7a8a8;border-color:#6b2a2d}
+
+/* Team rows: the action cell never spills over the status pill. When the
+   panel is narrow, show only ⋯ (its menu has ลงเวลาเข้า / ลงเวลาออก). */
+html:root #page-dashboard .cc-work .team-register{container-type:inline-size;container-name:teamreg}
+html:root #page-dashboard .cc-work .team-row>*{min-width:0}
+html:root #page-dashboard .cc-work .team-row .tc-pill{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;justify-content:center}
+@container teamreg (max-width:680px){
+  html:root #page-dashboard .cc-work .team-row,html:root #page-dashboard .cc-work .team-register-head{grid-template-columns:30px minmax(80px,1fr) 64px 64px 104px 36px!important}
+  html:root #page-dashboard .cc-work .team-row .tc-actions>:not(.row-menu-btn){display:none!important}
+  html:root #page-dashboard .cc-work .team-register-head>:last-child{visibility:hidden}
+}
+
+/* Dashboard attendance overview: these layout rules existed only for the light
+   theme, so in dark mode titles ran into their subtitles (2026-12-14 audit). */
+html:root[data-theme="dark"] #page-dashboard .focused-attendance-title b{display:block;font-size:17px;font-weight:600}
+html:root[data-theme="dark"] #page-dashboard .focused-attendance-title span{display:block;margin-top:4px}
+html:root[data-theme="dark"] #page-dashboard .focused-attention-empty{display:grid;grid-template-columns:24px 1fr;align-items:center;column-gap:8px;row-gap:1px;min-height:68px}
+html:root[data-theme="dark"] #page-dashboard .focused-attention-empty>span{grid-row:span 2;display:grid;place-items:center;width:24px;height:24px;border-radius:50%}
+html:root[data-theme="dark"] #page-dashboard .focused-attention-empty svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
+html:root[data-theme="dark"] #page-dashboard .focused-attention-empty b{display:block;font-size:11px}
+html:root[data-theme="dark"] #page-dashboard .focused-attention-empty small{display:block;font-size:10px}
+html:root[data-theme="dark"] #page-dashboard .focused-attendance-shift{display:flex;flex-direction:column;align-self:center;min-width:0;padding-left:16px;overflow:hidden}
+html:root[data-theme="dark"] #page-dashboard .focused-attendance-shift b{display:block;margin:5px 0 2px;font-size:17px;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+html:root[data-theme="dark"] #page-dashboard .focused-attendance-shift small{display:block;font-size:10px}
+html:root[data-theme="dark"] #page-payroll .payroll-readiness-copy span,html:root[data-theme="dark"] #page-payroll .payroll-readiness-copy b,html:root[data-theme="dark"] #page-payroll .payroll-readiness-copy small{display:block}
+html:root[data-theme="dark"] #page-payroll .payroll-readiness-copy span{font-size:10px;font-weight:600;color:#9cc8f5}
+html:root[data-theme="dark"] #page-payroll .payroll-readiness-copy b{margin-top:3px;font-size:16px;font-weight:650}
+html:root[data-theme="dark"] #page-payroll .payroll-readiness-copy small{margin-top:4px;font-size:10px;color:var(--dark-muted)}
 </style>
 </head>
 <body>
@@ -7891,7 +7919,7 @@ function otCalRender(){
       style="position:relative;min-height:46px;border-radius:8px;padding:5px 6px;cursor:pointer;background:${bg};border:.5px solid ${col?"transparent":"var(--line)"}">
       <div style="font-size:12px;color:${col?fg:(dow===0?"var(--c-red)":dow===6?"var(--c-blue)":"var(--ink)")}">${d}</div>
       ${m>1?`<div style="position:absolute;right:5px;bottom:4px;font-size:13px;font-weight:600;color:${fg};opacity:${eff.derived?.72:1}">×${m}</div>`:""}
-      ${dayLabel?`<div style="font-size:9px;line-height:1.1;margin-top:1px;color:${col?fg:"var(--muted)"};overflow:hidden;max-height:20px">${esc(dayLabel)}</div>`:""}
+      ${dayLabel?`<div style="font-size:10px;line-height:1.15;margin-top:1px;padding-right:30px;color:${col?fg:"var(--muted)"};overflow:hidden;max-height:24px">${esc(dayLabel)}</div>`:""}
     </div>`;
   }
   grid.innerHTML=html;
