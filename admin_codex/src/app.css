@@ -4721,3 +4721,47 @@ html:root[data-theme="dark"] #page-payroll .payroll-readiness-copy span,html:roo
 html:root[data-theme="dark"] #page-payroll .payroll-readiness-copy span{font-size:10px;font-weight:600;color:#9cc8f5}
 html:root[data-theme="dark"] #page-payroll .payroll-readiness-copy b{margin-top:3px;font-size:16px;font-weight:650}
 html:root[data-theme="dark"] #page-payroll .payroll-readiness-copy small{margin-top:4px;font-size:10px;color:var(--dark-muted)}
+
+/* Team calendar — Color Cards. The same status colors serve both views. */
+html:root #page-dashboard .dashboard-team-calendar{
+  --tc-green:#125d43;--tc-green-bg:#d8f6e7;--tc-amber:#754008;--tc-amber-bg:#ffedc7;
+  --tc-blue:#174b9d;--tc-blue-bg:#dcedff;--tc-violet:#5f348c;--tc-violet-bg:#f0e3ff;
+  --tc-red:#962c43;--tc-red-bg:#ffe0e7;--tc-idle:#53657b;--tc-idle-bg:#eef2f6;--tc-future:#f8fafc;
+  --tc-focus:#2355bf;
+}
+html:root[data-theme="dark"] #page-dashboard .dashboard-team-calendar{
+  --tc-green:#a1f2cb;--tc-green-bg:#183e34;--tc-amber:#ffda92;--tc-amber-bg:#473517;
+  --tc-blue:#c3dcff;--tc-blue-bg:#213f66;--tc-violet:#e4c6ff;--tc-violet-bg:#3c2c57;
+  --tc-red:#ffbac9;--tc-red-bg:#502735;--tc-idle:#bccadd;--tc-idle-bg:#253449;--tc-future:#152234;
+  --tc-focus:#87b5ff;
+}
+html:root #page-dashboard .dashboard-team-calendar :is(.ok,.s-ok,.m-ok){--tc-ink:var(--tc-green);--tc-fill:var(--tc-green-bg)}
+html:root #page-dashboard .dashboard-team-calendar :is(.run,.s-run,.s-ot,.m-run,.has-ot-plan){--tc-ink:var(--tc-blue);--tc-fill:var(--tc-blue-bg)}
+html:root #page-dashboard .dashboard-team-calendar :is(.team-cal-day:has(.s-leave),.s-leave,.m-leave){--tc-ink:var(--tc-violet);--tc-fill:var(--tc-violet-bg)}
+html:root #page-dashboard .dashboard-team-calendar :is(.warn,.s-warn,.m-warn){--tc-ink:var(--tc-amber);--tc-fill:var(--tc-amber-bg)}
+html:root #page-dashboard .dashboard-team-calendar .m-miss{--tc-ink:var(--tc-red);--tc-fill:var(--tc-red-bg)}
+html:root #page-dashboard .dashboard-team-calendar :is(.m-off,.team-cal-day.off:not(.has-ot-plan):not(:has(.s-leave))){--tc-ink:var(--tc-idle);--tc-fill:var(--tc-idle-bg)}
+html:root #page-dashboard .dashboard-team-calendar .team-cal-day.future:not(.has-ot-plan):not(:has(.tcd-note,.s-leave)){--tc-fill:var(--tc-future)}
+html:root #page-dashboard .dash-cal-full .dashboard-team-calendar .team-cal-day:not(.blank){
+  background:var(--tc-fill,var(--tc-future))!important;
+  border:1px solid color-mix(in srgb,var(--tc-ink,var(--tc-idle)) 22%,transparent)!important;
+  border-radius:10px!important;opacity:1!important;box-shadow:none!important;
+}
+html:root[data-theme] #page-dashboard .dash-cal-full .dashboard-team-calendar .team-cal-day:not(.blank):hover,
+html:root #page-dashboard .dash-cal-full .dashboard-team-calendar .team-cal-day:not(.blank):is(:hover,.today){
+  border-color:var(--tc-focus)!important;box-shadow:inset 0 0 0 1px var(--tc-focus)!important;transform:none;
+}
+html:root #page-dashboard .dash-cal-full .dashboard-team-calendar .team-cal-day .tcd-date{
+  color:var(--tc-ink,var(--tc-idle))!important;font-weight:750!important;
+}
+html:root #page-dashboard .dashboard-team-calendar .team-cal-summary-line{gap:8px}
+html:root #page-dashboard .dashboard-team-calendar :is(.team-cal-summary-line>span,.tcd-pill,.team-matrix-legend>span){
+  border-radius:7px;padding:3px 8px;background:var(--tc-fill,var(--tc-idle-bg))!important;color:var(--tc-ink,var(--tc-idle))!important;
+}
+html:root #page-dashboard .dashboard-team-calendar :is(.team-cal-summary-line>span b,.team-matrix td button){color:var(--tc-ink,var(--tc-idle))!important}
+html:root #page-dashboard .dashboard-team-calendar .team-matrix td button{
+  background:var(--tc-fill,transparent)!important;border-radius:6px;font-weight:700;
+}
+html:root #page-dashboard .dashboard-team-calendar :is(.team-cal-day,.team-matrix td button):focus-visible{
+  outline:2px solid var(--tc-focus);outline-offset:-2px;
+}

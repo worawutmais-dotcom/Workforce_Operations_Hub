@@ -4735,6 +4735,50 @@ html:root[data-theme="dark"] #page-payroll .payroll-readiness-copy span,html:roo
 html:root[data-theme="dark"] #page-payroll .payroll-readiness-copy span{font-size:10px;font-weight:600;color:#9cc8f5}
 html:root[data-theme="dark"] #page-payroll .payroll-readiness-copy b{margin-top:3px;font-size:16px;font-weight:650}
 html:root[data-theme="dark"] #page-payroll .payroll-readiness-copy small{margin-top:4px;font-size:10px;color:var(--dark-muted)}
+
+/* Team calendar — Color Cards. The same status colors serve both views. */
+html:root #page-dashboard .dashboard-team-calendar{
+  --tc-green:#125d43;--tc-green-bg:#d8f6e7;--tc-amber:#754008;--tc-amber-bg:#ffedc7;
+  --tc-blue:#174b9d;--tc-blue-bg:#dcedff;--tc-violet:#5f348c;--tc-violet-bg:#f0e3ff;
+  --tc-red:#962c43;--tc-red-bg:#ffe0e7;--tc-idle:#53657b;--tc-idle-bg:#eef2f6;--tc-future:#f8fafc;
+  --tc-focus:#2355bf;
+}
+html:root[data-theme="dark"] #page-dashboard .dashboard-team-calendar{
+  --tc-green:#a1f2cb;--tc-green-bg:#183e34;--tc-amber:#ffda92;--tc-amber-bg:#473517;
+  --tc-blue:#c3dcff;--tc-blue-bg:#213f66;--tc-violet:#e4c6ff;--tc-violet-bg:#3c2c57;
+  --tc-red:#ffbac9;--tc-red-bg:#502735;--tc-idle:#bccadd;--tc-idle-bg:#253449;--tc-future:#152234;
+  --tc-focus:#87b5ff;
+}
+html:root #page-dashboard .dashboard-team-calendar :is(.ok,.s-ok,.m-ok){--tc-ink:var(--tc-green);--tc-fill:var(--tc-green-bg)}
+html:root #page-dashboard .dashboard-team-calendar :is(.run,.s-run,.s-ot,.m-run,.has-ot-plan){--tc-ink:var(--tc-blue);--tc-fill:var(--tc-blue-bg)}
+html:root #page-dashboard .dashboard-team-calendar :is(.team-cal-day:has(.s-leave),.s-leave,.m-leave){--tc-ink:var(--tc-violet);--tc-fill:var(--tc-violet-bg)}
+html:root #page-dashboard .dashboard-team-calendar :is(.warn,.s-warn,.m-warn){--tc-ink:var(--tc-amber);--tc-fill:var(--tc-amber-bg)}
+html:root #page-dashboard .dashboard-team-calendar .m-miss{--tc-ink:var(--tc-red);--tc-fill:var(--tc-red-bg)}
+html:root #page-dashboard .dashboard-team-calendar :is(.m-off,.team-cal-day.off:not(.has-ot-plan):not(:has(.s-leave))){--tc-ink:var(--tc-idle);--tc-fill:var(--tc-idle-bg)}
+html:root #page-dashboard .dashboard-team-calendar .team-cal-day.future:not(.has-ot-plan):not(:has(.tcd-note,.s-leave)){--tc-fill:var(--tc-future)}
+html:root #page-dashboard .dash-cal-full .dashboard-team-calendar .team-cal-day:not(.blank){
+  background:var(--tc-fill,var(--tc-future))!important;
+  border:1px solid color-mix(in srgb,var(--tc-ink,var(--tc-idle)) 22%,transparent)!important;
+  border-radius:10px!important;opacity:1!important;box-shadow:none!important;
+}
+html:root[data-theme] #page-dashboard .dash-cal-full .dashboard-team-calendar .team-cal-day:not(.blank):hover,
+html:root #page-dashboard .dash-cal-full .dashboard-team-calendar .team-cal-day:not(.blank):is(:hover,.today){
+  border-color:var(--tc-focus)!important;box-shadow:inset 0 0 0 1px var(--tc-focus)!important;transform:none;
+}
+html:root #page-dashboard .dash-cal-full .dashboard-team-calendar .team-cal-day .tcd-date{
+  color:var(--tc-ink,var(--tc-idle))!important;font-weight:750!important;
+}
+html:root #page-dashboard .dashboard-team-calendar .team-cal-summary-line{gap:8px}
+html:root #page-dashboard .dashboard-team-calendar :is(.team-cal-summary-line>span,.tcd-pill,.team-matrix-legend>span){
+  border-radius:7px;padding:3px 8px;background:var(--tc-fill,var(--tc-idle-bg))!important;color:var(--tc-ink,var(--tc-idle))!important;
+}
+html:root #page-dashboard .dashboard-team-calendar :is(.team-cal-summary-line>span b,.team-matrix td button){color:var(--tc-ink,var(--tc-idle))!important}
+html:root #page-dashboard .dashboard-team-calendar .team-matrix td button{
+  background:var(--tc-fill,transparent)!important;border-radius:6px;font-weight:700;
+}
+html:root #page-dashboard .dashboard-team-calendar :is(.team-cal-day,.team-matrix td button):focus-visible{
+  outline:2px solid var(--tc-focus);outline-offset:-2px;
+}
 </style>
 </head>
 <body>
@@ -5617,12 +5661,12 @@ function dashboardTeamCalendarHtml(month, team, attendanceDays, workdays, leaves
       else if(iso>today){ cls="m-future"; }
       else if(!scheduled||hol){ cls="m-off"; txt="–"; tip=hol?(hol.name||"วันหยุด"):"วันหยุด"; }
       else if(iso===today){ cls="m-run"; txt="·"; tip="ยังไม่เข้า"; }
-      else { cls="m-warn"; txt="✕"; tip="ขาดงาน · ไม่มีการลงเวลา"; }
+      else { cls="m-warn m-miss"; txt="✕"; tip="ขาดงาน · ไม่มีการลงเวลา"; }
       return `<td class="${cls}${iso===today?" is-today":""}"><button type="button" data-team-day="${iso}" title="${esc(p.name||p.id)} · ${esc(fmtDate(iso))}${tip?" · "+esc(tip):""}">${txt}</button></td>`;
     }).join("");
     return `<tr><th scope="row"><b>${esc(p.name||p.id)}</b></th>${cells}</tr>`;
   }).join("");
-  const matrixHtml=`<div class="team-matrix-wrap"><table class="team-matrix"><thead><tr><th class="tm-name">พนักงาน</th>${matrixHead}</tr></thead><tbody>${matrixRows||`<tr><td colspan="${last+1}">ยังไม่มีพนักงาน</td></tr>`}</tbody></table><div class="team-matrix-legend"><span class="m-ok">✓ ครบ</span><span class="m-run">● กำลังทำงาน</span><span class="m-warn">! ไม่เช็กเอาต์</span><span class="m-warn">✕ ขาด</span><span class="m-leave">ลา</span><span class="m-off">– วันหยุด</span></div></div>`;
+  const matrixHtml=`<div class="team-matrix-wrap"><table class="team-matrix"><thead><tr><th class="tm-name">พนักงาน</th>${matrixHead}</tr></thead><tbody>${matrixRows||`<tr><td colspan="${last+1}">ยังไม่มีพนักงาน</td></tr>`}</tbody></table><div class="team-matrix-legend"><span class="m-ok">✓ ครบ</span><span class="m-run">● กำลังทำงาน</span><span class="m-warn">! ไม่เช็กเอาต์</span><span class="m-warn m-miss">✕ ขาด</span><span class="m-leave">ลา</span><span class="m-off">– วันหยุด</span></div></div>`;
   const eventDetails=`<section class="calendar-event-details" aria-label="รายละเอียดวันหยุด OT และลา"><div class="calendar-event-head"><b>เดือนนี้มีใครลาวันไหน</b><span>วันหยุด · OT · การลา</span></div>${eventRows||`<div class="calendar-event-empty">ไม่มีวันหยุด, OT หรือการลาในเดือนนี้</div>`}</section>`;
   return `<section class="panel dashboard-team-calendar team-calendar-split" aria-label="ปฏิทินทีม"><div class="head"><div><b>ปฏิทินทีม</b><span class="team-cal-presence">วันนี้มาเข้างาน <strong>${fmtInt(presentToday)}/${fmtInt(team.length)}</strong> คน</span><span class="team-cal-today-leave">วันนี้มีคนลา <strong>${fmtInt(todayLeaveCount)}</strong> คน</span><span class="sub" style="margin-left:8px">คลิกดูทีม · คลิกขวาเพื่อกำหนด OT</span></div><div class="spacer"></div><div class="team-cal-viewtoggle" role="group" aria-label="มุมมองปฏิทิน"><button type="button" data-team-cal-view="month">ปฏิทิน</button><button type="button" data-team-cal-view="matrix">รายคน</button></div><div class="team-cal-head"><button class="btn sub sm" data-team-cal-nav="prev" aria-label="เดือนก่อน">‹</button><b class="team-cal-label">${CAL_TH_MON[m]} ${y+543}</b><button class="btn sub sm" data-team-cal-nav="next" aria-label="เดือนถัดไป">›</button></div></div><div class="body team-cal-split-body"><div class="team-cal-month"><div class="team-cal-summary-line"><span>วันทำงาน <b>${fmtInt(mWorkdays)}</b></span><span class="s-ok">ครบ <b>${fmtInt(mComplete)}</b></span>${mRunning?`<span class="s-run">กำลังทำงาน <b>${fmtInt(mRunning)}</b></span>`:""}<span class="s-warn">ต้องตรวจ <b>${fmtInt(mReview)}</b></span><span class="s-leave">ลา <b>${fmtInt(monthLeave)}</b> คน-วัน</span><span class="s-ot">เปิด OT <b>${fmtInt(mOtConfigured)}</b> วัน</span></div><div class="team-cal-view-month"><div class="team-cal-grid">${grid}</div></div><div class="team-cal-view-matrix">${matrixHtml}</div>${eventDetails}</div></div></section>`;
 }
