@@ -205,6 +205,8 @@ function leaveQuota(settings: Record<string, string>, date: string) {
 function leaveType(type: string) {
   return type.includes("ป่วย") ? "sick" : type.includes("พักร้อน") ? "vacation" : type.includes("กิจ") ? "personal" : "other";
 }
+// Alias: handlers that hold a local `leaveType` string shadow leaveType().
+const leaveTypeKey = (type: string) => leaveType(type);
 function leaveDates(start: string, end: string, from: string, to: string, settings: Record<string, string>, holidays: Record<string, string>) {
   const workdays = new Set((settings.workdays || "1,2,3,4,5").split(",").map(x => x.trim()));
   const dates: string[] = [];
@@ -1712,6 +1714,28 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");
     const leaveType = String(p.leaveType || "").trim(), reason = String(p.reason || "").trim(), start = String(p.startDate || ""), end = String(p.endDate || "");
     if (!leaveType || !reason || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) return reply(false, "Invalid leave request");
+    // Vacation accrues 1 day on the 1st of each month (leaveQuota). Refuse a
+    // request whose days go beyond what has accrued by each date, counting the
+    // employee's approved AND pending vacation — the same per-date rule payroll
+    // uses, so an accepted request is always fully paid.
+    if (leaveTypeKey(leaveType) === "vacation") {
+      const from = start.slice(0, 4) + "-01-01", to = end.slice(0, 4) + "-12-31";
+      const [s, holidays, { data: prior }] = await Promise.all([settingsMap(), leaveHolidays(from, to),
+        db.from("leave_requests").select("leave_type,start_date,end_date").eq("employee_id", e.employee_id).in("status", ["approved", "pending"]).lte("start_date", to).gte("end_date", from)]);
+      const taken = new Set<string>();
+      (prior || []).filter((r: any) => leaveTypeKey(String(r.leave_type || "")) === "vacation")
+        .forEach((r: any) => leaveDates(r.start_date, r.end_date || r.start_date, from, to, s, holidays).forEach((d) => taken.add(d)));
+      const asked = leaveDates(start, end, from, to, s, holidays).filter((d) => !taken.has(d));
+      if (!asked.length) return reply(false, "ช่วงวันที่เลือกไม่มีวันทำงาน หรือมีคำขอลาพักร้อนวันเดียวกันอยู่แล้ว");
+      const all = [...taken, ...asked].sort(), count = new Map<string, number>(), askedSet = new Set(asked);
+      for (const d of all) {
+        const y = d.slice(0, 4), n = (count.get(y) || 0) + 1; count.set(y, n);
+        if (askedSet.has(d) && n > leaveQuota(s, d).vacation) {
+          const q = leaveQuota(s, d).vacation, before = n - 1;
+          return reply(false, `ลาพักร้อนเกินวันที่สะสม: ถึงวันที่ ${d} สะสมได้ ${q} วัน แต่รวมคำขอนี้จะใช้ ${before + 1} วัน (นับวันที่อนุมัติแล้วและรออนุมัติ) · ได้เพิ่ม 1 วันทุกต้นเดือน`);
+        }
+      }
+    }
     await db.from("leave_requests").insert({ request_id: crypto.randomUUID(), employee_id: e.employee_id, leave_type: leaveType, start_date: start, end_date: end, reason, status: "pending", submitted_at: nowISO() });
     return reply(true, "ส่งคำขอลาแล้ว", { status: "pending" });
   },

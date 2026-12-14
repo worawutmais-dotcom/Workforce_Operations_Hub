@@ -3073,7 +3073,12 @@ class _LeaveFormState extends State<_LeaveForm> {
       final remaining = (q - u) < 0 ? 0 : (q - u);
       final selected = _balanceKey(_type) == key;
       final big = q > 0 ? '$remaining' : '$u';
-      final sub = q > 0 ? 'จาก $q วัน' : 'ใช้ไปแล้ว';
+      // Vacation accrues 1 day on the 1st of each month (12 by December), so
+      // show what has accrued and when the next day arrives.
+      const thMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      final sub = key == 'vacation' && q > 0
+          ? (q < 12 ? 'สะสม $q/12 · +1 วันที่ 1 ${thMonths[q % 12]}' : 'สะสมครบ 12 วัน')
+          : q > 0 ? 'จาก $q วัน' : 'ใช้ไปแล้ว';
       return Expanded(
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),

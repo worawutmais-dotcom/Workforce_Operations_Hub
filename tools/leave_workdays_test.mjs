@@ -30,3 +30,11 @@ assert.equal(leaveQuota(settings, '2026-12-31').vacation, 12);
 assert.deepEqual(classifyLeaveDays(['2026-01-02', '2026-01-02', '2026-01-05', '2026-02-02'], 'vacation', settings, '2026-01-01'), { paid: 2, unpaid: 1 });
 assert.deepEqual(classifyLeaveDays(['2026-01-02', '2026-02-02', '2026-02-03'], 'vacation', settings, '2026-02-01'), { paid: 1, unpaid: 1 });
 console.log('LEAVE_WORKDAYS=PASS');
+// The employee leave_request handler must refuse vacation beyond monthly accrual
+// (approved + pending counted), using the same leaveQuota/leaveDates rules.
+const submit = source.slice(source.indexOf('async leave_request(p)'), source.indexOf('async leave_calendar(p)'));
+assert.match(submit, /leaveTypeKey\(leaveType\) === "vacation"/);
+assert.match(submit, /\.in\("status", \["approved", "pending"\]\)/);
+assert.match(submit, /n > leaveQuota\(s, d\)\.vacation/);
+assert.ok(submit.indexOf('n > leaveQuota') < submit.indexOf('leave_requests").insert'), 'accrual check runs before insert');
+console.log('leave accrual submit guard: OK');
