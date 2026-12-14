@@ -715,7 +715,7 @@ function dashboardTeamCalendarHtml(month, team, attendanceDays, workdays, leaves
     const otMultiplier=Number(holiday?.multiplier||0);
     if(otMultiplier>0) mOtConfigured++;
     const stateLabel=holidayOpen?`เปิด OT ×${otMultiplier}`:holiday?"วันหยุด":!scheduled?"หยุด":future?"ตามแผน":missing>0?"ต้องตรวจ":open>0?"กำลังทำงาน":"ครบ";
-    grid+=`<button type="button" class="team-cal-day ${cls}${holidayOpen?" holiday-open":""}${otMultiplier>0?" has-ot-plan":""}${isToday?" today":""}" data-team-day="${iso}" title="${esc(title)} · คลิกดูทีม / คลิกขวากำหนด OT" aria-label="เปิดข้อมูลทีมวันที่ ${fmtDate(iso)} · สถานะทีม: ${stateLabel}"><span class="tcd-date"><span class="tcd-n">${day}</span>${isToday?'<span class="tcd-today">วันนี้</span>':""}</span><strong class="tcd-day-count">${future?"—":`${fmtInt(complete+open)}/${fmtInt(team.length)}`}</strong><span class="tcd-plan-state">${stateLabel}</span><span class="tcd-foot"><span class="tcd-dots" aria-hidden="true">${dots}</span>${otMultiplier>0?`<span class="tcd-ot-mult" title="เปิด OT ×${otMultiplier}">OT ×${otMultiplier}</span>`:""}</span></button>`;
+    grid+=`<button type="button" class="team-cal-day ${cls}${holidayOpen?" holiday-open":""}${otMultiplier>0?" has-ot-plan":""}${isToday?" today":""}" data-team-day="${iso}" title="${esc(title)} · คลิกดูทีม / คลิกขวากำหนด OT" aria-label="เปิดข้อมูลทีมวันที่ ${fmtDate(iso)} · สถานะทีม: ${stateLabel}"><span class="tcd-date"><span class="tcd-n">${day}</span>${isToday?'<span class="tcd-today">วันนี้</span>':""}</span><span class="tcd-body">${scheduled&&!future?(missing>0?`<span class="tcd-pill s-warn">ตรวจ ${fmtInt(missing)}</span>`:open>0?`<span class="tcd-pill s-run">ทำงาน ${fmtInt(open)}</span>`:expectedN>0?`<span class="tcd-pill s-ok">ครบ ${fmtInt(complete)}/${fmtInt(expectedN)}</span>`:""):""}${leaveCount?`<span class="tcd-pill s-leave">ลา ${fmtInt(leaveCount)}</span>`:""}${otMultiplier>0?`<span class="tcd-pill s-ot">OT ×${otMultiplier}</span>`:holiday?`<span class="tcd-note">${esc(holiday.name||"วันหยุด")}</span>`:""}</span></button>`;
   }
   const anchor=(today.startsWith(`${y}-${pad(m+1)}`)?new Date(y,m,Math.min(new Date().getDate(),last)):new Date(y,m,last));
   const monday=new Date(anchor); monday.setDate(anchor.getDate()-((anchor.getDay()+6)%7));
@@ -734,8 +734,31 @@ function dashboardTeamCalendarHtml(month, team, attendanceDays, workdays, leaves
     const details=[d.holiday?`<span class="cal-event holiday">วันหยุด · ${esc(d.holiday.name||"วันหยุด")}</span>`:"",d.otList.length?`<span class="cal-event ot">OT · ${esc(d.otList.map(x=>x.name).join(", "))}</span>`:"",d.leaveNames.length?`<span class="cal-event leave">ลา · ${esc(d.leaveNames.join(", "))}</span>`:""].filter(Boolean).join("");
     return `<button type="button" class="calendar-event-row" data-team-day="${d.iso}"><time>${fmtDate(d.iso)}</time><span>${details}</span><b>${fmtInt(d.complete+d.open)}/${fmtInt(team.length)}</b></button>`;
   }).join("");
+  // Team × day matrix (owner option B): one row per person, one column per
+  // day of the month. Same data as the calendar; cells open the same day view.
+  const leaveIdsByDate={};
+  (leaves||[]).filter(l=>l.status==="approved"&&l.startDate&&l.endDate).forEach(l=>{ for(let dd=1;dd<=last;dd++){ const iso=`${y}-${pad(m+1)}-${pad(dd)}`; if(l.startDate<=iso&&l.endDate>=iso) (leaveIdsByDate[iso]||(leaveIdsByDate[iso]=new Set())).add(l.employeeId); } });
+  const dayIsos=Array.from({length:last},(_,i)=>`${y}-${pad(m+1)}-${pad(i+1)}`);
+  const matrixHead=dayIsos.map(iso=>{ const d=new Date(iso+"T00:00:00"), dw=(d.getDay()+6)%7, off=!allowedDays.has(String(d.getDay())); return `<th class="${iso===today?"is-today":""}${off?" is-off":""}"><small>${DASH_CAL_DOW[dw]}</small>${Number(iso.slice(8))}</th>`; }).join("");
+  const matrixRows=(team||[]).map(p=>{
+    const cells=dayIsos.map(iso=>{
+      const d=new Date(iso+"T00:00:00"), scheduled=allowedDays.has(String(d.getDay())), hol=holidayByDate[iso];
+      const row=(byDate[iso]||[]).find(r=>r.employeeId===p.id);
+      let cls="", txt="", tip="";
+      if(leaveIdsByDate[iso]&&leaveIdsByDate[iso].has(p.id)){ cls="m-leave"; txt="ลา"; tip="ลา"; }
+      else if(row&&row.checkIn&&row.checkOut){ cls="m-ok"; txt="✓"; tip=`${row.checkIn}–${row.checkOut}`; }
+      else if(row&&row.checkIn){ cls=iso===today?"m-run":"m-warn"; txt=iso===today?"●":"!"; tip=iso===today?`เข้า ${row.checkIn} · กำลังทำงาน`:`เข้า ${row.checkIn} · ไม่ได้เช็กเอาต์`; }
+      else if(iso>today){ cls="m-future"; }
+      else if(!scheduled||hol){ cls="m-off"; txt="–"; tip=hol?(hol.name||"วันหยุด"):"วันหยุด"; }
+      else if(iso===today){ cls="m-run"; txt="·"; tip="ยังไม่เข้า"; }
+      else { cls="m-warn"; txt="✕"; tip="ขาดงาน · ไม่มีการลงเวลา"; }
+      return `<td class="${cls}${iso===today?" is-today":""}"><button type="button" data-team-day="${iso}" title="${esc(p.name||p.id)} · ${esc(fmtDate(iso))}${tip?" · "+esc(tip):""}">${txt}</button></td>`;
+    }).join("");
+    return `<tr><th scope="row"><b>${esc(p.name||p.id)}</b></th>${cells}</tr>`;
+  }).join("");
+  const matrixHtml=`<div class="team-matrix-wrap"><table class="team-matrix"><thead><tr><th class="tm-name">พนักงาน</th>${matrixHead}</tr></thead><tbody>${matrixRows||`<tr><td colspan="${last+1}">ยังไม่มีพนักงาน</td></tr>`}</tbody></table><div class="team-matrix-legend"><span class="m-ok">✓ ครบ</span><span class="m-run">● กำลังทำงาน</span><span class="m-warn">! ไม่เช็กเอาต์</span><span class="m-warn">✕ ขาด</span><span class="m-leave">ลา</span><span class="m-off">– วันหยุด</span></div></div>`;
   const eventDetails=`<section class="calendar-event-details" aria-label="รายละเอียดวันหยุด OT และลา"><div class="calendar-event-head"><b>เดือนนี้มีใครลาวันไหน</b><span>วันหยุด · OT · การลา</span></div>${eventRows||`<div class="calendar-event-empty">ไม่มีวันหยุด, OT หรือการลาในเดือนนี้</div>`}</section>`;
-  return `<section class="panel dashboard-team-calendar team-calendar-split" aria-label="ปฏิทินทีม"><div class="head"><div><b>ปฏิทินทีม</b><span class="team-cal-presence">วันนี้มาเข้างาน <strong>${fmtInt(presentToday)}/${fmtInt(team.length)}</strong> คน</span><span class="team-cal-today-leave">วันนี้มีคนลา <strong>${fmtInt(todayLeaveCount)}</strong> คน</span><span class="sub" style="margin-left:8px">คลิกดูทีม · คลิกขวาเพื่อกำหนด OT</span></div><div class="spacer"></div><div class="team-cal-head"><button class="btn sub sm" data-team-cal-nav="prev" aria-label="เดือนก่อน">‹</button><b class="team-cal-label">${CAL_TH_MON[m]} ${y+543}</b><button class="btn sub sm" data-team-cal-nav="next" aria-label="เดือนถัดไป">›</button></div></div><div class="body team-cal-split-body"><div class="team-cal-month"><div class="calendar-owner-summary team-planner-status" aria-label="สรุปแผนทีม"><span>กำลังคน <b>${fmtInt(monthPresent)}</b><small>คน-วัน</small></span><span>ลา <b>${fmtInt(monthLeave)}</b><small>คน-วัน</small></span><span class="ot-plan">เปิด OT <b>${fmtInt(mOtConfigured)}</b><small>วัน</small></span></div><div class="team-cal-sum"><span>วันทำงาน <b>${fmtInt(mWorkdays)}</b></span><span class="s-ok">ครบ <b>${fmtInt(mComplete)}</b></span>${mRunning?`<span class="s-run">กำลังทำงาน <b>${fmtInt(mRunning)}</b></span>`:""}<span class="s-warn">ต้องตรวจ <b>${fmtInt(mReview)}</b></span></div><div class="team-cal-legend"><span><i style="background:#1f9d61"></i>ครบ</span><span><i style="background:#2f7fd6"></i>กำลังทำงาน</span><span><i style="background:#d9892a"></i>ต้องตรวจ</span><span><i style="background:#8754d5"></i>ลา</span><span><i style="background:#b06c0e"></i>OT ที่เปิด</span><span><i style="background:#9aa7b6"></i>วันหยุด</span></div><div class="team-cal-grid">${grid}</div>${eventDetails}</div></div></section>`;
+  return `<section class="panel dashboard-team-calendar team-calendar-split" aria-label="ปฏิทินทีม"><div class="head"><div><b>ปฏิทินทีม</b><span class="team-cal-presence">วันนี้มาเข้างาน <strong>${fmtInt(presentToday)}/${fmtInt(team.length)}</strong> คน</span><span class="team-cal-today-leave">วันนี้มีคนลา <strong>${fmtInt(todayLeaveCount)}</strong> คน</span><span class="sub" style="margin-left:8px">คลิกดูทีม · คลิกขวาเพื่อกำหนด OT</span></div><div class="spacer"></div><div class="team-cal-viewtoggle" role="group" aria-label="มุมมองปฏิทิน"><button type="button" data-team-cal-view="month">ปฏิทิน</button><button type="button" data-team-cal-view="matrix">รายคน</button></div><div class="team-cal-head"><button class="btn sub sm" data-team-cal-nav="prev" aria-label="เดือนก่อน">‹</button><b class="team-cal-label">${CAL_TH_MON[m]} ${y+543}</b><button class="btn sub sm" data-team-cal-nav="next" aria-label="เดือนถัดไป">›</button></div></div><div class="body team-cal-split-body"><div class="team-cal-month"><div class="team-cal-summary-line"><span>วันทำงาน <b>${fmtInt(mWorkdays)}</b></span><span class="s-ok">ครบ <b>${fmtInt(mComplete)}</b></span>${mRunning?`<span class="s-run">กำลังทำงาน <b>${fmtInt(mRunning)}</b></span>`:""}<span class="s-warn">ต้องตรวจ <b>${fmtInt(mReview)}</b></span><span class="s-leave">ลา <b>${fmtInt(monthLeave)}</b> คน-วัน</span><span class="s-ot">เปิด OT <b>${fmtInt(mOtConfigured)}</b> วัน</span></div><div class="team-cal-view-month"><div class="team-cal-grid">${grid}</div></div><div class="team-cal-view-matrix">${matrixHtml}</div>${eventDetails}</div></div></section>`;
 }
 async function renderDashboard(data, preloaded={}){
   const node=$("#page-dashboard");
@@ -1130,6 +1153,13 @@ async function renderDashboard(data, preloaded={}){
       _dashCalendarMonth=new Date(base.getFullYear(),base.getMonth()+offset,1);
       renderDashboard();
     });
+    {
+      const cal=node.querySelector(".dashboard-team-calendar");
+      const setView=v=>{ if(!cal) return; cal.dataset.view=v; cal.querySelectorAll("[data-team-cal-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.teamCalView===v))); try{ LS.setItem("bvn_team_cal_view",v); }catch(_){ /* storage optional */ } };
+      let saved="month"; try{ saved=LS.getItem("bvn_team_cal_view")||"month"; }catch(_){ /* default */ }
+      setView(saved==="matrix"?"matrix":"month");
+      node.querySelectorAll("[data-team-cal-view]").forEach(b=>b.onclick=()=>setView(b.dataset.teamCalView));
+    }
     const dashboardHolidayByDate=Object.fromEntries((holidayD.holidays||[]).filter(h=>h.date).map(h=>[h.date,h]));
     node.querySelectorAll("[data-team-day]").forEach(b=>{
       b.onclick=()=>openTeamDayDialog(b.dataset.teamDay, dashboardHolidayByDate[b.dataset.teamDay], isCompanyDayOff(b.dataset.teamDay, dashSettings.workdays));

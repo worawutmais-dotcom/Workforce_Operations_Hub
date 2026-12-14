@@ -4595,3 +4595,57 @@ html:root[data-theme="dark"] #page-dashboard .calendar-event-row:hover{backgroun
 #page-people .pc-leave-quota>span>b{display:block!important;white-space:nowrap!important;font-size:24px!important}
 #page-people .pc-leave-quota>span>b em{display:block!important;margin-top:1px!important;font-size:10px!important;white-space:nowrap!important}
 #page-people .pc-leave-quota>span>small:last-child{font-size:10px!important;line-height:1.35!important}
+
+/* ===== Team calendar v2: clean month cells + person × day view (2026-12-14) ===== */
+html:root #page-dashboard .dashboard-team-calendar .team-cal-viewtoggle{display:inline-flex;border:1px solid #dbe4ed;border-radius:7px;overflow:hidden;margin-right:12px}
+html:root #page-dashboard .dashboard-team-calendar .team-cal-viewtoggle button{border:0;background:#fff;color:#526b84;font:inherit;font-size:12px;padding:5px 12px;cursor:pointer}
+html:root #page-dashboard .dashboard-team-calendar .team-cal-viewtoggle button[aria-pressed="true"]{background:#1d4e89;color:#fff}
+html:root #page-dashboard .dashboard-team-calendar[data-view="matrix"] .team-cal-view-month,html:root #page-dashboard .dashboard-team-calendar:not([data-view="matrix"]) .team-cal-view-matrix{display:none!important}
+html:root #page-dashboard .team-cal-summary-line{display:flex;flex-wrap:wrap;gap:6px 16px;padding:2px 0 12px;font-size:12px;color:#61758a}
+html:root #page-dashboard .team-cal-summary-line b{color:#132d46;font-weight:650;margin-left:2px}
+html:root #page-dashboard .team-cal-summary-line .s-ok b{color:#08704e}html:root #page-dashboard .team-cal-summary-line .s-warn b{color:#a45a08}html:root #page-dashboard .team-cal-summary-line .s-run b{color:#1f66b0}html:root #page-dashboard .team-cal-summary-line .s-leave b{color:#6843a2}html:root #page-dashboard .team-cal-summary-line .s-ot b{color:#1d4e89}
+html:root #page-dashboard .dash-cal-full .team-cal-day:not(.blank){min-height:74px!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:6px!important;padding:7px 8px!important;text-align:left!important}
+html:root #page-dashboard .dash-cal-full .team-cal-day .tcd-date{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:#132d46}
+html:root #page-dashboard .dash-cal-full .team-cal-day.off .tcd-date,html:root #page-dashboard .dash-cal-full .team-cal-day.future .tcd-date{color:#8a9aae;font-weight:500}
+html:root #page-dashboard .dash-cal-full .team-cal-day .tcd-today{font-size:10px;font-weight:600;color:#1d4e89;background:#e6f0fa;border-radius:5px;padding:1px 6px}
+html:root #page-dashboard .dash-cal-full .tcd-body{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start}
+html:root #page-dashboard .dash-cal-full .tcd-pill{display:inline-block;font-size:11px;line-height:1.2;padding:2px 7px;border-radius:5px;font-weight:500;white-space:nowrap}
+html:root #page-dashboard .tcd-pill.s-ok{background:#e6f6ee;color:#08704e}html:root #page-dashboard .tcd-pill.s-warn{background:#fdf1df;color:#a45a08}html:root #page-dashboard .tcd-pill.s-run{background:#e7f0fb;color:#1f66b0}html:root #page-dashboard .tcd-pill.s-leave{background:#f1ebfc;color:#6843a2}html:root #page-dashboard .tcd-pill.s-ot{background:#e6eef8;color:#1d4e89}
+html:root #page-dashboard .dash-cal-full .tcd-note{font-size:11px;color:#8a9aae;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+/* matrix */
+html:root #page-dashboard .team-matrix-wrap{overflow-x:auto}
+html:root #page-dashboard .team-matrix{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}
+html:root #page-dashboard .team-matrix th,html:root #page-dashboard .team-matrix td{border-bottom:1px solid #edf1f5;padding:0;text-align:center;font-weight:500;background:transparent!important}
+html:root #page-dashboard .team-matrix thead th{padding:6px 0;color:#526b84;font-size:12px}
+html:root #page-dashboard .team-matrix thead th small{display:block;font-size:10px;color:#8a9aae;font-weight:400}
+html:root #page-dashboard .team-matrix thead th.is-off{color:#a6b3c1}
+html:root #page-dashboard .team-matrix .tm-name,html:root #page-dashboard .team-matrix tbody th{width:150px;text-align:left;padding:8px 10px 8px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root #page-dashboard .team-matrix tbody th b{font-weight:600;color:#132d46;font-size:12px}
+html:root #page-dashboard .team-matrix td button{width:100%;height:34px;border:0;background:transparent;font:inherit;font-size:12px;cursor:pointer;color:inherit}
+html:root #page-dashboard .team-matrix td button:hover{background:#f1f5f9}
+html:root #page-dashboard .team-matrix .is-today{box-shadow:inset 1px 0 0 #1d4e89,inset -1px 0 0 #1d4e89}
+html:root #page-dashboard .team-matrix thead th.is-today{color:#1d4e89;font-weight:700}
+html:root #page-dashboard .team-matrix .m-ok{color:#08704e}html:root #page-dashboard .team-matrix .m-warn{color:#b45309;font-weight:600}html:root #page-dashboard .team-matrix .m-run{color:#1f66b0}html:root #page-dashboard .team-matrix .m-leave{color:#6843a2}html:root #page-dashboard .team-matrix .m-off{color:#b3bfcc}
+html:root #page-dashboard .team-matrix td.m-warn button{background:#fdf6ea}html:root #page-dashboard .team-matrix td.m-leave button{background:#f6f2fd}html:root #page-dashboard .team-matrix td.m-off button{background:#f7f9fb}
+html:root #page-dashboard .team-matrix-legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 0 2px;font-size:11px;color:#61758a}
+html:root #page-dashboard .team-matrix-legend .m-ok{color:#08704e}html:root #page-dashboard .team-matrix-legend .m-warn{color:#b45309}html:root #page-dashboard .team-matrix-legend .m-run{color:#1f66b0}html:root #page-dashboard .team-matrix-legend .m-leave{color:#6843a2}html:root #page-dashboard .team-matrix-legend .m-off{color:#8a9aae}
+/* dark */
+html:root[data-theme="dark"] #page-dashboard .dashboard-team-calendar .team-cal-viewtoggle{border-color:var(--dark-line)}
+html:root[data-theme="dark"] #page-dashboard .dashboard-team-calendar .team-cal-viewtoggle button{background:var(--dark-raised);color:var(--dark-muted)}
+html:root[data-theme="dark"] #page-dashboard .dashboard-team-calendar .team-cal-viewtoggle button[aria-pressed="true"]{background:#287bc1;color:#fff}
+html:root[data-theme="dark"] #page-dashboard .team-cal-summary-line{color:var(--dark-muted)}html:root[data-theme="dark"] #page-dashboard .team-cal-summary-line b{color:var(--dark-text)}
+html:root[data-theme="dark"] #page-dashboard .team-cal-summary-line .s-ok b{color:#7fdcae}html:root[data-theme="dark"] #page-dashboard .team-cal-summary-line .s-warn b{color:#f3c27a}html:root[data-theme="dark"] #page-dashboard .team-cal-summary-line .s-run b{color:#9cc8f5}html:root[data-theme="dark"] #page-dashboard .team-cal-summary-line .s-leave b{color:#c7b0f5}html:root[data-theme="dark"] #page-dashboard .team-cal-summary-line .s-ot b{color:#9cc8f5}
+html:root[data-theme="dark"] #page-dashboard .dash-cal-full .team-cal-day .tcd-date{color:var(--dark-text)}
+html:root[data-theme="dark"] #page-dashboard .dash-cal-full .team-cal-day.off .tcd-date,html:root[data-theme="dark"] #page-dashboard .dash-cal-full .team-cal-day.future .tcd-date,html:root[data-theme="dark"] #page-dashboard .dash-cal-full .tcd-note{color:var(--dark-muted)}
+html:root[data-theme="dark"] #page-dashboard .dash-cal-full .team-cal-day .tcd-today{background:#1a3551;color:#a9d7ff}
+html:root[data-theme="dark"] #page-dashboard .tcd-pill.s-ok{background:#123a2a;color:#7fdcae}html:root[data-theme="dark"] #page-dashboard .tcd-pill.s-warn{background:#3d2c10;color:#f3c27a}html:root[data-theme="dark"] #page-dashboard .tcd-pill.s-run{background:#152b49;color:#9cc8f5}html:root[data-theme="dark"] #page-dashboard .tcd-pill.s-leave{background:#2a1f45;color:#c7b0f5}html:root[data-theme="dark"] #page-dashboard .tcd-pill.s-ot{background:#16304d;color:#9cc8f5}
+html:root[data-theme="dark"] #page-dashboard .team-matrix th,html:root[data-theme="dark"] #page-dashboard .team-matrix td{border-bottom-color:var(--dark-line)}
+html:root[data-theme="dark"] #page-dashboard .team-matrix thead th{color:var(--dark-muted)}html:root[data-theme="dark"] #page-dashboard .team-matrix tbody th b{color:var(--dark-text)}
+html:root[data-theme="dark"] #page-dashboard .team-matrix td button:hover{background:var(--dark-hover)}
+html:root[data-theme="dark"] #page-dashboard .team-matrix .m-ok{color:#7fdcae}html:root[data-theme="dark"] #page-dashboard .team-matrix .m-warn{color:#f3c27a}html:root[data-theme="dark"] #page-dashboard .team-matrix .m-run{color:#9cc8f5}html:root[data-theme="dark"] #page-dashboard .team-matrix .m-leave{color:#c7b0f5}html:root[data-theme="dark"] #page-dashboard .team-matrix .m-off{color:#5d7189}
+html:root[data-theme="dark"] #page-dashboard .team-matrix td.m-warn button{background:#2b2312}html:root[data-theme="dark"] #page-dashboard .team-matrix td.m-leave button{background:#221b35}html:root[data-theme="dark"] #page-dashboard .team-matrix td.m-off button{background:var(--dark-raised)}
+html:root[data-theme="dark"] #page-dashboard .team-matrix .is-today{box-shadow:inset 1px 0 0 #5aa6e8,inset -1px 0 0 #5aa6e8}html:root[data-theme="dark"] #page-dashboard .team-matrix thead th.is-today{color:#a9d7ff}
+html:root[data-theme="dark"] #page-dashboard .team-matrix-legend{color:var(--dark-muted)}
+html:root #page-dashboard .team-matrix{min-width:calc(150px + 31 * 28px)}
+html:root #page-dashboard .team-matrix .tm-name,html:root #page-dashboard .team-matrix tbody th{position:sticky;left:0;z-index:1;background:#fff!important}
+html:root[data-theme="dark"] #page-dashboard .team-matrix .tm-name,html:root[data-theme="dark"] #page-dashboard .team-matrix tbody th{background:var(--dark-surface)!important}
