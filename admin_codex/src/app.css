@@ -4667,3 +4667,13 @@ html:root #page-dashboard .cc-work .team-row .tc-actions .row-menu-btn{margin-le
 /* Team rows: header and rows share one fixed template so the actions column
    (Check-In + ⋯) always fits inside the panel. */
 @media(min-width:761px){html:root #page-dashboard .cc-work .team-row,html:root #page-dashboard .cc-work .team-register-head{grid-template-columns:30px minmax(80px,1fr) 64px 64px 96px 148px!important;column-gap:8px!important}html:root #page-dashboard .cc-work .team-row>.tc-time-flow{grid-column:3 / span 2!important;min-width:0}}
+
+/* Check-in point map picker (2026-12-14) */
+.site-map-picker{margin:4px 0 12px}
+.site-map-tools{display:flex;gap:6px;margin-bottom:8px}
+.site-map-tools input{flex:1;min-width:0}
+.site-map{height:280px;border:1px solid #dbe4ed;border-radius:10px;overflow:hidden;background:#eef3f8;position:relative;z-index:0}
+.site-map-loading{display:flex;align-items:center;justify-content:center;height:100%;color:#61758a;font-size:13px;padding:12px;text-align:center}
+.site-map-picker .hint{margin-top:6px}
+:root[data-theme="dark"] .site-map{border-color:var(--dark-line);background:var(--dark-raised)}
+:root[data-theme="dark"] .site-map-loading{color:var(--dark-muted)}

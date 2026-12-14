@@ -3756,6 +3756,12 @@ function siteDialog(site){
   const paste=field("วางพิกัดจาก Google Maps", `<input id="tPaste" type="text" placeholder="13.7629, 100.5582">`, "คัดลอกพิกัดจาก Google Maps มาวาง Lat/Lng จะเติมให้อัตโนมัติ");
   body.append(paste);
   paste.querySelector("#tPaste").oninput=(e)=>{ const m=/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/.exec(e.target.value); if(m){ body.querySelector("#tLat").value=m[1]; body.querySelector("#tLng").value=m[2]; } };
+  // Map picker (owner request 2026-12-14): most shop owners don't know what
+  // lat/long are. Click the map or drag the pin; the fields above stay as the
+  // source of truth and are filled automatically.
+  const mapBox=el(`<div class="site-map-picker"><div class="site-map-tools"><input id="tMapQ" type="search" placeholder="ค้นหาสถานที่ เช่น ตลาดนัดจตุจักร" aria-label="ค้นหาสถานที่บนแผนที่"><button type="button" class="btn sub sm" id="tMapFind">ค้นหา</button><button type="button" class="btn sub sm" id="tMapHere">ตำแหน่งปัจจุบัน</button></div><div id="tMap" class="site-map" role="application" aria-label="แผนที่เลือกจุดเช็กอิน"><div class="site-map-loading">กำลังโหลดแผนที่…</div></div><div class="hint" id="tMapHint">คลิกบนแผนที่ หรือลากหมุด เพื่อวางจุดเช็กอิน · วงกลม = รัศมีที่เช็กอินได้</div></div>`);
+  body.insertBefore(mapBox, g);
+  setTimeout(()=>initSiteMapPicker(body, mapBox), 0);
   if(!isNew) body.append(el(`<label class="check" style="margin-top:8px"><input type="checkbox" id="tActive" ${site.active?"checked":""}> เปิดใช้งานจุดนี้</label>`));
   const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
   const save=el(`<button class="btn ok">บันทึก</button>`);
@@ -3775,6 +3781,66 @@ function siteDialog(site){
     }catch(err){ toast(err.message,"bad"); }
   });
   openModal(isNew?"เพิ่มจุดเช็กอิน":"แก้ไขจุดเช็กอิน", body, [cancel, save]);
+}
+
+let _leafletLoading=null;
+function loadLeaflet(){
+  if(window.L) return Promise.resolve(window.L);
+  if(_leafletLoading) return _leafletLoading;
+  _leafletLoading=new Promise((resolve,reject)=>{
+    const css=document.createElement("link"); css.rel="stylesheet"; css.href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; css.integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="; css.crossOrigin=""; document.head.append(css);
+    const js=document.createElement("script"); js.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"; js.integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="; js.crossOrigin="";
+    js.onload=()=>resolve(window.L); js.onerror=()=>{ _leafletLoading=null; reject(new Error("โหลดแผนที่ไม่สำเร็จ")); };
+    document.head.append(js);
+  });
+  return _leafletLoading;
+}
+async function initSiteMapPicker(body, box){
+  const hint=box.querySelector("#tMapHint"), host=box.querySelector("#tMap");
+  let L;
+  try{ L=await loadLeaflet(); }catch(err){ host.innerHTML=`<div class="site-map-loading">${esc(err.message)} — ใช้ช่องพิกัดด้านล่างแทนได้</div>`; return; }
+  if(!host.isConnected) return;
+  host.innerHTML="";
+  const latEl=body.querySelector("#tLat"), lngEl=body.querySelector("#tLng"), radEl=body.querySelector("#tRad");
+  const cur=()=>{ const a=parseFloat(latEl.value), b=parseFloat(lngEl.value); return isFinite(a)&&isFinite(b)?[a,b]:null; };
+  const start=cur()||[13.7563,100.5018];
+  const map=L.map(host,{zoomControl:true}).setView(start, cur()?17:11);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+  let marker=null, circle=null;
+  const place=(lat,lng,{pan=false,write=true}={})=>{
+    const r=Math.max(1,parseFloat(radEl.value)||200);
+    if(!marker){ marker=L.marker([lat,lng],{draggable:true}).addTo(map); marker.on("dragend",()=>{ const p=marker.getLatLng(); place(p.lat,p.lng); }); }
+    else marker.setLatLng([lat,lng]);
+    if(!circle) circle=L.circle([lat,lng],{radius:r,color:"#1d4e89",weight:1.5,fillOpacity:.12}).addTo(map); else circle.setLatLng([lat,lng]).setRadius(r);
+    if(write){ latEl.value=lat.toFixed(6); lngEl.value=lng.toFixed(6); latEl.removeAttribute("aria-invalid"); lngEl.removeAttribute("aria-invalid"); }
+    if(pan) map.setView([lat,lng], Math.max(map.getZoom(),17));
+    hint.textContent=`จุดเช็กอิน: ${lat.toFixed(6)}, ${lng.toFixed(6)} · รัศมี ${Math.round(r)} เมตร · ลากหมุดเพื่อขยับได้`;
+  };
+  if(cur()) place(start[0],start[1],{write:false});
+  map.on("click",e=>place(e.latlng.lat,e.latlng.lng));
+  const syncFromFields=()=>{ const p=cur(); if(p) place(p[0],p[1],{pan:true,write:false}); };
+  latEl.addEventListener("change",syncFromFields); lngEl.addEventListener("change",syncFromFields);
+  body.querySelector("#tPaste")?.addEventListener("input",()=>setTimeout(syncFromFields,0));
+  radEl.addEventListener("input",()=>{ if(circle) circle.setRadius(Math.max(1,parseFloat(radEl.value)||1)); const p=cur(); if(p) place(p[0],p[1],{write:false}); });
+  box.querySelector("#tMapHere").onclick=()=>{
+    if(!navigator.geolocation){ toast("เบราว์เซอร์นี้หาตำแหน่งไม่ได้","bad"); return; }
+    hint.textContent="กำลังหาตำแหน่งปัจจุบัน…";
+    navigator.geolocation.getCurrentPosition(p=>place(p.coords.latitude,p.coords.longitude,{pan:true}), ()=>{ hint.textContent="หาตำแหน่งไม่ได้ (ไม่ได้อนุญาตตำแหน่ง) — คลิกบนแผนที่แทน"; },{enableHighAccuracy:true,timeout:10000});
+  };
+  const find=async()=>{
+    const q=box.querySelector("#tMapQ").value.trim(); if(!q) return;
+    hint.textContent="กำลังค้นหา…";
+    try{
+      const r=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=th&accept-language=th&q="+encodeURIComponent(q));
+      const list=await r.json();
+      if(!list.length){ hint.textContent="ไม่พบสถานที่นี้ — ลองชื่ออื่น หรือคลิกบนแผนที่"; return; }
+      map.setView([+list[0].lat,+list[0].lon],17);
+      hint.textContent=`พบ: ${list[0].display_name.split(",").slice(0,3).join(",")} — คลิกจุดที่ร้านอยู่จริงเพื่อวางหมุด`;
+    }catch(_){ hint.textContent="ค้นหาไม่สำเร็จ — คลิกบนแผนที่แทน"; }
+  };
+  box.querySelector("#tMapFind").onclick=find;
+  box.querySelector("#tMapQ").onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); find(); } };
+  setTimeout(()=>map.invalidateSize(),150);
 }
 
 const ADV_BADGE={pending:"blue",approved:"",paid:"amber",settled:"grey",rejected:"red"};
