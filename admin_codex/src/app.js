@@ -204,7 +204,7 @@ async function api(action, fields={}, timeoutMs=15000){
   try { body = await res.json(); }
   catch(e){ throw new Error("เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON (ตรวจสอบ endpoint และการ deploy)"); }
   if(!body || typeof body!=="object"){ setBackendHealth("offline"); throw new Error("รูปแบบคำตอบไม่ถูกต้อง"); }
-  if(!body.ok) throw new Error(body.message || "คำขอไม่สำเร็จ");
+  if(!body.ok){ if(action!=="admin_console_login" && isSessionExpiredMessage(body.message)) handleSessionExpired(); throw new Error(body.message || "คำขอไม่สำเร็จ"); }
   setBackendHealth("online");
   const data=body.data || {};
   if(ttl) apiReadCache.set(cacheKey,{at:Date.now(),data:cloneApiData(data)});
@@ -339,6 +339,7 @@ async function doLogin(e){
       }
       const data=await api("dashboard");          // verifies the token works
       SS.setItem("bvn_token", token);
+      if(login.expiresAt) SS.setItem("bvn_expires", login.expiresAt); else SS.removeItem("bvn_expires");
       SS.setItem("bvn_username", state.username);
       LS.setItem("bvn_reviewer", reviewer);
       SS.setItem("bvn_role", state.role);
@@ -351,6 +352,7 @@ async function doLogin(e){
   });
 }
 function enterApp(dashboardData, preloaded={}){
+  $("#loginErr").textContent=""; $("#sessionWarn")?.remove(); startSessionWatch();
   $("#login").style.display="none";
   $("#app").style.display="grid";
   $(".skip-link").hidden=false;
@@ -372,12 +374,46 @@ function enterApp(dashboardData, preloaded={}){
   if(start && start!=="dashboard" && PAGES[start] && allowedPages().includes(start)) go(start);
   else { try{ history.replaceState(null,"","#dashboard"); }catch(_){} }
 }
+// Session lifetime (owner review 2026-12-14): an expired token used to surface
+// as a raw error on whatever page was open. Now the console warns 10 minutes
+// ahead and, on expiry, returns to the sign-in form without reloading, so the
+// current page (URL hash) is restored after signing in again.
+function isSessionExpiredMessage(m){ return /session หมดอายุ|ไม่พบ session/.test(String(m||"")); }
+let _sessionWatchTimer=null;
+function startSessionWatch(){
+  if(_sessionWatchTimer) clearInterval(_sessionWatchTimer);
+  const tick=()=>{
+    const exp=Date.parse(SS.getItem("bvn_expires")||""); if(!state.token||!exp) return;
+    const left=Math.round((exp-Date.now())/60000);
+    if(left<=0){ handleSessionExpired(); return; }
+    let bar=$("#sessionWarn");
+    if(left>10){ bar&&bar.remove(); return; }
+    if(!bar){ bar=document.createElement("div"); bar.id="sessionWarn"; bar.className="session-warn"; bar.setAttribute("role","status"); document.body.appendChild(bar); }
+    bar.innerHTML=`<span>การเข้าสู่ระบบจะหมดอายุในอีก <b>${left}</b> นาที — บันทึกงานที่ค้างไว้ก่อน</span><button type="button" class="btn sm" id="sessionRelogin">เข้าสู่ระบบใหม่ตอนนี้</button>`;
+    $("#sessionRelogin").onclick=()=>handleSessionExpired("เข้าสู่ระบบใหม่ แล้วระบบจะพากลับมาหน้าเดิม");
+  };
+  tick(); _sessionWatchTimer=setInterval(tick,60000);
+}
+function handleSessionExpired(msg){
+  if(!state.token) return;
+  if(_sessionWatchTimer){ clearInterval(_sessionWatchTimer); _sessionWatchTimer=null; }
+  const oldToken=state.token;
+  stopRealtime(); clearApiReadCache(); state.token="";
+  SS.removeItem("bvn_token"); SS.removeItem("bvn_expires");
+  if(msg) api("admin_console_logout",{adminToken:oldToken}).catch(()=>{ /* expires on its own */ });
+  $("#sessionWarn")?.remove(); document.querySelectorAll("dialog[open]").forEach(d=>{ try{ d.close(); }catch(_){ /* already closed */ } });
+  $("#app").style.display="none"; $("#login").style.display="";
+  $("#inUser").value=state.username||$("#inUser").value; $("#inPass").value="";
+  $("#loginErr").textContent=msg||"การเข้าสู่ระบบหมดอายุแล้ว — เข้าสู่ระบบอีกครั้ง แล้วระบบจะพากลับมาหน้าเดิม";
+  setTimeout(()=>$("#inPass").focus(),50);
+}
 async function logout(){
   const activeToken=state.token;
   stopRealtime();
   SS.removeItem("bvn_token");
   SS.removeItem("bvn_username");
   SS.removeItem("bvn_role");
+  SS.removeItem("bvn_expires");
   clearApiReadCache();
   state.token="";
   if(activeToken){ try{ await api("admin_console_logout",{adminToken:activeToken}); }catch(_){ /* local logout still succeeds */ } }
@@ -4751,6 +4787,9 @@ $("#inEndpoint").value = LS.getItem("bvn_endpoint") || DEFAULT_ENDPOINT;
 $("#inApikey") && ($("#inApikey").value = LS.getItem("bvn_apikey") || (isSupabaseEndpoint($("#inEndpoint").value)?DEFAULT_APIKEY:""));
 state.apikey = LS.getItem("bvn_apikey") || "";
 $("#loginForm").addEventListener("submit", doLogin);
+// Connection settings are for the system owner only: hidden on the sign-in
+// page unless opened with ?setup or a non-default endpoint is already saved.
+try{ const setup=$("#loginSetup"); if(setup && (new URLSearchParams(location.search).has("setup") || (LS.getItem("bvn_endpoint")||DEFAULT_ENDPOINT)!==DEFAULT_ENDPOINT)) setup.hidden=false; }catch(_){ /* keep hidden */ }
 
 // 24-hour time fields: all time inputs are text with data-time24 so they always
 // read/write "HH:mm" (13:00, 22:00) regardless of the browser's am/pm locale.
@@ -4769,5 +4808,5 @@ syncQuickAction();
   if(!token) return;
   state.apikey=LS.getItem("bvn_apikey")||"";
   state.endpoint=endpoint; state.token=token; state.username=username; state.reviewer=reviewer; state.role=role;
-  api("dashboard").then(enterApp).catch(()=>{ SS.removeItem("bvn_token"); });
+  api("dashboard").then(enterApp).catch(err=>{ SS.removeItem("bvn_token"); SS.removeItem("bvn_expires"); if(isSessionExpiredMessage(err&&err.message)) $("#loginErr").textContent="การเข้าสู่ระบบหมดอายุแล้ว — เข้าสู่ระบบอีกครั้ง แล้วระบบจะพากลับมาหน้าเดิม"; });
 })();

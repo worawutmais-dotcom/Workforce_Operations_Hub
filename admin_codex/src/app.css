@@ -4649,3 +4649,9 @@ html:root[data-theme="dark"] #page-dashboard .team-matrix-legend{color:var(--dar
 html:root #page-dashboard .team-matrix{min-width:calc(150px + 31 * 28px)}
 html:root #page-dashboard .team-matrix .tm-name,html:root #page-dashboard .team-matrix tbody th{position:sticky;left:0;z-index:1;background:#fff!important}
 html:root[data-theme="dark"] #page-dashboard .team-matrix .tm-name,html:root[data-theme="dark"] #page-dashboard .team-matrix tbody th{background:var(--dark-surface)!important}
+
+/* Session expiry warning (2026-12-14) */
+.session-warn{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 16px;border-radius:10px;background:#fff8ec;border:1px solid #f0c987;color:#7a4a06;font-size:13px;box-shadow:0 6px 20px rgba(20,40,70,.14);max-width:calc(100vw - 32px)}
+.session-warn b{font-weight:700}
+.session-warn .btn{white-space:nowrap}
+:root[data-theme="dark"] .session-warn{background:#2b2312;border-color:#6b4c14;color:#f3c27a}
