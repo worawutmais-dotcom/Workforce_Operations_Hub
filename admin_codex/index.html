@@ -8381,7 +8381,7 @@ function openAttendanceRecordDialog(day, refresh){
     editor.querySelectorAll("[data-clr]").forEach(btn=>btn.onclick=async()=>{
       const field=btn.dataset.clr, lbl=field==="check_in"?"เวลาเข้า":"เวลาออก";
       if(!await confirmDialog("ลบ"+lbl, `ลบ${lbl}ของ <b>${esc(name)}</b> วันที่ <b>${fmtDate(day.date)}</b>?<br><span class="sub">เก็บประวัติเดิมไว้เพื่อ audit</span>`, {danger:true,okText:"ลบ"})) return;
-      await withBtn(btn,async()=>{ try{ const d=await api("admin_set_attendance_time",{employeeId:empId,date:day.date,eventType:field,time:""}); toast(d.message||"ลบแล้ว","good"); closeModal(); refreshAfter(); }catch(e){ toast(e.message,"bad"); } });
+      await withBtn(btn,async()=>{ try{ const d=await api("admin_set_attendance_time",{employeeId:empId,date:day.date,eventType:field,expectedTime:field==="check_in"?curIn:curOut,time:""}); toast(d.message||"ลบแล้ว","good"); closeModal(); refreshAfter(); }catch(e){ toast(e.message,"bad"); } });
     });
     const save=el(`<button class="btn">บันทึกการแก้ไข</button>`);
     save.onclick=()=>withBtn(save,async()=>{
@@ -8389,7 +8389,7 @@ function openAttendanceRecordDialog(day, refresh){
       const jobs=[]; if(nIn!==curIn) jobs.push(["check_in",nIn]); if(nOut!==curOut) jobs.push(["check_out",nOut]);
       if(!jobs.length){ toast("ไม่มีการเปลี่ยนแปลง","bad"); return; }
       if(nIn&&nOut&&pmHM(nOut)<=pmHM(nIn)){ toast("เวลาออกต้องหลังเวลาเข้า","bad"); return; }
-      try{ for(const [field,time] of jobs){ await api("admin_set_attendance_time",{employeeId:empId,date:day.date,eventType:field,time}); } toast("บันทึกการแก้ไขเวลาแล้ว","good"); closeModal(); refreshAfter(); }catch(e){ toast(e.message,"bad"); }
+      try{ for(const [field,time] of jobs){ await api("admin_set_attendance_time",{employeeId:empId,date:day.date,eventType:field,expectedTime:field==="check_in"?curIn:curOut,time}); } toast("บันทึกการแก้ไขเวลาแล้ว","good"); closeModal(); refreshAfter(); }catch(e){ toast(e.message,"bad"); }
     });
     openModal("แก้ไขเวลา · "+fmtDate(day.date),body,[close,save]); return;
   }
@@ -8626,7 +8626,7 @@ function pmRenderDetail(){
     // Guard: right-click must never reach a delete/clear path for check-in/out times.
     host.querySelectorAll(".pm-day").forEach(b=>b.oncontextmenu=e=>{ e.preventDefault(); });
   } else {
-    const setT=(iso,field,time)=>api("admin_set_attendance_time",{employeeId:m.e.id,date:iso,eventType:field,time});
+    const setT=(iso,field,time,expectedTime)=>api("admin_set_attendance_time",{employeeId:m.e.id,date:iso,eventType:field,time,expectedTime});
     const saveAll=host.querySelector("#pmSaveAll"),dirtyLbl=host.querySelector("#pmDirtyCount");
     const rows=[...host.querySelectorAll(".pm-ts-row")];
     const fields=[["check_in",".pm-ts-in","oin"],["check_out",".pm-ts-out","oout"]];
@@ -8667,7 +8667,7 @@ function pmRenderDetail(){
         for(const {field,time,iso,row,key,input} of tasks){
           if(failed.has(iso))continue;
           try{
-            await setT(iso,field,time);
+            await setT(iso,field,time,row.dataset[key]);
             row.dataset[key]=time;
             input.removeAttribute("aria-invalid");
           }catch(err){
@@ -8684,7 +8684,7 @@ function pmRenderDetail(){
       clearApiReadCache();
       if(failed.size){
         applyFilter("all");
-        dirtyLbl.textContent="บันทึกไม่ครบ "+[...failed].map(d=>fmtDate(d)).join(", ")+" · กดบันทึกซ้ำเฉพาะช่องค้าง";
+        dirtyLbl.textContent="บันทึกไม่ครบ "+[...failed].map(d=>fmtDate(d)).join(", ")+" · "+(host.querySelector('[aria-invalid="true"]')?.title||"ลองบันทึกซ้ำเฉพาะช่องค้าง");
         host.querySelector('[aria-invalid="true"]')?.focus();
         return;
       }

@@ -1119,17 +1119,16 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!employeeId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !["check_in", "check_out"].includes(field)) return reply(false, "ข้อมูลไม่ครบ");
     if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return reply(false, "รูปแบบเวลาไม่ถูกต้อง (HH:MM)");
     await ensurePayrollDateEditable(date);
-    const { data: existing } = await db.from("attendance_log").select("id").eq("employee_id", employeeId).eq("event_type", field).eq("validity", "accepted")
-      .gte("event_time", date + "T00:00:00+07:00").lte("event_time", date + "T23:59:59+07:00");
-    const ids = (existing || []).map((r: any) => r.id);
-    if (ids.length) await db.from("attendance_log").update({ validity: "voided", source: "edited by " + a.display_name }).in("id", ids);
+    if (typeof p.expectedTime !== "string") return reply(false, "กรุณาโหลดหน้าตรวจเวลาใหม่ก่อนแก้ไข");
+    const { error } = await db.rpc("bvn_edit_time", {
+      p_employee: employeeId, p_day: date, p_field: field, p_time: time,
+      p_expected: p.expectedTime, p_actor: a.display_name
+    });
+    if (error) return reply(false, error.message);
     if (time) {
-      const { error } = await db.from("attendance_log").insert({ employee_id: employeeId, site_id: "", event_type: field, event_time: date + "T" + time + ":00+07:00", validity: "accepted", source: "admin_edit:" + a.display_name, review_status: "accepted" });
-      if (error) return reply(false, error.message);
       audit(a.display_name, "attendance_set", employeeId, date + " " + field + " " + time);
       return reply(true, (field === "check_in" ? "ตั้งเวลาเข้า" : "ตั้งเวลาออก") + " " + time + " แล้ว", { employeeId, date, eventType: field, time });
     }
-    if (!ids.length) return reply(false, "ไม่มีเวลาให้ลบในวันนั้น");
     audit(a.display_name, "attendance_clear", employeeId, date + " " + field);
     return reply(true, (field === "check_in" ? "ลบเวลาเข้า" : "ลบเวลาออก") + "แล้ว (เก็บไว้เพื่อ audit)", { employeeId, date, eventType: field, time: "" });
   },
@@ -1390,9 +1389,9 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       ]);
       if (!row) return reply(false, "ไม่พบรายการพนักงานในงวดนี้");
       const line = { employeeId, name: names[employeeId]?.name || employeeId, role: names[employeeId]?.role || "", regularMinutes: row.regular_minutes, otMinutes: row.ot_minutes, baseGross: num(row.base_gross), otGross: num(row.ot_gross), grossPay: num(row.gross_pay), advanceDeduction: num(row.advance_deduction), sso: num(row.sso), otherDeduction: num(row.other_deduction), netPay: num(row.net_pay) };
-      const { data: priorIssue } = await db.from("payslip_issues").select("issue_count").eq("payroll_id", payrollId).eq("employee_id", employeeId).maybeSingle();
-      const priorIssueCount = num(priorIssue?.issue_count) || 0;
-      const { error: issueError } = await db.from("payslip_issues").upsert({ payroll_id: payrollId, employee_id: employeeId, issued_at: nowISO(), issued_by: a.display_name, issue_count: priorIssueCount + 1 }, { onConflict: "payroll_id,employee_id" });
+      const { error: issueError } = await db.rpc("bvn_register_slip", {
+        p_payroll: payrollId, p_employee: employeeId, p_actor: a.display_name
+      });
       if (issueError) return reply(false, "บันทึกทะเบียนสลิปไม่สำเร็จ: " + issueError.message);
       await audit(a.display_name, "payslip_issued", `${payrollId}:${employeeId}`, "locked snapshot · FIN session");
       return reply(true, "ยืนยันและออกสลิปได้", { payrollId, startDate: period.start_date, endDate: period.end_date, lockedAt: period.locked_at, issuerSettings: period.issuer_snapshot || {}, line });
