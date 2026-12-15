@@ -4880,6 +4880,22 @@ html:root:not([data-theme="dark"]) #app .page :is(h2,.pm-nm b,.panel>.head>div>b
   }
   html:root[data-theme="dark"] #page-settings .body.flush>table:has(.row-actions) :is(th,td):last-child{background:#15243a!important}
 }
+
+/* Timesheet review feedback */
+#page-owner .pm-ts-row.edited{box-shadow:inset 4px 0 #e69009}
+#page-owner .pm-ts-row.edited input{border-color:#d48a0e!important}
+#page-owner .pm-ts-row input[aria-invalid=true]{outline:2px solid #e13c53}
+#page-owner .pm-ts-toolbar{flex-wrap:wrap;gap:10px}
+#page-owner #pmDirtyCount{white-space:normal;overflow-wrap:anywhere}
+#page-owner #pmLabel{white-space:normal;line-height:1.4;max-width:100%}
+html:root #page-owner :is(.pm-day.leave,.pm-ts-st.s-leave){background:#efe8ff!important;color:#502697!important}
+html:root[data-theme="dark"] #page-owner :is(.pm-day.leave,.pm-ts-st.s-leave){background:#37295b!important;color:#f3ebff!important}
+html:root #page-owner .pm-day.leave :is(b,small){color:inherit!important}
+html:root #page-dashboard .focused-attendance-donut{width:clamp(100px,9vw,144px)!important;height:auto!important;aspect-ratio:1}
+html:root #page-owner .pm-ts-row input.pm-pick{width:16px!important;height:16px!important;min-height:0!important;vertical-align:middle;margin-inline-end:6px;accent-color:#195acc}
+#page-owner .pm-ts-date{white-space:nowrap}
+#page-owner .pm-ts-table-wrap{overflow:auto}
+#page-owner .pm-ts-table thead th{position:sticky;top:0;z-index:1}
 </style>
 </head>
 <body>
@@ -5458,10 +5474,15 @@ function groupTabsHtml(active){
 }
 function wireGroupTabs(node){ node.querySelectorAll("[data-grp]").forEach(b=>b.onclick=()=>go(b.dataset.grp)); }
 let _navFromPop=false;
+let pmSaving=false;
 function pmDirty(){
-  return !!document.querySelector("#page-owner.active #pmSaveAll:enabled");
+  return pmSaving || [...document.querySelectorAll("#page-owner.active .pm-ts-row")].some(row=>{
+    const start=row.querySelector(".pm-ts-in"),end=row.querySelector(".pm-ts-out");
+    return start && (start.value!==row.dataset.oin || end.value!==row.dataset.oout);
+  });
 }
 function pmLeave(){
+  if(pmSaving){toast("กำลังบันทึกเวลา กรุณารอสักครู่","bad");return false;}
   return !pmDirty() || confirm("ยังมีเวลาที่ไม่ได้บันทึก ละทิ้งการแก้ไขและไปต่อหรือไม่?");
 }
 window.addEventListener("beforeunload",e=>{
@@ -5482,6 +5503,12 @@ function go(page){
   page=LEGACY_ROUTE_REDIRECT[page]||page;
   if(!PAGES[page]||!allowedPages().includes(page)){ toast("บัญชีนี้ไม่มีสิทธิ์เปิดหน้านี้","bad"); return; }
   if(state.page==="owner"&&!pmLeave()) return;
+  if(state.page==="owner" && page==="payroll") _payrollLastRange=timesheetPayrollRange();
+  if(state.page==="payroll" && page==="owner"){
+    const start=$("#pStart")?.value,end=$("#pEnd")?.value;
+    if(!start||!end||start>end){ toast("ตรวจสอบช่วงวันที่ก่อนตรวจเวลา","bad");return; }
+    reviewPayrollRange(start,end);
+  }
   state.page=page;
   // Keep the URL hash in sync so Back/Forward, refresh and shared deep-links work.
   if(!_navFromPop){ const h="#"+page; try{ if(location.hash!==h) history.pushState(null,"",h); }catch(_){ try{ location.hash=page; }catch(_e){} } }
@@ -5506,6 +5533,7 @@ $("#nav").addEventListener("click", e=>{ const b=e.target.closest("button[data-p
 document.addEventListener("click", e=>{ const b=e.target.closest("[data-grp]"); if(b){ e.preventDefault(); go(b.dataset.grp); } });
 window.addEventListener("popstate", ()=>{ if(!state.token) return; const requested=(location.hash||"").replace(/^#/,""); const p=LEGACY_ROUTE_REDIRECT[requested]||requested; if(p && PAGES[p] && allowedPages().includes(p) && p!==state.page){ _navFromPop=true; try{ go(p); } finally { _navFromPop=false; } } });
 async function refreshConsole(btn){
+  if(state.page==="owner"&&!pmLeave())return;
   clearApiReadCache();
   state.backendHealth="checking";
   syncSystemStatus();
@@ -5578,7 +5606,7 @@ var _dashSig=null;
 async function runAutoRefresh(){
   const page=state.page;
   if(!state.token || !AUTO_REFRESH_MS[page]) return;
-  if(document.hidden || modalOpen()){ scheduleAutoRefresh(); return; }
+  if(pmDirty() || document.hidden || modalOpen()){ scheduleAutoRefresh(); return; }
   silentRefresh=true; document.body.classList.add("ar-busy");
   try{
     invalidateVolatile();
@@ -7252,19 +7280,13 @@ async function renderPayroll(){
 async function printMonthlySummary(data){
   const money=(n)=>Number(n||0).toLocaleString("th-TH",{minimumFractionDigits:2,maximumFractionDigits:2});
   const dateTh=(iso)=>{ if(!iso)return"—"; const d=new Date(iso+"T00:00:00+07:00"); return isNaN(d)?iso:d.toLocaleDateString("th-TH",{dateStyle:"long"}); };
-  let leaves=[],times=[];
   let invoiceSettings={};
   try{ invoiceSettings=(await api("admin_get_invoice_settings")).settings||{}; }catch(_){}
   const issuer=invoiceIssuer(invoiceSettings);
-  try{ const [l,t]=await Promise.all([api("admin_list_leave_requests"),api("admin_list_time_requests")]); leaves=l.requests||[]; times=t.requests||[]; }catch(_){}
-  const inRange=(d)=> d>=data.startDate && d<=data.endDate;
-  const leaveDaysByEmp={}, otMinByEmp={};
-  leaves.filter(r=>r.status==="approved").forEach(r=>{ if(!inRange(r.startDate))return; let a=new Date(r.startDate+"T00:00:00+07:00"),b=new Date((r.endDate||r.startDate)+"T00:00:00+07:00"); const n=isNaN(a)||isNaN(b)?1:Math.round((b-a)/86400000)+1; leaveDaysByEmp[r.employeeId]=(leaveDaysByEmp[r.employeeId]||0)+n; });
-  times.filter(r=>r.requestType==="overtime"&&r.status==="approved").forEach(r=>{ if(!inRange(r.workDate))return; otMinByEmp[r.employeeId]=(otMinByEmp[r.employeeId]||0)+Number(r.requestedMinutes||0); });
   const rows=(data.lines||[]).map(l=>`<tr>
     <td>${esc(l.name||empName(l.employeeId))}<br><span style="color:#6b7280;font-size:11px">${esc(l.employeeId)}</span></td>
-    <td class="num">${l.workDays||0}</td><td class="num">${Math.round((otMinByEmp[l.employeeId]||l.otMinutes||0)/60*10)/10}</td>
-    <td class="num">${leaveDaysByEmp[l.employeeId]||0}</td>
+    <td class="num">${l.workDays||0}</td><td class="num">${Math.round((l.otMinutes||0)/60*10)/10}</td>
+    <td class="num">${Number(l.paidLeaveDays||0)+Number(l.unpaidLeaveDays||0)}</td>
     <td class="num">${money(l.grossPay)}</td><td class="num">${money(l.advanceDeduction)}</td>
     <td class="num">${money((l.sso||0)+(l.otherDeduction||0))}</td><td class="num">${money(l.wht||0)}</td><td class="num"><b>${money(l.netPay!=null?l.netPay:l.grossPay)}</b></td></tr>`).join("");
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>สรุปเงินเดือน ${esc(data.startDate)}</title>
@@ -7352,16 +7374,16 @@ async function doPreview(btn){
       const payrollRows=(activeEmployees.length?activeEmployees:(data.lines||[]).map(l=>({id:l.employeeId,name:empName(l.employeeId)}))).map(emp=>{
         const line=lineByEmp[emp.id];
         let state="ready", label="พร้อมออกสลิป", action="ออกสลิป", target="slip";
-        if(incompleteByEmp[emp.id]&&line){ label=`ตัดเวลาไม่ครบ ${fmtInt(incompleteByEmp[emp.id])} วัน`; action="ดู Timesheet"; target="slip"; }
-        else if(pendingOtByEmp.has(emp.id)){ state="waiting"; label="OT รออนุมัติ"; action="อนุมัติ OT"; target="approvals"; }
+        if(pendingOtByEmp.has(emp.id)){ state="waiting"; label="OT รออนุมัติ"; action="อนุมัติ OT"; target="approvals"; }
         else if(!ruleByEmp[emp.id]?.hasRule){ state="blocked"; label="ยังไม่ตั้งเรต"; action="ตั้งเรต"; target="payrules"; }
+        else if(incompleteByEmp[emp.id]&&line){ label=`ตัดเวลาไม่ครบ ${fmtInt(incompleteByEmp[emp.id])} วัน`; action="ดู Timesheet"; target="slip"; }
         else if(Number(line?.lateAbsenceDeduction||0)>0){ label=`มาสาย ${fmtInt(line.lateMinutes||0)} นาที · หัก ${fmtBaht(line.lateAbsenceDeduction)}`; }
         else if(!line){ state="waiting"; label="ไม่มีเวลาครบในงวด"; action="ตรวจเวลา"; target="owner"; }
         return {emp,line,state,label,action,target};
       }).sort((a,b)=>Number(a.state==="ready")-Number(b.state==="ready") || String(a.emp.name||a.emp.id).localeCompare(String(b.emp.name||b.emp.id),"th"));
       const payrollReady=payrollRows.some(r=>r.state==="ready") && payrollRows.every(r=>r.state!=="blocked"&&r.state!=="waiting");
       const pendingOtCount=pendingOtByEmp.size;
-      const readyPayrollRows=payrollRows.filter(r=>r.target==="slip"&&r.line);
+      const readyPayrollRows=payrollRows.filter(r=>r.state==="ready"&&r.target==="slip"&&r.line);
       const readyCount=payrollRows.filter(r=>r.state==="ready").length;
       const missingRateCount=payrollRows.filter(r=>r.target==="payrules").length;
       const flow=$("#payrollFlow"), flowSteps=flow?.querySelectorAll(".payroll-flow-step");
@@ -7608,7 +7630,16 @@ async function payrollTimesheetDialog(line, period){
     printTimesheetBtn.onclick=()=>printTimesheet(line,period,attendance.days||[],specialByDate);
     const saveBtn=el(`<button class="btn sub">บันทึกร่าง</button>`); saveBtn.onclick=()=>saveDraft(saveBtn);
     const issue=el(`<button class="btn">บันทึกและออกสลิป</button>`);
-    issue.onclick=async()=>{ if(await saveDraft(issue)) await issuePayslip({startDate:period.start,endDate:period.end},line.employeeId); };
+    issue.onclick=async()=>{
+      if(issue.dataset.busy)return;
+      issue.dataset.busy="1";saveBtn.disabled=true;
+      try{
+        if(await saveDraft(issue)){
+          issue.disabled=true;
+          await issuePayslip({startDate:period.start,endDate:period.end},line.employeeId);
+        }
+      }finally{delete issue.dataset.busy;issue.disabled=false;saveBtn.disabled=false;}
+    };
     const modalFooter=$("#modal .m-foot"); if(modalFooter){ modalFooter.prepend(calendar,printTimesheetBtn,saveBtn,issue); }
   }catch(err){ body.innerHTML=`<div class="empty">${esc(err.message||"โหลด Timesheet ไม่สำเร็จ")}</div>`; }
 }
@@ -7628,12 +7659,14 @@ async function printTimesheet(line,period,days,specialByDate={}){
     const worked=Number(d.workedMinutes||0); sumWorked+=worked;
     const base=d.base||(d.status==="complete"?"present":d.status||"");
     let st,cls;
-    if(base==="late"){ present++; late++; st="มาสาย / ไม่ครบ"; cls="st-late"; }
+    if(base==="leave"){st="ลาอนุมัติ";cls="st-off";}
+    else if(d.status!=="complete"&&(d.checkIn||d.checkOut)){st="เวลาไม่ครบ";cls="st-late";}
+    else if(base==="late"){ present++; late++; st="มาสาย"; cls="st-late"; }
     else if(base==="present"||d.status==="complete"){ present++; st="มาทำงาน"; cls="st-ok"; }
     else if(base==="absent"){ absent++; st="ขาดงาน"; cls="st-absent"; }
     else if(base==="off"){ st=d.holName?esc(d.holName):"วันหยุด"; cls="st-off"; }
     else if(base==="future"){ st="—"; cls="st-off"; }
-    else if(d.checkIn||d.checkOut){ late++; st="เวลาไม่ครบ"; cls="st-late"; }
+
     else { st="—"; cls="st-off"; }
     if(special&&worked) holidayWork++;
     const weekend=dow===0||dow===6;
@@ -7793,13 +7826,25 @@ async function viewPayslipRegister(payrollId){
   }catch(err){toast(err.message||"เปิดทะเบียนสลิปไม่สำเร็จ","bad");}
 }
 
+const issuingSlips=new Set();
 async function issuePayslip(source, employeeId){
   if(!source||!employeeId)return;
+  const key=[employeeId,source.payrollId,source.startDate,source.endDate].join("|");
+  if(issuingSlips.has(key))return toast("กำลังออกสลิปนี้","bad");
+  issuingSlips.add(key);
   try{
+    if(!source.payrollId&&["owner","manager"].includes(state.role)){
+      clearApiReadCache();
+      const pending=await api("admin_list_time_requests");
+      if((pending.requests||[]).some(r=>r.employeeId===employeeId&&r.requestType==="overtime"&&r.status==="pending"&&r.workDate>=source.startDate&&r.workDate<=source.endDate)){
+        toast("มี OT รออนุมัติในงวดนี้ กรุณาตรวจก่อนออกสลิป","bad");return;
+      }
+    }
     const result=await api("admin_issue_payslip",{payrollId:source.payrollId||"",startDate:source.startDate||"",endDate:source.endDate||"",employeeId});
     await printPayslip(result.line,{start:result.startDate,end:result.endDate,lockedAt:result.lockedAt,paidAt:result.paidAt,paymentReference:result.paymentReference},false,result.issuerSettings||{});
     toast("ออกสลิปเงินเดือนแล้ว","good");
   }catch(err){ toast(err.message||"ออกสลิปไม่สำเร็จ","bad"); }
+  finally{ issuingSlips.delete(key); }
 }
 
 // Generic CSV download used by every export (payroll, employees, attendance, backup).
@@ -8378,7 +8423,33 @@ function pmRange(){ const d=ownerState.pmMonth||new Date(); const y=d.getFullYea
   const first=new Date(y,m,1), last=new Date(y,m+1,0);
   const iso=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
   return {y,m,first,last,lastD:last.getDate(),start:iso(first),end:iso(last)}; }
-function shiftPersonMonth(delta){ if(!pmLeave())return; const d=ownerState.pmMonth||new Date(); ownerState.pmMonth=new Date(d.getFullYear(),d.getMonth()+delta,1); if(_payrollReturnBanner && timesheetPayrollRange()!==_payrollLastRange){ _payrollReturnBanner=false; $("#payrollReturnBtn")?.closest(".payroll-return-bar")?.remove(); } loadPersonMonth(); }
+function pmDisplayRange(){
+  const month=pmRange(),range=timesheetPayrollRange();
+  const custom=month.start!==range.start||month.end!==range.end;
+  const label=custom?fmtDate(range.start)+" – "+fmtDate(range.end):PM_TH_MON[month.m]+" "+(month.y+543);
+  return {...range,custom,label};
+}
+function pmLeaveDates(requests,start,end){
+  const result=new Set();
+  for(const r of requests){
+    if(r.status!=="approved"||!r.startDate)continue;
+    const first=r.startDate>start?r.startDate:start;
+    const last=(r.endDate||r.startDate)<end?(r.endDate||r.startDate):end;
+    for(let t=Date.parse(first);t<=Date.parse(last);t+=86400000){
+      result.add(r.employeeId+":"+new Date(t).toISOString().slice(0,10));
+    }
+  }
+  return result;
+}
+function shiftPersonMonth(delta){
+  if(!pmLeave())return;
+  const r=pmDisplayRange();
+  const d=new Date((delta>0?r.end:r.start)+"T00:00:00");
+  ownerState.pmMonth=new Date(d.getFullYear(),d.getMonth()+delta,1);
+  _payrollReturnBanner=false;
+  $("#payrollReturnBtn")?.closest(".payroll-return-bar")?.remove();
+  loadPersonMonth();
+}
 
 let pmModel=[];
 let pmFilter="all";
@@ -8387,19 +8458,21 @@ let monthVersion=0;
 async function loadPersonMonth(){
   if(!ownerState.pmMonth) ownerState.pmMonth=new Date();
   const version=++monthVersion;
-  const r=pmRange();
-  $("#pmLabel").textContent=`${PM_TH_MON[r.m]} ${r.y+543}`;
+  const r=pmDisplayRange();
+  $("#pmLabel").textContent=r.label;
   if(!silentRefresh){ const mx=$("#pmMatrix"); if(mx) mx.innerHTML=`<div class="empty">กำลังโหลด…</div>`; const dt=$("#pmDetail"); if(dt) dt.innerHTML=""; }
   try{
     if(!state.employees||!state.employees.length){ try{ await loadEmployees(true); }catch(_){} }
-    const [att,pay,setRes,holRes]=await Promise.all([
+    const [att,pay,setRes,holRes,leaveRes]=await Promise.all([
       api("admin_attendance_days",{startDate:r.start,endDate:r.end}),
-      api("admin_preview_payroll",{startDate:r.start,endDate:r.end}).catch(()=>({lines:[]})),
-      api("admin_get_settings").catch(()=>({settings:{}})),
-      api("admin_list_holidays").catch(()=>({holidays:[]}))
+      api("admin_preview_payroll",{startDate:r.start,endDate:r.end}).catch(()=>null),
+      api("admin_get_settings"),
+      api("admin_list_holidays"),
+      api("admin_list_leave_requests")
     ]);
-    if(version!==monthVersion)return;
-    const days=att.days||[], lines=pay.lines||[], settings=setRes.settings||{};
+    if(version!==monthVersion||pmDirty())return;
+    const leaveSet=pmLeaveDates(leaveRes.requests||[],r.start,r.end);
+    const days=att.days||[], lines=pay?.lines||[], settings=setRes.settings||{};
     // Worked hours must exclude the lunch break (payroll already nets it out).
     // The API returns the raw check-in→out span, so deduct lunch here so the
     // "ชม." column, OT tint and totals all match the paid hours.
@@ -8409,7 +8482,7 @@ async function loadPersonMonth(){
     const shiftLabel=settings.shift_start||"09:00", graceMin=Number(settings.shift_grace_min||5);
     const shiftMin=pmHM(shiftLabel)+graceMin;
     ownerState.pmShift=`${shiftLabel}${graceMin?` (+${graceMin} น.)`:""}`;
-    const holSet={}; (holRes.holidays||[]).forEach(h=>holSet[h.date]=h.name||"วันหยุด");
+    const holSet={}; (holRes.holidays||[]).forEach(h=>{ if(h.name!==DAY_OT_OVERRIDE_NAME) holSet[h.date]=h.name||"วันหยุด"; });
     const plans=new Map((holRes.holidays||[]).map(h=>[h.date,Number(h.multiplier)||0]));
     const payBy={}; lines.forEach(l=>payBy[l.employeeId]=l);
     const byEmp={}; days.forEach(d=>{ (byEmp[d.employeeId]=byEmp[d.employeeId]||{})[d.date]=d; });
@@ -8421,9 +8494,9 @@ async function loadPersonMonth(){
       const rec=byEmp[e.id]||{};
       let present=0,late=0,absent=0,incomplete=0,workedMin=0,full8=0,incNoOut=0,incNoIn=0;
       const cells=[];
-      for(let dn=1;dn<=r.lastD;dn++){
-        const dt=new Date(r.y,r.m,dn), iso=`${r.y}-${String(r.m+1).padStart(2,"0")}-${String(dn).padStart(2,"0")}`;
-        const dow=dt.getDay(), holName=holSet[iso], isHoliday=!!holName, isWork=workdays.includes(dow)&&!isHoliday, future=iso>today, d=rec[iso];
+      for(let t=Date.parse(r.start);t<=Date.parse(r.end);t+=86400000){
+        const dt=new Date(t), iso=dt.toISOString().slice(0,10), dn=r.custom?dt.getUTCDate()+"/"+(dt.getUTCMonth()+1):dt.getUTCDate();
+        const dow=dt.getUTCDay(), holName=holSet[iso], isHoliday=!!holName, isWork=workdays.includes(dow)&&!isHoliday, future=iso>today, d=rec[iso];
         let base,ot=false;
         if(d){
           const ws=d.workedMinutes||0; workedMin+=ws;
@@ -8431,11 +8504,12 @@ async function loadPersonMonth(){
           if(d.status==="complete"){ if(ws>=480) full8++; ot=ws>540;
             if(lateFlag){ late++; base="late"; } else { present++; base="present"; } }
           else { incomplete++; base="late"; if(d.checkIn&&!d.checkOut) incNoOut++; else if(!d.checkIn&&d.checkOut) incNoIn++; }
-        } else if(isWork && !future){ absent++; base="absent"; }
+        } else if(isWork && leaveSet.has(e.id+":"+iso)){ base="leave"; }
+        else if(isWork && !future){ absent++; base="absent"; }
         else base=isWork?"future":"off";
         cells.push({plan:plans.get(iso)||0,dn,iso,dow,base,ot,d,isToday:iso===today,holName:holName||""});
       }
-      return {e,present,late,absent,incomplete,incNoOut,incNoIn,workedMin,full8,cells,pl:payBy[e.id]||{}};
+      return {e,present,late,absent,incomplete,incNoOut,incNoIn,workedMin,full8,cells,previewOk:!!pay,pl:payBy[e.id]||{}};
     });
     { const sn=$("#pmShiftNote"); if(sn) sn.textContent=`เกณฑ์สาย: เข้าหลัง ${ownerState.pmShift}`; }
     if(!pmModel.some(m=>m.e.id===ownerState.pmSel)){ const best=pmModel.slice().sort((a,b)=>b.workedMin-a.workedMin)[0]; ownerState.pmSel=best?best.e.id:null; }
@@ -8447,7 +8521,7 @@ function pmRenderMatrix(){
   const host=$("#pmMatrix"); if(!host) return;
   if(!pmModel.length){ host.innerHTML=`<div class="empty">ไม่มีพนักงานที่ใช้งานอยู่</div>`; return; }
   const ordered=pmModel.slice().sort((a,b)=>(b.incomplete-a.incomplete)||(b.absent-a.absent)||(b.late-a.late)||(a.workedMin-b.workedMin));
-  const score=m=>{ const expected=Math.max(1,m.present+m.late+m.absent); return Math.max(0,Math.round(((m.present+Math.max(0,m.late-m.incomplete)*.6)/expected)*100)); };
+  const score=m=>{ const expected=Math.max(1,m.present+m.late+m.absent); return Math.max(0,Math.round(((m.present+Math.max(0,m.late)*.6)/expected)*100)); };
   // Briefly name the dominant incomplete reason (missing check-out vs check-in)
   // so the reviewer knows what to fix before opening the person's detail.
   const incKind=m=>m.incomplete&&m.incNoOut===m.incomplete?"ลืมเช็กเอาต์":m.incomplete&&m.incNoIn===m.incomplete?"ไม่มีเวลาเข้า":"";
@@ -8489,39 +8563,40 @@ function pmSelectEmployee(id){ if(!pmLeave())return; ownerState.pmSel=id; pmRend
 function pmRenderDetail(){
   const host=$("#pmDetail"); if(!host) return;
   const m=pmModel.find(x=>x.e.id===ownerState.pmSel); if(!m){ host.innerHTML=""; return; }
-  const r=pmRange(), pl=m.pl, net=pl.netPay!=null?pl.netPay:(pl.grossPay||0);
+  const r=pmDisplayRange(), pl=m.pl, net=pl.netPay!=null?pl.netPay:(pl.grossPay||0);
   const attentionCount=m.incomplete+m.absent+m.late;
   const readiness=attentionCount?{title:`ต้องจัดการ ${attentionCount} รายการ`,copy:"แก้เฉพาะวันที่มีสถานะสีแดงหรือเหลืองก่อนออกสลิป",tone:"needs-review"}:{title:"พร้อมส่ง Payroll",copy:"เวลาในงวดนี้ตรวจครบแล้ว สามารถออกสลิปได้",tone:"is-ready"};
   const canEdit=hasBackendCapability("attendanceEdit");
   const dowTH=["อา","จ","อ","พ","พฤ","ศ","ส"];
   const days=m.cells.map(c=>{ const type=c.d&&c.d.status!=="complete"?"review":c.base;
-    const text=type==="review"?"ไม่ครบ":type==="present"?"ครบ":type==="late"?"สาย":type==="absent"?"ไม่มีเวลา":type==="off"?"หยุด":"รอ";
+    const text=type==="leave"?"ลา":type==="review"?"ไม่ครบ":type==="present"?"ครบ":type==="late"?"สาย":type==="absent"?"ไม่มีเวลา":type==="off"?"หยุด":"รอ";
     const times=c.d?`${esc(c.d.checkIn||"—")} – ${esc(c.d.checkOut||"—")}`:"—";
     return `<button class="pm-day ${type}${c.ot?" ot":""}${c.isToday?" today":""}" data-detail-iso="${c.iso}" type="button"><b>${c.dn}</b><small>${text}${c.plan>0?" · OT ×"+c.plan:c.ot?" · เกินกะ":""}</small><em>${times}</em></button>`;
   }).join("");
   const tableRows=m.cells.map(c=>{ const type=c.d&&c.d.status!=="complete"?"review":c.base;
-    const text=type==="review"?"ไม่ครบ":type==="present"?"ครบ":type==="late"?"สาย":type==="absent"?"ไม่มีเวลา":type==="off"?"หยุด":"รอ";
+    const text=type==="leave"?"ลา":type==="review"?"ไม่ครบ":type==="present"?"ครบ":type==="late"?"สาย":type==="absent"?"ไม่มีเวลา":type==="off"?"หยุด":"รอ";
     const ci=c.d?esc(c.d.checkIn||""):"", co=c.d?esc(c.d.checkOut||""):"";
     const hrs=c.d&&c.d.workedMinutes?fmtHours(c.d.workedMinutes):"—";
     const dow=dowTH[c.dow];
     const inCell=canEdit?`<input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" class="pm-ts-in" value="${ci}" aria-label="เวลาเข้า ${c.dn}">`:`<span>${ci||"—"}</span>`;
     const outCell=canEdit?`<input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" class="pm-ts-out" value="${co}" aria-label="เวลาออก ${c.dn}">`:`<span>${co||"—"}</span>`;
     const act=canEdit?`<button class="btn sm pm-ts-save" type="button">บันทึก</button><button class="btn danger sm pm-ts-clr" type="button"${(ci||co)?"":" disabled"}>ลบ</button>`:"";
-    return `<tr class="pm-ts-row tc-${type}${c.ot?" ot":""}${c.isToday?" is-today":""}" data-iso="${c.iso}" data-oin="${ci}" data-oout="${co}"><td class="pm-ts-date"><b>${c.dn}</b> <span>${dow}</span></td><td><span class="pm-ts-st s-${type}">${text}${c.plan>0?" · ×"+c.plan:""}</span></td><td>${inCell}</td><td>${outCell}</td><td class="num">${hrs}</td><td class="pm-ts-act">${act}</td></tr>`;
+    return `<tr class="pm-ts-row tc-${type}${c.ot?" ot":""}${c.isToday?" is-today":""}" data-iso="${c.iso}" data-oin="${ci}" data-oout="${co}"><td class="pm-ts-date">${canEdit?`<input type="checkbox" class="pm-pick" aria-label="เลือกวันที่ ${c.dn}">`:""}<b>${c.dn}</b> <span>${dow}</span></td><td><span class="pm-ts-st s-${type}">${text}${c.plan>0?" · ×"+c.plan:""}</span></td><td>${inCell}</td><td>${outCell}</td><td class="num">${hrs}</td><td class="pm-ts-act">${act}</td></tr>`;
   }).join("");
   const isTable=pmDetailView==="table";
   const toggle=`<span class="pm-view-toggle" role="group" aria-label="สลับมุมมอง"><button type="button" data-pmview="calendar" class="${isTable?"":"active"}">ปฏิทิน</button><button type="button" data-pmview="table" class="${isTable?"active":""}">ตาราง</button></span>`;
   const bodyView=isTable
-    ? `${canEdit?`<div class="pm-ts-toolbar"><button id="pmSaveAll" class="btn sm" type="button" disabled>บันทึกทุกวันที่แก้ไข</button><span class="pm-ts-dirty" id="pmDirtyCount">ยังไม่มีการแก้ไข</span></div>`:""}<div class="pm-ts-table-wrap"><table class="pm-ts-table"><thead><tr><th>วันที่</th><th>สถานะ</th><th>เวลาเข้า</th><th>เวลาออก</th><th class="num">ชม.</th><th></th></tr></thead><tbody>${tableRows}</tbody></table></div>`
+    ? `${canEdit?`<div class="pm-ts-toolbar"><button id="pmSaveAll" class="btn sm" type="button" disabled>บันทึกทุกวันที่แก้ไข</button><button type="button" class="btn sub sm" id="pmFill">กรอกหลายวัน</button><span role="status" class="pm-ts-dirty" id="pmDirtyCount">ยังไม่มีการแก้ไข</span></div>`:""}<div class="pm-ts-table-wrap"><table class="pm-ts-table"><thead><tr><th>วันที่</th><th>สถานะ</th><th>เวลาเข้า</th><th>เวลาออก</th><th class="num">ชม.</th><th></th></tr></thead><tbody>${tableRows}</tbody></table></div>`
     : `<div class="pm-cal-legend" aria-label="คำอธิบายสีสถานะ"><span class="pm-lg present">ครบ</span><span class="pm-lg ot">OT</span><span class="pm-lg late">สาย / ต้องตรวจ</span><span class="pm-lg absent">ขาด</span><span class="pm-lg off">หยุด</span><span class="pm-lg waiting">รอ</span><span class="pm-lg today">วันนี้</span></div><div class="pm-recent-days">${days}</div>`;
   const hint=canEdit?(isTable?"แก้เวลาในช่องแล้วกดบันทึก · รวมแถวที่ซ่อนด้วยตัวกรอง":"คลิกวันเพื่อแก้ไข/ลบเวลา"):"คลิกวันเพื่อดูรายละเอียด";
-  host.innerHTML=`<div class="pm-detail-head"><div class="pm-av">${esc((m.e.name||m.e.id).slice(0,2))}</div><div><b>${esc(m.e.name||m.e.id)}</b><span>${esc(m.e.id)}${m.e.role?` · ${esc(m.e.role)}`:""}</span></div><div class="pm-detail-total"><small>ประมาณการงวดนี้</small><b>${fmtBaht(net)}</b></div><button class="btn sub sm" id="pmPrintTs" type="button">พิมพ์</button><button class="btn sm" id="pmIssueSlip" type="button">ตรวจยอดก่อนออกสลิป</button></div>
-    <div class="pm-detail-readiness ${readiness.tone}"><span class="pm-readiness-mark">${attentionCount?"!":"✓"}</span><div><b>${readiness.title}</b><small>${readiness.copy}</small></div><span class="pm-readiness-period">งวด ${PM_TH_MON[r.m]} ${r.y+543}</span></div>
+  host.innerHTML=`<div class="pm-detail-head"><div class="pm-av">${esc((m.e.name||m.e.id).slice(0,2))}</div><div><b>${esc(m.e.name||m.e.id)}</b><span>${esc(m.e.id)}${m.e.role?` · ${esc(m.e.role)}`:""}</span></div><div class="pm-detail-total"><small>ประมาณการงวดนี้</small><b>${m.previewOk?fmtBaht(net):"โหลดไม่สำเร็จ"}</b></div><button class="btn sub sm" id="pmPrintTs" type="button">พิมพ์</button><button class="btn sm" id="pmIssueSlip" type="button">ตรวจยอดก่อนออกสลิป</button></div>
+    <div class="pm-detail-readiness ${readiness.tone}"><span class="pm-readiness-mark">${attentionCount?"!":"✓"}</span><div><b>${readiness.title}</b><small>${readiness.copy}</small></div><span class="pm-readiness-period">งวด ${r.label}</span></div>
     <div class="pm-detail-stats"><span class="worked"><small>มาทำงาน</small><b>${m.present+m.late}</b><em>วัน</em></span><span class="late"><small>เข้างานสาย</small><b>${m.late}</b><em>วัน</em></span><span class="absent"><small>ขาด/ไม่มีเวลา</small><b>${m.absent}</b><em>วัน</em></span><span class="hours"><small>เวลาทำงาน</small><b>${fmtHours(m.workedMin)}</b><em>รวม</em></span></div>
     <div class="desk-tools" id="pmFilters" aria-label="กรองวัน"></div>
-    <div class="pm-recent-label">ทั้งเดือน ${PM_TH_MON[r.m]} ${r.y+543} ${toggle}<span>${hint}</span></div>${bodyView}`;
+    <div class="pm-recent-label">${r.label} ${toggle}<span>${hint}</span></div>${bodyView}`;
   const filters=[
     ["all","ทั้งหมด",()=>true],
+    ["leave","ลา",c=>c.base==="leave"],
     ["issues","ต้องตรวจ",c=>["late","absent"].includes(c.base)],
     ["missing","ไม่ครบ",c=>c.d&&c.d.status!=="complete"],
     ["late","สาย",c=>c.base==="late"&&c.d?.status==="complete"],
@@ -8552,53 +8627,123 @@ function pmRenderDetail(){
     host.querySelectorAll(".pm-day").forEach(b=>b.oncontextmenu=e=>{ e.preventDefault(); });
   } else {
     const setT=(iso,field,time)=>api("admin_set_attendance_time",{employeeId:m.e.id,date:iso,eventType:field,time});
-    host.querySelectorAll(".pm-ts-save").forEach(btn=>btn.onclick=()=>withBtn(btn,async()=>{
-      if(changedRows().some(r=>!r.contains(btn))){toast("กรุณาบันทึกทุกวันที่แก้ไขพร้อมกัน","bad");return;}
-      const row=btn.closest(".pm-ts-row"), iso=row.dataset.iso;
-      const nIn=row.querySelector(".pm-ts-in").value||"", nOut=row.querySelector(".pm-ts-out").value||"";
-      const oin=row.dataset.oin||"", oout=row.dataset.oout||"";
-      const jobs=[]; if(nIn!==oin) jobs.push(["check_in",nIn]); if(nOut!==oout) jobs.push(["check_out",nOut]);
-      if(!jobs.length){ toast("ไม่มีการเปลี่ยนแปลง","bad"); return; }
-      if(jobs.some(([,t])=>!t)&&!confirm("ยืนยันล้างเวลาที่เว้นว่าง?"))return; if(nIn&&nOut&&pmHM(nOut)<=pmHM(nIn)){ toast("เวลาออกต้องหลังเวลาเข้า","bad"); return; }
-      try{ for(const [f,t] of jobs){ await setT(iso,f,t); } toast("บันทึกเวลาแล้ว","good"); loadPersonMonth(); renderDashboard(); }catch(e){ toast(e.message,"bad"); }
-    }));
-    host.querySelectorAll(".pm-ts-clr").forEach(btn=>btn.onclick=async()=>{
-      if(changedRows().length){toast("บันทึกการแก้ไขก่อนลบ","bad");return;}
-      const row=btn.closest(".pm-ts-row"), iso=row.dataset.iso;
-      if(!await confirmDialog("ลบเวลา",`ลบเวลาเข้า–ออกของ <b>${esc(m.e.name||m.e.id)}</b> วันที่ <b>${fmtDate(iso)}</b>?<br><span class="sub">เก็บประวัติเดิมไว้เพื่อ audit</span>`,{danger:true,okText:"ลบ"})) return;
-      await withBtn(btn,async()=>{ try{ if(row.dataset.oin) await setT(iso,"check_in",""); if(row.dataset.oout) await setT(iso,"check_out",""); toast("ลบเวลาแล้ว","good"); loadPersonMonth(); renderDashboard(); }catch(e){ toast(e.message,"bad"); } });
-    });
-    // "บันทึกทั้งหมด": collect every row whose times changed and save them in one pass.
-    const saveAll=host.querySelector("#pmSaveAll"), dirtyLbl=host.querySelector("#pmDirtyCount");
-    function changedRows(){return [...host.querySelectorAll(".pm-ts-row")].filter(row=>{
-      const nIn=row.querySelector(".pm-ts-in")?.value||"", nOut=row.querySelector(".pm-ts-out")?.value||"";
-      return nIn!==(row.dataset.oin||"")||nOut!==(row.dataset.oout||"");
-    });}
-    const syncDirty=()=>{ const n=changedRows().length; if(saveAll) saveAll.disabled=!n; if(dirtyLbl) dirtyLbl.textContent=n?`แก้ไข ${fmtInt(n)} วัน · ยังไม่บันทึก`:"ยังไม่มีการแก้ไข"; };
-    host.querySelectorAll(".pm-ts-in,.pm-ts-out").forEach(inp=>inp.addEventListener("input",syncDirty));
-    syncDirty();
-    if(saveAll) saveAll.onclick=()=>withBtn(saveAll,async()=>{
-      const rows=changedRows();
-      if(!rows.length){ toast("ไม่มีการเปลี่ยนแปลง","bad"); return; }
-      const tasks=[];
-      for(const row of rows){
-        const iso=row.dataset.iso, nIn=row.querySelector(".pm-ts-in").value||"", nOut=row.querySelector(".pm-ts-out").value||"";
-        if(nIn&&nOut&&pmHM(nOut)<=pmHM(nIn)){ toast(`${fmtDate(iso)}: เวลาออกต้องหลังเวลาเข้า`,"bad"); return; }
-        if(nIn!==(row.dataset.oin||"")) tasks.push([iso,"check_in",nIn]);
-        if(nOut!==(row.dataset.oout||"")) tasks.push([iso,"check_out",nOut]);
+    const saveAll=host.querySelector("#pmSaveAll"),dirtyLbl=host.querySelector("#pmDirtyCount");
+    const rows=[...host.querySelectorAll(".pm-ts-row")];
+    const fields=[["check_in",".pm-ts-in","oin"],["check_out",".pm-ts-out","oout"]];
+    function changes(){
+      return rows.flatMap(row=>fields.flatMap(([field,selector,key])=>{
+        const input=row.querySelector(selector);
+        if(!input||input.value===row.dataset[key])return [];
+        return [{row,input,key,field,time:input.value,iso:row.dataset.iso}];
+      }));
+    }
+    function syncDirty(){
+      if(!saveAll)return;
+      const tasks=changes(),dirty=new Set(tasks.map(t=>t.row));
+      for(const row of rows)row.classList.toggle("edited",dirty.has(row));
+      saveAll.disabled=pmSaving||!dirty.size;
+      const hidden=[...dirty].filter(row=>row.hidden).length;
+      dirtyLbl.textContent=pmSaving?"กำลังบันทึก…":dirty.size?"แก้ไข "+dirty.size+" วัน · ยังไม่บันทึก"+(hidden?" · ซ่อน "+hidden+" วัน":""):"ยังไม่มีการแก้ไข";
+    }
+    async function saveTimes(confirmedDelete=false){
+      if(pmSaving)return;
+      const tasks=changes();
+      if(!tasks.length)return toast("ไม่มีการเปลี่ยนแปลง","bad");
+      for(const {row,input,time,iso} of tasks){
+        const start=row.querySelector(".pm-ts-in").value,end=row.querySelector(".pm-ts-out").value;
+        if((time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))||(start&&end&&pmHM(end)<=pmHM(start))){
+          applyFilter("all"); input.focus();
+          return toast(fmtDate(iso)+" · ตรวจรูปแบบ HH:MM และเวลาออกต้องหลังเวลาเข้า","bad");
+        }
       }
-      if(tasks.some(([, ,t])=>!t)&&!confirm("มีการล้างเวลาที่เคยบันทึก ยืนยันบันทึกทุกแถวรวมแถวที่ซ่อนหรือไม่?"))return;
-      let ok=0, fail=0;
-      for(const [iso,f,t] of tasks){ try{ await setT(iso,f,t); const row=rows.find(r=>r.dataset.iso===iso); row.dataset[f==="check_in"?"oin":"oout"]=t; ok++; }catch(_){ fail++; } }
-      toast(fail?`บันทึก ${fmtInt(ok)} รายการ · ไม่สำเร็จ ${fmtInt(fail)}`:`บันทึกทั้งหมดแล้ว (${fmtInt(rows.length)} วัน)`, fail?"bad":"good");
-      if(fail){syncDirty();return;} loadPersonMonth(); renderDashboard();
+      const dates=[...new Set(tasks.map(t=>t.iso))];
+      if(!confirmedDelete&&tasks.some(t=>!t.time||t.row.hidden)&&!confirm("ยืนยันบันทึกรวมช่องที่เว้นว่างหรือแถวที่ซ่อน\n"+dates.map(d=>fmtDate(d)).join(", ")))return;
+      pmSaving=true;
+      const controls=[...host.querySelectorAll("input:enabled,button:enabled")];
+      controls.forEach(b=>b.disabled=true);
+      syncDirty();
+      const failed=new Set();
+      try{
+        for(const {field,time,iso,row,key,input} of tasks){
+          if(failed.has(iso))continue;
+          try{
+            await setT(iso,field,time);
+            row.dataset[key]=time;
+            input.removeAttribute("aria-invalid");
+          }catch(err){
+            failed.add(iso);
+            input.setAttribute("aria-invalid","true");
+            input.title=err.message;
+          }
+        }
+      }finally{
+        pmSaving=false;
+        controls.forEach(b=>b.disabled=false);
+        syncDirty();
+      }
+      clearApiReadCache();
+      if(failed.size){
+        applyFilter("all");
+        dirtyLbl.textContent="บันทึกไม่ครบ "+[...failed].map(d=>fmtDate(d)).join(", ")+" · กดบันทึกซ้ำเฉพาะช่องค้าง";
+        host.querySelector('[aria-invalid="true"]')?.focus();
+        return;
+      }
+      toast("บันทึกเวลาแล้ว "+dates.length+" วัน","good");
+      await loadPersonMonth();
+    }
+    const fill=host.querySelector("#pmFill");
+    if(fill)fill.onclick=()=>{
+      const picked=rows.filter(row=>!row.hidden&&row.querySelector(".pm-pick:checked"));
+      if(!picked.length)return toast("เลือกวันที่หน้าตารางก่อนกรอกเวลา","bad");
+      const body=el('<div><p></p><div class="desk-tools"><label>เข้า <input type="time"></label><label>ออก <input type="time"></label></div><small>เว้นว่างเพื่อคงค่าเดิม · ตรวจตารางก่อนกดบันทึก</small></div>');
+      body.querySelector("p").textContent=m.e.name+" · "+picked.map(row=>fmtDate(row.dataset.iso)).join(", ");
+      const apply=el('<button class="btn">ใส่ในตาราง</button>'),cancel=el('<button class="btn sub">ยกเลิก</button>');
+      cancel.onclick=closeModal;
+      apply.onclick=()=>{
+        const [start,end]=[...body.querySelectorAll("input")].map(i=>i.value);
+        if(!start&&!end)return toast("ระบุเวลาอย่างน้อยหนึ่งช่อง","bad");
+        for(const row of picked){
+          if(start)row.querySelector(".pm-ts-in").value=start;
+          if(end)row.querySelector(".pm-ts-out").value=end;
+          row.querySelector(".pm-pick").checked=false;
+        }
+        syncDirty();closeModal();
+      };
+      openModal("กรอกเวลา "+picked.length+" วัน",body,[cancel,apply]);
+    };
+    host.querySelectorAll(".pm-ts-in,.pm-ts-out").forEach(inp=>{
+      inp.addEventListener("input",syncDirty);
+      inp.addEventListener("keydown",e=>{
+        if(e.key!=="Enter"||e.isComposing)return;
+        e.preventDefault();
+        const inputs=[...host.querySelectorAll(".pm-ts-row:not([hidden]) input:not(.pm-pick)")];
+        inputs[inputs.indexOf(inp)+1]?.focus();
+      });
     });
+    host.querySelectorAll(".pm-ts-save").forEach(btn=>btn.onclick=()=>{
+      if(changes().some(t=>!t.row.contains(btn)))return toast("กรุณาบันทึกทุกวันที่แก้ไขพร้อมกัน","bad");
+      return saveTimes();
+    });
+    host.querySelectorAll(".pm-ts-clr").forEach(btn=>btn.onclick=async()=>{
+      if(pmDirty())return toast("บันทึกการแก้ไขก่อนลบ","bad");
+      const row=btn.closest(".pm-ts-row"),iso=row.dataset.iso;
+      if(!await confirmDialog("ลบเวลา",`ลบเวลาเข้า–ออกของ <b>${esc(m.e.name||m.e.id)}</b> วันที่ <b>${fmtDate(iso)}</b>?<br><span class="sub">เก็บประวัติเดิมไว้เพื่อ audit</span>`,{danger:true,okText:"ลบ"})) return;
+      if(!row.isConnected||pmDirty())return;
+      row.querySelectorAll(".pm-ts-in,.pm-ts-out").forEach(input=>input.value="");
+      syncDirty();
+      await saveTimes(true);
+    });
+    if(saveAll)saveAll.onclick=()=>saveTimes();
+    syncDirty();
   }
   const pb=host.querySelector("#pmPrintTs");
-  if(pb) pb.onclick=()=>{ const days=m.cells.map(c=>({date:c.iso,checkIn:c.d?c.d.checkIn:"",checkOut:c.d?c.d.checkOut:"",workedMinutes:c.d?c.d.workedMinutes:0,status:c.d?c.d.status:"",base:c.base,holName:c.holName})); printTimesheet({employeeId:m.e.id,role:m.e.role,regularMinutes:(pl.regularMinutes!=null?pl.regularMinutes:m.workedMin),otMinutes:(pl.otMinutes||0)},{start:r.start,end:r.end},days,{}); };
+  if(pb) pb.onclick=()=>{ if(pmDirty())return toast("บันทึกเวลาก่อนพิมพ์","bad"); const days=m.cells.map(c=>({date:c.iso,checkIn:c.d?c.d.checkIn:"",checkOut:c.d?c.d.checkOut:"",workedMinutes:c.d?c.d.workedMinutes:0,status:c.d?c.d.status:"",base:c.base,holName:c.holName})); printTimesheet({employeeId:m.e.id,role:m.e.role,regularMinutes:(pl.regularMinutes!=null?pl.regularMinutes:m.workedMin),otMinutes:(pl.otMinutes||0)},{start:r.start,end:r.end},days,{}); };
   // Issue a payslip for this employee straight from Timesheet (review → adjust → ออกสลิป).
   const sb=host.querySelector("#pmIssueSlip");
-  if(sb) sb.onclick=()=>pmDirty()?toast("บันทึกเวลาก่อนตรวจยอด","bad"):_payrollReturnBanner&&(timesheetPayrollRange().start!==r.start||timesheetPayrollRange().end!==r.end)?go("payroll"):payrollTimesheetDialog({employeeId:m.e.id,name:m.e.name,role:m.e.role,...pl},{start:r.start,end:r.end});
+  if(sb){
+    sb.disabled=!m.previewOk;
+    sb.onclick=()=>pmDirty()?toast("บันทึกเวลาก่อนตรวจยอด","bad"):payrollTimesheetDialog({employeeId:m.e.id,name:m.e.name,role:m.e.role,...pl},{start:r.start,end:r.end});
+  }
 }
 
 /* Dashboard path for exceptional, Admin-recorded attendance. The server remains

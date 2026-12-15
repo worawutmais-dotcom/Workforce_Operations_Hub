@@ -4866,3 +4866,19 @@ html:root:not([data-theme="dark"]) #app .page :is(h2,.pm-nm b,.panel>.head>div>b
   }
   html:root[data-theme="dark"] #page-settings .body.flush>table:has(.row-actions) :is(th,td):last-child{background:#15243a!important}
 }
+
+/* Timesheet review feedback */
+#page-owner .pm-ts-row.edited{box-shadow:inset 4px 0 #e69009}
+#page-owner .pm-ts-row.edited input{border-color:#d48a0e!important}
+#page-owner .pm-ts-row input[aria-invalid=true]{outline:2px solid #e13c53}
+#page-owner .pm-ts-toolbar{flex-wrap:wrap;gap:10px}
+#page-owner #pmDirtyCount{white-space:normal;overflow-wrap:anywhere}
+#page-owner #pmLabel{white-space:normal;line-height:1.4;max-width:100%}
+html:root #page-owner :is(.pm-day.leave,.pm-ts-st.s-leave){background:#efe8ff!important;color:#502697!important}
+html:root[data-theme="dark"] #page-owner :is(.pm-day.leave,.pm-ts-st.s-leave){background:#37295b!important;color:#f3ebff!important}
+html:root #page-owner .pm-day.leave :is(b,small){color:inherit!important}
+html:root #page-dashboard .focused-attendance-donut{width:clamp(100px,9vw,144px)!important;height:auto!important;aspect-ratio:1}
+html:root #page-owner .pm-ts-row input.pm-pick{width:16px!important;height:16px!important;min-height:0!important;vertical-align:middle;margin-inline-end:6px;accent-color:#195acc}
+#page-owner .pm-ts-date{white-space:nowrap}
+#page-owner .pm-ts-table-wrap{overflow:auto}
+#page-owner .pm-ts-table thead th{position:sticky;top:0;z-index:1}

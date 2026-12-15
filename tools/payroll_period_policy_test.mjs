@@ -37,3 +37,31 @@ const retained = context.timesheetPayrollRange();
 if(retained.start !== '2026-12-16' || retained.end !== '2027-01-15') throw Error('Lost cross-year range');
 context.pmRange = () => ({start:'2027-02-01',end:'2027-02-28'});
 if(context.timesheetPayrollRange().start !== '2027-02-01') throw Error('Kept unrelated payroll range');
+
+const rangeHelpers=html.slice(html.indexOf('function pmDisplayRange('),html.indexOf('function shiftPersonMonth('));
+Object.assign(context,{PM_TH_MON:[],fmtDate:d=>d});
+vm.runInContext(rangeHelpers,context);
+context.pmRange=()=>({start:'2026-12-01',end:'2026-12-31'});
+const range=context.pmDisplayRange();
+if(!range.custom||range.start!=='2026-12-16'||range.end!=='2027-01-15')throw Error('Custom period mismatch');
+const leave={employeeId:'A',status:'approved',startDate:'2026-12-30',endDate:'2027-01-03'};
+const dates=context.pmLeaveDates([leave,leave,{...leave,employeeId:'B',status:'pending'}],'2026-12-31','2027-01-01');
+if(dates.size!==2||!dates.has('A:2026-12-31')||!dates.has('A:2027-01-01'))throw Error('Leave dates mismatch');
+const slipCode=html.slice(html.indexOf('const issuingSlips='),html.indexOf('// Generic CSV download'));
+let issued=0,pending=true;
+Object.assign(context,{
+  state:{role:'owner'},toast:()=>{},clearApiReadCache:()=>{},printPayslip:async()=>{},
+  api:async action=>{
+    if(action==='admin_list_time_requests')return {requests:pending?[{employeeId:'A',requestType:'overtime',status:'pending',workDate:'2026-12-20'}]:[]};
+    if(action==='admin_issue_payslip')issued++;
+    return {};
+  }
+});
+vm.runInContext(slipCode,context);
+const issue=()=>context.issuePayslip({startDate:range.start,endDate:range.end},'A');
+await issue();
+if(issued!==0)throw Error('Pending OT was ignored');
+pending=false;
+await Promise.all([issue(),issue()]);
+if(issued!==1)throw Error('Duplicate issue request');
+console.log('Timesheet, leave and issue guards PASS');
