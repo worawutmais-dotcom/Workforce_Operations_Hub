@@ -4765,3 +4765,104 @@ html:root #page-dashboard .dashboard-team-calendar .team-matrix td button{
 html:root #page-dashboard .dashboard-team-calendar :is(.team-cal-day,.team-matrix td button):focus-visible{
   outline:2px solid var(--tc-focus);outline-offset:-2px;
 }
+
+/* Admin sizing shared by both themes and all routes. */
+html:root{
+  --admin-size-caption:12px;
+  --admin-size-control:13px;
+  --admin-size-body:14px;
+  --admin-size-section:16px;
+  --admin-size-title:clamp(21px,1.55vw,27px);
+  --admin-control-height:36px;
+  --admin-compact-height:32px;
+  --admin-panel-padding:16px;
+}
+html:root #app{font-size:var(--admin-size-body);line-height:1.45}
+html:root #app .topbar .page-title{font-size:var(--admin-size-section)!important;line-height:1.3}
+html:root #app .topbar .page-sub{font-size:var(--admin-size-caption)!important}
+html:root #app .nav button[data-page]{min-height:42px;font-size:var(--admin-size-body)!important}
+html:root #app .page :is(.route-title,.cc-command h2){font-size:var(--admin-size-title)!important;line-height:1.24}
+html:root #app .page .panel .head>:is(b,h2,h3),
+html:root #app .page .panel .head>div>b{font-size:var(--admin-size-section)!important;line-height:1.35}
+html:root #app .page .panel>.body:not(.flush){padding:var(--admin-panel-padding)}
+html:root #app :is(.page,.topbar) .btn:not(.icon){
+  min-height:var(--admin-control-height);font-size:var(--admin-size-control)!important;line-height:1.25
+}
+html:root #app :is(.page,.topbar) .btn.sm:not(.icon){min-height:var(--admin-compact-height)}
+html:root #app .page :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=color],[type=range]),select,textarea){
+  font-size:var(--admin-size-control)!important;max-width:100%;min-width:0
+}
+html:root #app .page :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=color],[type=range]),select){
+  min-height:var(--admin-compact-height)
+}
+html:root #app .page table:not(.team-matrix) :is(th,td){font-size:var(--admin-size-control)}
+html:root #app .page table:not(.team-matrix) :is(th,td) .btn{min-height:var(--admin-compact-height)}
+html:root .modal :is(h2,h3){font-size:var(--admin-size-section);line-height:1.35}
+html:root .modal :is(label,input,select,textarea,.btn){font-size:var(--admin-size-control)}
+html:root .modal :is(input:not([type=checkbox],[type=radio],[type=hidden]),select,.btn){min-height:var(--admin-compact-height)}
+
+@media(max-width:760px){
+  html:root{--admin-panel-padding:12px;--admin-control-height:40px;--admin-compact-height:36px}
+  html:root #app .topbar{gap:8px}
+  html:root #app .page .panel .head>:is(b,h2,h3),
+  html:root #app .page .panel .head>div>b{font-size:15px!important}
+  html:root[data-theme="dark"] #app #page-dashboard .focused-attendance-overview{
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+  html:root #page-dashboard .focused-attendance-body{
+    display:grid!important;grid-template-columns:minmax(0,1fr)!important;justify-items:center;gap:12px!important
+  }
+  html:root #page-dashboard .focused-attendance-body .focused-attendance-donut{
+    width:132px!important;height:132px!important
+  }
+  html:root #page-dashboard .focused-attendance-body .focused-attendance-donut>div{
+    width:88px!important;height:88px!important
+  }
+  html:root #page-dashboard .focused-attendance-body .focused-attendance-legend{
+    width:100%;min-width:0!important;max-width:100%
+  }
+  html:root #page-dashboard .dash-cal-full .team-cal-grid{gap:3px!important}
+  html:root #page-dashboard .dash-cal-full .dashboard-team-calendar .team-cal-day:not(.blank){
+    padding:4px 2px!important;gap:4px!important;min-height:64px!important
+  }
+  html:root #page-dashboard .dash-cal-full .team-cal-day .tcd-date{justify-content:center;flex-wrap:wrap;gap:1px}
+  html:root #page-dashboard .dash-cal-full .team-cal-day .tcd-today{padding:1px 2px;font-size:9px}
+  html:root #page-dashboard .dash-cal-full .team-cal-day .tcd-body{min-width:0;display:grid;gap:2px}
+  html:root #page-dashboard .dash-cal-full .team-cal-day .tcd-pill{
+    width:100%;min-width:0;max-width:100%;padding:2px 1px;font-size:10px;text-align:center;white-space:normal;overflow-wrap:anywhere
+  }
+}
+
+/* Shared work controls and selectable days */
+.desk-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 0}
+.desk-tools button,.ot-pick button{
+  background:#f2f6fb;color:#162941;border:1px solid #c5d3e3;border-radius:8px;
+  padding:6px 10px;min-height:36px;cursor:pointer;font:inherit;font-size:14px;font-weight:600
+}
+.ot-pick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.ot-pick button{padding:4px 1px;min-height:44px}
+.desk-tools .next-review{margin-inline-start:auto}
+html[data-theme="dark"] :is(.desk-tools,.ot-pick) button{background:#192e46;color:#f1f7ff;border-color:#426280}
+html:root :is(.desk-tools,.ot-pick) button[aria-pressed=true]{background:#1756c0;color:white;border-color:#1756c0}
+:is(.desk-tools,.ot-pick) button:is(:hover,:focus-visible){outline:2px solid #4298ec;outline-offset:1px}
+#pmDetail :is(.pm-day,.pm-ts-row)[hidden]{display:none!important}
+#pmDetail .pm-detail-head,#page-dashboard .dashboard-team-calendar>.head{flex-wrap:wrap;gap:8px}
+#page-dashboard .work-queue{max-height:340px;overflow:auto}
+html:root #page-owner .pm-ts-table :is(.pm-ts-in,.pm-ts-out){min-height:34px;font-size:14px}
+html:root #page-owner .pm-ts-table td{height:48px}
+html:root #app .page .pm-nm b{font-size:15px!important;font-weight:600}
+html:root:not([data-theme="dark"]) #app .page :is(h2,.pm-nm b,.panel>.head>div>b){color:#000}
+@media(min-width:1200px){
+  html:root{--admin-size-caption:13px;--admin-size-control:14px;--admin-size-section:18px;--admin-size-title:24px;--admin-control-height:38px}
+}
+#pmSearch{width:calc(100% - 24px);margin:10px 12px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+#pmMatrix [data-pm-emp][hidden]{display:none!important}
+@media(max-width:640px){
+  #page-settings .body.flush:has(>table .row-actions)::before{
+    display:block;content:"เลื่อนตารางเพื่อดูปุ่มจัดการ →";padding:8px 12px;font-size:13px
+  }
+  html:root #page-settings .body.flush>table:has(.row-actions) :is(th,td):last-child{
+    position:sticky;right:0;background:#fff!important;box-shadow:-2px 0 5px #1226441f
+  }
+  html:root[data-theme="dark"] #page-settings .body.flush>table:has(.row-actions) :is(th,td):last-child{background:#15243a!important}
+}

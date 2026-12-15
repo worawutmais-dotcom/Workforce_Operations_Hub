@@ -25,3 +25,15 @@ if (!november || november.start !== '2026-11-01' || november.end !== '2026-11-30
 const february = context.payrollMonthRange('2028-02');
 if (!february || february.start !== '2028-02-01' || february.end !== '2028-02-29') throw new Error('PAYROLL_PERIOD_POLICY=FAIL selected leap month must include 29 days');
 console.log('PAYROLL_PERIOD_POLICY=PASS');
+
+const handoff = html.match(/function reviewPayrollRange[\s\S]*?function go\(page\)/)[0];
+context.ownerState = {};
+vm.runInContext(handoff.slice(0, handoff.lastIndexOf('function go(')), context);
+context.pmRange = () => ({start:'2026-12-01',end:'2026-12-31'});
+if(context.timesheetPayrollRange().start !== '2026-12-01') throw Error('Timesheet must pass the selected month');
+context.reviewPayrollRange('2026-12-16','2027-01-15');
+context.pmRange = () => ({start:'2027-01-01',end:'2027-01-31'});
+const retained = context.timesheetPayrollRange();
+if(retained.start !== '2026-12-16' || retained.end !== '2027-01-15') throw Error('Lost cross-year range');
+context.pmRange = () => ({start:'2027-02-01',end:'2027-02-28'});
+if(context.timesheetPayrollRange().start !== '2027-02-01') throw Error('Kept unrelated payroll range');
