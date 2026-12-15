@@ -419,7 +419,11 @@ class PwaOfflineBanner extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.cloud_off_rounded, color: Colors.white, size: 18),
+                      const Icon(
+                        Icons.cloud_off_rounded,
+                        color: Colors.white,
+                        size: 18,
+                      ),
                       const SizedBox(width: 8),
                       const Expanded(
                         child: Text(
@@ -631,7 +635,9 @@ class _LoginPageState extends State<LoginPage> {
                 const SizedBox(height: 10),
                 Center(
                   child: TextButton(
-                    onPressed: _submitting ? null : () => _showLoginHelp(context),
+                    onPressed: _submitting
+                        ? null
+                        : () => _showLoginHelp(context),
                     child: const Text('ลืมรหัสผ่าน / ติดต่อผู้ดูแล'),
                   ),
                 ),
@@ -673,8 +679,18 @@ String thaiBuddhistDate(String iso) {
   final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(iso);
   if (m == null) return iso.isEmpty ? '—' : iso;
   const months = [
-    'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
-    'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.',
+    'ม.ค.',
+    'ก.พ.',
+    'มี.ค.',
+    'เม.ย.',
+    'พ.ค.',
+    'มิ.ย.',
+    'ก.ค.',
+    'ส.ค.',
+    'ก.ย.',
+    'ต.ค.',
+    'พ.ย.',
+    'ธ.ค.',
   ];
   final year = int.parse(m.group(1)!);
   final month = int.parse(m.group(2)!);
@@ -704,6 +720,8 @@ class EmployeeShell extends StatefulWidget {
 
 class _EmployeeShellState extends State<EmployeeShell>
     with WidgetsBindingObserver {
+  bool _openedLeave = false;
+  int _profileLoad = 0;
   int _tab = 0;
   String _name = '', _role = '', _status = 'กำลังตรวจสถานะวันนี้';
   String _shiftStart = '—', _shiftEnd = '—';
@@ -732,6 +750,7 @@ class _EmployeeShellState extends State<EmployeeShell>
   }
 
   Future<void> _refresh({bool force = false}) async {
+    final revision = ++_profileLoad;
     try {
       // Profile and attendance history do not depend on one another. Load both
       // together so a Google Apps Script redirect is paid once in perceived time.
@@ -742,6 +761,7 @@ class _EmployeeShellState extends State<EmployeeShell>
         api.profile(widget.token),
         api.timeline(widget.token),
       ]);
+      if (!mounted || revision != _profileLoad) return;
       final profile = results[0] as Map<String, dynamic>;
       bool validClock(String value) => RegExp(r'^\d{2}:\d{2}$').hasMatch(value);
       String clock(dynamic value) => _clockValue(value, fallback: '—');
@@ -751,7 +771,7 @@ class _EmployeeShellState extends State<EmployeeShell>
       // It avoids a blank home card if an older profile deployment omits the
       // schedule fields while the attendance/month API is already available.
       if (!validClock(shiftStart) || !validClock(shiftEnd)) {
-        final now = DateTime.now();
+        final now = _thaiNow();
         try {
           final month = await api.month(widget.token, now.year, now.month);
           shiftStart = validClock(shiftStart)
@@ -779,7 +799,7 @@ class _EmployeeShellState extends State<EmployeeShell>
             : bangkokAttendanceClock(event.first['occurredAt']);
       }
 
-      if (mounted) {
+      if (mounted && revision == _profileLoad) {
         setState(() {
           _name = '${profile['name'] ?? ''}';
           _role = '${profile['role'] ?? ''}';
@@ -805,7 +825,7 @@ class _EmployeeShellState extends State<EmployeeShell>
             !profilePending &&
             (identity['identityComplete'] != true ||
                 '${identity['phone'] ?? ''}'.trim().isEmpty);
-        if (mounted) {
+        if (mounted && revision == _profileLoad) {
           setState(() {
             _profileNeedsUpdate = needsUpdate;
             _profilePending = profilePending;
@@ -822,11 +842,14 @@ class _EmployeeShellState extends State<EmployeeShell>
         // The app stays usable and the account page offers a manual retry.
       }
     } catch (_) {
-      if (mounted) setState(() => _status = 'ดึงสถานะจากระบบไม่สำเร็จ');
+      if (mounted && revision == _profileLoad) {
+        setState(() => _status = 'ดึงสถานะจากระบบไม่สำเร็จ');
+      }
     }
   }
 
   Future<void> _attendance(String type) async {
+    if (_busy) return;
     setState(() => _busy = true);
     try {
       Position? p;
@@ -897,8 +920,9 @@ class _EmployeeShellState extends State<EmployeeShell>
       // The server responded with a definite rejection (e.g. outside the
       // allowed area). Nothing was recorded, so this is a clear "cannot save".
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('บันทึกไม่ได้ · ${e.message}')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('บันทึกไม่ได้ · ${e.message}')));
       }
     } catch (_) {
       // Likely a dropped connection / timeout: the server MAY already have
@@ -909,9 +933,11 @@ class _EmployeeShellState extends State<EmployeeShell>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(recorded
-                ? 'บันทึกแล้ว · ระบบยืนยันเวลาให้เรียบร้อย ไม่ต้องกดซ้ำ'
-                : 'ยังไม่ยืนยันว่าบันทึก · ตรวจอินเทอร์เน็ตแล้วลองใหม่ได้ ระบบกันรายการซ้ำให้'),
+            content: Text(
+              recorded
+                  ? 'บันทึกแล้ว · ระบบยืนยันเวลาให้เรียบร้อย ไม่ต้องกดซ้ำ'
+                  : 'ยังไม่ยืนยันว่าบันทึก · ตรวจอินเทอร์เน็ตแล้วลองใหม่ได้ ระบบกันรายการซ้ำให้',
+            ),
             duration: const Duration(seconds: 5),
           ),
         );
@@ -1005,7 +1031,13 @@ class _EmployeeShellState extends State<EmployeeShell>
         token: widget.token,
         attendanceRevision: _attendanceRevision,
       ),
-      _LeaveForm(token: widget.token, onSent: () => setState(() => _tab = 3)),
+      _LeaveForm(
+        token: widget.token,
+        active: _tab == 2,
+        onSent: () {
+          if (_tab == 2) setState(() => _tab = 3);
+        },
+      ),
       _RequestsPage(token: widget.token),
       AccountScreen(
         token: widget.token,
@@ -1030,11 +1062,23 @@ class _EmployeeShellState extends State<EmployeeShell>
           ],
         ),
       ),
-      body: SafeArea(child: pages[_tab]),
+      body: SafeArea(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (_openedLeave) Offstage(offstage: _tab != 2, child: pages[2]),
+            if (_tab != 2) pages[_tab],
+          ],
+        ),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (value) {
-          setState(() => _tab = value);
+          FocusScope.of(context).unfocus();
+          setState(() {
+            _tab = value;
+            if (value == 2) _openedLeave = true;
+          });
           if (value == 0) _refresh(force: true);
         },
         destinations: const [
@@ -1087,6 +1131,7 @@ class _EmployeeShellState extends State<EmployeeShell>
 /// otherwise-empty space on taller phones for the live GPS map.  A short
 /// viewport keeps the proven compact height so the action remains reachable
 /// without a cramped map or horizontal layout change.
+DateTime _thaiNow() => DateTime.now().toUtc().add(const Duration(hours: 7));
 double todayMapHeightForViewport(double viewportHeight) =>
     (viewportHeight - 600).clamp(280.0, 390.0).toDouble();
 
@@ -1132,8 +1177,8 @@ class _Today extends StatelessWidget {
       return 'ยังซิงค์ตารางงานไม่สำเร็จ · แตะรีเฟรชเพื่อลองใหม่';
     }
     DateTime at(String hm) {
-      final n = DateTime.now(), p = hm.split(':');
-      return DateTime(
+      final n = _thaiNow(), p = hm.split(':');
+      return DateTime.utc(
         n.year,
         n.month,
         n.day,
@@ -1142,7 +1187,7 @@ class _Today extends StatelessWidget {
       );
     }
 
-    final now = DateTime.now();
+    final now = _thaiNow();
     if (checkOut != null) return 'เช็กเอาต์แล้ว · บันทึกเวลาวันนี้ครบถ้วน';
     final startAt = at(shiftStart);
     var endAt = at(shiftEnd);
@@ -1195,7 +1240,7 @@ class _Today extends StatelessWidget {
       'พ.ย.',
       'ธ.ค.',
     ];
-    final now = DateTime.now();
+    final now = _thaiNow();
     return '${days[now.weekday % 7]} ${now.day} ${months[now.month - 1]} ${now.year + 543}';
   }
 
@@ -1204,228 +1249,216 @@ class _Today extends StatelessWidget {
     final mapHeight = todayMapHeightForViewport(
       MediaQuery.sizeOf(context).height,
     );
-    final nowStr = TimeOfDay.now().format(context);
+    final clock = _thaiNow();
+    final nowStr =
+        '${clock.hour.toString().padLeft(2, '0')}:${clock.minute.toString().padLeft(2, '0')} น.';
     final color = Theme.of(context).colorScheme;
     final hasStarted = checkIn != null;
     final hasFinished = checkOut != null;
     final hasSchedule =
         RegExp(r'^\d{2}:\d{2}$').hasMatch(shiftStart) &&
         RegExp(r'^\d{2}:\d{2}$').hasMatch(shiftEnd);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: color.primaryContainer,
-                child: Text(
-                  _initials(),
-                  style: TextStyle(
-                    color: color.onPrimaryContainer,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      '${role.isEmpty ? 'พนักงาน' : role} · ${_thaiDate()}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: color.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'รีเฟรชข้อมูล',
-                onPressed: onRefresh,
-                icon: const Icon(Icons.refresh_rounded, size: 20),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              color: kBrandDeep,
-              borderRadius: BorderRadius.circular(kRadius),
-              border: Border.all(color: const Color(0xFF203B57)),
-            ),
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: color.primaryContainer,
+                      child: Text(
+                        _initials(),
+                        style: TextStyle(
+                          color: color.onPrimaryContainer,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .18),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
+                          Text(
+                            name,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const SizedBox(width: 6),
                           Text(
-                            hasFinished
-                                ? 'เสร็จงานแล้ว'
-                                : hasStarted
-                                ? 'กำลังทำงาน'
-                                : 'รอเช็กอิน',
-                            style: const TextStyle(
+                            '${role.isEmpty ? 'พนักงาน' : role} · ${_thaiDate()}',
+                            style: TextStyle(
                               fontSize: 11,
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
+                              color: color.onSurfaceVariant,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const Spacer(),
-                    Text(
-                      nowStr,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.white.withValues(alpha: .78),
+                    IconButton(
+                      tooltip: 'รีเฟรชข้อมูล',
+                      onPressed: onRefresh,
+                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: kBrandDeep,
+                    borderRadius: BorderRadius.circular(kRadius),
+                    border: Border.all(color: const Color(0xFF203B57)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: .18),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  hasFinished
+                                      ? 'เสร็จงานแล้ว'
+                                      : hasStarted
+                                      ? 'กำลังทำงาน'
+                                      : 'รอเช็กอิน',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            nowStr,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.white.withValues(alpha: .78),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        hasSchedule ? 'กะงานวันนี้' : 'ตารางงานวันนี้',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: Colors.white.withValues(alpha: .82),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        hasSchedule
+                            ? '$shiftStart – $shiftEnd'
+                            : 'ยังไม่มีข้อมูล',
+                        style: const TextStyle(
+                          fontSize: 24,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -.3,
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        _hint(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: .9),
+                          fontSize: 11.5,
+                          height: 1.35,
+                        ),
+                      ),
+                      if (!hasSchedule) ...[
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: busy ? null : onRefresh,
+                          icon: const Icon(Icons.sync_rounded, size: 16),
+                          label: const Text('ลองซิงค์ตารางอีกครั้ง'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _timeTile(
+                        context,
+                        'เข้างาน',
+                        checkIn ?? '—',
+                        Icons.login_rounded,
+                        hasStarted,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _timeTile(
+                        context,
+                        'ออกงาน',
+                        checkOut ?? '—',
+                        Icons.logout_rounded,
+                        hasFinished,
+                        accent: kDanger,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  hasSchedule ? 'กะงานวันนี้' : 'ตารางงานวันนี้',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: Colors.white.withValues(alpha: .82),
-                    fontWeight: FontWeight.w500,
-                  ),
+                SizedBox(
+                  height: mapHeight,
+                  child: _CheckInMap(token: token),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  hasSchedule ? '$shiftStart – $shiftEnd' : 'ยังไม่มีข้อมูล',
-                  style: const TextStyle(
-                    fontSize: 24,
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.3,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  _hint(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: .9),
-                    fontSize: 11.5,
-                    height: 1.35,
-                  ),
-                ),
-                if (!hasSchedule) ...[
-                  const SizedBox(height: 8),
-                  TextButton.icon(
-                    onPressed: busy ? null : onRefresh,
-                    icon: const Icon(Icons.sync_rounded, size: 16),
-                    label: const Text('ลองซิงค์ตารางอีกครั้ง'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _timeTile(
-                  context,
-                  'เข้างาน',
-                  checkIn ?? '—',
-                  Icons.login_rounded,
-                  hasStarted,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _timeTile(
-                  context,
-                  'ออกงาน',
-                  checkOut ?? '—',
-                  Icons.logout_rounded,
-                  hasFinished,
-                  accent: kDanger,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: mapHeight,
-            child: _CheckInMap(token: token),
-          ),
-          const SizedBox(height: 18),
-          if (!hasFinished)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 15,
-                    color: _greenDeep,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    hasStarted ? 'ขั้นต่อไป: เช็กเอาต์ออกงาน' : 'ขั้นต่อไป: เช็กอินเข้างาน',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: _greenDeep,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (!hasFinished) const SizedBox(height: 8),
-          SizedBox(
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+          child: SizedBox(
             width: double.infinity,
             height: 52,
             child: hasFinished
@@ -1466,8 +1499,8 @@ class _Today extends StatelessWidget {
                     label: Text(busy ? 'กำลังส่ง…' : 'เช็กเอาต์ออกงาน'),
                   ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -1952,6 +1985,7 @@ _StatusStyle _statusStyle(String s) {
 }
 
 class _MonthCalendarState extends State<_MonthCalendar> {
+  int _monthLoad = 0;
   late int _year, _month;
   List<Map<String, dynamic>> _days = [];
   bool _loading = true;
@@ -1962,7 +1996,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = _thaiNow();
     _year = now.year;
     _month = now.month;
     _load();
@@ -1980,6 +2014,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
   }
 
   Future<void> _load() async {
+    final revision = ++_monthLoad;
     setState(() {
       _loading = true;
       _err = null;
@@ -1995,7 +2030,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
       );
       final todayStr = bangkokAttendanceDay(DateTime.now().toUtc());
       final hasToday = days.any((d) => '${d['date']}' == todayStr);
-      if (mounted) {
+      if (mounted && revision == _monthLoad) {
         setState(() {
           _days = days;
           _shiftStart = RegExp(r'^\d{1,2}:\d{2}$').hasMatch(shiftStart)
@@ -2008,7 +2043,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
         });
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && revision == _monthLoad) {
         setState(() {
           _loading = false;
           _err = e.toString().replaceFirst('Exception: ', '');
@@ -2035,12 +2070,9 @@ class _MonthCalendarState extends State<_MonthCalendar> {
 
   @override
   Widget build(BuildContext context) {
-    final worked = _days.where(
-      (d) =>
-          d['status'] == 'normal' ||
-          d['status'] == 'late' ||
-          d['status'] == 'holiday_work',
-    );
+    final worked = _days.where(isCompletedAttendance);
+    final incomplete = _days.where((d) => d['status'] == 'incomplete').length;
+
     final otMin = _days.fold<int>(
       0,
       (s, d) => s + ((d['otMinutes'] as num?)?.round() ?? 0),
@@ -2048,8 +2080,12 @@ class _MonthCalendarState extends State<_MonthCalendar> {
     final lateCnt = _days.where((d) => d['late'] == true).length;
     final first = DateTime(_year, _month, 1).weekday % 7; // 0=Sun
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: () {
+        BvnApi().clearEmployeeCache(widget.token);
+        return _load();
+      },
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
         children: [
           SizedBox(
@@ -2066,11 +2102,21 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                     '${_thMonths[_month - 1]} ${_year + 543}',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: 17,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
+                if (_year != _thaiNow().year || _month != _thaiNow().month)
+                  TextButton(
+                    onPressed: () {
+                      final now = _thaiNow();
+                      _year = now.year;
+                      _month = now.month;
+                      _load();
+                    },
+                    child: const Text('เดือนนี้'),
+                  ),
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   onPressed: () => _shift(1),
@@ -2140,13 +2186,13 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                 _legend(const Color(0xFFFBD5D5), 'ขาด/ไม่ครบ'),
                 _legend(const Color(0xFFD5E3FF), 'ลา'),
                 _legend(const Color(0xFFE7DFF6), 'วันหยุด'),
-                _legend(const Color(0xFFD1FAE5), 'เปิด OT ×…'),
+                _legend(const Color(0xFFDBEAFE), 'เปิด OT'),
                 _legend(const Color(0xFFEDEFF2), 'เสาร์-อาทิตย์'),
               ],
             ),
             const SizedBox(height: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
               decoration: BoxDecoration(
                 color: kBrandDeep,
                 borderRadius: BorderRadius.circular(kRadius),
@@ -2157,6 +2203,8 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                   _stat('มาทำงาน', '${worked.length} วัน'),
                   _statDivider(),
                   _stat('มาสาย', '$lateCnt วัน'),
+                  _statDivider(),
+                  _stat('ไม่ครบ', '$incomplete วัน'),
                   _statDivider(),
                   _stat('OT รวม', '${(otMin / 60).toStringAsFixed(1)} ชม.'),
                 ],
@@ -2181,7 +2229,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
           value,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 17,
+            fontSize: 14,
             fontWeight: FontWeight.w800,
             letterSpacing: -.3,
           ),
@@ -2226,8 +2274,8 @@ class _MonthCalendarState extends State<_MonthCalendar> {
     final date = '${d['date']}';
     final today = date == bangkokAttendanceDay(DateTime.now().toUtc());
     final selected = date == _selected;
-    final hasIn = '${d['checkIn']}'.isNotEmpty;
-    final hasOut = '${d['checkOut']}'.isNotEmpty;
+    final hasIn = '${d['checkIn'] ?? ''}'.isNotEmpty;
+    final hasOut = '${d['checkOut'] ?? ''}'.isNotEmpty;
     final hasStatus = st.label.isNotEmpty;
     final wd = DateTime.parse(date).weekday % 7; // 0=Sun..6=Sat
     final weekend = wd == 0 || wd == 6;
@@ -2236,10 +2284,14 @@ class _MonthCalendarState extends State<_MonthCalendar> {
     // A premium policy alone must not look like a date the Admin opened for OT.
     // Keep the employee calendar aligned with the explicit Admin calendar setup.
     final showOtMultiplier = adminOtOpen && multiplier > 1;
-    final bg = hasStatus
+    final bg = adminOtOpen && !hasIn && !hasOut
+        ? const Color(0xFFDBEAFE)
+        : hasStatus
         ? st.bg
         : (weekend ? const Color(0xFFEDEFF2) : Colors.transparent);
-    final numColor = hasStatus
+    final numColor = adminOtOpen && !hasIn && !hasOut
+        ? const Color(0xFF154DB1)
+        : hasStatus
         ? st.fg
         : (wd == 0
               ? const Color(0xFFC0392B)
@@ -2415,8 +2467,8 @@ class _MonthCalendarState extends State<_MonthCalendar> {
     }
     final st = _statusStyle('${d['status']}');
     final dt = DateTime.parse('${d['date']}');
-    final checkIn = '${d['checkIn']}';
-    final checkOut = '${d['checkOut']}';
+    final checkIn = '${d['checkIn'] ?? ''}';
+    final checkOut = '${d['checkOut'] ?? ''}';
     final wm = (d['workedMinutes'] as num?)?.round() ?? 0;
     final ot = (d['otMinutes'] as num?)?.round() ?? 0;
     final holiday = '${d['holidayName'] ?? ''}';
@@ -2499,7 +2551,25 @@ class _MonthCalendarState extends State<_MonthCalendar> {
           '${adminOtOpen && !holidayOpen ? ' · Admin เปิด' : ''}';
       rows.add(_detailLine(Icons.more_time, otLabel, otValue, _orange));
     }
-    if (checkIn.isEmpty && status != 'leave' && holiday.isEmpty) {
+    if (status == 'future' || status == 'off') {
+      rows.add(
+        _detailLine(
+          Icons.event_outlined,
+          'สถานะ',
+          status == 'future' ? 'ยังไม่ถึงวันทำงาน' : 'วันหยุดประจำสัปดาห์',
+          kMuted,
+        ),
+      );
+    } else if (status == 'incomplete') {
+      rows.add(
+        _detailLine(
+          Icons.info_outline,
+          'เวลาไม่ครบ',
+          'ติดต่อผู้ดูแลเพื่อตรวจเวลา',
+          kAmber,
+        ),
+      );
+    } else if (checkIn.isEmpty && status != 'leave' && holiday.isEmpty) {
       rows.add(
         _detailLine(
           Icons.info_outline,
@@ -2587,6 +2657,8 @@ class _RequestsPage extends StatefulWidget {
 }
 
 class _RequestsPageState extends State<_RequestsPage> {
+  String _filter = 'all';
+  int _loadId = 0;
   List<Map<String, dynamic>> _leaves = [];
   bool _loading = true;
   String? _error;
@@ -2598,12 +2670,25 @@ class _RequestsPageState extends State<_RequestsPage> {
   }
 
   Future<void> _load() async {
+    final id = ++_loadId;
+    final api = BvnApi()..clearEmployeeCache(widget.token);
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final leaves = await BvnApi().leaveCalendar(widget.token);
+      final data = await Future.wait([
+        api.leaveCalendar(widget.token),
+        api.timeRequests(widget.token),
+      ]);
+      final leaves = [
+        ...data.first,
+        ...data.last.where((r) => r['requestType'] == 'overtime'),
+      ];
+      String date(Map<String, dynamic> row) =>
+          (row['workDate'] ?? row['startDate'] ?? '').toString();
+      leaves.sort((x, y) => date(y).compareTo(date(x)));
+      if (id != _loadId) return;
       if (mounted) {
         setState(() {
           _leaves = leaves;
@@ -2611,6 +2696,7 @@ class _RequestsPageState extends State<_RequestsPage> {
         });
       }
     } catch (_) {
+      if (id != _loadId) return;
       if (mounted) {
         setState(() {
           _loading = false;
@@ -2669,14 +2755,21 @@ class _RequestsPageState extends State<_RequestsPage> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _requestIcon(context, Icons.event_busy_outlined),
+          _requestIcon(
+            context,
+            item['requestType'] == 'overtime'
+                ? Icons.more_time
+                : Icons.event_busy_outlined,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${item['leaveType'] ?? 'ลางาน'}',
+                  item['requestType'] == 'overtime'
+                      ? 'OT · ${item['requestedMinutes']} นาที'
+                      : '${item['leaveType'] ?? 'ลางาน'}',
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -2684,7 +2777,9 @@ class _RequestsPageState extends State<_RequestsPage> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${thaiBuddhistDate('${item['startDate'] ?? ''}')} ถึง ${thaiBuddhistDate('${item['endDate'] ?? ''}')}',
+                  item['workDate'] != null
+                      ? thaiBuddhistDate(item['workDate'].toString())
+                      : '${thaiBuddhistDate('${item['startDate'] ?? ''}')} ถึง ${thaiBuddhistDate('${item['endDate'] ?? ''}')}',
                   style: TextStyle(
                     fontSize: 12,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -2763,10 +2858,18 @@ class _RequestsPageState extends State<_RequestsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final leaves = _leaves;
+    final leaves = _leaves
+        .where(
+          (r) =>
+              _filter == 'all' ||
+              r['status'] == _filter ||
+              (_filter == 'approved' && r['status'] == 'accepted'),
+        )
+        .toList();
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
         children: [
           Row(
@@ -2797,6 +2900,29 @@ class _RequestsPageState extends State<_RequestsPage> {
             ],
           ),
           const SizedBox(height: 12),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final e in const {
+                'all': 'ทั้งหมด',
+                'pending': 'รอผล',
+                'approved': 'อนุมัติ',
+                'rejected': 'ไม่อนุมัติ',
+              }.entries)
+                ChoiceChip(
+                  showCheckmark: false,
+                  label: Text(
+                    e.value,
+                    style: TextStyle(
+                      color: _filter == e.key ? Colors.white : kInk,
+                    ),
+                  ),
+                  selectedColor: kInk,
+                  selected: _filter == e.key,
+                  onSelected: (_) => setState(() => _filter = e.key),
+                ),
+            ],
+          ),
           if (_loading)
             const Padding(
               padding: EdgeInsets.all(30),
@@ -2837,7 +2963,7 @@ class _RequestsPageState extends State<_RequestsPage> {
                     ),
                     const SizedBox(height: 3),
                     const Text(
-                      'เมื่อส่งคำขอลา สถานะจะแสดงที่นี่',
+                      'คำขอลาและ OT จะแสดงตามสถานะที่เลือก',
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -2846,7 +2972,7 @@ class _RequestsPageState extends State<_RequestsPage> {
             )
           else ...[
             Text(
-              'การลา',
+              'ใบลาและ OT',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -2868,7 +2994,12 @@ class _RequestsPageState extends State<_RequestsPage> {
 }
 
 class _LeaveForm extends StatefulWidget {
-  const _LeaveForm({required this.token, required this.onSent});
+  const _LeaveForm({
+    required this.active,
+    required this.token,
+    required this.onSent,
+  });
+  final bool active;
   final String token;
   final VoidCallback onSent;
   @override
@@ -2891,23 +3022,45 @@ class _LeaveFormState extends State<_LeaveForm> {
   }
 
   @override
+  void didUpdateWidget(covariant _LeaveForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active) {
+      BvnApi().clearEmployeeCache(widget.token);
+      _loadBalance();
+    }
+  }
+
+  @override
   void dispose() {
     _reason.dispose();
     super.dispose();
   }
 
+  int _balanceRevision = 0;
   Future<void> _loadBalance() async {
+    final revision = ++_balanceRevision;
     try {
       final b = await BvnApi().leaveBalance(widget.token);
-      if (mounted) setState(() { _balance = b; _balanceError = false; });
+      if (mounted && revision == _balanceRevision) {
+        setState(() {
+          _balance = b;
+          _balanceError = false;
+        });
+      }
     } on BvnApiException catch (e) {
       // An older backend without the balance action stays silent and fully
       // usable. A real failure is surfaced as "can't check" — never as 0.
-      final unsupported =
-          RegExp(r'unsupported', caseSensitive: false).hasMatch(e.message);
-      if (mounted) setState(() => _balanceError = !unsupported);
+      final unsupported = RegExp(
+        r'unsupported',
+        caseSensitive: false,
+      ).hasMatch(e.message);
+      if (mounted && revision == _balanceRevision) {
+        setState(() => _balanceError = !unsupported);
+      }
     } catch (_) {
-      if (mounted) setState(() => _balanceError = true);
+      if (mounted && revision == _balanceRevision) {
+        setState(() => _balanceError = true);
+      }
     }
   }
 
@@ -2954,6 +3107,7 @@ class _LeaveFormState extends State<_LeaveForm> {
   }
 
   Future<void> _send() async {
+    if (_sending || _checkingWorkdays || _selectedWorkdays == 0) return;
     if (_start == null ||
         _end == null ||
         _reason.text.trim().isEmpty ||
@@ -2978,6 +3132,7 @@ class _LeaveFormState extends State<_LeaveForm> {
           _end = null;
           _reason.clear();
         });
+        _selectedWorkdays = null;
         _loadBalance();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -3070,15 +3225,33 @@ class _LeaveFormState extends State<_LeaveForm> {
     final year = (b['year'] as num?)?.round();
     Widget tile(String label, String key) {
       final q = n(quota, key), u = n(used, key), pend = n(pending, key);
-      final remaining = (q - u) < 0 ? 0 : (q - u);
+      final available = q - u - (key == 'vacation' ? pend : 0);
+      final remaining = available < 0 ? 0 : available;
       final selected = _balanceKey(_type) == key;
       final big = q > 0 ? '$remaining' : '$u';
       // Vacation accrues 1 day on the 1st of each month (12 by December), so
       // show what has accrued and when the next day arrives.
-      const thMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      const thMonths = [
+        'ม.ค.',
+        'ก.พ.',
+        'มี.ค.',
+        'เม.ย.',
+        'พ.ค.',
+        'มิ.ย.',
+        'ก.ค.',
+        'ส.ค.',
+        'ก.ย.',
+        'ต.ค.',
+        'พ.ย.',
+        'ธ.ค.',
+      ];
       final sub = key == 'vacation' && q > 0
-          ? (q < 12 ? 'สะสม $q/12 · +1 วันที่ 1 ${thMonths[q % 12]}' : 'สะสมครบ 12 วัน')
-          : q > 0 ? 'จาก $q วัน' : 'ใช้ไปแล้ว';
+          ? (q < 12
+                ? 'สะสม $q/12 · +1 วันที่ 1 ${thMonths[q % 12]}'
+                : 'สะสมครบ 12 วัน')
+          : q > 0
+          ? 'จาก $q วัน'
+          : 'ใช้ไปแล้ว';
       return Expanded(
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
@@ -3091,10 +3264,7 @@ class _LeaveFormState extends State<_LeaveForm> {
           ),
           child: Column(
             children: [
-              Text(
-                label,
-                style: const TextStyle(fontSize: 11, color: kMuted),
-              ),
+              Text(label, style: const TextStyle(fontSize: 11, color: kMuted)),
               const SizedBox(height: 2),
               Text(
                 big,
@@ -3108,7 +3278,10 @@ class _LeaveFormState extends State<_LeaveForm> {
               if (pend > 0)
                 Text(
                   'รออนุมัติ $pend',
-                  style: const TextStyle(fontSize: 10, color: Color(0xFFad620d)),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: Color(0xFFad620d),
+                  ),
                 ),
             ],
           ),
@@ -3128,7 +3301,11 @@ class _LeaveFormState extends State<_LeaveForm> {
         children: [
           Row(
             children: [
-              const Icon(Icons.event_available_rounded, size: 15, color: kMuted),
+              const Icon(
+                Icons.event_available_rounded,
+                size: 15,
+                color: kMuted,
+              ),
               const SizedBox(width: 5),
               Text(
                 'วันลาคงเหลือ${year != null ? ' ปี ${year + 543}' : ''}',
@@ -3180,7 +3357,11 @@ class _LeaveFormState extends State<_LeaveForm> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.info_outline, size: 16, color: Color(0xFFad620d)),
+                const Icon(
+                  Icons.info_outline,
+                  size: 16,
+                  color: Color(0xFFad620d),
+                ),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
@@ -3198,13 +3379,19 @@ class _LeaveFormState extends State<_LeaveForm> {
         ],
         if (_start != null && _end != null && !_end!.isBefore(_start!)) ...[
           const SizedBox(height: 10),
-          Builder(builder: (context) {
-            final days = _end!.difference(_start!).inDays + 1;
-            return Text(
-              'ช่วงวันที่เลือก $days วัน (รวมวันหยุด) · ระบบนับสิทธิลาเฉพาะวันทำงาน',
-              style: const TextStyle(fontSize: 12, color: kMuted, height: 1.4),
-            );
-          }),
+          Builder(
+            builder: (context) {
+              final days = _end!.difference(_start!).inDays + 1;
+              return Text(
+                'ช่วงวันที่เลือก $days วัน (รวมวันหยุด) · ระบบนับสิทธิลาเฉพาะวันทำงาน',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: kMuted,
+                  height: 1.4,
+                ),
+              );
+            },
+          ),
         ],
         const SizedBox(height: 14),
         Text(
@@ -3286,15 +3473,19 @@ class _LeaveFormState extends State<_LeaveForm> {
                     color: Color(0xFF1B4FD6),
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    _checkingWorkdays
-                        ? 'กำลังนับวันทำงาน…'
-                        : _selectedWorkdays == null
-                        ? 'ยังตรวจสอบจำนวนวันทำงานไม่ได้'
-                        : 'นับสิทธิลา $_selectedWorkdays วันทำงาน',
-                    style: const TextStyle(
-                      color: Color(0xFF1B4FD6),
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      _checkingWorkdays
+                          ? 'กำลังนับวันทำงาน…'
+                          : _selectedWorkdays == null
+                          ? 'ยังตรวจสอบจำนวนวันทำงานไม่ได้'
+                          : _selectedWorkdays == 0
+                          ? 'ช่วงนี้ไม่มีวันทำงาน'
+                          : 'นับสิทธิลา $_selectedWorkdays วันทำงาน',
+                      style: const TextStyle(
+                        color: Color(0xFF1B4FD6),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -3315,7 +3506,9 @@ class _LeaveFormState extends State<_LeaveForm> {
         SizedBox(
           height: 50,
           child: FilledButton.icon(
-            onPressed: _sending ? null : _send,
+            onPressed: _sending || _checkingWorkdays || _selectedWorkdays == 0
+                ? null
+                : _send,
             icon: _sending
                 ? const SizedBox(
                     width: 16,
@@ -3370,157 +3563,162 @@ class AccountScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-          const SectionLabel('ข้อมูลการทำงานของฉัน'),
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: kBrandDeep,
-              borderRadius: BorderRadius.circular(kRadiusSm),
-              boxShadow: kHeroShadow,
-            ),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 21,
-                  backgroundColor: Colors.white.withValues(alpha: .18),
-                  child: Text(
-                    displayName.isEmpty ? '?' : displayName[0].toUpperCase(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
+                  const SectionLabel('ข้อมูลการทำงานของฉัน'),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: kBrandDeep,
+                      borderRadius: BorderRadius.circular(kRadiusSm),
+                      boxShadow: kHeroShadow,
+                    ),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 21,
+                          backgroundColor: Colors.white.withValues(alpha: .18),
+                          child: Text(
+                            displayName.isEmpty
+                                ? '?'
+                                : displayName[0].toUpperCase(),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '$displayRole · $id',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: .84),
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 8),
+                  Row(
                     children: [
-                      Text(
-                        displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                      Expanded(
+                        child: _statusCard(
+                          'สถานะบัญชี',
+                          'ใช้งานอยู่',
+                          Icons.person_outline_rounded,
+                          const Color(0xFFE8F7EF),
+                          const Color(0xFF08764E),
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$displayRole · $id',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: .84),
-                          fontSize: 11.5,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _statusCard(
+                          'ข้อมูลส่วนตัว',
+                          status.label,
+                          status.icon,
+                          status.background,
+                          status.foreground,
                         ),
                       ),
                     ],
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _statusCard(
-                  'สถานะบัญชี',
-                  'ใช้งานอยู่',
-                  Icons.person_outline_rounded,
-                  const Color(0xFFE8F7EF),
-                  const Color(0xFF08764E),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _statusCard(
-                  'ข้อมูลส่วนตัว',
-                  status.label,
-                  status.icon,
-                  status.background,
-                  status.foreground,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          _locationPolicy(status),
-          if (status.requiresAction) ...[
-            const SizedBox(height: 8),
-            _identityAlert(context, status),
-          ],
-          const SizedBox(height: 10),
-          SoftCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                _accountTile(
-                  context,
-                  Icons.badge_outlined,
-                  'ข้อมูลส่วนตัว',
-                  status.requiresAction
-                      ? 'กรอกข้อมูลเพื่อส่งให้ผู้ดูแลตรวจสอบ'
-                      : status.detail,
-                  () => _identityDialog(context),
-                ),
-                const Divider(height: 1, indent: 52),
-                _accountTile(
-                  context,
-                  Icons.lock_outline_rounded,
-                  'เปลี่ยนรหัสผ่าน',
-                  'ใช้รหัสผ่านเดิมเพื่อยืนยัน',
-                  () => _changePasswordDialog(context),
-                ),
-                const Divider(height: 1, indent: 52),
-                _accountTile(
-                  context,
-                  Icons.lock_reset_rounded,
-                  'รีเซ็ตรหัสผ่าน',
-                  'ขอให้ผู้ดูแลช่วยเมื่อเข้าไม่ได้',
-                  () => _requestResetDialog(context),
-                ),
-                const Divider(height: 1, indent: 52),
-                _accountTile(
-                  context,
-                  Icons.notifications_active_outlined,
-                  'การเตือนลงเวลา',
-                  'เปิดแจ้งเตือนก่อนเข้างานและให้เช็กเอาต์',
-                  () => _reminderDialog(context),
-                ),
-                const Divider(height: 1, indent: 52),
-                _accountTile(
-                  context,
-                  Icons.phonelink_setup_outlined,
-                  'ย้ายไปอุปกรณ์ใหม่',
-                  'ล็อกอินเครื่องใหม่ · เครื่องนี้จะถูกออกจากระบบ',
-                  () => _deviceMoveDialog(context),
-                ),
-              ],
-            ),
-          ),
-          const Spacer(),
-          OutlinedButton.icon(
-            onPressed: onLogout,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(42),
-              foregroundColor: kDanger,
-              side: const BorderSide(color: Color(0xFFE6C3C3)),
-            ),
-            icon: const Icon(Icons.logout_rounded, size: 18),
-            label: const Text('ออกจากระบบ'),
-          ),
-          const SizedBox(height: 4),
-          Center(
-            child: Text(
-              'เวอร์ชัน $kPwaVersionName',
-              style: const TextStyle(fontSize: 10.5, color: kMuted),
-            ),
-          ),
+                  const SizedBox(height: 8),
+                  _locationPolicy(status),
+                  if (status.requiresAction) ...[
+                    const SizedBox(height: 8),
+                    _identityAlert(context, status),
+                  ],
+                  const SizedBox(height: 10),
+                  SoftCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        _accountTile(
+                          context,
+                          Icons.badge_outlined,
+                          'ข้อมูลส่วนตัว',
+                          status.requiresAction
+                              ? 'กรอกข้อมูลเพื่อส่งให้ผู้ดูแลตรวจสอบ'
+                              : status.detail,
+                          () => _identityDialog(context),
+                        ),
+                        const Divider(height: 1, indent: 52),
+                        _accountTile(
+                          context,
+                          Icons.lock_outline_rounded,
+                          'เปลี่ยนรหัสผ่าน',
+                          'ใช้รหัสผ่านเดิมเพื่อยืนยัน',
+                          () => _changePasswordDialog(context),
+                        ),
+                        const Divider(height: 1, indent: 52),
+                        _accountTile(
+                          context,
+                          Icons.lock_reset_rounded,
+                          'รีเซ็ตรหัสผ่าน',
+                          'ขอให้ผู้ดูแลช่วยเมื่อเข้าไม่ได้',
+                          () => _requestResetDialog(context),
+                        ),
+                        const Divider(height: 1, indent: 52),
+                        _accountTile(
+                          context,
+                          Icons.notifications_active_outlined,
+                          'การเตือนลงเวลา',
+                          'เปิดแจ้งเตือนก่อนเข้างานและให้เช็กเอาต์',
+                          () => _reminderDialog(context),
+                        ),
+                        const Divider(height: 1, indent: 52),
+                        _accountTile(
+                          context,
+                          Icons.phonelink_setup_outlined,
+                          'ย้ายไปอุปกรณ์ใหม่',
+                          'ล็อกอินเครื่องใหม่ · เครื่องนี้จะถูกออกจากระบบ',
+                          () => _deviceMoveDialog(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  OutlinedButton.icon(
+                    onPressed: onLogout,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(42),
+                      foregroundColor: kDanger,
+                      side: const BorderSide(color: Color(0xFFE6C3C3)),
+                    ),
+                    icon: const Icon(Icons.logout_rounded, size: 18),
+                    label: const Text('ออกจากระบบ'),
+                  ),
+                  const SizedBox(height: 4),
+                  Center(
+                    child: Text(
+                      'เวอร์ชัน $kPwaVersionName',
+                      style: const TextStyle(fontSize: 10.5, color: kMuted),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -3585,7 +3783,7 @@ class AccountScreen extends StatelessWidget {
               Expanded(
                 child: Text(
                   status.detail,
-                  maxLines: 1,
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: status.foreground,
@@ -3696,7 +3894,10 @@ class AccountScreen extends StatelessWidget {
                 Icons.notifications_active_rounded,
                 color: _greenDeep,
               ),
-              title: const Text('การเตือนลงเวลา', style: TextStyle(fontSize: 17)),
+              title: const Text(
+                'การเตือนลงเวลา',
+                style: TextStyle(fontSize: 17),
+              ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,

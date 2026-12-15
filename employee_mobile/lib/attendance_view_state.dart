@@ -4,8 +4,7 @@
 bool shouldReloadMonthForAttendanceRevision({
   required int previousRevision,
   required int currentRevision,
-}) =>
-    previousRevision != currentRevision;
+}) => previousRevision != currentRevision;
 
 /// The location card is a confirmation once both attendance events exist; it
 /// must not continue to advertise an action the employee can no longer take.
@@ -18,3 +17,9 @@ String geofenceAttendanceMessage({
   if (insideAllowedSite) return 'คุณอยู่ในพื้นที่ "$siteName" แล้ว เช็กอินได้';
   return 'ยังอยู่นอกพื้นที่';
 }
+
+/// Opening a holiday for OT is a plan, not proof of attendance.
+bool isCompletedAttendance(Map<String, dynamic> day) =>
+    const {'normal', 'late', 'holiday_work'}.contains(day['status']) &&
+    (day['checkIn'] ?? '').toString().isNotEmpty &&
+    (day['checkOut'] ?? '').toString().isNotEmpty;

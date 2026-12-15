@@ -36,6 +36,7 @@ class BvnApi {
   // read-only, employee-scoped snapshots here; every write invalidates them.
   static final Map<String, _CachedValue<dynamic>> _readCache = {};
 
+  static int _cacheGeneration = 0;
   Future<T> _cached<T>(
     String key,
     Duration ttl,
@@ -43,12 +44,18 @@ class BvnApi {
   ) async {
     final cached = _readCache[key];
     if (cached != null && cached.isFresh(ttl)) return cached.value as T;
+    final generation = _cacheGeneration;
     final value = await loader();
+    if (generation != _cacheGeneration) return value;
     _readCache[key] = _CachedValue<T>(value, DateTime.now());
     return value;
   }
 
   void _invalidateEmployee(String token) {
+    _cacheGeneration++;
+    _readCache.remove('leave-calendar:$token');
+    _readCache.remove('leave-balance:$token');
+    _readCache.remove('time-requests:$token');
     _readCache.remove('profile:$token');
     _readCache.remove('timeline:$token');
     _readCache.removeWhere((key, _) => key.startsWith('month:$token:'));
@@ -57,7 +64,10 @@ class BvnApi {
   /// Explicit refresh controls must bypass the short-lived read cache.
   void clearEmployeeCache(String token) => _invalidateEmployee(token);
 
-  void _invalidate(String key) => _readCache.remove(key);
+  void _invalidate(String key) {
+    _cacheGeneration++;
+    _readCache.remove(key);
+  }
 
   Future<Map<String, dynamic>> post(Map<String, dynamic> body) async {
     final response = await _send(body);
