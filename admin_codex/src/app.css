@@ -4882,3 +4882,25 @@ html:root #page-owner .pm-ts-row input.pm-pick{width:16px!important;height:16px!
 #page-owner .pm-ts-date{white-space:nowrap}
 #page-owner .pm-ts-table-wrap{overflow:auto}
 #page-owner .pm-ts-table thead th{position:sticky;top:0;z-index:1}
+
+#page-dashboard .bonus-panel{grid-column:1/-1;min-width:0;margin:16px 0;padding:16px;border:1px solid var(--line);border-radius:16px}
+.bonus-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+.bonus-stats>div{display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-radius:14px;padding:14px}
+.bonus-stats i{display:grid;place-items:center;width:40px;height:40px;background:#dcf8eb;color:#006d52;border-radius:12px;font:700 21px Arial}
+.bonus-stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.bonus-stats>div:nth-child(2){background:#142f52;color:#fff}
+.bonus-stats>div:nth-child(2) :is(b,span){color:#fff!important}
+.bonus-stats>div:nth-child(2) i{background:#315078;color:white}
+.bonus-stats>div:nth-child(3) i{background:#fff1d3;color:#844500}
+.bonus-stats>div:nth-child(4) i{background:#ffe5eb;color:#af1535}
+.bonus-list{overflow:auto;max-height:355px}
+.bonus-list table{min-width:590px;width:100%}
+.bonus-track{display:flex;gap:4px;max-width:170px}
+.bonus-track i{height:7px;flex:1;background:#94a3b849;border-radius:4px}
+.bonus-track i.hit{background:#0bb48a}
+@media(max-width:1040px){.bonus-stats{grid-template-columns:1fr 1fr}.bonus-stats i{display:none}}
+#page-dashboard .bonus-panel td:first-child .sub{margin-inline-start:10px;display:inline-block}
+#page-dashboard .bonus-panel .badge.bad{background:#ffe6eb!important;color:#a20a30!important}
+#page-dashboard .bonus-panel [data-bonus-review]{background:#1758ca!important;color:#fff!important;border-color:#1758ca!important}
+:root[data-theme="dark"] #page-dashboard .bonus-panel .badge.bad{background:#552134!important;color:#ffbecd!important}
+:root[data-theme="dark"] #page-dashboard .bonus-panel tbody tr:nth-child(even) td{background:#172943!important}

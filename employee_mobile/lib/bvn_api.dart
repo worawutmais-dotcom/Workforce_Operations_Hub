@@ -416,12 +416,14 @@ class BvnApi {
   Future<void> submitAdvance({
     required String token,
     required double amount,
+    required int installments,
     required String reason,
   }) async {
     await post({
       'action': 'employee_submit_advance',
       'mobileToken': token,
       'amount': amount,
+      'installments': installments,
       'reason': reason,
     });
     _invalidate('advances:$token');

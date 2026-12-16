@@ -702,6 +702,7 @@ class EmployeeShell extends StatefulWidget {
 class _EmployeeShellState extends State<EmployeeShell>
     with WidgetsBindingObserver {
   bool _openedLeave = false;
+  Map<String, dynamic>? _bonus;
   int _profileLoad = 0;
   int _tab = 0;
   String _name = '', _role = '', _status = 'กำลังตรวจสถานะวันนี้';
@@ -782,6 +783,7 @@ class _EmployeeShellState extends State<EmployeeShell>
 
       if (mounted && revision == _profileLoad) {
         setState(() {
+          _bonus = profile['bonus'] as Map<String, dynamic>?;
           _name = '${profile['name'] ?? ''}';
           _role = '${profile['role'] ?? ''}';
           _locationRequired = profile['locationRequired'] == true;
@@ -995,6 +997,7 @@ class _EmployeeShellState extends State<EmployeeShell>
   Widget build(BuildContext context) {
     final pages = [
       _Today(
+        bonus: _bonus,
         name: _name.isEmpty ? widget.employeeId : _name,
         role: _role,
         status: _status,
@@ -1123,7 +1126,9 @@ double todayMapHeightForViewport(double viewportHeight) =>
 const double kGeofenceAllowedAreaOpacity = .50;
 
 class _Today extends StatelessWidget {
+  final Map<String, dynamic>? bonus;
   const _Today({
+    this.bonus,
     required this.name,
     required this.role,
     required this.status,
@@ -1291,6 +1296,52 @@ class _Today extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
+                if (bonus != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xffe1f7ef),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.workspace_premium_outlined,
+                            color: Color(0xff00674c),
+                            size: 21,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'เบี้ยขยัน LV${bonus!["level"]}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                color: Color(0xff064d3c),
+                              ),
+                            ),
+                          ),
+                          Text(
+                            bonus!["status"] == "waiting"
+                                ? "รอข้อมูล"
+                                : bonus!["status"] == "late"
+                                ? "มาสาย · ฿0"
+                                : "ประมาณ ฿${bonus!["amount"]}",
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              color: Color(0xff064d3c),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 Container(
                   padding: const EdgeInsets.all(15),
                   decoration: BoxDecoration(
@@ -2633,6 +2684,16 @@ class _MonthCalendarState extends State<_MonthCalendar> {
   }
 }
 
+String repaymentHint(int amount, int count) {
+  final cents = amount * 100;
+  final base = cents ~/ count;
+  final last = cents - base * (count - 1);
+  String baht(int n) => (n / 100).toStringAsFixed(2);
+  if (count == 1) return 'หักครั้งเดียว ${baht(cents)} บาท';
+  if (base == last) return 'งวดละ ${baht(base)} บาท × $count งวด';
+  return '${count - 1} งวดแรก งวดละ ${baht(base)} บาท\nงวดสุดท้าย ${baht(last)} บาท';
+}
+
 class _AdvanceDialog extends StatefulWidget {
   const _AdvanceDialog(this.token, this.api);
   final BvnApi api;
@@ -2643,7 +2704,8 @@ class _AdvanceDialog extends StatefulWidget {
 
 class _AdvanceDialogState extends State<_AdvanceDialog> {
   final form = GlobalKey<FormState>();
-  String amount = '', reason = '';
+  int amount = 1000, installments = 1;
+  String reason = '';
   bool sending = false;
   String? error;
 
@@ -2656,7 +2718,8 @@ class _AdvanceDialogState extends State<_AdvanceDialog> {
     try {
       await widget.api.submitAdvance(
         token: widget.token,
-        amount: double.parse(amount),
+        amount: amount.toDouble(),
+        installments: installments,
         reason: reason,
       );
       if (mounted) Navigator.pop(context, true);
@@ -2689,24 +2752,33 @@ class _AdvanceDialogState extends State<_AdvanceDialog> {
               'เมื่อได้รับเงินแล้ว ระบบจะหักคืนจากเงินเดือนตามงวดที่จ่ายได้',
             ),
             const SizedBox(height: 18),
-            TextFormField(
-              enabled: !sending,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
+            DropdownButtonFormField<int>(
+              initialValue: amount,
               decoration: const InputDecoration(labelText: 'จำนวนเงิน (บาท)'),
-              onChanged: (v) => amount = v.trim(),
-              validator: (_) {
-                final n = double.tryParse(amount);
-                return n == null ||
-                        !RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(amount) ||
-                        n <= 0 ||
-                        n > 100000
-                    ? 'กรอก 0.01–100,000 บาท'
-                    : null;
-              },
+              items: [
+                for (int i = 1; i <= 5; i++)
+                  DropdownMenuItem(value: i * 1000, child: Text('$i,000 บาท')),
+              ],
+              onChanged: sending ? null : (n) => setState(() => amount = n!),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
+            DropdownButtonFormField<int>(
+              initialValue: installments,
+              decoration: const InputDecoration(labelText: 'หักจากเงินเดือน'),
+              items: [
+                for (int i = 1; i <= 5; i++)
+                  DropdownMenuItem(value: i, child: Text('$i งวด')),
+              ],
+              onChanged: sending
+                  ? null
+                  : (n) => setState(() => installments = n!),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              repaymentHint(amount, installments),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 18),
             TextFormField(
               enabled: !sending,
               maxLines: 2,
@@ -2895,6 +2967,12 @@ class _RequestsPageState extends State<RequestsPage> {
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
+                if (item['advanceId'] != null &&
+                    ['paid', 'settled'].contains(item['status']))
+                  Text(
+                    'หักแล้ว ${item["paidCount"] ?? 0}/${item["installments"] ?? 1} งวด · คงเหลือ ฿${((item["remaining"] ?? item["amount"]) as num).toStringAsFixed(2)}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 if ('${item['reason'] ?? ''}'.trim().isNotEmpty) ...[
                   const SizedBox(height: 5),
                   Text(

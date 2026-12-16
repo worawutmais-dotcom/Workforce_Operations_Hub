@@ -67,3 +67,47 @@ const rerun=await preview("2027-01-01","2027-01-31");
 assert.equal(rerun.lines[0].advanceDeduction,0);
 assert.equal(rerun.lines[0].absenceDeduction,500);
 console.log("Monthly payroll, advance eligibility, settlement and absence passed");
+
+// An isolated, deterministic three-month run. No calls to production.
+const {bonusView,daysByEmployee,validPlan,advanceProgress}=new Function("db",stripTypeScriptTypes(core)+"\nreturn {bonusView,daysByEmployee:payrollDays,validPlan,advanceProgress}")(db);
+for(const amount of [1000,2000,3000,4000,5000]){
+  for(let installments=1;installments<=5;installments++){
+    assert.ok(validPlan(amount,installments));
+    const loan={amount,installments,repayments:[]};
+    let cents=0;
+    for(let i=0;i<installments;i++){
+      const plan=advanceProgress(loan);
+      assert.equal(plan.paidCount,i);
+      assert.equal(plan.remaining,(amount*100-cents)/100);
+      cents+=Math.round(plan.nextAmount*100);
+      loan.repayments.push({amount:plan.nextAmount});
+    }
+    assert.equal(cents,amount*100);
+    assert.equal(advanceProgress(loan).remaining,0);
+  }
+}
+assert.ok(!validPlan(500,2)&&!validPlan(1000,6)&&!validPlan(1500,2));
+const staff=["มนัสวี","กิตติ","พลอย","ธนกร","ศิริพร"].map((name,i)=>({id:"PPP-000"+(i+1),name:name+" ตัวอย่าง",status:"active"}));
+const periods=["2026-12","2027-01","2027-02"];
+const lateMonths=[[],[0],[1],[2],[]];
+const simulation=[];
+for(let i=0;i<periods.length;i++){
+  for(let day=1;day<=31;day++){
+    const iso=periods[i]+"-"+String(day).padStart(2,"0"),date=new Date(iso);
+    if(date.toISOString().slice(0,10)!==iso || [0,6].includes(date.getUTCDay())) continue;
+    for(const [j,emp] of staff.entries()){
+      for(const event_type of ["check_in","check_out"]){
+        const time=event_type==="check_out"?"17:30":lateMonths[j].includes(i)&&day===8?"08:45":"08:25";
+        simulation.push({employee_id:emp.id,event_type,event_time:iso+"T"+time+":00+07:00",validity:"accepted"});
+      }
+    }
+  }
+}
+const histories=periods.map((m,i)=>bonusView(Object.values(daysByEmployee(simulation)),m+"-28",{shift_start:"08:30"},staff.map(e=>e.id)));
+assert.deepEqual(histories.map(rows=>rows.map(r=>r.level)),[[1,0,1,1,1],[2,1,0,2,2],[3,2,1,0,3]]);
+assert.equal(histories[2].reduce((s,r)=>s+r.amount,0),1700);
+console.log("25 repayment plans and 5 employees x 3 months passed");
+if(process.env.PPP_DEMO_JSON){
+  const {writeFileSync}=await import("node:fs");
+  writeFileSync(process.env.PPP_DEMO_JSON,JSON.stringify({staff,histories,periods,simulation}));
+}

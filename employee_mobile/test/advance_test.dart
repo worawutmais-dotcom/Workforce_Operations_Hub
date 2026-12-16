@@ -15,7 +15,8 @@ void main() {
     final client = MockClient((req) async {
       final p = jsonDecode(utf8.decode(req.bodyBytes));
       if (p['action'] == 'employee_submit_advance') {
-        expect(p['amount'], 500);
+        expect(p['amount'], 2000);
+        expect(p['installments'], 3);
         expect(p['reason'], 'เดินทาง');
         submitted++;
       }
@@ -29,7 +30,7 @@ void main() {
                   'advanceId': 'test',
                   'requestDate': '2026-12-16',
                   'reason': 'travel',
-                  'amount': 500,
+                  'amount': 2000,
                   'status': 'pending',
                 },
             ],
@@ -51,16 +52,25 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('เบิกเงินล่วงหน้า'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).first, '0');
+
     await tester.tap(find.text('ส่งคำขอ'));
     await tester.pumpAndSettle();
     expect(submitted, 0);
-    await tester.enterText(find.byType(TextFormField).first, '500');
+    await tester.tap(find.text('1,000 บาท').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2,000 บาท').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1 งวด').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3 งวด').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('666.68'), findsOneWidget);
+
     await tester.enterText(find.byType(TextFormField).last, 'เดินทาง');
     await tester.tap(find.text('ส่งคำขอ'));
     await tester.pumpAndSettle();
     expect(submitted, 1);
-    expect(find.textContaining('500.00'), findsOneWidget);
+    expect(find.textContaining('2000.00'), findsOneWidget);
     expect(find.text('รอตรวจ'), findsOneWidget);
   });
 }
