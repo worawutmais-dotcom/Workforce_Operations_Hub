@@ -16,6 +16,7 @@ const db={from(table){
 const api=new Function("db",stripTypeScriptTypes(core)+"\nreturn {previewPayroll,advanceProgress,computePeriodWHT}")(db);
 const {previewPayroll,advanceProgress}=api;
 
+const round2=n=>Math.round(n*100)/100;
 const pad=n=>String(n).padStart(2,"0");
 const weekdays=(y,m)=>{ const out=[]; const last=new Date(Date.UTC(y,m,0)).getUTCDate(); for(let d=1;d<=last;d++){ const dt=new Date(Date.UTC(y,m-1,d)); const w=dt.getUTCDay(); if(w>0&&w<6) out.push(`${y}-${pad(m)}-${pad(d)}`);} return out; };
 const shifts=(id,dates,inT="08:30",outT="17:30")=>dates.flatMap(date=>[["check_in",inT],["check_out",outT]].map(([event_type,t])=>({employee_id:id,validity:"accepted",event_type,event_time:`${date}T${t}:00+07:00`})));
@@ -118,6 +119,53 @@ const issueSrc=src.slice(src.indexOf("async admin_issue_payslip"),src.indexOf("a
 check("payslip only from a locked period",()=>{ assert.doesNotMatch(issueSrc,/previewPayroll\(/); assert.match(issueSrc,/ล็อกงวดก่อนออกสลิป/); });
 const app=readFileSync("admin_codex/src/app.js","utf8");
 check("draft watermark only inside printPayslip",()=>{ const start=app.indexOf("async function printPayslip("), end=app.indexOf("\nfunction ",start+10); const uses=[...app.matchAll(/isDraft/g)].map(m=>m.index); assert.ok(uses.length>=3); assert.ok(uses.every(i=>i>start&&i<end),"isDraft used outside printPayslip"); });
+
+// ---- 11. Attendance bonus (from 1 Dec 2026): a month with no late arrival scores; streak 1..4 pays 300/400/500/600.
+// Shift 09:00 + grace 5 → in at 09:05 is on time, 09:06 is late. Bonus is only paid once the month has ended.
+const bonusMonthsList=["2026-12","2027-01","2027-02","2027-03","2027-04"];
+const bonusDays=bonusMonthsList.flatMap(m=>weekdays(+m.slice(0,4),+m.slice(5)));
+const bonusRun=async(logs,start,end,today,extra={})=>{ globalThis.__today=today; records={payroll_rules:[rule(15000,"2026-01-01")],employees:[{employee_id:"A",status:"active"}],settings:baseSettings,attendance_log:logs,...extra}; return line(await previewPayroll(start,end)); };
+const onTime=shifts("A",bonusDays,"09:05","18:00");
+const bDec=await bonusRun(onTime,"2026-12-01","2026-12-31","2027-01-05");
+const bMar=await bonusRun(onTime,"2027-03-01","2027-03-31","2027-04-05");
+const bApr=await bonusRun(onTime,"2027-04-01","2027-04-30","2027-05-05");
+check("bonus: Dec on time (in 09:05) = 300",()=>assert.equal(bDec.attendanceBonus,300));
+check("bonus: 4th straight month = 600, 5th stays 600",()=>{ assert.equal(bMar.attendanceBonus,600); assert.equal(bApr.attendanceBonus,600); });
+const lateJan=[...shifts("A",bonusDays.filter(d=>d!=="2027-01-12"),"09:05","18:00"),...shifts("A",["2027-01-12"],"09:06","18:00")];
+const bJan=await bonusRun(lateJan,"2027-01-01","2027-01-31","2027-02-05"), bFeb=await bonusRun(lateJan,"2027-02-01","2027-02-28","2027-03-05");
+check("bonus: one late (09:06) in Jan → Jan 0, Feb restarts at 300",()=>{ assert.equal(bJan.attendanceBonus||0,0); assert.equal(bFeb.attendanceBonus,300); });
+const bOpen=await bonusRun(onTime,"2026-12-01","2026-12-31","2026-12-20");
+check("bonus: month not ended yet → 0 in preview",()=>assert.equal(bOpen.attendanceBonus||0,0));
+const bNov=await bonusRun(shifts("A",weekdays(2026,11),"08:30","17:30"),"2026-11-01","2026-11-30","2026-12-05");
+check("bonus: before Dec 2026 never paid",()=>assert.equal(bNov.attendanceBonus||0,0));
+const h1b=await bonusRun(onTime,"2026-12-01","2026-12-15","2027-01-05"), h2b=await bonusRun(onTime,"2026-12-16","2026-12-31","2027-01-05");
+check("bonus: twice-monthly pays once, in the run holding month end",()=>{ assert.equal(h1b.attendanceBonus||0,0); assert.equal(h2b.attendanceBonus,300); });
+check("bonus: added to gross, not to SSO base",()=>{ assert.equal(bDec.grossPay,round2(bDec.baseGross+bDec.otGross+300)); });
+const lockSrc2=src.slice(src.indexOf("async admin_lock_payroll"),src.indexOf("async admin_lock_payroll")+600);
+check("lock refused while the bonus month is still open",()=>assert.match(lockSrc2,/pendingBonusMonth\(/));
+
+// ---- 12. Advances deducted at payroll: only status paid, oldest first, never more than net.
+globalThis.__today="2027-02-01";
+const advRun=async(advances,rate=15000)=>{ records={payroll_rules:[rule(rate,"2026-01-01")],employees:[{employee_id:"A",status:"active"}],settings:baseSettings,attendance_log:shifts("A",weekdays(2027,1)),advances}; return line(await previewPayroll("2027-01-01","2027-01-31")); };
+const adv=(id,amount,installments,status="paid",extra={})=>({advance_id:id,employee_id:"A",amount,installments,status,paid_at:"2027-01-05T03:00:00Z",created_at:"2027-01-04T03:00:00Z",repayments:[],...extra});
+const a1=await advRun([adv("X1",3000,3,"approved")]); check("approved-not-paid advance: deduction 0",()=>assert.equal(a1.advanceDeduction,0));
+const a2=await advRun([adv("X2",3000,3)]); check("paid 3,000 / 3 → 1,000 this month",()=>assert.equal(a2.advanceDeduction,1000));
+const a3=await advRun([adv("X3",5000,1),adv("X4",2000,1,"paid",{created_at:"2027-01-06T03:00:00Z"})],6000);
+check("net 6,000: 5,000 taken, next 2,000 does not fit and waits",()=>{ assert.equal(a3.advanceDeduction,5000); assert.equal(a3.netPay,round2(a3.grossPay-5000)); });
+const a4=await advRun([adv("X5",3000,3,"paid",{repayments:[{payroll_id:"P1",end:"2026-12-31",amount:1000}]})]);
+check("2nd installment after one repaid = 1,000",()=>assert.equal(a4.advanceDeduction,1000));
+const a5=await advRun([adv("X6",3000,3,"paid",{repayments:[{payroll_id:"P2",end:"2027-01-31",amount:1000}]})]);
+check("already repaid in this period → not taken twice",()=>assert.equal(a5.advanceDeduction,0));
+const a6=await advRun([adv("X7",3000,3,"paid",{paid_at:"2027-02-03T03:00:00Z"})]);
+check("paid out after period end → not deducted yet",()=>assert.equal(a6.advanceDeduction,0));
+const a7=await advRun([adv("X8",3000,3,"settled")]);
+check("settled advance → nothing more",()=>assert.equal(a7.advanceDeduction,0));
+check("net never negative with advance",()=>assert.ok(a3.netPay>=0));
+// edit/delete guards in the server
+const updSrc=src.slice(src.indexOf("async admin_update_advance"),src.indexOf("async admin_mark_advance_paid"));
+check("edit/delete advance refused once any repayment exists",()=>{ assert.equal((updSrc.match(/repayments \|\| \[\]\)\.length\) return reply\(false/g)||[]).length,2); });
+check("edit/delete OT and leave refused inside locked period",()=>{ assert.equal((updSrc.match(/lockedPayrollFor(Date|Range)\(/g)||[]).length,6); });
+check("edit/delete limited to owner and manager",()=>{ assert.match(src,/const ADMIN_EDIT = \["owner", "manager"\]/); assert.equal((updSrc.match(/verify\(p\.adminToken, ADMIN_EDIT\)/g)||[]).length,6); });
 for(const r of results) console.log(r.join(" | "));
 const failed=results.filter(r=>r[0]==="FAIL");
 console.log(`CLAUDE_PAYROLL_QA ${results.length-failed.length}/${results.length} passed`);

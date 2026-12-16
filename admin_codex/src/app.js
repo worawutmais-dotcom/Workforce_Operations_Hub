@@ -235,6 +235,7 @@ async function withBtn(btn, fn){
 /* ---------- modal ---------- */
 let lastModalFocus=null, modalSequence=0;
 function openModal(title, bodyNode, footNodes){
+  { const prevHook=modalCloseHook; modalCloseHook=null; if(prevHook) try{ prevHook(); }catch(_){} }
   lastModalFocus=document.activeElement;
   const m=$("#modal");
   m.classList.remove("employee-review-modal");
@@ -249,7 +250,11 @@ function openModal(title, bodyNode, footNodes){
   $("#scrim").classList.add("show");
   setTimeout(()=> (m.querySelector("input,select,textarea,button:not(.x),[tabindex]:not([tabindex='-1'])") || head.querySelector(".x"))?.focus(),0);
 }
+// A dialog that waits for an answer registers here, so ×, Esc or a click
+// outside still settles it instead of leaving the caller waiting.
+let modalCloseHook=null;
 function closeModal(){
+  const hook=modalCloseHook; modalCloseHook=null; if(hook) try{ hook(); }catch(_){}
   $("#scrim").classList.remove("show"); $("#modal").classList.remove("employee-review-modal"); $("#modal").innerHTML="";
   const previous=lastModalFocus; lastModalFocus=null;
   if(previous && document.contains(previous)) setTimeout(()=>previous.focus(),0);
@@ -2974,7 +2979,7 @@ function prelockChecklist(period){
       const act=row.querySelector(".prelock-act");
       if(it.kind==="time"){
         const inp=el(`<input type="time" aria-label="เวลา${it.field==="check_out"?"ออก":"เข้า"}งาน" value="${it.field==="check_out"?"17:00":"09:00"}">`), save=el('<button class="btn sm">บันทึกเวลา</button>');
-        save.onclick=()=>withBtn(save,async()=>{ try{ await api("admin_set_attendance_time",{employeeId:it.employeeId,date:it.date,eventType:it.field,time:inp.value}); markDone(row,"บันทึก "+inp.value); }catch(err){ toast(err.message,"bad"); } });
+        save.onclick=()=>withBtn(save,async()=>{ try{ await api("admin_set_attendance_time",{employeeId:it.employeeId,date:it.date,eventType:it.field,expectedTime:"",time:inp.value}); markDone(row,"บันทึก "+inp.value); }catch(err){ toast(err.message,"bad"); } });
         act.append(inp,save);
       }else{
         const ok=el('<button class="btn sm">อนุมัติ</button>'), no=el('<button class="btn sub sm">ปฏิเสธ</button>');
@@ -2985,8 +2990,9 @@ function prelockChecklist(period){
     });
     refresh();
     cancel.onclick=()=>{ closeModal(); finish(false); };
-    next.onclick=()=>{ closeModal(); clearApiReadCache(); finish(true); };
-    openModal("ตรวจก่อนล็อกงวด",body,[cancel,next],{onClose:()=>finish(false)});
+    next.onclick=()=>{ finish(true); closeModal(); clearApiReadCache(); };
+    openModal("ตรวจก่อนล็อกงวด",body,[cancel,next]);
+    modalCloseHook=()=>finish(false);
   });
 }
 async function lockThenIssue(period, employeeId){
