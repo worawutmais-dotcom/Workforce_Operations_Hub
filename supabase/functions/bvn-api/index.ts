@@ -779,6 +779,9 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     });
   }
   const outstanding = await outstandingAdvances(end);
+  // Company policy (2026-12-16): daily-paid staff are not charged SSO unless
+  // the owner turns sso_daily_enabled on.
+  const ssoDaily = settings.sso_daily_enabled === "true";
   const ssoEnabled = settings.sso_enabled === "true", ssoRate = num(settings.sso_rate) || 5, ssoCap = num(settings.sso_cap) || 750;
   // ภาษีหัก ณ ที่จ่าย: เปิดโดยปริยาย (ปิดได้ด้วย wht_enabled="false"); ค่าลดหย่อนส่วนตัวตั้งค่าได้.
   // งวดรายเดือน = 12 งวด/ปี; รายได้ต่ำกว่าเกณฑ์จะได้ภาษี 0 บาทโดยอัตโนมัติ.
@@ -826,7 +829,8 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     const gross = round(baseGross + otGross + attendanceBonus);
     // ประกันสังคม base is the regular wage only — OT is excluded from the SSO base.
     const ssoBase = Math.max(0, baseGross);
-    const calculatedSso = ssoEnabled ? round(Math.min((ssoBase * ssoRate) / 100, runSsoCap)) : 0;
+    const ssoApplies = ssoEnabled && (ssoDaily || lc(rule.pay_basis) !== "daily");
+    const calculatedSso = ssoApplies ? round(Math.min((ssoBase * ssoRate) / 100, runSsoCap)) : 0;
     // This is a company-wide Settings policy, not a per-payslip option.
     const sso = calculatedSso;
     const other = (draft.other_deduction != null ? round(num(draft.other_deduction)) : round(num(rule.other_deduction))) + adjustmentDeductions;

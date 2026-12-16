@@ -4012,6 +4012,7 @@ function settingsDialog(s){
   body.append(wd);
   body.append(el(`<div style="border-top:1px solid var(--line);margin:14px 0 2px;padding-top:12px"></div>`));
   body.append(el(`<label class="check" style="margin:0"><input type="checkbox" id="sSso" ${String(s.sso_enabled).toLowerCase()==="true"?"checked":""}> หักประกันสังคมอัตโนมัติ</label>`));
+  body.append(el(`<label class="check" style="margin:0 0 10px"><input type="checkbox" id="sSsoDaily" ${String(s.sso_daily_enabled).toLowerCase()==="true"?"checked":""}> หักประกันสังคมพนักงานรายวันด้วย <span class="sub">(ปิด = พนักงานรายวันไม่ถูกหัก)</span></label>`));
   const sg=el(`<div class="grid2" style="margin-top:8px"></div>`);
   sg.append(
     field("อัตราประกันสังคม (%)", `<input id="sSsoRate" type="number" min="0" max="100" step="0.5" value="${esc(s.sso_rate||"5")}">`),
@@ -4067,7 +4068,7 @@ function settingsDialog(s){
   save.onclick=()=>withBtn(save, async ()=>{
     const workdays=[...body.querySelectorAll('#sWd input:checked')].map(c=>c.value).join(",");
     try{ await api("admin_save_settings",{settings:{pay_frequency:$("#sFreq").value, pay_day_1:$("#sPay1").value.trim(), pay_day_2:$("#sPay2").value.trim(), workdays,
-        sso_enabled:$("#sSso").checked, sso_rate:$("#sSsoRate").value, sso_cap:$("#sSsoCap").value, min_wage_daily:$("#sMinWage").value.trim(),
+        sso_enabled:$("#sSso").checked, sso_daily_enabled:$("#sSsoDaily").checked, sso_rate:$("#sSsoRate").value, sso_cap:$("#sSsoCap").value, min_wage_daily:$("#sMinWage").value.trim(),
         quota_sick:$("#sQSick").value, quota_personal:$("#sQPer").value,
         shift_start:$("#sShift").value, shift_end:$("#sShiftEnd").value, shift_grace_min:$("#sGrace").value, lunch_break_min:$("#sLunch").value, ot_threshold_hours:$("#sOtTh").value, ot_cutoff_day:$("#sOtCut").value, holiday_ot_enabled:$("#sHolOt").checked, payroll_shortfall_policy:$("#sShort").value,
         remind_before_min:$("#sRemBef").value, remind_checkout_after_min:$("#sRemOut").value}});
@@ -4896,10 +4897,10 @@ async function loadSettingsCommandSummary(){
 
 function socialSecurityDialog(s){
   const enabled=String(s.sso_enabled).toLowerCase()==="true";
-  const body=el(`<div><div class="notice blue"><div><b>ใช้กับสลิปทุกคนในทุกงวด</b><br><span class="sub">ระบบคำนวณจากรายได้ก่อนหักตามอัตราและเพดานที่กำหนด ไม่สามารถเปลี่ยนแยกรายสลิปได้</span></div></div><label class="check" style="margin:14px 0"><input type="checkbox" id="policySso" ${enabled?"checked":""}> หักเงินสมทบกองทุนประกันสังคม</label><div class="grid2"><div class="field"><label>อัตราเงินสมทบ (%)</label><input id="policySsoRate" type="number" min="0" max="100" step="0.5" value="${esc(s.sso_rate||"5")}"></div><div class="field"><label>เพดานเงินสมทบต่อเดือน (บาท)</label><input id="policySsoCap" type="number" min="0" step="1" value="${esc(s.sso_cap||"750")}"></div></div></div>`);
+  const body=el(`<div><div class="notice blue"><div><b>ใช้กับสลิปทุกคนในทุกงวด</b><br><span class="sub">ระบบคำนวณจากรายได้ก่อนหักตามอัตราและเพดานที่กำหนด ไม่สามารถเปลี่ยนแยกรายสลิปได้</span></div></div><label class="check" style="margin:14px 0"><input type="checkbox" id="policySso" ${enabled?"checked":""}> หักเงินสมทบกองทุนประกันสังคม</label><label class="check" style="margin:0 0 10px"><input type="checkbox" id="policySsoDaily" ${String(s.sso_daily_enabled).toLowerCase()==="true"?"checked":""}> หักประกันสังคมพนักงานรายวันด้วย <span class="sub">(ปิด = พนักงานรายวันไม่ถูกหัก)</span></label><div class="grid2"><div class="field"><label>อัตราเงินสมทบ (%)</label><input id="policySsoRate" type="number" min="0" max="100" step="0.5" value="${esc(s.sso_rate||"5")}"></div><div class="field"><label>เพดานเงินสมทบต่อเดือน (บาท)</label><input id="policySsoCap" type="number" min="0" step="1" value="${esc(s.sso_cap||"750")}"></div></div></div>`);
   const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
   const save=el(`<button class="btn">บันทึกประกันสังคม</button>`);
-  save.onclick=()=>withBtn(save,async()=>{try{await api("admin_save_settings",{settings:{sso_enabled:$("#policySso").checked,sso_rate:$("#policySsoRate").value,sso_cap:$("#policySsoCap").value}}); clearApiReadCache(); closeModal(); toast("บันทึกนโยบายประกันสังคมแล้ว","good"); loadSettingsCommandSummary(); loadSocialSecuritySummary();}catch(err){toast(err.message,"bad");}});
+  save.onclick=()=>withBtn(save,async()=>{try{await api("admin_save_settings",{settings:{sso_enabled:$("#policySso").checked,sso_daily_enabled:$("#policySsoDaily").checked,sso_rate:$("#policySsoRate").value,sso_cap:$("#policySsoCap").value}}); clearApiReadCache(); closeModal(); toast("บันทึกนโยบายประกันสังคมแล้ว","good"); loadSettingsCommandSummary(); loadSocialSecuritySummary();}catch(err){toast(err.message,"bad");}});
   openModal("ตั้งค่าประกันสังคม",body,[cancel,save]);
 }
 

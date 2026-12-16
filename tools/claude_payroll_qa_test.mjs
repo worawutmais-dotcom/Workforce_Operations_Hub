@@ -98,6 +98,14 @@ const otCase=async(fixed)=>{ records={payroll_rules:[rule(13500,"2026-01-01",{st
 const fixedOt=await otCase(100), wageOt=await otCase(null);
 check("fixed OT 100/h: 2 h normal + 1 h at x2 = 200 + 133.33",()=>assert.equal(fixedOt.otGross,333.33));
 check("no fixed OT keeps wage formula: 2 h x 96.43 + 1 h x 128.57 = 321.43",()=>assert.equal(wageOt.otGross,321.43));
+// ---- 9. Daily staff are not charged SSO unless sso_daily_enabled is on.
+const ssoCase=async(basis,dailyOn)=>{ records={payroll_rules:[rule(basis==="daily"?500:15000,"2026-01-01",{pay_basis:basis})],employees:[{employee_id:"A",status:"active"}],
+  settings:[...baseSettings.filter(x=>x.key!=="sso_enabled"),{key:"sso_enabled",value:"true"},...(dailyOn?[{key:"sso_daily_enabled",value:"true"}]:[])],attendance_log:shifts("A",weekdays(2027,1))};
+  return line(await previewPayroll("2027-01-01","2027-01-31")); };
+const d0=await ssoCase("daily",false), d1=await ssoCase("daily",true), m0=await ssoCase("monthly",false);
+check("daily 21 days x 500 = 10,500: SSO 0 by default",()=>{ assert.equal(d0.baseGross,10500,"base"); assert.equal(d0.sso,0,"sso"); assert.equal(d0.netPay,d0.grossPay,`net ${d0.netPay} gross ${d0.grossPay} bonus ${d0.attendanceBonus}`); });
+check("daily with sso_daily_enabled: SSO 525",()=>assert.equal(d1.sso,525));
+check("monthly 15,000 still SSO 750",()=>assert.equal(m0.sso,750));
 const lockSrc=src.slice(src.indexOf("async admin_lock_payroll"),src.indexOf("async admin_lock_payroll")+3000);
 check("lock refuses pending OT in the period",()=>{ assert.match(lockSrc,/eq\("status", "pending"\)[\s\S]*gte\("work_date", data\.startDate\)[\s\S]*lte\("work_date", data\.endDate\)/); assert.match(lockSrc,/OT รออนุมัติ/); });
 const issueSrc=src.slice(src.indexOf("async admin_issue_payslip"),src.indexOf("async admin_list_payslip_issues"));
