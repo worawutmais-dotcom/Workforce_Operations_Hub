@@ -178,7 +178,7 @@ ThemeData bvnTheme(Brightness brightness) {
         backgroundColor: kBrand,
         foregroundColor: Colors.white,
         disabledBackgroundColor: const Color(0xFFCBD5E1),
-        disabledForegroundColor: Colors.white,
+        disabledForegroundColor: const Color(0xFF334155),
         minimumSize: const Size(0, 44),
         textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
         shape: RoundedRectangleBorder(

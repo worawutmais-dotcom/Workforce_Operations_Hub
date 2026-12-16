@@ -2,6 +2,7 @@
 // ignore_for_file: use_build_context_synchronously
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -4004,94 +4005,22 @@ class AccountScreen extends StatelessWidget {
       _snack(context, 'ส่งข้อมูลให้ผู้ดูแลตรวจสอบแล้ว');
       return;
     }
-    final nationalId = TextEditingController();
-    final phone = TextEditingController(text: '${current['phone'] ?? ''}');
-    final validation = ValueNotifier(
-      validateEmployeeIdentity(nationalId: nationalId.text, phone: phone.text),
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => EmployeeIdentityDialog(
+        phone: '${current['phone'] ?? ''}',
+        last4: '${current['nationalIdLast4'] ?? ''}',
+        onSubmit: (id, phone) async {
+          await BvnApi().submitIdentity(
+            token: token,
+            nationalId: id,
+            phone: phone,
+          );
+          _snack(context, 'ส่งข้อมูลให้ผู้ดูแลตรวจสอบแล้ว');
+        },
+      ),
     );
-    void refreshValidation() => validation.value = validateEmployeeIdentity(
-      nationalId: nationalId.text,
-      phone: phone.text,
-    );
-    nationalId.addListener(refreshValidation);
-    phone.addListener(refreshValidation);
-    try {
-      await showDialog<void>(
-        context: context,
-        builder: (c) => ValueListenableBuilder<EmployeeIdentityValidation>(
-          valueListenable: validation,
-          builder: (c, state, _) => AlertDialog(
-            title: const Text('ยืนยันข้อมูลส่วนตัว'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'ข้อมูลจะส่งให้ผู้ดูแลตรวจสอบก่อนบันทึกในทะเบียนพนักงาน',
-                  style: TextStyle(fontSize: 12, color: kMuted),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: nationalId,
-                  keyboardType: TextInputType.number,
-                  maxLength: 13,
-                  decoration: InputDecoration(
-                    labelText: 'เลขบัตรประชาชน',
-                    helperText:
-                        '${state.nationalIdDigits}/13 · ${state.nationalIdHint}',
-                    hintText:
-                        current['nationalIdLast4']?.toString().isNotEmpty ==
-                            true
-                        ? 'บันทึกแล้ว ••••${current['nationalIdLast4']}'
-                        : '13 หลัก',
-                  ),
-                ),
-                TextField(
-                  controller: phone,
-                  keyboardType: TextInputType.phone,
-                  maxLength: 10,
-                  decoration: InputDecoration(
-                    labelText: 'เบอร์โทรศัพท์',
-                    helperText: '${state.phoneDigits}/10 · ${state.phoneHint}',
-                    hintText: 'เช่น 0845561071',
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(c),
-                child: const Text('ยกเลิก'),
-              ),
-              FilledButton(
-                onPressed: state.canSubmit
-                    ? () async {
-                        try {
-                          await BvnApi().submitIdentity(
-                            token: token,
-                            nationalId: nationalId.text,
-                            phone: phone.text,
-                          );
-                          if (c.mounted) Navigator.pop(c);
-                          _snack(context, 'ส่งข้อมูลให้ผู้ดูแลตรวจสอบแล้ว');
-                        } on BvnApiException catch (e) {
-                          _snack(context, e.message);
-                        } catch (_) {
-                          _snack(context, 'ส่งข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง');
-                        }
-                      }
-                    : null,
-                child: const Text('ส่งให้ตรวจสอบ'),
-              ),
-            ],
-          ),
-        ),
-      );
-    } finally {
-      nationalId.dispose();
-      phone.dispose();
-      validation.dispose();
-    }
   }
 
   Future<void> _changePasswordDialog(BuildContext context) async {
@@ -4171,5 +4100,168 @@ class AccountScreen extends StatelessWidget {
     } catch (e) {
       _snack(context, e.toString());
     }
+  }
+}
+
+class EmployeeIdentityDialog extends StatefulWidget {
+  const EmployeeIdentityDialog({
+    super.key,
+    required this.phone,
+    required this.last4,
+    required this.onSubmit,
+  });
+  final String phone, last4;
+  final Future<void> Function(String, String) onSubmit;
+  @override
+  State<EmployeeIdentityDialog> createState() => _EmployeeIdentityDialogState();
+}
+
+class _EmployeeIdentityDialogState extends State<EmployeeIdentityDialog> {
+  String id = '';
+  late String phone = widget.phone.replaceAll(RegExp(r'[^0-9]'), '');
+  bool saving = false;
+  String? error;
+
+  Future<void> submit() async {
+    if (saving) return;
+    setState(() {
+      saving = true;
+      error = null;
+    });
+    try {
+      await widget.onSubmit(id, phone);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          saving = false;
+          error = e is BvnApiException
+              ? e.message
+              : 'ส่งข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง';
+        });
+      }
+    }
+  }
+
+  Widget field(
+    String label,
+    String initial,
+    int length,
+    String hint,
+    ValueChanged<String> update,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: kInk,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextFormField(
+          initialValue: initial,
+          readOnly: saving,
+          keyboardType: TextInputType.number,
+          textInputAction: length == 13
+              ? TextInputAction.next
+              : TextInputAction.done,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          maxLength: length,
+          style: const TextStyle(fontSize: 16, color: kInk),
+          onChanged: (v) => setState(() {
+            update(v);
+            error = null;
+          }),
+          decoration: InputDecoration(
+            counterText: '',
+            hintText: length == 13 && widget.last4.isNotEmpty
+                ? '•••• ${widget.last4}'
+                : 'กรอก $length หลัก',
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          hint,
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.4,
+            color: initial.length == length ? const Color(0xff00664f) : kMuted,
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = validateEmployeeIdentity(nationalId: id, phone: phone);
+    return PopScope(
+      canPop: !saving,
+      child: AlertDialog(
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+        contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        title: const Text(
+          'ยืนยันข้อมูลส่วนตัว',
+          style: TextStyle(
+            fontSize: 18,
+            height: 1.45,
+            fontWeight: FontWeight.w700,
+            color: kInk,
+          ),
+        ),
+        content: SizedBox(
+          width: 380,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'ผู้ดูแลจะตรวจสอบข้อมูลก่อนบันทึก',
+                style: TextStyle(fontSize: 14, height: 1.5, color: kMuted),
+              ),
+              const SizedBox(height: 16),
+              field(
+                'เลขบัตรประชาชน',
+                id,
+                13,
+                state.nationalIdHint,
+                (v) => id = v,
+              ),
+              const SizedBox(height: 16),
+              field(
+                'เบอร์โทรศัพท์',
+                phone,
+                10,
+                state.phoneHint,
+                (v) => phone = v,
+              ),
+              if (error != null)
+                Text(
+                  error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: saving ? null : () => Navigator.pop(context),
+            child: const Text('ยกเลิก'),
+          ),
+          FilledButton(
+            onPressed: state.canSubmit && !saving ? submit : null,
+            child: Text(saving ? 'กำลังส่ง…' : 'ส่งให้ตรวจสอบ'),
+          ),
+        ],
+      ),
+    );
   }
 }
