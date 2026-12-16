@@ -1,11 +1,11 @@
 {
-  "name": "BVN Package",
-  "short_name": "BVN Package",
-  "start_url": "./?v=5e6fe4a3b39f",
+  "name": "PPP",
+  "short_name": "PPP",
+  "start_url": "./?v=cdd54619be4d",
   "display": "standalone",
   "background_color": "#FFFFFF",
   "theme_color": "#152C47",
-  "description": "ระบบลงเวลาพนักงาน BVN Package",
+  "description": "ระบบลงเวลาพนักงาน PPP",
   "orientation": "portrait-primary",
   "prefer_related_applications": false,
   "icons": [

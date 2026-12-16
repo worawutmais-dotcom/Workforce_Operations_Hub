@@ -6,7 +6,10 @@ const pwaRoot = path.join(root, 'employee_mobile');
 const read = (file) => fs.readFileSync(path.join(pwaRoot, file), 'utf8');
 const exists = (file) => fs.existsSync(path.join(pwaRoot, file));
 
+const release = JSON.parse(read('version.json'));
 const checks = [
+  ['Static version matches Flutter release', read('pubspec.yaml').split(/\r?\n/).includes('version: ' + release.version + '+' + release.build_number)],
+  ['PPP static branding', read('index.html').includes('<title>PPP</title>') && JSON.parse(read('manifest.json')).short_name === 'PPP' && exists('assets/assets/ppp.png')],
   ['PWA static entry point exists on the Pages source branch', exists('index.html')],
   ['PWA entry point has the stable base path', exists('index.html') && read('index.html').includes('<base href="/Workforce_Operations_Hub/employee_mobile/">')],
   ['PWA bootstrap asset is committed beside the entry point', exists('flutter_bootstrap.js')],
