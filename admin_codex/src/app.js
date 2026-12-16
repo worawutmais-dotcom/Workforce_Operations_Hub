@@ -1233,6 +1233,7 @@ async function renderDashboard(data, preloaded={}){
       dashApproval.querySelectorAll("[data-daq-advance]").forEach(button=>button.onclick=()=>decideAdvance(button.dataset.daqAdvance,"approved"));
       dashApproval.querySelectorAll("[data-daq-advance-reject]").forEach(button=>button.onclick=()=>decideAdvance(button.dataset.daqAdvanceReject,"rejected"));
       const addOt=dashApproval.querySelector("#dashAddOt"); if(addOt) addOt.onclick=()=>addOvertimeDialog();
+      attachButtonMenu(dashApproval,".daq-row");
     }
     node.querySelectorAll("[data-daq-focus]").forEach(button=>button.onclick=()=>node.querySelector("#dashboardApprovals")?.scrollIntoView({behavior:"smooth",block:"center"}));
     node.querySelectorAll("[data-calendar]").forEach(b=>{ b.onclick=()=>openAttendanceCalendar(b.dataset.calendar, attendanceDays, attendanceD, owner); b.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openAttendanceCalendar(b.dataset.calendar, attendanceDays, attendanceD, owner); } }; });
@@ -1513,7 +1514,7 @@ function peopleRow(i,idx,kind){
   } else {
     acts=`<button class="btn ok sm" data-ap="${idx}">อนุมัติ</button><button class="btn danger sm" data-rj="${idx}">ปฏิเสธ</button>`;
   }
-  return `<div style="display:flex;align-items:center;gap:11px;padding:10px 12px;border-bottom:1px solid var(--line-soft)">
+  return `<div class="people-req-row" style="display:flex;align-items:center;gap:11px;padding:10px 12px;border-bottom:1px solid var(--line-soft)">
     ${tag?`<span class="badge ${tagCls}" style="flex:none;min-width:44px;justify-content:center">${esc(tag)}</span>`:""}
     <div style="flex:1;min-width:0"><b style="font-weight:600">${esc(i.name)}</b> <span class="sub">${esc(i.eid)}</span><div class="sub" style="margin-top:1px">${i.detail}</div></div>
     <div class="row-actions" style="flex:none">${acts}</div>
@@ -1664,6 +1665,7 @@ async function renderPeople(){
         box.querySelectorAll("[data-ap]").forEach(b=>b.onclick=()=>decideAdvance(b.dataset.ap,"approved"));
         box.querySelectorAll("[data-rj]").forEach(b=>b.onclick=()=>decideAdvance(b.dataset.rj,"rejected"));
         box.querySelectorAll("[data-paid]").forEach(b=>b.onclick=()=>markAdvancePaid(b.dataset.paid));
+        attachButtonMenu(box,".people-req-row");
         return;
       }
       const items=(_peopleMode==="leave"?leaveItems:timeItems).filter(i=>i.status==="pending");
@@ -1681,6 +1683,7 @@ async function renderPeople(){
       box.innerHTML=extra+(items.length?items.map((i,idx)=>peopleRow(i,idx)).join(""):`<div class="empty">ไม่มีคำขอรออนุมัติ</div>`)+after;
       box.querySelectorAll("[data-ap]").forEach(b=>b.onclick=(e)=>items[+b.dataset.ap].review(e.target,"approved"));
       box.querySelectorAll("[data-rj]").forEach(b=>b.onclick=(e)=>items[+b.dataset.rj].review(e.target,"rejected"));
+      attachButtonMenu(box,".people-req-row");
       if($("#pGoRules")) $("#pGoRules").onclick=()=>go("payrules");
       if($("#pAddOt")) $("#pAddOt").onclick=()=>addOvertimeDialog();
     };
@@ -2364,7 +2367,7 @@ async function printMonthlySummary(data){
     .pbtn{font:inherit;padding:8px 18px;border:0;border-radius:8px;background:#152c47;color:#fff;cursor:pointer}
     .tb{max-width:900px;margin:0 auto 12px;text-align:right}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none}.tb{display:none}}</style></head><body>
     <div class="tb"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ / บันทึก PDF</button></div>
-    <div class="sheet"${isDraft?' style="position:relative"':""}>${isDraft?'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:120px;font-weight:700;color:rgba(190,30,30,.12);transform:rotate(-28deg)">ร่าง</div><div style="margin-bottom:14px;padding:8px 12px;border:1px solid #e6a4a4;background:#fdeeee;color:#8a1f1f;font-size:13px;border-radius:6px">ตัวอย่างก่อนล็อกงวด · ยอดอาจเปลี่ยน · ห้ามใช้เป็นหลักฐานการจ่ายเงิน</div>':""}
+    <div class="sheet">
       <div class="top"><div class="issuer-brand">${printLogoMarkup(issuer)}<div><p class="co">${esc(issuer.name)}</p><div class="co-l">เลขประจำตัวผู้เสียภาษี ${esc(issuer.taxId)}</div></div></div>
         <div style="text-align:right"><h1>สรุปเงินเดือน</h1><div class="sub">งวด ${dateTh(data.startDate)} – ${dateTh(data.endDate)}</div></div></div>
       <table><thead><tr><th>พนักงาน</th><th class="num">วันทำงาน</th><th class="num">OT (ชม.)</th><th class="num">ลา (วัน)</th><th class="num">รวม gross</th><th class="num">หักเบิก</th><th class="num">ปกส./อื่นๆ</th><th class="num">ภาษี</th><th class="num">สุทธิ</th></tr></thead>
@@ -4506,7 +4509,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
       @page{size:A4;margin:12mm}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;min-height:0;padding:0}.toolbar{display:none}}
     </style></head><body>
     <div class="toolbar"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ / บันทึก PDF</button></div>
-    <div class="sheet">
+    <div class="sheet"${isDraft?' style="position:relative"':""}>${isDraft?'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:120px;font-weight:700;color:rgba(190,30,30,.12);transform:rotate(-28deg)">ร่าง</div><div style="margin-bottom:14px;padding:8px 12px;border:1px solid #e6a4a4;background:#fdeeee;color:#8a1f1f;font-size:13px;border-radius:6px">ตัวอย่างก่อนล็อกงวด · ยอดอาจเปลี่ยน · ห้ามใช้เป็นหลักฐานการจ่ายเงิน</div>':""}
       <div class="top">
         <div class="issuer-brand">${printLogoMarkup(issuer)}<div>
           <p class="co-name">${esc(issuer.name)}</p>

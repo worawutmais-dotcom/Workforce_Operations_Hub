@@ -4908,5 +4908,5 @@ html:root #page-owner .pm-ts-row input.pm-pick{width:16px!important;height:16px!
 /* Timesheet: pending OT must be decided before the period can be locked. */
 .pm-ot-pending{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;border-color:#f0d49a!important;background:#fff7ea!important;color:#6b4a0b}
 .pm-ot-pending .btn{flex:none}
-:root[data-theme="dark"] .pm-ot-pending{background:rgba(240,180,60,.12)!important;border-color:rgba(240,180,60,.45)!important;color:#f3d79a}
+html:root[data-theme="dark"] #pmDetail .notice.pm-ot-pending{background:rgba(240,180,60,.12)!important;border-color:rgba(240,180,60,.45)!important;color:#f3d79a}
 .ot-review table td .row-actions{justify-content:flex-end}
