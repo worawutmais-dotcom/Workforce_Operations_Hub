@@ -70,7 +70,7 @@
   .login-card{width:100%;max-width:412px;background:var(--card);border-radius:22px;
     padding:36px 34px;box-shadow:0 40px 90px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.06)}
   .login-card .logo{font-weight:600;font-size:16px;letter-spacing:0;color:var(--ink);display:flex;flex-direction:column}
-  .login-card .logo::before{content:"BVN";display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:600;letter-spacing:.3px;width:44px;height:44px;border-radius:12px;background:var(--blue);box-shadow:none;margin-bottom:14px}
+  .login-card .logo::before{content:"PPP";display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:600;letter-spacing:.3px;width:44px;height:44px;border-radius:12px;background:var(--blue);box-shadow:none;margin-bottom:14px}
   .login-card .logo small{font-weight:500;color:var(--muted);font-size:12px;margin-top:5px;letter-spacing:.3px}
   .field{margin-top:16px}
   .field label{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-bottom:6px}
@@ -101,7 +101,7 @@
      as a modern enterprise console rather than the old olive slab. */
   .side{background:var(--card);color:var(--ink);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;border-right:1px solid var(--line)}
   .side .brand{font-weight:600;font-size:13px;letter-spacing:0;padding:17px 16px 15px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line-soft)}
-  .side .brand::before{content:"BVN";display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;letter-spacing:.4px;width:32px;height:32px;border-radius:10px;background:linear-gradient(145deg,#2b4d72,var(--blue-ink));flex:none;box-shadow:0 3px 8px rgba(30,58,95,.28)}
+  .side .brand::before{content:"PPP";display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;letter-spacing:.4px;width:32px;height:32px;border-radius:10px;background:linear-gradient(145deg,#2b4d72,var(--blue-ink));flex:none;box-shadow:0 3px 8px rgba(30,58,95,.28)}
   .side .brand small{display:block;font-weight:400;color:var(--muted);font-size:10px;margin-top:2px;letter-spacing:.2px}
   .nav{display:flex;flex-direction:column;gap:3px;padding:12px 11px;flex:1;overflow:auto}
   .nav-section{margin:17px 10px 6px;color:var(--muted);font-size:10px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;opacity:.78}
@@ -474,7 +474,7 @@
   @media(max-width:720px){.appr-stats{grid-template-columns:1fr 1fr}.appr-stat .n{font-size:18px}}
   @media(max-width:720px){.content{padding:14px 14px 32px}.topbar{padding:9px 14px}.attendance-summary-head{display:none}.attendance-summary-head,.attendance-row{grid-template-columns:minmax(108px,1fr) 34px 44px 120px;column-gap:7px}.attendance-row{min-height:58px;padding:8px 10px}.att-total small,.att-review small{display:none}.att-state{display:none}.att-clock{max-width:58px;padding:9px 0}}
   /* Built-in BVN mark: no network or Drive access is required for Admin identity. */
-  .login-card .logo::before,.side .brand::before{content:"BVN";background:var(--blue);color:#fff;border:0;border-radius:11px;box-shadow:none;font-family:Arial,sans-serif;letter-spacing:-1px}
+  .login-card .logo::before,.side .brand::before{content:"PPP";background:var(--blue);color:#fff;border:0;border-radius:11px;box-shadow:none;font-family:Arial,sans-serif;letter-spacing:-1px}
   .invoice-logo-preview{display:block;max-width:110px;max-height:72px;object-fit:contain;border:1px solid var(--line);border-radius:8px;padding:5px;background:#fff}
 
   /* -----------------------------------------------------------------
@@ -559,7 +559,7 @@
   /* Sidebar: deep slate */
   .side{background:#19222c;color:#cdd4dc;border-right-color:#283340}
   .side .brand{color:#fff}.side .brand small{color:#8b94a0}
-  .side .brand::before,.login-card .logo::before{content:"BVN";background:var(--blue);color:#fff;border:0;border-radius:11px;box-shadow:none;font-family:Arial,sans-serif;letter-spacing:-1px}
+  .side .brand::before,.login-card .logo::before{content:"PPP";background:var(--blue);color:#fff;border:0;border-radius:11px;box-shadow:none;font-family:Arial,sans-serif;letter-spacing:-1px}
   .nav-section{color:#727d8a;text-transform:none;letter-spacing:0}
   .nav button{color:#aab2bd;border-radius:8px}
   .nav button:hover{background:#222e3b;color:#fff}

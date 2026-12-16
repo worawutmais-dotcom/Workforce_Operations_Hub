@@ -147,7 +147,7 @@ void main() {
     // Directory loading is intentionally async and network-backed, so this
     // smoke test asserts the stable branded shell rather than stale form copy
     // or a network-dependent employee list.
-    expect(find.text('BVN Package'), findsOneWidget);
+    expect(find.text('PPP'), findsOneWidget);
     expect(find.text('ระบบลงเวลาพนักงาน'), findsOneWidget);
     expect(find.byType(LoginPage), findsOneWidget);
   });
@@ -171,7 +171,7 @@ void main() {
         home: EmployeeShell(
           employeeId: 'BVN-0002',
           token: 'test-token',
-          brandName: 'BVN Package',
+          brandName: 'PPP',
           brandLogoUrl: '',
           onLogout: () async {},
         ),

@@ -1,12 +1,12 @@
 name: employee_mobile
-description: "BVN Package employee attendance PWA."
+description: "PPP employee attendance PWA."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
 # PWA release label shown to employees in Account. Web delivery is the only
 # supported distribution channel; this is not an APK or store build number.
-version: 1.0.29+29
+version: 1.0.30+30
 
 environment:
   sdk: ^3.13.7
@@ -52,6 +52,8 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  assets:
+    - assets/ppp.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

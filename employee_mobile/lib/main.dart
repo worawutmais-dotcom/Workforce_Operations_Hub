@@ -53,23 +53,8 @@ class PppBrandMark extends StatelessWidget {
     return _fallback();
   }
 
-  Widget _fallback() => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: onDark ? Colors.white : kBrand,
-      borderRadius: BorderRadius.circular(size * .28),
-    ),
-    alignment: Alignment.center,
-    child: Text(
-      'BVN',
-      style: TextStyle(
-        color: onDark ? kBrandDeep : Colors.white,
-        fontWeight: FontWeight.w700,
-        fontSize: size * .30,
-        letterSpacing: -size * .02,
-      ),
-    ),
+  Widget _fallback() => ClipOval(
+    child: Image.asset('assets/ppp.png', width: size, height: size),
   );
 }
 
@@ -274,7 +259,8 @@ class _BvnEmployeeAppState extends State<BvnEmployeeApp> {
   final _store = DeviceSessionStore();
   String? _id, _token;
   bool _restoring = true;
-  String _brandName = 'พนมพร พาณิชย์', _brandLogoUrl = '';
+  static const _brandName = 'PPP';
+  String _brandLogoUrl = '';
   @override
   void initState() {
     super.initState();
@@ -288,12 +274,6 @@ class _BvnEmployeeAppState extends State<BvnEmployeeApp> {
       final brand = await BvnApi().branding();
       if (mounted) {
         setState(() {
-          final fetched = brand['name']?.toString().trim() ?? '';
-          // Ignore the generic server placeholder so the shop name always wins
-          // until an owner sets a real company name in Admin branding.
-          _brandName = (fetched.isNotEmpty && fetched != 'BVN Package')
-              ? fetched
-              : _brandName;
           _brandLogoUrl = brand['logoUrl']?.toString() ?? '';
         });
       }
@@ -355,7 +335,7 @@ class _BvnEmployeeAppState extends State<BvnEmployeeApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    title: 'BVN Package',
+    title: 'PPP',
     theme: _theme(Brightness.light),
     darkTheme: _theme(Brightness.dark),
     // Operational screens must look the same in every staff device. A phone's
@@ -461,7 +441,7 @@ class LoginPage extends StatefulWidget {
   const LoginPage({
     super.key,
     required this.onLogin,
-    this.brandName = 'BVN Package',
+    this.brandName = 'PPP',
     this.brandLogoUrl = '',
   });
   final Future<void> Function(String, String) onLogin;
@@ -3015,22 +2995,13 @@ class _LeaveFormState extends State<_LeaveForm> {
   DateTime? _start, _end;
   bool _sending = false;
   final _reason = TextEditingController();
-  Map<String, dynamic>? _balance;
-  bool _balanceError = false;
   int? _selectedWorkdays;
   bool _checkingWorkdays = false;
-  @override
-  void initState() {
-    super.initState();
-    _loadBalance();
-  }
-
   @override
   void didUpdateWidget(covariant _LeaveForm oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.active && !oldWidget.active) {
       BvnApi().clearEmployeeCache(widget.token);
-      _loadBalance();
     }
   }
 
@@ -3039,42 +3010,6 @@ class _LeaveFormState extends State<_LeaveForm> {
     _reason.dispose();
     super.dispose();
   }
-
-  int _balanceRevision = 0;
-  Future<void> _loadBalance() async {
-    final revision = ++_balanceRevision;
-    try {
-      final b = await BvnApi().leaveBalance(widget.token);
-      if (mounted && revision == _balanceRevision) {
-        setState(() {
-          _balance = b;
-          _balanceError = false;
-        });
-      }
-    } on BvnApiException catch (e) {
-      // An older backend without the balance action stays silent and fully
-      // usable. A real failure is surfaced as "can't check" — never as 0.
-      final unsupported = RegExp(
-        r'unsupported',
-        caseSensitive: false,
-      ).hasMatch(e.message);
-      if (mounted && revision == _balanceRevision) {
-        setState(() => _balanceError = !unsupported);
-      }
-    } catch (_) {
-      if (mounted && revision == _balanceRevision) {
-        setState(() => _balanceError = true);
-      }
-    }
-  }
-
-  static String _balanceKey(String type) => type.contains('ป่วย')
-      ? 'sick'
-      : type.contains('พักร้อน')
-      ? 'vacation'
-      : type.contains('กิจ')
-      ? 'personal'
-      : 'other';
 
   Future<void> _pick(bool start) async {
     final d = await showDatePicker(
@@ -3137,7 +3072,6 @@ class _LeaveFormState extends State<_LeaveForm> {
           _reason.clear();
         });
         _selectedWorkdays = null;
-        _loadBalance();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('ส่งคำขอลาแล้ว กำลังเปิดหน้าติดตามสถานะ'),
@@ -3218,125 +3152,6 @@ class _LeaveFormState extends State<_LeaveForm> {
     ),
   );
 
-  Widget? _balanceCard(BuildContext context) {
-    final b = _balance;
-    if (b == null) return null;
-    final quota = b['quota'] as Map<String, dynamic>?;
-    final used = b['used'] as Map<String, dynamic>?;
-    final pending = b['pending'] as Map<String, dynamic>?;
-    if (quota == null && used == null) return null;
-    int n(Map<String, dynamic>? m, String k) => (m?[k] as num?)?.round() ?? 0;
-    final year = (b['year'] as num?)?.round();
-    Widget tile(String label, String key) {
-      final q = n(quota, key), u = n(used, key), pend = n(pending, key);
-      final available = q - u - (key == 'vacation' ? pend : 0);
-      final remaining = available < 0 ? 0 : available;
-      final selected = _balanceKey(_type) == key;
-      final big = q > 0 ? '$remaining' : '$u';
-      // Vacation accrues 1 day on the 1st of each month (12 by December), so
-      // show what has accrued and when the next day arrives.
-      const thMonths = [
-        'ม.ค.',
-        'ก.พ.',
-        'มี.ค.',
-        'เม.ย.',
-        'พ.ค.',
-        'มิ.ย.',
-        'ก.ค.',
-        'ส.ค.',
-        'ก.ย.',
-        'ต.ค.',
-        'พ.ย.',
-        'ธ.ค.',
-      ];
-      final sub = key == 'vacation' && q > 0
-          ? (q < 12
-                ? 'สะสม $q/12 · +1 วันที่ 1 ${thMonths[q % 12]}'
-                : 'สะสมครบ 12 วัน')
-          : q > 0
-          ? 'จาก $q วัน'
-          : 'ใช้ไปแล้ว';
-      return Expanded(
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
-          decoration: BoxDecoration(
-            color: selected ? _greenDeep.withValues(alpha: .09) : Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected ? _greenDeep.withValues(alpha: .45) : kHair,
-            ),
-          ),
-          child: Column(
-            children: [
-              Text(label, style: const TextStyle(fontSize: 11, color: kMuted)),
-              const SizedBox(height: 2),
-              Text(
-                big,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: selected ? _greenDeep : kInk,
-                ),
-              ),
-              Text(sub, style: const TextStyle(fontSize: 10, color: kMuted)),
-              if (pend > 0)
-                Text(
-                  'รออนุมัติ $pend',
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: Color(0xFFad620d),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF7F9FB),
-        borderRadius: BorderRadius.circular(kRadiusSm),
-        border: Border.all(color: kHair),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.event_available_rounded,
-                size: 15,
-                color: kMuted,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                'วันลาคงเหลือ${year != null ? ' ปี ${year + 543}' : ''}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: kMuted,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              // Sick leave is a statutory right taken as needed, not an
-              // allowance to use up, so its remaining count is not shown here
-              // (the admin quota table still tracks it).
-              tile('ลากิจ', 'personal'),
-              const SizedBox(width: 7),
-              tile('ลาพักร้อน', 'vacation'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     const types = ['ลาป่วย', 'ลากิจ', 'ลาพักร้อน', 'ลาอื่น ๆ'];
@@ -3347,47 +3162,13 @@ class _LeaveFormState extends State<_LeaveForm> {
           'ขอลางาน',
           style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
         ),
-        if (_balanceCard(context) case final card?) ...[
-          const SizedBox(height: 12),
-          card,
-        ] else if (_balance == null && _balanceError) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF7EA),
-              borderRadius: BorderRadius.circular(kRadiusSm),
-              border: Border.all(color: const Color(0xFFEBD5A8)),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.info_outline,
-                  size: 16,
-                  color: Color(0xFFad620d),
-                ),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'ยังตรวจสอบสิทธิวันลาคงเหลือไม่ได้ · ยังส่งคำขอได้ตามปกติ',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF8a5a12)),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _loadBalance,
-                  child: const Text('ลองใหม่'),
-                ),
-              ],
-            ),
-          ),
-        ],
         if (_start != null && _end != null && !_end!.isBefore(_start!)) ...[
           const SizedBox(height: 10),
           Builder(
             builder: (context) {
               final days = _end!.difference(_start!).inDays + 1;
               return Text(
-                'ช่วงวันที่เลือก $days วัน (รวมวันหยุด) · ระบบนับสิทธิลาเฉพาะวันทำงาน',
+                'ช่วงวันที่เลือก $days วัน (รวมวันหยุด) · ระบบนับวันลาเฉพาะวันทำงาน',
                 style: const TextStyle(
                   fontSize: 12,
                   color: kMuted,
@@ -3485,7 +3266,7 @@ class _LeaveFormState extends State<_LeaveForm> {
                           ? 'ยังตรวจสอบจำนวนวันทำงานไม่ได้'
                           : _selectedWorkdays == 0
                           ? 'ช่วงนี้ไม่มีวันทำงาน'
-                          : 'นับสิทธิลา $_selectedWorkdays วันทำงาน',
+                          : 'นับวันลา $_selectedWorkdays วันทำงาน',
                       style: const TextStyle(
                         color: Color(0xFF1B4FD6),
                         fontWeight: FontWeight.w600,

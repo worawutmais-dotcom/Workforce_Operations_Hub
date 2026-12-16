@@ -7,7 +7,7 @@
 //  Response (JSON): { ok: boolean, message: string, data: object|null }
 //
 //  Ported: the whole ADMIN/console surface — login, dashboard, employees,
-//  attendance (record/list/void), settings, holidays (list/save/delete/import),
+//  attendance (record/list/void), settings, holidays (list/save/delete),
 //  leave + time requests (list/review/leave-usage/add-overtime), pay rules,
 //  payroll (preview/owner-overview/lock/list/get), invoices, advances, sites,
 //  admin users, audit log, password requests. Passwords are hashed (PBKDF2);
@@ -86,11 +86,11 @@ async function notifyAdminRealtime(): Promise<void> {
 
 const REALTIME_MUTATIONS = new Set([
   "admin_upsert_employee", "admin_delete_employee", "admin_review_identity_request", "admin_save_settings",
-  "admin_confirm_factory_reset", "admin_save_holiday", "admin_delete_holiday", "admin_import_holidays",
+  "admin_confirm_factory_reset", "admin_save_holiday", "admin_delete_holiday",
   "admin_record_attendance", "admin_record_attendance_correction", "admin_void_attendance_day", "admin_set_attendance_time",
   "admin_review_leave", "admin_review_time_request", "admin_add_overtime", "admin_upsert_pay_rule",
   "admin_save_payroll_draft", "admin_lock_payroll", "admin_unlock_payroll", "admin_mark_payroll_paid", "admin_create_invoice",
-  "admin_update_invoice_status", "admin_decide_advance", "admin_mark_advance_paid", "admin_save_site",
+  "admin_update_invoice_status", "admin_submit_advance", "admin_decide_advance", "admin_mark_advance_paid", "admin_save_site",
   "admin_upsert_admin_user", "admin_delete_admin_user", "employee_submit_identity", "attendance",
   "leave_request", "time_request", "employee_submit_advance", "employee_request_password_reset",
 ]);
@@ -396,11 +396,75 @@ async function attendanceBefore(cutoff: string) {
 }
 
 // ---------- payroll preview (ported from adminPreviewPayroll_) ----------
+// Include only completed month ends within the pay period. The final three
+// prior months are sufficient to establish the maximum four-month streak.
+function bonusMonths(start: string, end: string, today: string) {
+  const months: string[] = [];
+  const cursor = new Date((start < "2026-12-01" ? "2026-12-01" : start.slice(0, 7) + "-01") + "T00:00:00Z");
+  while (Number.isFinite(cursor.getTime())) {
+    const month = cursor.toISOString().slice(0, 7);
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+    const last = new Date(cursor.getTime() - 86400000).toISOString().slice(0, 10);
+    if (last > end || last >= today) break;
+    months.push(month);
+  }
+  return months;
+}
+
+function pendingBonusMonth(start: string, end: string) {
+  const today = todayISO();
+  return end >= today && bonusMonths(start < today ? today : start, end, "9999-12-31").length > 0;
+}
+
+function bonusTotals(days: any[], months: string[], cutoff: number) {
+  const monthly = new Map<string, Map<string, number>>();
+  for (const day of days) {
+    if (!day.inTs || day.date < "2026-12-01") continue;
+    const key = day.date.slice(0, 7);
+    const history = monthly.get(day.employeeId) || new Map<string, number>();
+    const [h, m] = hhmm(day.inTs).split(":").map(Number);
+    if (h * 60 + m > cutoff) history.set(key, -1);
+    else if (day.outTs > day.inTs && !history.has(key)) history.set(key, 1);
+    monthly.set(day.employeeId, history);
+  }
+  const totals = new Map<string, number>();
+  for (const [id, history] of monthly) {
+    let amount = 0;
+    for (const month of months) {
+      const d = new Date(month + "-01T00:00:00Z");
+      let streak = 0;
+      while (streak < 4 && history.get(d.toISOString().slice(0, 7)) === 1) {
+        streak++;
+        d.setUTCMonth(d.getUTCMonth() - 1);
+      }
+      if (streak) amount += 200 + 100 * streak;
+    }
+    if (amount) totals.set(id, amount);
+  }
+  return totals;
+}
+
+async function payrollLogs(start: string, end: string) {
+  const rows: any[] = [];
+  for (;;) {
+    const { data, error } = await db.from("attendance_log").select("employee_id,event_type,event_time").eq("validity", "accepted")
+      .gte("event_time", start + "T00:00:00+07:00").lte("event_time", end + "T23:59:59.999999+07:00")
+      .order("event_time").order("id").range(rows.length, rows.length + 499);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < 500) return { data: rows };
+  }
+}
+
 async function previewPayroll(start: string, end: string) {
+  const months = bonusMonths(start, end, todayISO());
+  const from = new Date((months[0] || "2026-12") + "-01T00:00:00Z");
+  from.setUTCMonth(from.getUTCMonth() - 3);
+  const lookback = from.toISOString().slice(0, 10);
+  const bonusStart = lookback < "2026-12-01" ? "2026-12-01" : lookback;
   const [rulesRes, logsRes, otRes, settings, holMult, draftRes, adjustmentRes, leaveRes, empRes, holNameRes] = await Promise.all([
     db.from("payroll_rules").select("*"),
-    db.from("attendance_log").select("employee_id,event_type,event_time").eq("validity", "accepted")
-      .gte("event_time", start + "T00:00:00+07:00").lte("event_time", end + "T23:59:59+07:00"),
+    payrollLogs(months.length && bonusStart < start ? bonusStart : start, end),
     db.from("time_requests").select("employee_id,requested_minutes,work_date").eq("request_type", "overtime")
       .eq("status", "approved").gte("work_date", start).lte("work_date", end),
     settingsMap(),
@@ -428,6 +492,8 @@ async function previewPayroll(start: string, end: string) {
     if (r.event_type === "check_out") it.outTs = it.outTs ? Math.max(it.outTs, t) : t;
     byDay[key] = it;
   });
+  const historyDays = Object.values(byDay);
+  for (const key of Object.keys(byDay)) if (byDay[key].date < start) delete byDay[key];
   const result: Record<string, any> = {};
   const incompleteByEmp: Record<string, number> = {};
   // Short-day policy for days worked under the standard shift (e.g. < 8h):
@@ -444,8 +510,8 @@ async function previewPayroll(start: string, end: string) {
   // server-side so APK and Admin cannot calculate it differently.
   const lateAbsenceThreshold = Math.min(31, Math.max(1, Math.floor(num(settings.late_absence_days) || 4)));
   const shiftParts = String(settings.shift_start || "09:00").split(":");
-  const shiftMinute = (Number(shiftParts[0]) || 9) * 60 + (Number(shiftParts[1]) || 0);
-  const shiftGrace = num(settings.shift_grace_min) || 5;
+  const shiftMinute = (Number.isFinite(Number(shiftParts[0])) ? Number(shiftParts[0]) : 9) * 60 + (Number(shiftParts[1]) || 0);
+  const shiftGrace = num(settings.shift_grace_min ?? 5);
   Object.values(byDay).forEach((it: any) => {
     if (!it.inTs || !it.outTs || it.outTs <= it.inTs) { incompleteByEmp[it.employeeId] = (incompleteByEmp[it.employeeId] || 0) + 1; return; }
     const rule = ruleBy[it.employeeId]; if (!rule) return;
@@ -628,6 +694,12 @@ async function previewPayroll(start: string, end: string) {
     issue: !it.inTs ? "no_checkin" : !it.outTs ? "no_checkout" : "invalid_time",
   }));
   const autoExcludedIncompleteDays = incompleteDays.map((day: any) => ({ ...day, payrollTreatment: "excluded" }));
+  const bonuses = bonusTotals(historyDays, months, shiftMinute + shiftGrace);
+  for (const id of bonuses.keys()) {
+    if (!result[id] && activeEmp.has(id) && ruleBy[id]) {
+      result[id] = { employeeId: id, workDays: 0, regularMinutes: 0, otMinutes: 0, baseGross: 0, otGross: 0 };
+    }
+  }
   const lines = Object.values(result).map((line: any) => {
     const rule = ruleBy[line.employeeId] || {};
     const draft = draftByEmployee[line.employeeId] || {};
@@ -635,7 +707,8 @@ async function previewPayroll(start: string, end: string) {
     const adjustmentDeductions = round(num(line.adjustment_deductions));
     const baseGross = draft.base_gross_override != null ? round(num(draft.base_gross_override)) : round(line.baseGross + adjustmentEarnings);
     const otGross = draft.ot_gross_override != null ? round(num(draft.ot_gross_override)) : round(line.otGross);
-    const gross = round(baseGross + otGross);
+    const attendanceBonus = bonuses.get(line.employeeId) || 0;
+    const gross = round(baseGross + otGross + attendanceBonus);
     // ประกันสังคม base is the regular wage only — OT is excluded from the SSO base.
     const ssoBase = Math.max(0, baseGross);
     const calculatedSso = ssoEnabled ? round(Math.min((ssoBase * ssoRate) / 100, ssoCap)) : 0;
@@ -649,7 +722,7 @@ async function previewPayroll(start: string, end: string) {
     // exact oldest-first calculation is also used by the lock operation.
     const adv = calculatedAdv;
     const net = round(Math.max(0, gross - adv - sso - other - wht));
-    return { ...line, adjustmentEarnings, adjustmentDeductions, baseGross, otGross, grossPay: gross, advanceDeduction: adv, sso, wht, otherDeduction: other, netPay: net, draftReview: !!draftByEmployee[line.employeeId], draftBaseGrossOverride: draft.base_gross_override != null ? baseGross : null, draftOtGrossOverride: draft.ot_gross_override != null ? otGross : null, ssoEnabled, draftNote: String(draft.note || ""), shortfallMinutes: Math.round(line.shortfallMinutes || 0), shortDays: line.shortDays || 0, shortfallDeduction: round(line.shortfallDeduction || 0), otTrimmedMinutes: Math.round(line.otTrimmedMinutes || 0), lateDays: line.lateDays || 0, lateMinutes: Math.round(line.lateMinutes || 0), lateAbsenceDays: line.lateAbsenceDays || 0, lateAbsenceDeduction: round(line.lateAbsenceDeduction || 0) };
+    return { ...line, attendanceBonus, adjustmentEarnings, adjustmentDeductions, baseGross, otGross, grossPay: gross, advanceDeduction: adv, sso, wht, otherDeduction: other, netPay: net, draftReview: !!draftByEmployee[line.employeeId], draftBaseGrossOverride: draft.base_gross_override != null ? baseGross : null, draftOtGrossOverride: draft.ot_gross_override != null ? otGross : null, ssoEnabled, draftNote: String(draft.note || ""), shortfallMinutes: Math.round(line.shortfallMinutes || 0), shortDays: line.shortDays || 0, shortfallDeduction: round(line.shortfallDeduction || 0), otTrimmedMinutes: Math.round(line.otTrimmedMinutes || 0), lateDays: line.lateDays || 0, lateMinutes: Math.round(line.lateMinutes || 0), lateAbsenceDays: line.lateAbsenceDays || 0, lateAbsenceDeduction: round(line.lateAbsenceDeduction || 0) };
   });
   const sum = (k: string) => round(lines.reduce((s: number, l: any) => s + (l[k] || 0), 0));
   return {
@@ -1027,40 +1100,6 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   async admin_delete_holiday(p) { const a = await verify(p.adminToken, ["owner"]); await db.from("holidays").delete().eq("date", String(p.date || "")); audit(a.display_name, "holiday_deleted", String(p.date || "")); return reply(true, "ลบวันหยุดแล้ว"); },
   // Read-only impact preview (separate action so an older deploy rejects it
   // instead of silently performing a real import).
-  async admin_preview_holiday_import(p) { return H.admin_import_holidays({ ...p, dryRun: true }); },
-  async admin_import_holidays(p) {
-    const a = await verify(p.adminToken, ["owner"]); const y = Number(p.year) || new Date().getFullYear();
-    const fixed: [string, string][] = [
-      [`${y}-01-01`, "วันขึ้นปีใหม่"], [`${y}-04-06`, "วันจักรี"], [`${y}-04-13`, "วันสงกรานต์"], [`${y}-04-14`, "วันสงกรานต์"], [`${y}-04-15`, "วันสงกรานต์"],
-      [`${y}-05-01`, "วันแรงงานแห่งชาติ"], [`${y}-05-04`, "วันฉัตรมงคล"], [`${y}-06-03`, "วันเฉลิมฯ พระราชินี"], [`${y}-07-28`, "วันเฉลิมฯ ร.10"],
-      [`${y}-08-12`, "วันแม่แห่งชาติ"], [`${y}-10-13`, "วันนวมินทรมหาราช"], [`${y}-10-23`, "วันปิยมหาราช"], [`${y}-12-05`, "วันชาติและวันพ่อแห่งชาติ"], [`${y}-12-10`, "วันรัฐธรรมนูญ"], [`${y}-12-31`, "วันสิ้นปี"],
-    ];
-    // Lunar observances are confirmed per year (astronomical/announced; Cabinet may adjust).
-    const lunar: Record<number, [string, string][]> = {
-      2026: [["2026-03-03", "วันมาฆบูชา"], ["2026-06-01", "ชดเชยวันวิสาขบูชา"], ["2026-07-29", "วันอาสาฬหบูชา"]],
-      2027: [["2027-02-21", "วันมาฆบูชา"], ["2027-02-22", "ชดเชยวันมาฆบูชา"], ["2027-05-20", "วันวิสาขบูชา"], ["2027-07-18", "วันอาสาฬหบูชา"], ["2027-07-19", "วันเข้าพรรษา"]],
-    };
-    const all = [...fixed, ...(lunar[y] || [])];
-    // Optional default OT multiplier for every imported day (Bank-of-Thailand
-    // style: public holidays open OT at a premium rate). Only sent when > 0, so
-    // a plain import keeps any per-day multiplier an admin already set.
-    const dm = Math.max(0, num(p.defaultMultiplier));
-    const rows = all.map(([date, name]) => dm > 0 ? ({ date, name, multiplier: dm }) : ({ date, name }));
-    // Dry run: report exactly which dates are new vs already present (upsert
-    // would overwrite the existing name), without writing or auditing.
-    if (p.dryRun) {
-      const { data: ex } = await db.from("holidays").select("date,name").in("date", all.map(([d]) => d));
-      const exMap = new Map((ex || []).map((r: any) => [String(r.date).slice(0, 10), String(r.name || "")]));
-      const fresh = all.filter(([d]) => !exMap.has(d)).map(([date, name]) => ({ date, name }));
-      const overlap = all.filter(([d]) => exMap.has(d)).map(([date, name]) => ({ date, name, existingName: exMap.get(date) || "", renamed: (exMap.get(date) || "") !== name }));
-      return reply(true, "ตรวจผลกระทบแล้ว", { year: y, dryRun: true, total: all.length, fresh, overlap, hasLunar: !!lunar[y] });
-    }
-    await db.from("holidays").upsert(rows, { onConflict: "date" });
-    const hasLunar = !!lunar[y];
-    audit(a.display_name, "holidays_imported", String(y), `${all.length} วัน` + (dm > 0 ? ` ×${dm}` : ""));
-    return reply(true, `เติมวันหยุดปี ${y} แล้ว (${all.length} วัน)` + (dm > 0 ? ` · OT ×${dm}` : "") + (hasLunar ? "" : " — ปีนี้ยังไม่มีวันพระในระบบ เพิ่มเองได้ที่เมนูวันหยุด"), { year: y, added: all.length });
-  },
-
   async admin_record_attendance(p) {
     const a = await verify(p.adminToken, OPS);
     const employeeId = String(p.employeeId || "").trim().toUpperCase(), eventType = String(p.eventType || "");
@@ -1317,7 +1356,9 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   },
   async admin_lock_payroll(p) {
     const a = await verify(p.adminToken, FIN);
-    const data = await previewPayroll(String(p.startDate), String(p.endDate));
+    const end = String(p.endDate);
+    if (pendingBonusMonth(String(p.startDate), end)) return reply(false, "รอให้สิ้นเดือนก่อนล็อกงวด เพื่อคำนวณเบี้ยขยันครบทุกวัน");
+    const data = await previewPayroll(String(p.startDate), end);
     // Never lock a period while any day has incomplete check-in/out: those days
     // are excluded from pay, so locking would underpay a day actually worked.
     const incompleteCount = (data.autoExcludedIncompleteDays || []).length;
@@ -1340,7 +1381,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       p_payroll_id: payrollId, p_start: data.startDate, p_end: data.endDate, p_locked_by: a.display_name,
       p_lines: data.lines.map((l: any) => ({ employee_id: l.employeeId, regular_minutes: l.regularMinutes, ot_minutes: l.otMinutes, base_gross: l.baseGross, ot_gross: l.otGross, gross_pay: l.grossPay, advance_deduction: l.advanceDeduction, net_pay: l.netPay, sso: l.sso, other_deduction: l.otherDeduction })),
       p_settle_ids: settleIds,
-      p_issuer_snapshot: await settingsMap(),
+      p_issuer_snapshot: { ...await settingsMap(), attendance_bonus_version: "1" },
     });
     if (error) {
       if (/PERIOD_EXISTS/.test(error.message || "")) return reply(false, "งวดนี้ถูกล็อกไปแล้ว");
@@ -1367,7 +1408,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       db.from("payslip_issues").select("employee_id,issued_at,issued_by,issue_count").eq("payroll_id", id),
       nameMap(),
     ]);
-    const lines = (lineRows || []).map((r: any) => ({ employeeId: r.employee_id, name: names[r.employee_id]?.name || r.employee_id, role: names[r.employee_id]?.role || "", regularMinutes: r.regular_minutes, otMinutes: r.ot_minutes, baseGross: num(r.base_gross), otGross: num(r.ot_gross), grossPay: num(r.gross_pay), advanceDeduction: num(r.advance_deduction), sso: num(r.sso), otherDeduction: num(r.other_deduction), netPay: num(r.net_pay) }));
+    const lines = (lineRows || []).map((r: any) => ({ employeeId: r.employee_id, name: names[r.employee_id]?.name || r.employee_id, role: names[r.employee_id]?.role || "", regularMinutes: r.regular_minutes, otMinutes: r.ot_minutes, baseGross: num(r.base_gross), attendanceBonus: period.issuer_snapshot?.attendance_bonus_version === "1" ? round(num(r.gross_pay) - num(r.base_gross) - num(r.ot_gross)) : 0, otGross: num(r.ot_gross), grossPay: num(r.gross_pay), advanceDeduction: num(r.advance_deduction), sso: num(r.sso), otherDeduction: num(r.other_deduction), netPay: num(r.net_pay) }));
     const sum = (k: string) => round(lines.reduce((s: number, l: any) => s + (l[k] || 0), 0));
     const payslipIssues = (issueRows || []).map((r: any) => ({ employeeId: r.employee_id, issuedAt: r.issued_at || "", issuedBy: r.issued_by || "", issueCount: num(r.issue_count) || 1 }));
     return reply(true, "ok", { payrollId: id, startDate: period.start_date, endDate: period.end_date, status: period.status, lockedAt: period.locked_at, lockedBy: period.locked_by, paymentStatus: period.payment_status || "unpaid", paidAt: period.paid_at || "", paymentReference: period.payment_reference || "", issuerSettings: period.issuer_snapshot || {}, lines, payslipIssues, totalGross: sum("grossPay"), totalAdvance: sum("advanceDeduction"), totalSso: sum("sso"), totalOther: sum("otherDeduction"), totalNet: sum("netPay") });
@@ -1388,7 +1429,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
         nameMap(),
       ]);
       if (!row) return reply(false, "ไม่พบรายการพนักงานในงวดนี้");
-      const line = { employeeId, name: names[employeeId]?.name || employeeId, role: names[employeeId]?.role || "", regularMinutes: row.regular_minutes, otMinutes: row.ot_minutes, baseGross: num(row.base_gross), otGross: num(row.ot_gross), grossPay: num(row.gross_pay), advanceDeduction: num(row.advance_deduction), sso: num(row.sso), otherDeduction: num(row.other_deduction), netPay: num(row.net_pay) };
+      const line = { employeeId, name: names[employeeId]?.name || employeeId, role: names[employeeId]?.role || "", regularMinutes: row.regular_minutes, otMinutes: row.ot_minutes, baseGross: num(row.base_gross), attendanceBonus: period.issuer_snapshot?.attendance_bonus_version === "1" ? round(num(row.gross_pay) - num(row.base_gross) - num(row.ot_gross)) : 0, otGross: num(row.ot_gross), grossPay: num(row.gross_pay), advanceDeduction: num(row.advance_deduction), sso: num(row.sso), otherDeduction: num(row.other_deduction), netPay: num(row.net_pay) };
       const { error: issueError } = await db.rpc("bvn_register_slip", {
         p_payroll: payrollId, p_employee: employeeId, p_actor: a.display_name
       });
@@ -1396,6 +1437,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       await audit(a.display_name, "payslip_issued", `${payrollId}:${employeeId}`, "locked snapshot · FIN session");
       return reply(true, "ยืนยันและออกสลิปได้", { payrollId, startDate: period.start_date, endDate: period.end_date, lockedAt: period.locked_at, issuerSettings: period.issuer_snapshot || {}, line });
     }
+    if (pendingBonusMonth(startDate, endDate)) return reply(false, "รอให้สิ้นเดือนก่อนออกสลิป เพื่อคำนวณเบี้ยขยันครบทุกวัน");
     const preview = await previewPayroll(startDate, endDate);
     const line = (preview.lines || []).find((x: any) => x.employeeId === employeeId);
     if (!line) return reply(false, "ไม่พบข้อมูลค่าจ้างที่พร้อมออกสลิปในงวดนี้");
@@ -1482,6 +1524,20 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     audit(a.display_name, "invoice_" + status, invoiceNo, ref); return reply(true, "อัปเดตสถานะแล้ว");
   },
 
+  async admin_submit_advance(p) {
+    const a = await verify(p.adminToken, ["owner", "manager"]);
+    const employeeId = String(p.employeeId || "").trim();
+    const amount = Number(p.amount), reason = String(p.reason || "").trim();
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000 || round(amount) !== amount || !reason || reason.length > 500)
+      return reply(false, "ระบุเหตุผลและจำนวนเงิน 0.01–100,000 บาท");
+    const { data: emp } = await db.from("employees").select("status").eq("employee_id", employeeId).maybeSingle();
+    if (!emp || lc(emp.status) !== "active") return reply(false, "เลือกพนักงานที่ใช้งานอยู่");
+    const id = "ADV-" + crypto.randomUUID();
+    const { error } = await db.from("advances").insert({ advance_id: id, employee_id: employeeId, amount, reason, request_date: todayISO(), status: "pending", created_at: nowISO() });
+    if (error) return reply(false, error.message);
+    await audit(a.display_name, "advance_submitted", id, employeeId);
+    return reply(true, "ส่งคำขอแล้ว", { advanceId: id });
+  },
   async admin_list_advances(p) {
     await verify(p.adminToken, OPS);
     const wanted = lc(p.status);
