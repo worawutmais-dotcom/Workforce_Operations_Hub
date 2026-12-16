@@ -4915,3 +4915,14 @@ html:root[data-theme="dark"] #pmDetail .notice.pm-ot-pending{background:rgba(240
 #pmDetail .pm-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px;justify-content:flex-end}
 #pmDetail .pm-actions .btn{min-height:36px}
 #pmDetail .pm-actions .warn-btn{background:#b7791f;border-color:#b7791f;color:#fff}
+
+/* Timesheet: OT and leave requests of the period, editable by admins. */
+#pmDetail .pm-req-panel{margin-top:16px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface,#fff)}
+#pmDetail .pm-req-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+#pmDetail .pm-req-head small{color:var(--muted)}
+#pmDetail .pm-req-row{display:grid;grid-template-columns:110px minmax(0,1fr) auto 40px;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line-soft,var(--line))}
+#pmDetail .pm-req-row:last-child{border-bottom:0}
+#pmDetail .pm-req-text small{display:block;color:var(--muted);font-size:12px}
+#pmDetail .pm-req-act{display:flex;justify-content:flex-end}
+html:root[data-theme="dark"] #pmDetail .pm-req-panel{background:var(--dark-surface);border-color:var(--dark-line)}
+html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"] #pmDetail .pm-req-row{border-color:var(--dark-line)}

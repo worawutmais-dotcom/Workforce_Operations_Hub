@@ -1233,7 +1233,13 @@ async function renderDashboard(data, preloaded={}){
       dashApproval.querySelectorAll("[data-daq-advance]").forEach(button=>button.onclick=()=>decideAdvance(button.dataset.daqAdvance,"approved"));
       dashApproval.querySelectorAll("[data-daq-advance-reject]").forEach(button=>button.onclick=()=>decideAdvance(button.dataset.daqAdvanceReject,"rejected"));
       const addOt=dashApproval.querySelector("#dashAddOt"); if(addOt) addOt.onclick=()=>addOvertimeDialog();
-      attachButtonMenu(dashApproval,".daq-row");
+      attachButtonMenu(dashApproval,".daq-row",row=>{
+        const ap=row.querySelector("[data-daq-approve]")?.dataset.daqApprove, adv=row.querySelector("[data-daq-advance]")?.dataset.daqAdvance;
+        const reload=()=>PAGES[state.page].load();
+        if(adv) return recordMenu("advance",adv,reload);
+        if(ap){ const [mode,id]=ap.split(":"); return recordMenu(mode==="ot"?"ot":"leave",id,reload); }
+        return [];
+      });
     }
     node.querySelectorAll("[data-daq-focus]").forEach(button=>button.onclick=()=>node.querySelector("#dashboardApprovals")?.scrollIntoView({behavior:"smooth",block:"center"}));
     node.querySelectorAll("[data-calendar]").forEach(b=>{ b.onclick=()=>openAttendanceCalendar(b.dataset.calendar, attendanceDays, attendanceD, owner); b.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openAttendanceCalendar(b.dataset.calendar, attendanceDays, attendanceD, owner); } }; });
@@ -2939,6 +2945,85 @@ async function lockThenIssue(period, employeeId){
     return true;
   }catch(err){ toast(err.message||"ออกสลิปไม่สำเร็จ","bad"); return false; }
 }
+// ---------- Admin edit / delete of request records (owner, manager) ----------
+const canEditRecords=()=>["owner","manager"].includes(state.role);
+const REQ_STATUS={pending:"รออนุมัติ",approved:"อนุมัติแล้ว",rejected:"ไม่อนุมัติ",paid:"จ่ายแล้ว",settled:"หักคืนครบ"};
+async function findRecord(kind,id){
+  clearApiReadCache();
+  if(kind==="advance") return ((await api("admin_list_advances")).advances||[]).find(x=>x.advanceId===id);
+  if(kind==="ot") return ((await api("admin_list_time_requests")).requests||[]).find(x=>x.requestId===id);
+  return ((await api("admin_list_leave_requests")).requests||[]).find(x=>x.requestId===id);
+}
+function recordMenu(kind,id,onDone){
+  if(!canEditRecords()) return [];
+  return [{label:"แก้ไขรายการ",fn:()=>editRecordDialog(kind,id,onDone)},{label:"ลบรายการ",danger:true,fn:()=>deleteRecord(kind,id,onDone)}];
+}
+async function editRecordDialog(kind,id,onDone){
+  let r; try{ r=await findRecord(kind,id); }catch(err){ return toast(err.message,"bad"); }
+  if(!r) return toast("ไม่พบรายการ อาจถูกลบไปแล้ว","bad");
+  const who=esc(empName(r.employeeId)||r.employeeId), body=el("<div></div>"); let save, title;
+  if(kind==="advance"){
+    if((r.paidCount||0)>0||r.status==="settled") return toast("หักคืนจากเงินเดือนไปแล้ว จึงแก้ไขไม่ได้","bad");
+    title="แก้ไขรายการเบิกเงิน";
+    body.innerHTML=`<div class="notice blue">${who} · ${esc(REQ_STATUS[r.status]||r.status)}</div>
+      <div class="grid2"><div class="field"><label>จำนวนเงิน (บาท)</label><select id="eAmt">${[1000,2000,3000,4000,5000].map(n=>`<option value="${n}"${n===Number(r.amount)?" selected":""}>${fmtBaht(n)}</option>`).join("")}</select></div>
+      <div class="field"><label>หักจากเงินเดือน</label><select id="eInst">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<option value="${n}"${n===Number(r.installments||1)?" selected":""}>${n} งวด</option>`).join("")}</select></div></div>
+      <div class="field"><label>เหตุผล</label><input id="eReason" maxlength="500" value="${esc(r.reason||"")}"></div>`;
+    save=()=>api("admin_update_advance",{advanceId:id,amount:Number($("#eAmt",body).value),installments:Number($("#eInst",body).value),reason:$("#eReason",body).value});
+  }else if(kind==="ot"){
+    title="แก้ไขคำขอ OT";
+    body.innerHTML=`<div class="notice blue">${who} · ${esc(REQ_STATUS[r.status]||r.status)} · สถานะคงเดิมหลังแก้ไข</div>
+      <div class="grid2"><div class="field"><label>วันที่ทำ OT</label><input id="eDate" type="date" value="${esc(r.workDate||"")}"></div>
+      <div class="field"><label>จำนวนนาที</label><input id="eMin" type="number" min="1" max="720" step="1" value="${Number(r.requestedMinutes||0)}"></div></div>
+      <div class="field"><label>เหตุผล</label><input id="eReason" maxlength="500" value="${esc(r.reason||"")}"></div>`;
+    save=()=>api("admin_update_time_request",{requestId:id,workDate:$("#eDate",body).value,minutes:Number($("#eMin",body).value),reason:$("#eReason",body).value});
+  }else{
+    title="แก้ไขคำขอลา";
+    const types=[...new Set(["ลาป่วย","ลากิจ","ลาพักร้อน","อื่นๆ",r.leaveType].filter(Boolean))];
+    body.innerHTML=`<div class="notice blue">${who} · ${esc(REQ_STATUS[r.status]||r.status)} · สถานะคงเดิมหลังแก้ไข</div>
+      <div class="field"><label>ประเภทการลา</label><select id="eType">${types.map(t=>`<option${t===r.leaveType?" selected":""}>${esc(t)}</option>`).join("")}</select></div>
+      <div class="grid2"><div class="field"><label>ตั้งแต่</label><input id="eStart" type="date" value="${esc(r.startDate||"")}"></div>
+      <div class="field"><label>ถึง</label><input id="eEnd" type="date" value="${esc(r.endDate||r.startDate||"")}"></div></div>
+      <div class="field"><label>เหตุผล</label><input id="eReason" maxlength="500" value="${esc(r.reason||"")}"></div>`;
+    save=()=>api("admin_update_leave_request",{requestId:id,leaveType:$("#eType",body).value,startDate:$("#eStart",body).value,endDate:$("#eEnd",body).value,reason:$("#eReason",body).value});
+  }
+  const ok=el('<button class="btn">บันทึก</button>'), cancel=el('<button class="btn sub">ยกเลิก</button>'); cancel.onclick=closeModal;
+  ok.onclick=()=>withBtn(ok,async()=>{ try{ await save(); closeModal(); clearApiReadCache(); toast("บันทึกการแก้ไขแล้ว","good"); onDone&&onDone(); }catch(err){ toast(err.message,"bad"); } });
+  openModal(title,body,[cancel,ok]);
+}
+async function deleteRecord(kind,id,onDone){
+  const label=kind==="advance"?"รายการเบิกเงิน":kind==="ot"?"คำขอ OT":"คำขอลา";
+  let r; try{ r=await findRecord(kind,id); }catch(err){ return toast(err.message,"bad"); }
+  if(!r) return toast("ไม่พบรายการ อาจถูกลบไปแล้ว","bad");
+  const detail=kind==="advance"?`${fmtBaht(r.amount)} · ${REQ_STATUS[r.status]||r.status}${r.status==="paid"?" (จ่ายเงินให้พนักงานแล้ว ระบบจะไม่หักคืน)":""}`
+    :kind==="ot"?`${fmtDate(r.workDate)} · ${fmtHours(r.requestedMinutes)} · ${REQ_STATUS[r.status]||r.status}`
+    :`${r.leaveType} ${fmtDate(r.startDate)}–${fmtDate(r.endDate||r.startDate)} · ${REQ_STATUS[r.status]||r.status}`;
+  if(!confirm(`ลบ${label}ของ ${empName(r.employeeId)||r.employeeId}?\n${detail}\n\nลบแล้วกู้คืนไม่ได้ ระบบเก็บประวัติการลบไว้ในบันทึกการใช้งาน`)) return;
+  const call=kind==="advance"?["admin_delete_advance",{advanceId:id}]:kind==="ot"?["admin_delete_time_request",{requestId:id}]:["admin_delete_leave_request",{requestId:id}];
+  try{ await api(call[0],call[1]); clearApiReadCache(); toast("ลบ"+label+"แล้ว","good"); try{ refreshApprovalBadge(); }catch(_){} onDone&&onDone(); }catch(err){ toast(err.message,"bad"); }
+}
+// Timesheet: every OT and leave request of this employee in the period, so
+// approved records can be found and corrected, not only pending ones.
+async function loadPmRequests(host,employeeId,range){
+  if(!canEditRecords()) return;
+  try{
+    clearApiReadCache();
+    const [ot,lv]=await Promise.all([api("admin_list_time_requests"),api("admin_list_leave_requests")]);
+    if(ownerState.pmSel!==employeeId||!host.isConnected) return;
+    const rows=[
+      ...(ot.requests||[]).filter(x=>x.employeeId===employeeId&&x.requestType==="overtime"&&x.workDate>=range.start&&x.workDate<=range.end).map(x=>({kind:"ot",id:x.requestId,date:x.workDate,text:`OT ${fmtHours(x.requestedMinutes)}`,status:x.status,reason:x.reason})),
+      ...(lv.requests||[]).filter(x=>x.employeeId===employeeId&&(x.endDate||x.startDate)>=range.start&&x.startDate<=range.end).map(x=>({kind:"leave",id:x.requestId,date:x.startDate,text:`${x.leaveType} ${fmtDate(x.startDate)}${x.endDate&&x.endDate!==x.startDate?" – "+fmtDate(x.endDate):""}`,status:x.status,reason:x.reason})),
+    ].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+    host.querySelector(".pm-req-panel")?.remove();
+    const panel=el(`<section class="pm-req-panel"><div class="pm-req-head"><b>คำขอ OT และลาในงวดนี้</b><small>${rows.length?"คลิกขวาหรือปุ่ม ⋯ เพื่อแก้ไขหรือลบ":"ไม่มีคำขอในงวดนี้"}</small></div>${rows.map(x=>`<div class="pm-req-row" data-kind="${x.kind}" data-id="${esc(x.id)}"><span class="pm-req-date">${fmtDate(x.date)}</span><span class="pm-req-text">${esc(x.text)}${x.reason?`<small>${esc(x.reason)}</small>`:""}</span><span class="badge ${x.status==="approved"?"good":x.status==="pending"?"amber":"grey"}">${esc(REQ_STATUS[x.status]||x.status)}</span><span class="pm-req-act"></span></div>`).join("")}</section>`);
+    host.append(panel);
+    const reload=()=>PAGES[state.page].load();
+    panel.querySelectorAll(".pm-req-row").forEach(row=>{
+      const items=[...(row.dataset.kind==="ot"&&row.querySelector(".badge.amber")?[{label:"อนุมัติ / ปฏิเสธ OT",fn:()=>otReviewDialog(employeeId,range.start,range.end,reload)}]:[]),...recordMenu(row.dataset.kind,row.dataset.id,reload)];
+      attachRowMenu(row,items,{button:true,into:".pm-req-act"});
+    });
+  }catch(_){ }
+}
 async function draftPayslip(period, employeeId){
   try{
     clearApiReadCache();
@@ -3798,6 +3883,7 @@ function pmRenderDetail(){
   }
   applyFilter(pmFilter);
   host.querySelectorAll("[data-pmview]").forEach(b=>b.onclick=()=>{ if(!pmLeave())return; pmDetailView=b.dataset.pmview; pmRenderDetail(); });
+  loadPmRequests(host,m.e.id,r);
   pendingOtFor(m.e.id,r.start,r.end).then(list=>{
     if(!list.length||ownerState.pmSel!==m.e.id||host.querySelector(".pm-ot-pending")) return;
     const otBtn=host.querySelector("#pmOtReview"); if(otBtn){ otBtn.textContent=`อนุมัติ OT (${fmtInt(list.length)})`; otBtn.classList.remove("sub"); otBtn.classList.add("warn-btn"); }
@@ -4311,7 +4397,7 @@ async function renderAdvances(){
       if(a.status==="pending"){ acts.push(`<button class="btn ok sm" data-ap="${esc(a.advanceId)}">อนุมัติ</button>`); acts.push(`<button class="btn danger sm" data-rj="${esc(a.advanceId)}">ปฏิเสธ</button>`); }
       if(a.status==="approved"){ acts.push(`<button class="btn sm" data-paid="${esc(a.advanceId)}">บันทึกจ่ายแล้ว</button>`); }
       const payrollImpact=a.status==="paid"?"แสดงเป็นยอดหักเมื่อคำนวณ Payroll ก่อนออกสลิป":a.status==="settled"?"หักจากเงินเดือนแล้ว":a.status==="approved"?"ยังไม่กระทบจนกว่าจะบันทึกจ่าย":"ยังไม่กระทบเงินเดือน";
-      return `<tr><td class="person">${esc(a.name)}<span class="sub">${esc(a.employeeId)}</span></td>
+      return `<tr data-adv="${esc(a.advanceId)}"><td class="person">${esc(a.name)}<span class="sub">${esc(a.employeeId)}</span></td>
         <td class="num"><b>${fmtBaht(a.amount)}</b></td><td>${esc(a.reason||"—")}</td><td>${fmtDate(a.requestDate)}</td>
         <td><b>${a.paidCount||0}/${a.installments||1} งวด</b> ${a.status==="paid"?`· คงเหลือ ${fmtBaht(a.remaining)} · งวดถัดไป ${fmtBaht(a.nextAmount)}`:""}<span class="sub">${payrollImpact}</span></td>
         <td><span class="badge ${ADV_BADGE[a.status]||"grey"}">${ADV_LABEL[a.status]||a.status}</span></td>
@@ -4320,7 +4406,7 @@ async function renderAdvances(){
       tb.querySelectorAll("[data-ap]").forEach(b=>b.onclick=()=>decideAdvance(b.dataset.ap,"approved"));
       tb.querySelectorAll("[data-rj]").forEach(b=>b.onclick=()=>decideAdvance(b.dataset.rj,"rejected"));
       tb.querySelectorAll("[data-paid]").forEach(b=>b.onclick=()=>markAdvancePaid(b.dataset.paid));
-      attachButtonMenu(tb,"tr");
+      attachButtonMenu(tb,"tr[data-adv]",row=>recordMenu("advance",row.dataset.adv,()=>PAGES[state.page].load()));
     };
     $("#advFilters").querySelectorAll("[data-adv-filter]").forEach(b=>b.onclick=()=>drawAdv(b.dataset.advFilter));
     $("#newAdvance").onclick=async()=>{

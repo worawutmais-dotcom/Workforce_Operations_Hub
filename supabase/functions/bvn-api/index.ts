@@ -53,6 +53,11 @@ async function lockedPayrollForDate(workDate: string): Promise<string> {
     .eq("status", "locked").lte("start_date", workDate).gte("end_date", workDate).maybeSingle();
   return data?.payroll_id || "";
 }
+async function lockedPayrollForRange(start: string, end: string): Promise<string> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return "";
+  const { data } = await db.from("payroll_periods").select("payroll_id").lte("start_date", end).gte("end_date", start).limit(1);
+  return data?.[0]?.payroll_id || "";
+}
 async function ensurePayrollDateEditable(workDate: string): Promise<void> {
   const payrollId = await lockedPayrollForDate(workDate);
   if (payrollId) throw new Error(`งวด ${payrollId} ถูกล็อกแล้ว แก้เวลาไม่ได้ — ให้ owner ปลดล็อกงวด (ถ้ายังไม่จ่าย) หรือบันทึกรายการปรับในงวดถัดไป`);
@@ -141,6 +146,8 @@ async function verify(adminToken: string, roles?: string[]) {
   return data as { username: string; display_name: string; role: string };
 }
 const OPS = ["owner", "manager", "operations"];
+// Editing or deleting request records is for admin accounts only.
+const ADMIN_EDIT = ["owner", "manager"];
 const FIN = ["owner", "manager", "finance"];
 // Retain evidence only for money, approval, configuration and attendance-override
 // decisions. We do not retain page views or ordinary clicks, keeping the database
@@ -148,7 +155,8 @@ const FIN = ["owner", "manager", "finance"];
 // edits to recorded times feed payroll, so who changed a time (and when) is kept.
 const FINANCIAL_AUDIT_ACTIONS = new Set([
   "pay_rule_saved", "payroll_locked", "payroll_unlocked", "payroll_paid", "payslip_issued",
-  "advance_approved", "advance_rejected", "advance_paid",
+  "advance_approved", "advance_rejected", "advance_paid", "advance_edited", "advance_deleted",
+  "time_request_edited", "time_request_deleted", "leave_edited", "leave_deleted",
   "time_request_approved", "time_request_rejected",
   "invoice_created", "invoice_issued", "invoice_paid", "invoice_void",
   "settings_saved",
@@ -1682,6 +1690,82 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const { data } = await db.from("advances").update({ status: decision, reviewer: a.display_name, decided_at: nowISO() }).eq("advance_id", id).eq("status", "pending").select();
     if (!data || !data.length) return reply(false, "ไม่พบคำขอที่รออนุมัติ");
     audit(a.display_name, "advance_" + decision, id, ""); return reply(true, "บันทึกการตัดสินใจแล้ว");
+  },
+  // ---------- Admin edit / delete for request records ----------
+  // Money already settled stays as recorded: an advance with repayments, or
+  // any request dated inside a locked payroll period, cannot change here.
+  async admin_update_advance(p) {
+    const a = await verify(p.adminToken, ADMIN_EDIT);
+    const id = String(p.advanceId || ""), amount = num(p.amount), installments = Number(p.installments), reason = String(p.reason || "").trim().slice(0, 500);
+    const { data: row } = await db.from("advances").select("*").eq("advance_id", id).maybeSingle();
+    if (!row) return reply(false, "ไม่พบรายการเบิกเงิน");
+    if (row.status === "settled" || (row.repayments || []).length) return reply(false, "หักคืนจากเงินเดือนไปแล้ว " + (row.repayments || []).length + " งวด จึงแก้ไขไม่ได้");
+    if (!validPlan(amount, installments)) return reply(false, "เลือกยอด 1,000–5,000 บาท จำนวน 1–10 งวด");
+    const { error } = await db.from("advances").update({ amount, installments, reason: reason || row.reason }).eq("advance_id", id);
+    if (error) return reply(false, error.message);
+    audit(a.display_name, "advance_edited", id, `${row.amount}/${row.installments} → ${amount}/${installments}`);
+    return reply(true, "แก้ไขรายการเบิกเงินแล้ว");
+  },
+  async admin_delete_advance(p) {
+    const a = await verify(p.adminToken, ADMIN_EDIT);
+    const id = String(p.advanceId || "");
+    const { data: row } = await db.from("advances").select("*").eq("advance_id", id).maybeSingle();
+    if (!row) return reply(false, "ไม่พบรายการเบิกเงิน");
+    if (row.status === "settled" || (row.repayments || []).length) return reply(false, "หักคืนจากเงินเดือนไปแล้ว จึงลบไม่ได้");
+    const { error } = await db.from("advances").delete().eq("advance_id", id);
+    if (error) return reply(false, error.message);
+    audit(a.display_name, "advance_deleted", id, `${row.employee_id} ${row.amount} บาท สถานะ ${row.status}`);
+    return reply(true, "ลบรายการเบิกเงินแล้ว");
+  },
+  async admin_update_time_request(p) {
+    const a = await verify(p.adminToken, ADMIN_EDIT);
+    const id = String(p.requestId || ""), workDate = String(p.workDate || ""), minutes = Math.round(num(p.minutes)), reason = String(p.reason || "").trim().slice(0, 500);
+    const { data: row } = await db.from("time_requests").select("*").eq("request_id", id).maybeSingle();
+    if (!row) return reply(false, "ไม่พบคำขอ OT");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate) || minutes < 1 || minutes > 720) return reply(false, "ระบุวันที่และจำนวนนาที 1–720");
+    const locked = (await lockedPayrollForDate(String(row.work_date))) || (await lockedPayrollForDate(workDate));
+    if (locked) return reply(false, `งวด ${locked} ถูกล็อกแล้ว จึงแก้ไขคำขอนี้ไม่ได้`);
+    const { error } = await db.from("time_requests").update({ work_date: workDate, requested_minutes: minutes, reason: reason || row.reason }).eq("request_id", id);
+    if (error) return reply(false, error.message);
+    audit(a.display_name, "time_request_edited", id, `${row.work_date} ${row.requested_minutes} → ${workDate} ${minutes} นาที`);
+    return reply(true, "แก้ไขคำขอ OT แล้ว");
+  },
+  async admin_delete_time_request(p) {
+    const a = await verify(p.adminToken, ADMIN_EDIT);
+    const id = String(p.requestId || "");
+    const { data: row } = await db.from("time_requests").select("*").eq("request_id", id).maybeSingle();
+    if (!row) return reply(false, "ไม่พบคำขอ OT");
+    const locked = await lockedPayrollForDate(String(row.work_date));
+    if (locked) return reply(false, `งวด ${locked} ถูกล็อกแล้ว จึงลบคำขอนี้ไม่ได้`);
+    const { error } = await db.from("time_requests").delete().eq("request_id", id);
+    if (error) return reply(false, error.message);
+    audit(a.display_name, "time_request_deleted", id, `${row.employee_id} ${row.work_date} ${row.requested_minutes} นาที ${row.status}`);
+    return reply(true, "ลบคำขอ OT แล้ว");
+  },
+  async admin_update_leave_request(p) {
+    const a = await verify(p.adminToken, ADMIN_EDIT);
+    const id = String(p.requestId || ""), start = String(p.startDate || ""), end = String(p.endDate || start), type = String(p.leaveType || "").trim(), reason = String(p.reason || "").trim().slice(0, 500);
+    const { data: row } = await db.from("leave_requests").select("*").eq("request_id", id).maybeSingle();
+    if (!row) return reply(false, "ไม่พบคำขอลา");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start || !type) return reply(false, "ระบุประเภทและช่วงวันลาให้ถูกต้อง");
+    const locked = (await lockedPayrollForRange(String(row.start_date), String(row.end_date || row.start_date))) || (await lockedPayrollForRange(start, end));
+    if (locked) return reply(false, `งวด ${locked} ถูกล็อกแล้ว จึงแก้ไขคำขอลานี้ไม่ได้`);
+    const { error } = await db.from("leave_requests").update({ leave_type: type, start_date: start, end_date: end, reason: reason || row.reason }).eq("request_id", id);
+    if (error) return reply(false, error.message);
+    audit(a.display_name, "leave_edited", id, `${row.leave_type} ${row.start_date}–${row.end_date} → ${type} ${start}–${end}`);
+    return reply(true, "แก้ไขคำขอลาแล้ว");
+  },
+  async admin_delete_leave_request(p) {
+    const a = await verify(p.adminToken, ADMIN_EDIT);
+    const id = String(p.requestId || "");
+    const { data: row } = await db.from("leave_requests").select("*").eq("request_id", id).maybeSingle();
+    if (!row) return reply(false, "ไม่พบคำขอลา");
+    const locked = await lockedPayrollForRange(String(row.start_date), String(row.end_date || row.start_date));
+    if (locked) return reply(false, `งวด ${locked} ถูกล็อกแล้ว จึงลบคำขอลานี้ไม่ได้`);
+    const { error } = await db.from("leave_requests").delete().eq("request_id", id);
+    if (error) return reply(false, error.message);
+    audit(a.display_name, "leave_deleted", id, `${row.employee_id} ${row.leave_type} ${row.start_date}–${row.end_date} ${row.status}`);
+    return reply(true, "ลบคำขอลาแล้ว");
   },
   async admin_mark_advance_paid(p) {
     const a = await verify(p.adminToken, OPS);
