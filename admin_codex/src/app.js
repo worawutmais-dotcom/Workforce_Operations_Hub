@@ -2722,14 +2722,14 @@ async function payrollTimesheetDialog(line, period, snapshot=null){
     const printTimesheetBtn=el(`<button class="btn sub">พิมพ์ Timesheet</button>`);
     printTimesheetBtn.onclick=()=>printTimesheet(line,period,attendance.days||[],specialByDate);
     const saveBtn=el(`<button class="btn sub">บันทึกร่าง</button>`); saveBtn.onclick=()=>saveDraft(saveBtn);
-    const issue=el(`<button class="btn">บันทึกและดูตัวอย่างสลิป (ร่าง)</button>`);
+    const issue=el(`<button class="btn">บันทึกและออกสลิป</button>`);
     issue.onclick=async()=>{
       if(issue.dataset.busy)return;
       issue.dataset.busy="1";saveBtn.disabled=true;
       try{
         if((values().base===startBase && values().ot===startOt && values().other===startOther && noteInput.value===draftNote0) || await saveDraft(issue)){
           issue.disabled=true;
-          await draftPayslip(period,line.employeeId);
+          if(await lockThenIssue(period,line.employeeId)) closeModal();
         }
       }finally{delete issue.dataset.busy;issue.disabled=false;saveBtn.disabled=false;}
     };
@@ -2922,6 +2922,23 @@ async function viewPayslipRegister(payrollId){
 }
 
 const issuingSlips=new Set();
+// One click from the Timesheet review: a real payslip needs a locked period,
+// so lock it first (after one confirmation) and issue from the locked snapshot.
+async function lockThenIssue(period, employeeId){
+  try{
+    clearApiReadCache();
+    const list=await api("admin_list_payrolls");
+    let payrollId=(list.periods||[]).find(x=>x.startDate===period.start&&x.endDate===period.end)?.payrollId;
+    if(!payrollId){
+      if(!confirm(`งวด ${fmtDate(period.start)} – ${fmtDate(period.end)} ยังไม่ล็อก\n\nระบบจะล็อกยอดทั้งงวด (ทุกคน) แล้วออกสลิปนี้\nหลังล็อกแก้ยอดไม่ได้ ถ้าต้องแก้ต้องให้เจ้าของปลดล็อก\n\nล็อกงวดและออกสลิป?`)) return false;
+      const d=await api("admin_lock_payroll",{startDate:period.start,endDate:period.end,lockedBy:state.reviewer||"Admin"});
+      payrollId=d.payrollId; toast("ล็อกงวด "+payrollId+" แล้ว","good");
+      try{ loadPayrollHistory(); }catch(_){}
+    }
+    await issuePayslip({payrollId,startDate:period.start,endDate:period.end},employeeId);
+    return true;
+  }catch(err){ toast(err.message||"ออกสลิปไม่สำเร็จ","bad"); return false; }
+}
 async function draftPayslip(period, employeeId){
   try{
     clearApiReadCache();
