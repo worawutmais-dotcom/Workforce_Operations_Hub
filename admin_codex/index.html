@@ -8350,7 +8350,12 @@ function payRuleDialog(r){
     body.querySelector("#rOther").value=r.otherDeduction||0;
     body.querySelector("#rOt").checked=r.otEnabled;
   }
-  body.querySelector("#rEff").value=todayISO();
+  const firstRate=!r.hasRule&&!history.length;
+  body.querySelector("#rEff").value=firstRate?todayISO().slice(0,8)+"01":todayISO();
+  if(firstRate){
+    const warn=el('<div class="notice" id="rEffFirst" style="margin-top:8px">เรตแรกของพนักงานคนนี้ · วันที่ทำงานก่อนวันที่มีผลจะ<b>ไม่ได้รับค่าจ้าง</b> ตั้งเป็นวันเริ่มงานจริง</div>');
+    body.querySelector("#rEff").closest(".field").after(warn);
+  }
   updOt();
   ok.onclick=()=>withBtn(ok, async ()=>{
     const baseRate=parseFloat(body.querySelector("#rRate").value);
@@ -9225,7 +9230,7 @@ async function renderAdvances(){
       try{
         const staff=(await loadEmployees(true)).filter(e=>String(e.status||"active").toLowerCase()==="active");
         const body=el(`<div><div class="field"><label>พนักงาน</label><select required><option value="">เลือกพนักงาน</option>${staff.map(e=>`<option value="${esc(e.id)}">${esc(e.name)} · ${esc(e.id)}</option>`).join("")}</select></div>
-          <div class="field"><label>จำนวนเงิน (บาท)</label><select id="advAmount">${[1000,2000,3000,4000,5000].map(n=>`<option value="${n}">${fmtBaht(n)}</option>`).join("")}</select></div><div class="field"><label>หักจากเงินเดือน</label><select id="advTerms">${[1,2,3,4,5].map(n=>`<option value="${n}">${n} งวด</option>`).join("")}</select></div>
+          <div class="field"><label>จำนวนเงิน (บาท)</label><select id="advAmount">${[1000,2000,3000,4000,5000].map(n=>`<option value="${n}">${fmtBaht(n)}</option>`).join("")}</select></div><div class="field"><label>หักจากเงินเดือน</label><select id="advTerms">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<option value="${n}">${n} งวด</option>`).join("")}</select></div>
           <div class="field"><label>เหตุผล</label><textarea required maxlength="500"></textarea></div>
           <p>รายการนี้ต้องผ่านการอนุมัติและยืนยันการจ่ายก่อนหักคืนในงวดเงินเดือน</p></div>`);
         const save=el('<button class="btn ok">ส่งอนุมัติ</button>'), cancel=el('<button class="btn sub">ยกเลิก</button>');

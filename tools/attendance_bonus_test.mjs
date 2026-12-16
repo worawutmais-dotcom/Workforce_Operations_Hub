@@ -71,7 +71,7 @@ console.log("Monthly payroll, advance eligibility, settlement and absence passed
 // An isolated, deterministic three-month run. No calls to production.
 const {bonusView,daysByEmployee,validPlan,advanceProgress}=new Function("db",stripTypeScriptTypes(core)+"\nreturn {bonusView,daysByEmployee:payrollDays,validPlan,advanceProgress}")(db);
 for(const amount of [1000,2000,3000,4000,5000]){
-  for(let installments=1;installments<=5;installments++){
+  for(let installments=1;installments<=10;installments++){
     assert.ok(validPlan(amount,installments));
     const loan={amount,installments,repayments:[]};
     let cents=0;
@@ -86,7 +86,7 @@ for(const amount of [1000,2000,3000,4000,5000]){
     assert.equal(advanceProgress(loan).remaining,0);
   }
 }
-assert.ok(!validPlan(500,2)&&!validPlan(1000,6)&&!validPlan(1500,2));
+assert.ok(!validPlan(500,2)&&!validPlan(1000,11)&&!validPlan(1500,2));
 const staff=["มนัสวี","กิตติ","พลอย","ธนกร","ศิริพร"].map((name,i)=>({id:"PPP-000"+(i+1),name:name+" ตัวอย่าง",status:"active"}));
 const periods=["2026-12","2027-01","2027-02"];
 const lateMonths=[[],[0],[1],[2],[]];

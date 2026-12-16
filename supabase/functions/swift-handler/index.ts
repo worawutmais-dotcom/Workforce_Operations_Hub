@@ -336,7 +336,7 @@ function advanceProgress(row: any) {
   return { installments, paidCount, remaining: remaining / 100, nextAmount: next / 100 };
 }
 function validPlan(amount: number, count: number) {
-  return [1000,2000,3000,4000,5000].includes(amount) && Number.isInteger(count) && count >= 1 && count <= 5;
+  return [1000,2000,3000,4000,5000].includes(amount) && Number.isInteger(count) && count >= 1 && count <= 10;
 }
 async function outstandingAdvances(end: string) {
   const byEmployee: Record<string, PaidAdvance[]> = {};
@@ -780,7 +780,21 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   // งวดรายเดือน = 12 งวด/ปี; รายได้ต่ำกว่าเกณฑ์จะได้ภาษี 0 บาทโดยอัตโนมัติ.
   const whtEnabled = settings.wht_enabled !== "false";
   const whtPersonalAllowance = settings.wht_personal_allowance != null ? num(settings.wht_personal_allowance) : 60000;
-  const whtPeriodsPerYear = num(settings.wht_periods_per_year) || 12;
+  // Statutory caps are monthly. A part-month run (twice-monthly pay, custom
+  // range) gets the SSO cap for its share of each calendar month, so the runs
+  // of one month never exceed the cap together, and WHT is annualised by the
+  // run length instead of always x12.
+  const runDays = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1;
+  let monthShare = 0, fullMonths = 0;
+  for (let t = Date.parse(start); t <= Date.parse(end); t += 86400000) {
+    const d = new Date(t), dim = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    monthShare += 1 / dim;
+    if (d.getUTCDate() === dim && t - (dim - 1) * 86400000 >= Date.parse(start)) fullMonths += 1;
+  }
+  monthShare = Math.round(monthShare * 1e6) / 1e6;
+  const runSsoCap = ssoCap * monthShare;
+  const isWholeMonths = fullMonths > 0 && Math.abs(monthShare - fullMonths) < 1e-6;
+  const whtPeriodsPerYear = num(settings.wht_periods_per_year) || (isWholeMonths ? 12 / fullMonths : 12 * 30 / Math.max(1, runDays));
   const draftByEmployee: Record<string, any> = {};
   (draftRes.data || []).forEach((r: any) => (draftByEmployee[r.employee_id] = r));
   // Incomplete pairs are evidence for Timesheet, never paid work. Keep every
@@ -808,7 +822,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     const gross = round(baseGross + otGross + attendanceBonus);
     // ประกันสังคม base is the regular wage only — OT is excluded from the SSO base.
     const ssoBase = Math.max(0, baseGross);
-    const calculatedSso = ssoEnabled ? round(Math.min((ssoBase * ssoRate) / 100, ssoCap)) : 0;
+    const calculatedSso = ssoEnabled ? round(Math.min((ssoBase * ssoRate) / 100, runSsoCap)) : 0;
     // This is a company-wide Settings policy, not a per-payslip option.
     const sso = calculatedSso;
     const other = (draft.other_deduction != null ? round(num(draft.other_deduction)) : round(num(rule.other_deduction))) + adjustmentDeductions;
@@ -1631,7 +1645,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const amount = Number(p.amount), reason = String(p.reason || "").trim();
     const installments = Number(p.installments ?? 1);
     if (!validPlan(amount, installments) || !reason || reason.length > 500)
-      return reply(false, "เลือกยอด 1,000–5,000 บาท จำนวน 1–5 งวด และระบุเหตุผล");
+      return reply(false, "เลือกยอด 1,000–5,000 บาท จำนวน 1–10 งวด และระบุเหตุผล");
     const { data: emp } = await db.from("employees").select("status").eq("employee_id", employeeId).maybeSingle();
     if (!emp || lc(emp.status) !== "active") return reply(false, "เลือกพนักงานที่ใช้งานอยู่");
     const id = "ADV-" + crypto.randomUUID();
@@ -1938,7 +1952,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const amount = num(p.amount), reason = String(p.reason || "").trim();
     const installments = Number(p.installments ?? 1);
     if (!validPlan(amount, installments) || !reason || reason.length > 500)
-      return reply(false, "เลือกยอด 1,000–5,000 บาท จำนวน 1–5 งวด และระบุเหตุผล");
+      return reply(false, "เลือกยอด 1,000–5,000 บาท จำนวน 1–10 งวด และระบุเหตุผล");
     const id = "ADV-" + crypto.randomUUID();
     const { error } = await db.from("advances").insert({ advance_id: id, employee_id: e.employee_id, amount, installments, reason, request_date: todayISO(), status: "pending", created_at: nowISO() });
     if (error) return reply(false, "บันทึกคำขอเบิกเงินไม่สำเร็จ");

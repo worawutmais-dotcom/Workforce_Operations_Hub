@@ -1,5 +1,5 @@
 alter table public.advances
-  add column if not exists installments integer not null default 1 check (installments between 1 and 5),
+  add column if not exists installments integer not null default 1 check (installments between 1 and 10),
   add column if not exists repayments jsonb not null default '[]'::jsonb;
 alter table public.payroll_lines
   add column if not exists advance_details jsonb,

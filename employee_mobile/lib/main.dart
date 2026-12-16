@@ -2805,7 +2805,7 @@ class _AdvanceDialogState extends State<_AdvanceDialog> {
               initialValue: installments,
               decoration: const InputDecoration(labelText: 'หักจากเงินเดือน'),
               items: [
-                for (int i = 1; i <= 5; i++)
+                for (int i = 1; i <= 10; i++)
                   DropdownMenuItem(value: i, child: Text('$i งวด')),
               ],
               onChanged: sending
