@@ -106,6 +106,12 @@ const d0=await ssoCase("daily",false), d1=await ssoCase("daily",true), m0=await 
 check("daily 21 days x 500 = 10,500: SSO 0 by default",()=>{ assert.equal(d0.baseGross,10500,"base"); assert.equal(d0.sso,0,"sso"); assert.equal(d0.netPay,d0.grossPay,`net ${d0.netPay} gross ${d0.grossPay} bonus ${d0.attendanceBonus}`); });
 check("daily with sso_daily_enabled: SSO 525",()=>assert.equal(d1.sso,525));
 check("monthly 15,000 still SSO 750",()=>assert.equal(m0.sso,750));
+// ---- 10. Absent on every scheduled day = 0 base (owner policy). Nov 2026, Mon-Sat, 10,000.
+const absCase=async(logDays)=>{ records={payroll_rules:[rule(10000,null)],employees:[{employee_id:"A",status:"active"}],settings:[...baseSettings.filter(x=>x.key!=="workdays"&&x.key!=="sso_enabled"),{key:"workdays",value:"1,2,3,4,5,6"},{key:"sso_enabled",value:"true"}],attendance_log:shifts("A",logDays)};
+  return line(await previewPayroll("2026-11-01","2026-11-30")); };
+const none=await absCase([]), one=await absCase(["2026-11-02"]);
+check("no attendance all month: base 0, SSO 0, net 0 (was 1,666.67)",()=>{ assert.equal(none.scheduledDays,25); assert.equal(none.baseGross,0); assert.equal(none.sso,0); assert.equal(none.netPay,0); });
+check("one day worked: 10,000 - 24 x 333.33 = 2,000 (per-day rule unchanged)",()=>assert.equal(one.baseGross,2000));
 const lockSrc=src.slice(src.indexOf("async admin_lock_payroll"),src.indexOf("async admin_lock_payroll")+3000);
 check("lock refuses pending OT in the period",()=>{ assert.match(lockSrc,/eq\("status", "pending"\)[\s\S]*gte\("work_date", data\.startDate\)[\s\S]*lte\("work_date", data\.endDate\)/); assert.match(lockSrc,/OT รออนุมัติ/); });
 const issueSrc=src.slice(src.indexOf("async admin_issue_payslip"),src.indexOf("async admin_list_payslip_issues"));

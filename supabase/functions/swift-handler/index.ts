@@ -726,7 +726,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     Object.values(result).forEach((line: any) => {
       if (!monthly.has(line.employeeId)) return;
       let absenceCost = unpaidAmounts.get(line.employeeId)||0;
-      let scheduled = 0, absent = 0;
+      let scheduled = 0, absent = 0, absentScheduled = 0;
       for (let t = new Date(start + "T00:00:00Z").getTime(); ; t += 86400000) {
         const iso = new Date(t).toISOString().slice(0, 10);
         if (iso > end) break;
@@ -736,9 +736,13 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
         scheduled += 1;
         if (iso > today) continue;
         if (completeDaysByEmp[line.employeeId]?.has(iso) || incompleteDates[line.employeeId]?.has(iso) || leaveDatesByEmp[line.employeeId]?.has(iso)) continue;
-        absent += 1;
+        absent += 1; absentScheduled += 1;
         absenceCost += monthlyDaily(active);
       }
+      // Owner policy (2026-12-16): absent on every scheduled workday of the
+      // period (no work, no leave, nothing incomplete) earns no base pay. The
+      // per-day deduction alone would still pay the weekly days off.
+      if (scheduled > 0 && absentScheduled === scheduled) { absenceCost = Math.max(absenceCost, line.baseGross); line.wholePeriodAbsent = true; }
       absent += unpaidCounts.get(line.employeeId)||0;
       const ded = Math.min(Math.max(0, line.baseGross), round(absenceCost));
       line.scheduledDays = scheduled;
