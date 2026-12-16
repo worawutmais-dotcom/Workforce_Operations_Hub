@@ -1,0 +1,91 @@
+// Independent payroll QA (Claude, 2026-12-16) for docs/CLAUDE_PPP_SALARY_REVIEW.md.
+// Runs the real previewPayroll from swift-handler against an in-memory database.
+// Expected values are worked out by hand in the comments, not copied from output.
+// No network, no production data.
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {stripTypeScriptTypes} from "node:module";
+
+const src=readFileSync("supabase/functions/swift-handler/index.ts","utf8");
+const core=src.slice(src.indexOf("const reply ="),src.indexOf("Deno.serve(")).replace(/const todayISO = .*;/,'const todayISO = () => globalThis.__today || "2027-02-01";');
+let records={};
+const db={from(table){
+  const q=new Proxy({data:[...(records[table]||[])],eq(k,v){this.data=this.data.filter(r=>r[k]===v);return q;}},{get(o,k){return (k==="then"||k==="error")?undefined:k in o?o[k]:()=>q}});
+  return q;
+}};
+const api=new Function("db",stripTypeScriptTypes(core)+"\nreturn {previewPayroll,advanceProgress,computePeriodWHT}")(db);
+const {previewPayroll,advanceProgress}=api;
+
+const pad=n=>String(n).padStart(2,"0");
+const weekdays=(y,m)=>{ const out=[]; const last=new Date(Date.UTC(y,m,0)).getUTCDate(); for(let d=1;d<=last;d++){ const dt=new Date(Date.UTC(y,m-1,d)); const w=dt.getUTCDay(); if(w>0&&w<6) out.push(`${y}-${pad(m)}-${pad(d)}`);} return out; };
+const shifts=(id,dates,inT="08:30",outT="17:30")=>dates.flatMap(date=>[["check_in",inT],["check_out",outT]].map(([event_type,t])=>({employee_id:id,validity:"accepted",event_type,event_time:`${date}T${t}:00+07:00`})));
+const rule=(rate,eff,extra={})=>({employee_id:"A",pay_basis:"monthly",base_rate:rate,standard_hours:8,days_per_month:30,ot_enabled:true,ot_multiplier:1.5,effective_from:eff,...extra});
+const baseSettings=[{key:"workdays",value:"1,2,3,4,5"},{key:"shift_start",value:"09:00"},{key:"shift_grace_min",value:"5"},{key:"sso_enabled",value:"false"},{key:"wht_enabled",value:"false"}];
+const allDays=["2026-10","2026-11","2026-12","2027-01"].flatMap(m=>weekdays(+m.slice(0,4),+m.slice(5)));
+const line=r=>r.lines.find(l=>l.employeeId==="A");
+const results=[];
+const check=(name,fn)=>{ try{ fn(); results.push(["PASS",name]); }catch(e){ results.push(["FAIL",name,e.message.split("\n")[0]]); } };
+
+// ---- 1. Reference case from the brief: 15,000 → 21,000 from 2027-01-01, then 18,000 back-dated to 2026-11-16.
+// What the trigger stores: latest row + rate_history keyed by the replaced row's effective date.
+const before={...rule(21000,"2027-01-01"),rate_history:{"0001-01-01":rule(15000,null)}};
+const after={...rule(18000,"2026-11-16"),rate_history:{"0001-01-01":rule(15000,null),"2027-01-01":rule(21000,"2027-01-01")}};
+const months=[["2026-10-01","2026-10-31"],["2026-11-01","2026-11-30"],["2026-12-01","2026-12-31"],["2027-01-01","2027-01-31"]];
+const runAll=async(r)=>{ records={payroll_rules:[r],employees:[{employee_id:"A",status:"active"}],settings:baseSettings,attendance_log:shifts("A",allDays)}; const out=[]; for(const [s,e] of months) out.push(await previewPayroll(s,e)); return out; };
+const b=await runAll(before), a=await runAll(after);
+// Nov: 15 days at 15,000 + 15 days at 18,000 over 30 calendar days = 16,500.
+check("retro raise: base per month 15000/16500/18000/21000",()=>assert.deepEqual(a.map(r=>line(r).baseGross),[15000,16500,18000,21000]));
+check("retro raise: before edit 15000/15000/15000/21000",()=>assert.deepEqual(b.map(r=>line(r).baseGross),[15000,15000,15000,21000]));
+check("retro raise: October identical in every field",()=>assert.deepEqual(line(a[0]),line(b[0])));
+
+// ---- 2. Leap year: rate changes on 29 Feb 2028. 28 days at 15,000 + 1 day at 29,000 over 29 days = 15,482.76.
+records={payroll_rules:[{...rule(29000,"2028-02-29"),rate_history:{"0001-01-01":rule(15000,null)}}],employees:[{employee_id:"A",status:"active"}],settings:baseSettings,attendance_log:shifts("A",weekdays(2028,2))};
+globalThis.__today="2028-03-01";
+const leap=await previewPayroll("2028-02-01","2028-02-29");
+check("leap Feb 2028: 15,482.76",()=>assert.equal(line(leap).baseGross,15482.76));
+
+// ---- 3. No rate before the first effective date: never borrow a future rate for the gap.
+globalThis.__today="2027-02-01";
+records={payroll_rules:[rule(15000,"2026-11-16")],employees:[{employee_id:"A",status:"active"}],settings:baseSettings,attendance_log:shifts("A",weekdays(2026,11))};
+const gap=await previewPayroll("2026-11-01","2026-11-30");
+// 15 of 30 days rated → 7,500; unrated days are not counted as absences.
+check("gap before first rate: 7,500 and 0 absences",()=>{ assert.equal(line(gap).baseGross,7500); assert.equal(line(gap).absentDays,0); });
+
+// ---- 4. Deductions in January 2027 (21 weekdays), 15,000/month, daily = 500, per minute = 500/480.
+// Absent 4 Jan → 500. Late 5 Jan in at 09:35 (grace 5 → 30 min) → 30 × 500/480 = 31.25.
+// OT 120 min on 6 Jan approved at ×1.5 → 2 h × 62.5 × 1.5 = 187.50.
+const jan=weekdays(2027,1).filter(d=>d!=="2027-01-04"&&d!=="2027-01-05");
+records={payroll_rules:[rule(15000,"2026-01-01")],employees:[{employee_id:"A",status:"active"}],settings:baseSettings,
+  attendance_log:[...shifts("A",jan),...shifts("A",["2027-01-05"],"09:35","17:35")],
+  time_requests:[{employee_id:"A",request_type:"overtime",status:"approved",work_date:"2027-01-06",requested_minutes:120}]};
+const ded=line(await previewPayroll("2027-01-01","2027-01-31"));
+check("absence 1 day = 500",()=>{ assert.equal(ded.absentDays,1); assert.equal(ded.absenceDeduction,500); });
+check("late 30 min = 31.25",()=>assert.equal(ded.lateAbsenceDeduction,31.25));
+check("base after deductions = 14,468.75",()=>assert.equal(ded.baseGross,14468.75));
+check("OT 2 h ×1.5 = 187.50",()=>assert.equal(ded.otGross,187.5));
+
+// ---- 5. Unpaid leave over quota: personal leave quota 3, 4 days taken → 1 day (500) deducted.
+records={payroll_rules:[rule(15000,"2026-01-01")],employees:[{employee_id:"A",status:"active"}],settings:[...baseSettings,{key:"quota_personal",value:"3"}],
+  attendance_log:shifts("A",weekdays(2027,1).filter(d=>!["2027-01-11","2027-01-12","2027-01-13","2027-01-14"].includes(d))),
+  leave_requests:[{employee_id:"A",leave_type:"ลากิจ",start_date:"2027-01-11",end_date:"2027-01-14",status:"approved"}]};
+const lv=line(await previewPayroll("2027-01-01","2027-01-31"));
+check("personal leave 4 days, quota 3 → 500 deducted",()=>{ assert.equal(lv.paidLeaveDays,3); assert.equal(lv.unpaidLeaveDays,1); assert.equal(lv.absenceDeduction,500); });
+
+// ---- 6. Advance 1,000 in 3 installments = 333.33 + 333.33 + 333.34.
+check("advance 1,000 / 3 installments",()=>{ const loan={amount:1000,installments:3,repayments:[]}; const got=[]; for(let i=0;i<3;i++){ const p=advanceProgress(loan); got.push(p.nextAmount); loan.repayments.push({amount:p.nextAmount}); } assert.deepEqual(got,[333.33,333.33,333.34]); });
+
+// ---- 7. Statutory caps when paying twice a month (Settings allows pay_frequency = semimonthly).
+// Social security is capped at 750 per MONTH; two half-month runs of a 30,000 salary must not total 1,500.
+// Withholding must annualise each half-month run by 24, not 12.
+records={payroll_rules:[rule(30000,"2026-01-01")],employees:[{employee_id:"A",status:"active"}],
+  settings:[...baseSettings.filter(s=>!/sso_enabled|wht_enabled/.test(s.key)),{key:"sso_enabled",value:"true"},{key:"pay_frequency",value:"semimonthly"}],
+  attendance_log:shifts("A",weekdays(2027,1))};
+const h1=line(await previewPayroll("2027-01-01","2027-01-15")), h2=line(await previewPayroll("2027-01-16","2027-01-31"));
+const full=line(await previewPayroll("2027-01-01","2027-01-31"));
+check("semimonthly: SSO for the month ≤ 750",()=>assert.ok(h1.sso+h2.sso<=750,`got ${h1.sso} + ${h2.sso} = ${h1.sso+h2.sso}`));
+check("semimonthly: WHT for the month ≈ monthly WHT",()=>assert.ok(Math.abs((h1.wht+h2.wht)-full.wht)<=1,`halves ${h1.wht} + ${h2.wht} = ${(h1.wht+h2.wht).toFixed(2)} vs month ${full.wht}`));
+
+for(const r of results) console.log(r.join(" | "));
+const failed=results.filter(r=>r[0]==="FAIL");
+console.log(`CLAUDE_PAYROLL_QA ${results.length-failed.length}/${results.length} passed`);
+process.exitCode=failed.length?1:0;
