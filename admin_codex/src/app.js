@@ -854,7 +854,7 @@ function dashboardTeamCalendarHtml(month, team, attendanceDays, workdays, leaves
 }
 function bonusTable(rows,date,employees){
   const counts=kind=>rows.filter(row=>row.status===kind).length;
-  const stats=[["เข้าเกณฑ์ ณ วันนี้",counts("eligible")+" / "+rows.length,"✓"],["ยอดประมาณการ",fmtBaht(rows.reduce((sum,r)=>sum+r.amount,0)),"฿"],["รอข้อมูล",counts("waiting"),"…"],["มาสาย",counts("late"),"×"]];
+  const stats=[["เข้าเกณฑ์ ณ วันนี้",counts("eligible")+" / "+rows.length,"✓"],["ยอดประมาณการ",fmtBaht(rows.reduce((sum,r)=>sum+r.amount,0)),"฿"],["รอข้อมูล",counts("waiting"),"…"],["มาสาย / ขาดงาน",counts("late")+counts("absent"),"×"]];
   return `<div class="head"><div><h2>เบี้ยขยันประจำเดือน</h2><span class="sub">ณ ${fmtDate(date)} · ยืนยันยอดจริงหลังสิ้นเดือน</span></div><div class="spacer"></div><button class="btn sub sm" data-bonus-review>ตรวจเวลา</button></div>
     <div class="bonus-stats">${stats.map(([label,n,icon])=>`<div><i>${icon}</i><span>${label}<b>${n}</b></span></div>`).join('')}</div>
     <div class="bonus-list"><table><thead><tr><th>พนักงาน</th><th>ระดับ</th><th>ขั้นเบี้ยขยัน</th><th>สถานะ</th><th class="num">ประมาณการ</th></tr></thead><tbody>
@@ -862,10 +862,10 @@ function bonusTable(rows,date,employees){
       const emp=employees.find(e=>e.id===r.employeeId);
       return `<tr><td><b>${esc(emp?.name||r.employeeId)}</b><span class="sub">${esc(r.employeeId)}</span></td><td><b>LV${r.level}</b></td>
       <td><div class="bonus-track">${[1,2,3,4].map(n=>`<i class="${n<=r.level?'hit':''}"></i>`).join('')}</div></td>
-      <td><span class="badge ${r.level?'good':r.status==='late'?'bad':'amber'}">${r.level?'เข้าเกณฑ์':r.status==='late'?'มาสาย':'รอข้อมูล'}</span></td>
+      <td><span class="badge ${r.level?'good':r.status==='late'||r.status==='absent'?'bad':'amber'}">${r.level?'เข้าเกณฑ์':r.status==='late'?'มาสาย':r.status==='absent'?'ขาดงาน':'รอข้อมูล'}</span></td>
       <td class="num"><b>${fmtBaht(r.amount)}</b></td></tr>`;
     }).join('')||'<tr><td colspan="5">ยังไม่มีพนักงานที่เปิดใช้งาน</td></tr>'}
-    </tbody></table></div><p class="sub">ไม่สายต่อเนื่อง 1–4 เดือนขึ้นไป · 300 / 400 / 500 / 600 บาท · มาสายเริ่มนับใหม่เดือนถัดไป</p>`;
+    </tbody></table></div><p class="sub">ไม่สายและไม่ขาดงานต่อเนื่อง 1–4 เดือนขึ้นไป · 300 / 400 / 500 / 600 บาท · มาสายหรือขาดงานเริ่มนับใหม่เดือนถัดไป · วันลาที่อนุมัติไม่ตัดสิทธิ์</p>`;
 }
 async function loadBonusPanel(panel){
   try{

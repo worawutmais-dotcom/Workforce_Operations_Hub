@@ -166,6 +166,19 @@ const updSrc=src.slice(src.indexOf("async admin_update_advance"),src.indexOf("as
 check("edit/delete advance refused once any repayment exists",()=>{ assert.equal((updSrc.match(/repayments \|\| \[\]\)\.length\) return reply\(false/g)||[]).length,2); });
 check("edit/delete OT and leave refused inside locked period",()=>{ assert.equal((updSrc.match(/lockedPayrollFor(Date|Range)\(/g)||[]).length,6); });
 check("edit/delete limited to owner and manager",()=>{ assert.match(src,/const ADMIN_EDIT = \["owner", "manager"\]/); assert.equal((updSrc.match(/verify\(p\.adminToken, ADMIN_EDIT\)/g)||[]).length,6); });
+
+// ---- 13. Owner policy 2026-12-16: an absence (scheduled workday, no record, no approved leave) loses the month.
+const decOn=bonusDays.filter(d=>d<"2027-01"&&d!=="2026-12-10");
+const oneDay=await bonusRun(shifts("A",["2026-12-01"],"09:00","18:00"),"2026-12-01","2026-12-31","2027-01-05");
+const ab1=await bonusRun(shifts("A",decOn,"09:00","18:00"),"2026-12-01","2026-12-31","2027-01-05");
+const lv1=await bonusRun(shifts("A",decOn,"09:00","18:00"),"2026-12-01","2026-12-31","2027-01-05",{leave_requests:[{employee_id:"A",leave_type:"ลาป่วย",start_date:"2026-12-10",end_date:"2026-12-10",status:"approved"}]});
+const hol1=await bonusRun(shifts("A",decOn,"09:00","18:00"),"2026-12-01","2026-12-31","2027-01-05",{holidays:[{date:"2026-12-10",name:"วันรัฐธรรมนูญ",multiplier:2}]});
+check("bonus: 1 day worked, 22 absent → 0 (was 300)",()=>assert.equal(oneDay.attendanceBonus||0,0));
+check("bonus: absent 1 day (10 Dec) → 0",()=>assert.equal(ab1.attendanceBonus||0,0));
+check("bonus: approved leave that day keeps 300",()=>assert.equal(lv1.attendanceBonus,300));
+check("bonus: day-off holiday is not an absence → 300",()=>assert.equal(hol1.attendanceBonus,300));
+const abJan=await bonusRun([...shifts("A",bonusDays.filter(d=>d!=="2027-01-12"),"09:00","18:00")],"2027-02-01","2027-02-28","2027-03-05");
+check("bonus: absence in Jan resets streak → Feb 300",()=>assert.equal(abJan.attendanceBonus,300));
 for(const r of results) console.log(r.join(" | "));
 const failed=results.filter(r=>r[0]==="FAIL");
 console.log(`CLAUDE_PAYROLL_QA ${results.length-failed.length}/${results.length} passed`);

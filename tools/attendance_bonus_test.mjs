@@ -32,10 +32,12 @@ assert.equal(pending("2027-02-01","2027-02-15"),false);
 assert.equal(pending("2027-02-01","2027-02-28"),true);
 const jan=await preview("2027-01-16","2027-01-31");
 assert.equal(jan.lines[0].workDays,1);
-assert.equal(jan.lines[0].attendanceBonus,400);
+// Owner policy 2026-12-16: one day worked in each month means absences, so no bonus
+// (was 400 under the late-only rule).
+assert.equal(jan.lines[0].attendanceBonus||0,0);
 assert.equal(jan.lines[0].baseGross,500);
-assert.equal(jan.lines[0].grossPay,900);
-assert.equal(jan.totalNet,900);
+assert.equal(jan.lines[0].grossPay,500);
+assert.equal(jan.totalNet,500);
 console.log("Split payroll preview passed");
 records.payroll_rules[0].pay_basis="monthly";
 records.payroll_rules[0].base_rate=15000;

@@ -1370,6 +1370,8 @@ class _Today extends StatelessWidget {
                                 ? "รอข้อมูล"
                                 : bonus!["status"] == "late"
                                 ? "มาสาย · ฿0"
+                                : bonus!["status"] == "absent"
+                                ? "ขาดงาน · ฿0"
                                 : "ประมาณ ฿${bonus!["amount"]}",
                             style: const TextStyle(
                               fontWeight: FontWeight.w600,

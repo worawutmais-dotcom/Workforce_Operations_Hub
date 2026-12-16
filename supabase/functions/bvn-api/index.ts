@@ -466,8 +466,29 @@ function pendingBonusMonth(start: string, end: string) {
   return end >= today && bonusMonths(start < today ? today : start, end, "9999-12-31").length > 0;
 }
 
-function bonusTotals(days: any[], months: string[], cutoff: number) {
+// Owner policy (2026-12-16): a month earns the bonus only with no late arrival
+// AND no absence. Absent = a scheduled workday (not a day-off holiday, not in
+// the future) with no attendance record and no approved leave.
+type BonusAbsence = { workdays: Set<string>; offHolidays: Set<string>; leave: Record<string, Set<string>>; until: string };
+async function bonusAbsenceInfo(from: string, until: string, settings: Record<string, string>): Promise<BonusAbsence> {
+  const [hol, lv] = await Promise.all([
+    db.from("holidays").select("date,name").gte("date", from).lte("date", until),
+    db.from("leave_requests").select("employee_id,start_date,end_date").eq("status", "approved").gte("end_date", from).lte("start_date", until),
+  ]);
+  const leave: Record<string, Set<string>> = {};
+  for (const r of lv.data || []) {
+    const set = leave[r.employee_id] ||= new Set();
+    for (let t = Date.parse(String(r.start_date) + "T00:00:00Z"); t <= Date.parse(String(r.end_date || r.start_date) + "T00:00:00Z"); t += 86400000) set.add(new Date(t).toISOString().slice(0, 10));
+  }
+  return {
+    workdays: new Set(String(settings.workdays || "1,2,3,4,5").split(",").map(d => d.trim())),
+    offHolidays: new Set((hol.data || []).filter((h: any) => String(h.name || "") !== "กำหนด OT รายวัน").map((h: any) => String(h.date))),
+    leave, until,
+  };
+}
+function bonusTotals(days: any[], months: string[], cutoff: number, absence?: BonusAbsence) {
   const monthly = new Map<string, Map<string, number>>();
+  const seen = new Map<string, Set<string>>();
   for (const day of days) {
     if (!day.inTs || day.date < "2026-12-01") continue;
     const key = day.date.slice(0, 7);
@@ -476,6 +497,22 @@ function bonusTotals(days: any[], months: string[], cutoff: number) {
     if (h * 60 + m > cutoff) history.set(key, -1);
     else if (day.outTs > day.inTs && !history.has(key)) history.set(key, 1);
     monthly.set(day.employeeId, history);
+    (seen.get(day.employeeId) || seen.set(day.employeeId, new Set()).get(day.employeeId)!).add(day.date);
+  }
+  if (absence) {
+    for (const [id, history] of monthly) {
+      for (const [key, value] of history) {
+        if (value !== 1) continue;
+        const last = new Date(Date.UTC(+key.slice(0, 4), +key.slice(5, 7), 0)).toISOString().slice(0, 10);
+        for (let t = Date.parse(key + "-01T00:00:00Z"); ; t += 86400000) {
+          const iso = new Date(t).toISOString().slice(0, 10);
+          if (iso > last || iso > absence.until) break;
+          if (!absence.workdays.has(String(weekdayOf(iso))) || absence.offHolidays.has(iso)) continue;
+          if (seen.get(id)?.has(iso) || absence.leave[id]?.has(iso)) continue;
+          history.set(key, -2); break;
+        }
+      }
+    }
   }
   const totals = new Map<string, number>();
   for (const [id, history] of monthly) {
@@ -519,26 +556,30 @@ function payrollDays(logs:any[]) {
   });
   return byDay;
 }
-function bonusView(days:any[], date:string, settings:Record<string,string>, ids:string[]) {
+function bonusView(days:any[], date:string, settings:Record<string,string>, ids:string[], absence?: BonusAbsence) {
   const month = date.slice(0,7);
   const [h,m] = (settings.shift_start || "09:00").split(":").map(Number);
   const cutoff = h*60 + m + num(settings.shift_grace_min ?? 5);
-  const totals = bonusTotals(days,[month],cutoff);
+  const totals = bonusTotals(days,[month],cutoff,absence);
   const late = new Set(days.filter(d => {
     if (!d.inTs || !d.date.startsWith(month)) return false;
     const [hour,min] = hhmm(d.inTs).split(":").map(Number);
     return hour*60+min>cutoff;
   }).map(d=>d.employeeId));
+  const absentIds = new Set<string>();
+  if (absence) for (const id of ids) { const own = days.filter(d => d.employeeId === id && d.date.startsWith(month)); if (own.length && !totals.get(id) && !late.has(id)) absentIds.add(id); }
   return ids.map(employeeId=>{
     const amount = totals.get(employeeId) || 0;
-    return { employeeId, amount, level:amount ? amount/100-2 : 0, status:amount?"eligible":late.has(employeeId)?"late":"waiting" };
+    return { employeeId, amount, level:amount ? amount/100-2 : 0, status:amount?"eligible":late.has(employeeId)?"late":absentIds.has(employeeId)?"absent":"waiting" };
   });
 }
 async function bonusForToday(ids:string[], employeeId?:string) {
   const today=todayISO(), from=new Date(today.slice(0,7)+"-01T00:00:00Z");
   from.setUTCMonth(from.getUTCMonth()-3);
   const [logs,settings]=await Promise.all([payrollLogs(from.toISOString().slice(0,10),today,employeeId),settingsMap()]);
-  return bonusView(Object.values(payrollDays(logs.data)),today,settings,ids);
+  const startIso = from.toISOString().slice(0,10) < "2026-12-01" ? "2026-12-01" : from.toISOString().slice(0,10);
+  const absence = await bonusAbsenceInfo(startIso, today, settings);
+  return bonusView(Object.values(payrollDays(logs.data)),today,settings,ids,absence);
 }
 
 async function previewPayroll(start: string, end: string, settleIds: string[] = []) {
@@ -824,7 +865,8 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     issue: !it.inTs ? "no_checkin" : !it.outTs ? "no_checkout" : "invalid_time",
   }));
   const autoExcludedIncompleteDays = incompleteDays.map((day: any) => ({ ...day, payrollTreatment: "excluded" }));
-  const bonuses = bonusTotals(historyDays, months, shiftMinute + shiftGrace);
+  const bonusAbsence = months.length ? await bonusAbsenceInfo(bonusStart, end < todayISO() ? end : todayISO(), settings) : undefined;
+  const bonuses = bonusTotals(historyDays, months, shiftMinute + shiftGrace, bonusAbsence);
   for (const id of bonuses.keys()) {
     if (!result[id] && activeEmp.has(id) && ruleBy[id]) {
       result[id] = { employeeId: id, workDays: 0, regularMinutes: 0, otMinutes: 0, baseGross: 0, otGross: 0 };
