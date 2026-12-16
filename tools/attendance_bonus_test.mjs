@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readFileSync,writeFileSync} from "node:fs";
 import {stripTypeScriptTypes} from "node:module";
 const src=readFileSync("supabase/functions/swift-handler/index.ts","utf8");
 const helpers=src.slice(src.indexOf("function bonusMonths("),src.indexOf("async function payrollLogs("));
@@ -108,6 +108,45 @@ assert.deepEqual(histories.map(rows=>rows.map(r=>r.level)),[[1,0,1,1,1],[2,1,0,2
 assert.equal(histories[2].reduce((s,r)=>s+r.amount,0),1700);
 console.log("25 repayment plans and 5 employees x 3 months passed");
 if(process.env.PPP_DEMO_JSON){
-  const {writeFileSync}=await import("node:fs");
+
   writeFileSync(process.env.PPP_DEMO_JSON,JSON.stringify({staff,histories,periods,simulation}));
 }
+
+// Three completed months before the December rollout. Recalculate open previews after an edit.
+const team=staff.slice(0,4);
+records.employees=team.map(e=>({employee_id:e.id,status:"active",name:e.name}));
+records.payroll_rules=team.map((e,i)=>({employee_id:e.id,pay_basis:"monthly",base_rate:15000+i*3000,standard_hours:8,days_per_month:30,ot_enabled:false}));
+records.advances=[];
+const sampleRows=[],sampleEvents=[];
+for(const [month,last] of [["2026-09",30],["2026-10",31],["2026-11",30]]){
+  records.attendance_log=[];
+  for(let day=1;day<=last;day++){
+    const iso=month+"-"+String(day).padStart(2,"0");
+    if([0,6].includes(new Date(iso).getUTCDay()))continue;
+    for(const [i,e] of team.entries()){
+      for(const event_type of ["check_in","check_out"]){
+        const time=event_type==="check_out"?"17:30":i===1&&day===5?"08:50":"08:30";
+        records.attendance_log.push({employee_id:e.id,event_type,event_time:iso+"T"+time+":00+07:00",validity:"accepted"});
+      }
+    }
+  }
+  sampleEvents.push(...records.attendance_log);
+  const calculate=()=>preview(month+"-01",month+"-"+last,[]);
+  const before=await calculate();
+  assert.equal(before.lines.length,4);
+  for(const row of before.lines){
+    const emp=team.find(e=>e.id===row.employeeId);
+    assert.equal(row.baseGross,records.payroll_rules.find(r=>r.employee_id===emp.id).base_rate);
+    sampleRows.push({month,id:emp.id,name:emp.name,days:row.workDays,base:row.baseGross,net:row.netPay});
+  }
+  records.payroll_rules[0].base_rate=17500;
+  const after=await calculate();
+  for(const row of after.lines)assert.equal(row.baseGross,before.lines.find(x=>x.employeeId===row.employeeId).baseGross+(row.employeeId===team[0].id?2500:0));
+  records.payroll_rules[0].base_rate=15000;
+}
+if(process.env.PPP_SALARY_DEMO){
+  for(const [file,rows] of Object.entries({salary:sampleRows,events:sampleEvents})){
+    writeFileSync(process.env.PPP_SALARY_DEMO+"/"+file+".csv","\ufeff"+[Object.keys(rows[0]),...rows.map(r=>Object.values(r))].map(r=>r.join(",")).join("\r\n"));
+  }
+}
+console.log("Salary edit passed for 4 employees x 3 months",sampleEvents.length);

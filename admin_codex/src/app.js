@@ -472,7 +472,7 @@ function applyRoleNavigation(){
 }
 const NAV_GROUP={payrules:"payroll",audit:"settings"};
 const GROUP_TABS={
-  payroll:[["payroll","ตรวจ Timesheet · ออกสลิป"],["payrules","ตั้งเรตค่าจ้าง · OT"]],
+  payroll:[["payroll","ตรวจ Timesheet · ออกสลิป"],["payrules","แก้ไขเงินเดือน · ค่าจ้างและ OT"]],
   settings:[["settings","ตั้งค่าระบบ"],["audit","บันทึกการใช้งาน"]]
 };
 function groupTabsHtml(active){
@@ -1590,11 +1590,19 @@ async function renderPeople(){
       const fields=[e.name,e.role,e.department,e.phone,e.nationalId]; const complete=fields.filter(Boolean).length, percent=Math.round(complete/fields.length*100);
       const usage=(usageD.rows||[]).find(x=>x.employeeId===e.id)||{};
       const todo=[]; if(!e.phone) todo.push(["โทรศัพท์","เพิ่มช่องทางติดต่อ"]); if(!e.nationalId) todo.push(["เอกสาร","บันทึกเลขบัตรประชาชน"]); if(!e.role||e.role==="Employee") todo.push(["ตำแหน่ง","ระบุตำแหน่งงาน"]); if(pending) todo.push(["งานค้าง",`รอจัดการ ${pending} รายการ`]);
-      host.innerHTML=`<div class="people-dossier-header"><div class="pc-identity"><div class="employee-avatar">${esc((e.name||e.id).trim().slice(0,2))}</div><div><b>${esc(e.name||e.id)}</b><span>${esc(e.id)} · ${active?"ใช้งาน":"ปิดใช้งาน"}</span><small>${esc(e.role||"ยังไม่ระบุตำแหน่ง")}${e.department?` · ${esc(e.department)}`:""}</small></div></div><div class="people-dossier-facts"><span><small>ข้อมูลติดต่อ</small><b>${e.phone?esc(e.phone):"ยังไม่ระบุ"}</b></span><span><small>เอกสาร</small><b class="${e.nationalId?"good":"warn"}">${e.nationalId?"ครบแล้ว":"รอติดตาม"}</b></span><span><small>การลงเวลา</small><b>${e.locationRequired?"เช็กตามพื้นที่":"ไม่บังคับพื้นที่"}</b></span></div><div class="pc-actions"><button class="btn sub sm" id="pDetailCalendar">ปฏิทินเวลา</button><button class="btn sm" id="pDetailEdit">แก้ไขข้อมูล</button><button class="employee-icon-btn" id="pDetailMenu" title="จัดการ">⋯</button></div></div>
+      host.innerHTML=`<div class="people-dossier-header"><div class="pc-identity"><div class="employee-avatar">${esc((e.name||e.id).trim().slice(0,2))}</div><div><b>${esc(e.name||e.id)}</b><span>${esc(e.id)} · ${active?"ใช้งาน":"ปิดใช้งาน"}</span><small>${esc(e.role||"ยังไม่ระบุตำแหน่ง")}${e.department?` · ${esc(e.department)}`:""}</small></div></div><div class="people-dossier-facts"><span><small>ข้อมูลติดต่อ</small><b>${e.phone?esc(e.phone):"ยังไม่ระบุ"}</b></span><span><small>เอกสาร</small><b class="${e.nationalId?"good":"warn"}">${e.nationalId?"ครบแล้ว":"รอติดตาม"}</b></span><span><small>การลงเวลา</small><b>${e.locationRequired?"เช็กตามพื้นที่":"ไม่บังคับพื้นที่"}</b></span></div><div class="pc-actions"><button class="btn sub sm" id="pDetailCalendar">ปฏิทินเวลา</button>${allowedPages().includes("payrules")?`<button class="btn sub sm" id="pDetailSalary">แก้ไขเงินเดือน</button>`:""}<button class="btn sm" id="pDetailEdit">แก้ไขข้อมูล</button><button class="employee-icon-btn" id="pDetailMenu" title="จัดการ">⋯</button></div></div>
         <div class="people-dossier-tabs people-dossier-actions" aria-label="ทางลัดของพนักงาน"><button type="button" id="pDetailAttendance" title="เปิดปฏิทินเวลาเข้างานรายวัน">ปฏิทินเวลาเข้างาน ↗</button><button type="button" id="pDetailRequests" title="ไปหน้าหลักเพื่ออนุมัติคำขอ" ${pending?"":"disabled"}>คำขอรออนุมัติ <b>${fmtInt(pending)}</b>${pending?" ↗":""}</button><button type="button" id="pDetailDocuments" title="แก้ชื่อ ตำแหน่ง เบอร์โทร เลขบัตร">แก้ข้อมูล / เอกสาร ↗</button></div>
         <div class="people-dossier-body"><div class="pc-complete"><div><span>ความครบถ้วนของโปรไฟล์</span><b>${percent}%</b></div><i><em style="width:${percent}%"></em></i><small>กรอกแล้ว ${complete} จาก ${fields.length} รายการหลัก</small></div>
         ${leaveQuotaHtml(usage, usageD.quota||{})}
         <div class="pc-section"><div class="pc-section-head"><b>งานที่ต้องจัดการ</b><span>${todo.length?`${todo.length} รายการ`:"พร้อม"}</span></div>${todo.length?`<div class="pc-todos">${todo.map(x=>`<button type="button" data-pc-action="edit"><i>!</i><span><b>${x[0]}</b><small>${x[1]}</small></span><em>›</em></button>`).join("")}</div>`:`<div class="pc-clear"><i>✓</i><span>ข้อมูลสำคัญพร้อมใช้งาน</span></div>`}</div></div>`;
+      const salary=host.querySelector("#pDetailSalary");
+      if(salary) salary.onclick=()=>withBtn(salary,async()=>{
+        try{
+          clearApiReadCache();
+          const {rules}=await api("admin_list_pay_rules");
+          if(salary.isConnected && state.page==="people") payRuleDialog(rules.find(r=>r.employeeId===e.id));
+        }catch(err){ toast(err.message,"bad"); }
+      });
       $("#pDetailEdit").onclick=()=>employeeDialog(e); $("#pDetailCalendar").onclick=()=>openAttendanceCalendar(e.id);
       $("#pDetailAttendance").onclick=()=>openAttendanceCalendar(e.id); $("#pDetailRequests").onclick=()=>{ if(pending) go("dashboard"); }; $("#pDetailDocuments").onclick=()=>employeeDialog(e);
       host.querySelectorAll("[data-pc-action]").forEach(b=>b.onclick=()=>employeeDialog(e));
@@ -1835,7 +1843,7 @@ async function employeeOnboardingDialog(){
   const showPay=()=>{
     const body=el(`<div><div class="flow-steps"><span class="step"><span class="n">1</span>ข้อมูลบัญชี</span><span class="line"></span><span class="step"><span class="n">2</span>กำหนดค่าจ้าง</span></div><div class="notice blue"><b>${esc(draft.name)}</b><br><span class="sub">เลือกวิธีจ่ายเพียงแบบเดียว แล้วกรอกยอดตามที่ตกลง</span></div></div>`);
     body.append(field("วิธีจ่ายค่าจ้าง",`<select id="obBasis"><option value="monthly">เงินเดือนรายเดือน</option><option value="daily">ค่าจ้างรายวัน</option><option value="hourly">ค่าจ้างรายชั่วโมง</option></select>`));
-    const grid=el(`<div class="grid2"></div>`); grid.append(field(`<span id="obRateLabel">เงินเดือนต่อเดือน</span>`,`<input id="obRate" type="number" min="0.01" step="0.01" value="${esc(draft.baseRate)}" placeholder="เช่น 18000">`,`<span id="obRateHelp">ยอดก่อนหักต่อเดือน</span>`),field("ชั่วโมงทำงานมาตรฐาน/วัน",`<input id="obHours" type="number" min="1" max="24" step="0.5" value="${esc(draft.standardHours)}">`),field("ตัวคูณ OT",`<input id="obOtMul" type="number" min="1" step="0.25" value="${esc(draft.otMultiplier)}">`),field("วันทำงานต่อเดือน",`<input id="obDays" type="number" min="1" max="31" step="1" value="${esc(draft.daysPerMonth)}">`)); body.append(grid);
+    const grid=el(`<div class="grid2"></div>`); grid.append(field(`เงินเดือนต่อเดือน`,`<input id="obRate" type="number" min="0.01" step="0.01" value="${esc(draft.baseRate)}" placeholder="เช่น 18000">`,`<span id="obRateHelp">ยอดก่อนหักต่อเดือน</span>`),field("ชั่วโมงทำงานมาตรฐาน/วัน",`<input id="obHours" type="number" min="1" max="24" step="0.5" value="${esc(draft.standardHours)}">`),field("ตัวคูณ OT",`<input id="obOtMul" type="number" min="1" step="0.25" value="${esc(draft.otMultiplier)}">`),field("วันทำงานต่อเดือน",`<input id="obDays" type="number" min="1" max="31" step="1" value="${esc(draft.daysPerMonth)}">`)); body.append(grid);
     body.append(el(`<div class="notice" id="obPayPreview">กำหนดเงินเดือนรายเดือนก่อนสร้างพนักงาน</div>`));
     body.append(el(`<label class="check"><input type="checkbox" id="obOt" ${draft.otEnabled?"checked":""}> เปิด OT ให้พนักงานคนนี้</label>`));
     const back=el(`<button class="btn sub">ย้อนกลับ</button>`); back.onclick=()=>{ draft.payBasis=$("#obBasis").value; draft.baseRate=$("#obRate").value; draft.standardHours=$("#obHours").value; draft.otMultiplier=$("#obOtMul").value; draft.daysPerMonth=$("#obDays").value; draft.otEnabled=$("#obOt").checked; closeModal(); showIdentity(); };
@@ -1860,7 +1868,7 @@ async function employeeOnboardingDialog(){
     const syncPayCopy=()=>{
       const basis=$("#obBasis").value, rate=Number($("#obRate").value||0);
       const copy={monthly:["เงินเดือนต่อเดือน","ยอดก่อนหักต่อเดือน","เงินเดือน"],daily:["ค่าจ้างต่อวัน","จ่ายตามวันทำงานที่บันทึก","ค่าจ้าง"],hourly:["ค่าจ้างต่อชั่วโมง","จ่ายตามชั่วโมงทำงานที่บันทึก","ค่าจ้าง"]}[basis]||[];
-      $("#obRateLabel").textContent=copy[0]; $("#obRateHelp").textContent=copy[1];
+      body.querySelector('label[for="obRate"]').textContent=copy[0]; $("#obRateHelp").textContent=copy[1];
       $("#obPayPreview").innerHTML=rate>0?`<b>${copy[2]}ที่ตั้งไว้ ${fmtBaht(rate)}</b><br><span class="sub">${basis==='monthly'?'ต่อเดือน':'ต่อ'+(basis==='daily'?'วัน':'ชั่วโมง')} · แก้ไขภายหลังได้ที่เมนูค่าจ้างและ OT</span>`:'<span class="sub">กรอกยอดค่าจ้างก่อนสร้างพนักงาน</span>';
     };
     $("#obBasis").onchange=syncPayCopy; $("#obRate").oninput=syncPayCopy; syncPayCopy();
@@ -1871,16 +1879,31 @@ async function employeeOnboardingDialog(){
 // Local-only reference data for explaining the pay setup.  It is intentionally
 // never sent to the API or database.
 function openThreeMonthPayrollDemo(){
-  const people=[
-    ["PPP-0001","สมชาย ใจดี","รายเดือน",18000,"ก.ย. 18,000 · ต.ค. 18,000 · พ.ย. 18,000","฿54,000"],
-    ["PPP-0002","วิภา แสงทอง","รายวัน",650,"ก.ย. 21 วัน · ต.ค. 22 วัน · พ.ย. 20 วัน","฿40,950"],
-    ["PPP-0003","อนันต์ พูนผล","รายชั่วโมง",75,"ก.ย. 160 ชม. · ต.ค. 168 ชม. · พ.ย. 152 ชม.","฿36,000"],
-    ["PPP-0004","สุภาวดี แก้วดี","รายเดือน",22000,"ลาอนุมัติ 2 วัน · OT อนุมัติ 6 ชม.","฿67,320"],
-    ["PPP-0005","ธนา บุญมี","รายวัน",550,"ก.ย. 20 วัน · ต.ค. 21 วัน · พ.ย. 19 วัน","฿33,000"],
-  ];
-  const body=el(`<div><div class="notice blue"><b>ตัวอย่างการคำนวณ 3 เดือน</b><br><span class="sub">ข้อมูลจำลองสำหรับอธิบายรูปแบบการจ่ายเงินเท่านั้น ไม่บันทึกลงฐานข้อมูล</span></div><div class="panel" style="margin:14px 0 0"><div class="head"><h2>กันยายน – พฤศจิกายน 2569</h2><span class="sub">OT รวมเฉพาะรายการที่ผู้ดูแลอนุมัติแล้ว</span></div><div class="body flush"><table><thead><tr><th>พนักงาน</th><th>วิธีจ่าย</th><th class="num">อัตรา</th><th>ข้อมูลลงเวลา 3 เดือน</th><th class="num">รายได้ก่อนหัก</th></tr></thead><tbody>${people.map(r=>`<tr><td class="person">${esc(r[1])}<span class="sub">${esc(r[0])}</span></td><td>${esc(r[2])}</td><td class="num">${fmtBaht(r[3])}</td><td>${esc(r[4])}</td><td class="num"><b>${esc(r[5])}</b></td></tr>`).join("")}</tbody></table></div></div><p class="sub" style="margin:12px 0 0">หลักการ: รายเดือน = เงินเดือน × จำนวนเดือน, รายวัน = อัตรา × วันที่ทำงาน, รายชั่วโมง = อัตรา × ชั่วโมงที่บันทึกจริง; OT จะถูกคิดเฉพาะเมื่อสถานะเป็น “อนุมัติ” เท่านั้น</p></div>`);
-  const close=el(`<button class="btn">เข้าใจแล้ว</button>`); close.onclick=closeModal;
-  openModal("ตัวอย่างพนักงาน 5 คน · 3 เดือน",body,[close]);
+  const names=["มนัสวี","กิตติ","พลอย","ธนกร"];
+  const body=el(`<div><div class="notice blue">ข้อมูลจำลอง ก.ย.–พ.ย. 2569 · ทำงานจันทร์–ศุกร์ครบทุกวัน<br>ลองเปลี่ยนฐานเงินเดือนเดือน พ.ย. เพื่อดูยอดก่อนหักได้ทันที ไม่มีการบันทึกลงระบบ</div>
+    <div style="overflow:auto;margin-top:14px"><table><thead><tr><th>พนักงาน</th><th>ก.ย. · 22 วัน</th><th>ต.ค. · 22 วัน</th><th>พ.ย. · 21 วัน</th><th>รวม 3 เดือน</th></tr></thead>
+    <tbody></tbody></table></div><div class="notice" aria-live="polite"></div></div>`);
+  const amounts=names.map((_,i)=>15000+3000*i);
+  const inputs=names.map((name,i)=>{
+    const row=el(`<tr><td>${name} ตัวอย่าง<span class="sub">PPP-000${i+1}</span></td>
+      <td>${fmtBaht(amounts[i])}</td><td>${fmtBaht(amounts[i])}</td>
+      <td><input type="number" aria-label="เงินเดือน พ.ย. ของ${name}" style="width:108px" min="0.01" step="0.01" required value="${amounts[i]}"></td><td></td></tr>`);
+    body.querySelector("tbody").append(row);
+    return row.querySelector("input");
+  });
+  function update(){
+    const totals=inputs.map((input,i)=>{
+      const total=input.validity.valid ? amounts[i]*2+input.valueAsNumber : NaN;
+      input.closest("tr").lastElementChild.textContent=Number.isFinite(total)?fmtBaht(total):"—";
+      return total;
+    });
+    body.querySelector("[aria-live]").textContent=totals.every(Number.isFinite)
+      ?"รวมค่าแรงฐาน 4 คน ตลอด 3 เดือน  "+fmtBaht(totals.reduce((a,b)=>a+b,0))
+      :"กรอกเงินเดือนมากกว่า 0 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง";
+  }
+  body.oninput=update; update();
+  const close=el('<button class="btn">ปิดตัวอย่าง</button>'); close.onclick=closeModal;
+  openModal("ตัวอย่างพนักงาน 4 คน · 3 เดือน",body,[close]);
 }
 
 function employeeDialog(emp){
@@ -3301,7 +3324,7 @@ function payRuleDialog(r){
   updOt();
   ok.onclick=()=>withBtn(ok, async ()=>{
     const baseRate=parseFloat(body.querySelector("#rRate").value);
-    if(!(baseRate>=0)){ fieldBad("#rRate","อัตราฐานต้องเป็นตัวเลขตั้งแต่ 0 บาทขึ้นไป",body); return; }
+    if(!(baseRate>0)||!body.querySelector("#rRate").validity.valid){ fieldBad("#rRate","กรอกค่าจ้างมากกว่า 0 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง",body); return; }
     const effectiveFrom=body.querySelector("#rEff").value;
     if(!effectiveFrom){ fieldBad("#rEff","เลือกวันที่เรตนี้มีผล",body); return; }
     try{
@@ -3315,10 +3338,10 @@ function payRuleDialog(r){
         effectiveFrom,
         updatedBy:state.reviewer||"Admin",
       });
-      closeModal(); toast("บันทึกเรตค่าจ้างแล้ว","good"); renderPayrules();
+      closeModal(); toast("บันทึกค่าจ้างของ "+r.name+" แล้ว · "+fmtBaht(baseRate),"good"); if(state.page==="payrules") await renderPayrules();
     }catch(err){ toast(err.message,"bad"); }
   });
-  openModal("ตั้ง / แก้ไขเรตค่าจ้าง", body, [cancel, ok]);
+  openModal("แก้ไขเงินเดือนและค่าจ้าง", body, [cancel, ok]);
 }
 
 /* =================================================================
