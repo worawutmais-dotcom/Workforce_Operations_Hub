@@ -3765,7 +3765,8 @@ function pmRenderDetail(){
     ? `${canEdit?`<div class="pm-ts-toolbar"><button id="pmSaveAll" class="btn sm" type="button" disabled>บันทึกทุกวันที่แก้ไข</button><button type="button" class="btn sub sm" id="pmFill">กรอกหลายวัน</button><span role="status" class="pm-ts-dirty" id="pmDirtyCount">ยังไม่มีการแก้ไข</span></div>`:""}<div class="pm-ts-table-wrap"><table class="pm-ts-table"><thead><tr><th>วันที่</th><th>สถานะ</th><th>เวลาเข้า</th><th>เวลาออก</th><th class="num">ชม.</th><th></th></tr></thead><tbody>${tableRows}</tbody></table></div>`
     : `<div class="pm-cal-legend" aria-label="คำอธิบายสีสถานะ"><span class="pm-lg present">ครบ</span><span class="pm-lg ot">OT</span><span class="pm-lg late">สาย / ต้องตรวจ</span><span class="pm-lg absent">ขาด</span><span class="pm-lg off">หยุด</span><span class="pm-lg waiting">รอ</span><span class="pm-lg today">วันนี้</span></div><div class="pm-recent-days">${days}</div>`;
   const hint=canEdit?(isTable?"แก้เวลาในช่องแล้วกดบันทึก · รวมแถวที่ซ่อนด้วยตัวกรอง":"คลิกวันเพื่อแก้ไข/ลบเวลา"):"คลิกวันเพื่อดูรายละเอียด";
-  host.innerHTML=`<div class="pm-detail-head"><div class="pm-av">${esc((m.e.name||m.e.id).slice(0,2))}</div><div><b>${esc(m.e.name||m.e.id)}</b><span>${esc(m.e.id)}${m.e.role?` · ${esc(m.e.role)}`:""}</span></div><div class="pm-detail-total"><small>ประมาณการงวดนี้</small><b>${m.previewOk?fmtBaht(net):"โหลดไม่สำเร็จ"}</b></div><button class="btn sub sm" id="pmPrintTs" type="button">พิมพ์</button><button class="btn sm" id="pmIssueSlip" type="button">ตรวจยอดก่อนออกสลิป</button></div>
+  host.innerHTML=`<div class="pm-detail-head"><div class="pm-av">${esc((m.e.name||m.e.id).slice(0,2))}</div><div><b>${esc(m.e.name||m.e.id)}</b><span>${esc(m.e.id)}${m.e.role?` · ${esc(m.e.role)}`:""}</span></div><div class="pm-detail-total"><small>ประมาณการงวดนี้</small><b>${m.previewOk?fmtBaht(net):"โหลดไม่สำเร็จ"}</b></div></div>
+    <div class="pm-actions" role="toolbar" aria-label="จัดการ Timesheet"><button class="btn sub sm" id="pmOtReview" type="button">อนุมัติ OT</button><button class="btn sub sm" id="pmIssueSlip" type="button">ตรวจ / ปรับยอด</button><button class="btn sub sm" id="pmPrintTs" type="button">พิมพ์ Timesheet</button><button class="btn sm" id="pmPrintSlip" type="button">พิมพ์สลิปเงินเดือน</button></div>
     <div class="pm-detail-readiness ${readiness.tone}"><span class="pm-readiness-mark">${attentionCount?"!":"✓"}</span><div><b>${readiness.title}</b><small>${readiness.copy}</small></div><span class="pm-readiness-period">งวด ${r.label}</span></div>
     <div class="pm-detail-stats"><span class="worked"><small>มาทำงาน</small><b>${m.present+m.late}</b><em>วัน</em></span><span class="late"><small>เข้างานสาย</small><b>${m.late}</b><em>วัน</em></span><span class="absent"><small>ขาด/ไม่มีเวลา</small><b>${m.absent}</b><em>วัน</em></span><span class="hours"><small>เวลาทำงาน</small><b>${fmtHours(m.workedMin)}</b><em>รวม</em></span></div>
     <div class="desk-tools" id="pmFilters" aria-label="กรองวัน"></div>
@@ -3799,6 +3800,7 @@ function pmRenderDetail(){
   host.querySelectorAll("[data-pmview]").forEach(b=>b.onclick=()=>{ if(!pmLeave())return; pmDetailView=b.dataset.pmview; pmRenderDetail(); });
   pendingOtFor(m.e.id,r.start,r.end).then(list=>{
     if(!list.length||ownerState.pmSel!==m.e.id||host.querySelector(".pm-ot-pending")) return;
+    const otBtn=host.querySelector("#pmOtReview"); if(otBtn){ otBtn.textContent=`อนุมัติ OT (${fmtInt(list.length)})`; otBtn.classList.remove("sub"); otBtn.classList.add("warn-btn"); }
     const bar=el(`<div class="notice pm-ot-pending" role="status"><span><b>OT รออนุมัติ ${fmtInt(list.length)} รายการ</b> · ต้องตัดสินใจก่อนล็อกงวด</span><button class="btn sm" type="button">ตรวจ OT</button></div>`);
     bar.querySelector("button").onclick=()=>otReviewDialog(m.e.id,r.start,r.end,()=>PAGES[state.page].load());
     host.querySelector(".pm-detail-head")?.after(bar);
@@ -3929,6 +3931,13 @@ function pmRenderDetail(){
   if(sb){
     sb.disabled=!m.previewOk;
     sb.onclick=()=>pmDirty()?toast("บันทึกเวลาก่อนตรวจยอด","bad"):payrollTimesheetDialog({employeeId:m.e.id,name:m.e.name,role:m.e.role,...pl},{start:r.start,end:r.end});
+  }
+  const ob=host.querySelector("#pmOtReview");
+  if(ob) ob.onclick=()=>otReviewDialog(m.e.id,r.start,r.end,()=>PAGES[state.page].load());
+  const ps=host.querySelector("#pmPrintSlip");
+  if(ps){
+    ps.disabled=!m.previewOk;
+    ps.onclick=()=>{ if(pmDirty()) return toast("บันทึกเวลาก่อนพิมพ์สลิป","bad"); withBtn(ps,()=>lockThenIssue({start:r.start,end:r.end},m.e.id)); };
   }
 }
 

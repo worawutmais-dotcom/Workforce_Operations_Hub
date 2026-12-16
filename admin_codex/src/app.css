@@ -4910,3 +4910,8 @@ html:root #page-owner .pm-ts-row input.pm-pick{width:16px!important;height:16px!
 .pm-ot-pending .btn{flex:none}
 html:root[data-theme="dark"] #pmDetail .notice.pm-ot-pending{background:rgba(240,180,60,.12)!important;border-color:rgba(240,180,60,.45)!important;color:#f3d79a}
 .ot-review table td .row-actions{justify-content:flex-end}
+
+/* Timesheet employee actions: review OT, adjust, print timesheet, print payslip. */
+#pmDetail .pm-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px;justify-content:flex-end}
+#pmDetail .pm-actions .btn{min-height:36px}
+#pmDetail .pm-actions .warn-btn{background:#b7791f;border-color:#b7791f;color:#fff}
