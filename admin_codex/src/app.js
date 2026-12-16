@@ -18,7 +18,8 @@ const ADMIN_THEME_KEY = "bvn_admin_theme";
 /* ---------- ผู้ออกใบแจ้งหนี้ (หัวบิล) ---------- */
 // A print-safe embedded BVN mark. Documents must never lose their identity
 // merely because a Drive-hosted logo has not yet been authorised or loaded.
-const BUILTIN_PPP_LOGO = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><rect width="240" height="240" fill="white"/><g fill="none" stroke="#1e3a5f"><circle cx="120" cy="120" r="112" stroke-width="4"/><circle cx="120" cy="120" r="103" stroke-width="2"/></g><text x="120" y="132" text-anchor="middle" font-family="Arial,sans-serif" font-size="66" font-weight="800" letter-spacing="-6" fill="#1e3a5f">PPP</text><path d="M58 150 Q120 196 182 150" fill="none" stroke="#1e3a5f" stroke-width="3"/><text x="120" y="178" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="14" font-weight="700" fill="#1e3a5f">บริษัท พนมพร พาณิชย์ จำกัด</text></svg>`);
+const BUILTIN_PPP_LOGO = "data:image/jpeg;base64,__PPP_PRINT_LOGO__";
+const PRINT_FONTS = `__PPP_PRINT_FONTS__`;
 const ISSUER = {
   name: "บริษัท พนมพร พาณิชย์ จำกัด",
   nameEn: "Phanomporn Phanich Co., Ltd.",
@@ -2328,7 +2329,7 @@ async function printMonthlySummary(data){
     <td class="num">${money(l.grossPay)}</td><td class="num">${money(l.advanceDeduction)}</td>
     <td class="num">${money((l.sso||0)+(l.otherDeduction||0))}</td><td class="num">${money(l.wht||0)}</td><td class="num"><b>${money(l.netPay!=null?l.netPay:l.grossPay)}</b></td></tr>`).join("");
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>สรุปเงินเดือน ${esc(data.startDate)}</title>
-    <style>*{box-sizing:border-box}body{font-family:"Sarabun","Tahoma",sans-serif;color:#111;margin:0;padding:24px;background:#f3f4f6}
+    <style>${PRINT_FONTS}*{box-sizing:border-box}body{font-family:"Sarabun","Tahoma",sans-serif;color:#111;margin:0;padding:24px;background:#f3f4f6}
     .sheet{max-width:900px;margin:0 auto;background:#fff;padding:36px 40px;box-shadow:0 1px 6px rgba(0,0,0,.12)}
     .top{display:flex;justify-content:space-between;gap:22px;border-bottom:3px solid #152c47;padding-bottom:14px}.issuer-brand{display:flex;gap:12px;align-items:flex-start}.issuer-logo{width:58px;height:58px;object-fit:contain;flex:none}
     .co{font-size:18px;font-weight:700;color:#152c47;margin:0}.co-l{font-size:12px;color:#374151}
@@ -2338,7 +2339,7 @@ async function printMonthlySummary(data){
     td{padding:8px 10px;border-bottom:1px solid #e5e7eb}tfoot td{border-top:2px solid #152c47;font-weight:700}
     .pbtn{font:inherit;padding:8px 18px;border:0;border-radius:8px;background:#152c47;color:#fff;cursor:pointer}
     .tb{max-width:900px;margin:0 auto 12px;text-align:right}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none}.tb{display:none}}</style></head><body>
-    <div class="tb"><button class="pbtn" onclick="window.print()">พิมพ์ / บันทึก PDF</button></div>
+    <div class="tb"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ / บันทึก PDF</button></div>
     <div class="sheet">
       <div class="top"><div class="issuer-brand">${printLogoMarkup(issuer)}<div><p class="co">${esc(issuer.name)}</p><div class="co-l">เลขประจำตัวผู้เสียภาษี ${esc(issuer.taxId)}</div></div></div>
         <div style="text-align:right"><h1>สรุปเงินเดือน</h1><div class="sub">งวด ${dateTh(data.startDate)} – ${dateTh(data.endDate)}</div></div></div>
@@ -2732,6 +2733,7 @@ async function printTimesheet(line,period,days,specialByDate={}){
   const totalNormal=Number(line.regularMinutes!=null?line.regularMinutes:sumWorked), totalOt=Number(line.otMinutes||0);
   const docNo="TS-"+esc(line.employeeId)+"-"+esc(String(period?.start||"").replaceAll("-",""));
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>ใบลงเวลาทำงาน ${esc(empName(line.employeeId))}</title><style>
+    ${PRINT_FONTS}
     /* Compact A4: tuned so a full 31-day month fits on ONE page. */
     *{box-sizing:border-box}body{font-family:"Sarabun","TH Sarabun New","Tahoma",sans-serif;color:#152235;margin:0;padding:16px;background:#eef1f5}
     .sheet{max-width:760px;margin:0 auto;background:#fff;padding:24px 34px;box-shadow:0 3px 14px rgba(21,44,71,.12)}
@@ -2754,7 +2756,7 @@ async function printTimesheet(line,period,days,specialByDate={}){
     .tb{max-width:760px;margin:0 auto 10px;text-align:right}.pbtn{font:inherit;font-size:13px;padding:8px 16px;border:0;border-radius:8px;background:#173a63;color:#fff;cursor:pointer}
     @page{size:A4;margin:10mm}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;padding:0}.tb{display:none}}
   </style></head><body>
-    <div class="tb"><button class="pbtn" onclick="window.print()">พิมพ์ / บันทึก PDF</button></div>
+    <div class="tb"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ / บันทึก PDF</button></div>
     <main class="sheet">
       <div class="top"><div class="brand">${printLogoMarkup(issuer,"logo")}<div><p class="co">${esc(issuer.name)}</p><div class="muted">${esc(issuer.address)}<br>เลขประจำตัวผู้เสียภาษี ${esc(issuer.taxId)}</div></div></div>
         <div class="doc"><h1>ใบลงเวลาทำงาน</h1><div class="en">TIMESHEET</div><div class="no">เลขที่ ${docNo}</div></div></div>
@@ -4261,7 +4263,7 @@ function printInvoice(i){
   const invoiceDate=i.createdAt?dateTh(i.createdAt):new Date().toLocaleDateString("th-TH",{dateStyle:"long"});
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8">
     <title>${esc(i.invoiceNo)}</title>
-    <style>
+    <style>${PRINT_FONTS}
       *{box-sizing:border-box} body{font-family:"Sarabun","TH Sarabun New","Tahoma",sans-serif;color:#111;margin:0;padding:24px;background:#f3f4f6}
       .sheet{max-width:780px;margin:0 auto;background:#fff;padding:40px 44px;box-shadow:0 1px 6px rgba(0,0,0,.12)}
       .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:3px solid #152c47;padding-bottom:16px}
@@ -4283,7 +4285,7 @@ function printInvoice(i){
       .pbtn{font:inherit;font-size:14px;padding:8px 18px;border:0;border-radius:8px;background:#152c47;color:#fff;cursor:pointer}
       @media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;padding:24px}.toolbar{display:none}}
     </style></head><body>
-    <div class="toolbar"><button class="pbtn" onclick="window.print()">พิมพ์ / บันทึก PDF</button></div>
+    <div class="toolbar"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ / บันทึก PDF</button></div>
     <div class="sheet">
       <div class="top">
         <div class="issuer-brand">${printLogoMarkup(issuer)}<div>
@@ -4367,12 +4369,12 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
   const net=l.netPay!=null?Number(l.netPay):Math.max(0,gross-adv-sso-wht-other);
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8">
     <title>${documentTitle} ${esc(employeeName)}</title>
-    <style>
+    <style>${PRINT_FONTS}
       *{box-sizing:border-box} body{font-family:"Sarabun","TH Sarabun New","Tahoma",sans-serif;color:#152235;margin:0;padding:24px;background:#eef1f5}
       .sheet{max-width:720px;min-height:960px;margin:0 auto;background:#fff;padding:44px 48px;box-shadow:0 3px 14px rgba(21,44,71,.12)}
-      .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:2px solid #173a63;padding-bottom:20px}.issuer-brand{display:flex;align-items:flex-start;gap:16px;min-width:0}.issuer-logo{width:76px;height:76px;object-fit:contain;flex:none}
+      .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:2px solid #173a63;padding-bottom:20px}.issuer-brand{display:flex;align-items:flex-start;gap:16px;min-width:0}.issuer-logo{width:84px;height:84px;object-fit:contain;flex:none}.issuer-brand>div{min-width:0;overflow-wrap:anywhere}
       .co-name{font-size:20px;font-weight:700;line-height:1.25;color:#173a63;margin:0}.co-en{font-size:12px;color:#42546a;margin:2px 0 8px}.co-line{font-size:12px;color:#42546a;line-height:1.55}
-      .doc-title{min-width:220px;text-align:right;padding-top:2px}.doc-title h1{font-size:25px;line-height:1.18;margin:0;color:#14263d;font-weight:700}.doc-title .sub{font-size:11px;letter-spacing:.7px;color:#5c7088;margin-top:4px}.document-id{font-size:10px;color:#6a7c91;margin-top:9px}
+      .doc-title{flex:0 0 220px;overflow-wrap:anywhere;text-align:right;padding-top:2px}.doc-title h1{font-size:25px;line-height:1.4;margin:0;color:#14263d;font-weight:700}.doc-title .sub{font-size:11px;letter-spacing:.7px;color:#5c7088;margin-top:4px}.document-id{font-size:10px;color:#6a7c91;margin-top:9px}
       .meta{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px;padding:14px 0;border-bottom:1px solid #dbe3ec;font-size:13px;line-height:1.7}.meta .k{display:inline-block;min-width:50px;color:#6a7c91}.meta strong{font-weight:700;color:#14263d}
       .paysum{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #dbe3ec;border-radius:8px;overflow:hidden;margin:16px 0 2px}.paysum>div{padding:10px 12px;border-right:1px solid #e7edf3;text-align:center}.paysum>div:last-child{border-right:0}.paysum span{display:block;font-size:10px;color:#6a7c91}.paysum b{display:block;font-size:16px;margin-top:3px;color:#14263d;font-variant-numeric:tabular-nums}
       table{width:100%;border-collapse:collapse;margin-top:24px;font-size:14px}th{background:#173a63;color:#fff;text-align:left;padding:10px 12px;font-weight:600}th.num,td.num{text-align:right}td{padding:10px 12px;border-bottom:1px solid #dbe3ec}td.num{font-variant-numeric:tabular-nums}
@@ -4381,7 +4383,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
       .toolbar{max-width:720px;margin:0 auto 14px;text-align:right}.pbtn{font:inherit;font-size:14px;padding:9px 18px;border:0;border-radius:8px;background:#173a63;color:#fff;cursor:pointer}
       @page{size:A4;margin:12mm}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;min-height:0;padding:0}.toolbar{display:none}}
     </style></head><body>
-    <div class="toolbar"><button class="pbtn" onclick="window.print()">พิมพ์ / บันทึก PDF</button></div>
+    <div class="toolbar"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ / บันทึก PDF</button></div>
     <div class="sheet">
       <div class="top">
         <div class="issuer-brand">${printLogoMarkup(issuer)}<div>

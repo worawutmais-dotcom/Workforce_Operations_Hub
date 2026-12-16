@@ -1125,6 +1125,37 @@ double todayMapHeightForViewport(double viewportHeight) =>
 /// currently inside the zone.
 const double kGeofenceAllowedAreaOpacity = .50;
 
+class BonusBadge extends StatelessWidget {
+  final Object? level;
+  const BonusBadge(this.level, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final (background, ink) = switch (level) {
+      4 => (0xffffd358, 0xff513300),
+      3 => (0xffd2dae6, 0xff233449),
+      2 => (0xffeaa66c, 0xff482000),
+      1 => (0xff00765c, 0xffffffff),
+      _ => (0xff475569, 0xffffffff),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: Color(background),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Color(ink).withAlpha(60)),
+      ),
+      child: Text(
+        level == null ? '—' : 'LV$level',
+        style: TextStyle(
+          color: Color(ink),
+          fontWeight: FontWeight.w800,
+          fontSize: 13,
+        ),
+      ),
+    );
+  }
+}
+
 class _Today extends StatelessWidget {
   final Map<String, dynamic>? bonus;
   const _Today({
@@ -1308,23 +1339,31 @@ class _Today extends StatelessWidget {
                         color: const Color(0xffe1f7ef),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Row(
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
                         children: [
-                          const Icon(
-                            Icons.workspace_premium_outlined,
-                            color: Color(0xff00674c),
-                            size: 21,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'เบี้ยขยัน LV${bonus!["level"]}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                                color: Color(0xff064d3c),
+                          Wrap(
+                            spacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.workspace_premium_outlined,
+                                color: Color(0xff00674c),
+                                size: 21,
                               ),
-                            ),
+                              const Text(
+                                'เบี้ยขยัน',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  color: Color(0xff064d3c),
+                                ),
+                              ),
+                              BonusBadge(bonus!['level']),
+                            ],
                           ),
                           Text(
                             bonus!["status"] == "waiting"

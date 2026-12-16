@@ -18,7 +18,15 @@ const JS_MARKER = '/*__BVN_APP_JS__*/';
 export function buildAdminHtml() {
   const template = fs.readFileSync(new URL('src/index.template.html', root), 'utf8');
   const css = fs.readFileSync(new URL('src/app.css', root), 'utf8');
-  const js = fs.readFileSync(new URL('src/app.js', root), 'utf8');
+  const asset = path => fs.readFileSync(new URL('assets/' + path, root)).toString('base64');
+  const fonts = [400, 700].flatMap(weight => ['latin','thai'].map(lang => {
+    const data = asset(`sarabun/sarabun-${lang}-${weight}-normal.woff2`);
+    const range = lang === 'thai' ? 'U+0E00-0E7F,U+25CC' : 'U+0000-0DFF,U+2000-206F,U+20AC,U+2212';
+    return `@font-face{font-family:Sarabun;font-weight:${weight};src:url(data:font/woff2;base64,${data}) format("woff2");unicode-range:${range}}`;
+  })).join('');
+  const js = fs.readFileSync(new URL('src/app.js', root), 'utf8')
+    .replace('__PPP_PRINT_LOGO__', asset('ppp-company-logo.jpg'))
+    .replace('__PPP_PRINT_FONTS__', fonts);
   if (!template.includes(CSS_MARKER) || !template.includes(JS_MARKER)) {
     throw new Error('template is missing a CSS/JS marker');
   }
