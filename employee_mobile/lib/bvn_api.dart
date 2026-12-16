@@ -56,6 +56,7 @@ class BvnApi {
     _readCache.remove('leave-calendar:$token');
     _readCache.remove('leave-balance:$token');
     _readCache.remove('time-requests:$token');
+    _readCache.remove('advances:$token');
     _readCache.remove('profile:$token');
     _readCache.remove('timeline:$token');
     _readCache.removeWhere((key, _) => key.startsWith('month:$token:'));

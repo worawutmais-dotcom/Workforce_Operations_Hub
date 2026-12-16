@@ -1019,7 +1019,7 @@ class _EmployeeShellState extends State<EmployeeShell>
           if (_tab == 2) setState(() => _tab = 3);
         },
       ),
-      _RequestsPage(token: widget.token),
+      RequestsPage(token: widget.token),
       AccountScreen(
         token: widget.token,
         name: _name,
@@ -2633,14 +2633,119 @@ class _MonthCalendarState extends State<_MonthCalendar> {
   }
 }
 
-class _RequestsPage extends StatefulWidget {
-  const _RequestsPage({required this.token});
+class _AdvanceDialog extends StatefulWidget {
+  const _AdvanceDialog(this.token, this.api);
+  final BvnApi api;
   final String token;
   @override
-  State<_RequestsPage> createState() => _RequestsPageState();
+  State<_AdvanceDialog> createState() => _AdvanceDialogState();
 }
 
-class _RequestsPageState extends State<_RequestsPage> {
+class _AdvanceDialogState extends State<_AdvanceDialog> {
+  final form = GlobalKey<FormState>();
+  String amount = '', reason = '';
+  bool sending = false;
+  String? error;
+
+  Future<void> submit() async {
+    if (sending || !form.currentState!.validate()) return;
+    setState(() {
+      sending = true;
+      error = null;
+    });
+    try {
+      await widget.api.submitAdvance(
+        token: widget.token,
+        amount: double.parse(amount),
+        reason: reason,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          sending = false;
+          error = 'ส่งคำขอไม่สำเร็จ กรุณาตรวจประวัติก่อนลองใหม่';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !sending,
+    child: AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      title: const Text(
+        'เบิกเงินล่วงหน้า',
+        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+      ),
+      content: Form(
+        key: form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'เมื่อได้รับเงินแล้ว ระบบจะหักคืนจากเงินเดือนตามงวดที่จ่ายได้',
+            ),
+            const SizedBox(height: 18),
+            TextFormField(
+              enabled: !sending,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(labelText: 'จำนวนเงิน (บาท)'),
+              onChanged: (v) => amount = v.trim(),
+              validator: (_) {
+                final n = double.tryParse(amount);
+                return n == null ||
+                        !RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(amount) ||
+                        n <= 0 ||
+                        n > 100000
+                    ? 'กรอก 0.01–100,000 บาท'
+                    : null;
+              },
+            ),
+            const SizedBox(height: 20),
+            TextFormField(
+              enabled: !sending,
+              maxLines: 2,
+              maxLength: 500,
+              decoration: const InputDecoration(labelText: 'เหตุผลการเบิก'),
+              onChanged: (v) => reason = v.trim(),
+              validator: (_) => reason.isEmpty ? 'กรุณาระบุเหตุผล' : null,
+            ),
+            if (error != null)
+              Text(
+                error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: sending ? null : () => Navigator.pop(context),
+          child: const Text('ยกเลิก'),
+        ),
+        FilledButton(
+          onPressed: sending ? null : submit,
+          child: Text(sending ? 'กำลังส่ง…' : 'ส่งคำขอ'),
+        ),
+      ],
+    ),
+  );
+}
+
+class RequestsPage extends StatefulWidget {
+  const RequestsPage({super.key, required this.token, this.api});
+  final BvnApi? api;
+  final String token;
+  @override
+  State<RequestsPage> createState() => _RequestsPageState();
+}
+
+class _RequestsPageState extends State<RequestsPage> {
   String _filter = 'all';
   int _loadId = 0;
   List<Map<String, dynamic>> _leaves = [];
@@ -2655,7 +2760,7 @@ class _RequestsPageState extends State<_RequestsPage> {
 
   Future<void> _load() async {
     final id = ++_loadId;
-    final api = BvnApi()..clearEmployeeCache(widget.token);
+    final api = (widget.api ?? BvnApi())..clearEmployeeCache(widget.token);
     setState(() {
       _loading = true;
       _error = null;
@@ -2664,13 +2769,16 @@ class _RequestsPageState extends State<_RequestsPage> {
       final data = await Future.wait([
         api.leaveCalendar(widget.token),
         api.timeRequests(widget.token),
+        api.advances(widget.token),
       ]);
       final leaves = [
         ...data.first,
-        ...data.last.where((r) => r['requestType'] == 'overtime'),
+        ...data[2],
+        ...data[1].where((r) => r['requestType'] == 'overtime'),
       ];
       String date(Map<String, dynamic> row) =>
-          (row['workDate'] ?? row['startDate'] ?? '').toString();
+          (row['requestDate'] ?? row['workDate'] ?? row['startDate'] ?? '')
+              .toString();
       leaves.sort((x, y) => date(y).compareTo(date(x)));
       if (id != _loadId) return;
       if (mounted) {
@@ -2692,6 +2800,18 @@ class _RequestsPageState extends State<_RequestsPage> {
 
   _StatusStyle _requestStyle(String status) {
     switch (status) {
+      case 'paid':
+        return const _StatusStyle(
+          Color(0xFFE4F7EF),
+          Color(0xFF0A7350),
+          'จ่ายแล้ว',
+        );
+      case 'settled':
+        return const _StatusStyle(
+          Color(0xFFE5EEFF),
+          Color(0xFF173E79),
+          'หักคืนแล้ว',
+        );
       case 'approved':
       case 'accepted':
         return const _StatusStyle(
@@ -2741,7 +2861,9 @@ class _RequestsPageState extends State<_RequestsPage> {
         children: [
           _requestIcon(
             context,
-            item['requestType'] == 'overtime'
+            item['advanceId'] != null
+                ? Icons.account_balance_wallet_outlined
+                : item['requestType'] == 'overtime'
                 ? Icons.more_time
                 : Icons.event_busy_outlined,
           ),
@@ -2751,7 +2873,9 @@ class _RequestsPageState extends State<_RequestsPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item['requestType'] == 'overtime'
+                  item['advanceId'] != null
+                      ? 'เบิกเงิน ฿${(item["amount"] as num).toStringAsFixed(2)}'
+                      : item['requestType'] == 'overtime'
                       ? 'OT · ${item['requestedMinutes']} นาที'
                       : '${item['leaveType'] ?? 'ลางาน'}',
                   style: const TextStyle(
@@ -2761,7 +2885,9 @@ class _RequestsPageState extends State<_RequestsPage> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  item['workDate'] != null
+                  item['requestDate'] != null
+                      ? thaiBuddhistDate(item['requestDate'].toString())
+                      : item['workDate'] != null
                       ? thaiBuddhistDate(item['workDate'].toString())
                       : '${thaiBuddhistDate('${item['startDate'] ?? ''}')} ถึง ${thaiBuddhistDate('${item['endDate'] ?? ''}')}',
                   style: TextStyle(
@@ -2847,7 +2973,8 @@ class _RequestsPageState extends State<_RequestsPage> {
           (r) =>
               _filter == 'all' ||
               r['status'] == _filter ||
-              (_filter == 'approved' && r['status'] == 'accepted'),
+              (_filter == 'approved' &&
+                  ['accepted', 'paid', 'settled'].contains(r['status'])),
         )
         .toList();
     return RefreshIndicator(
@@ -2871,7 +2998,7 @@ class _RequestsPageState extends State<_RequestsPage> {
                     ),
                     SizedBox(height: 3),
                     Text(
-                      'ติดตามสถานะคำขอลาของคุณ',
+                      'ติดตามการลา OT และเงินเบิก',
                       style: TextStyle(fontSize: 12),
                     ),
                   ],
@@ -2884,6 +3011,27 @@ class _RequestsPageState extends State<_RequestsPage> {
             ],
           ),
           const SizedBox(height: 12),
+          FilledButton.icon(
+            icon: const Icon(Icons.account_balance_wallet_outlined),
+            label: const Text('เบิกเงินล่วงหน้า'),
+            onPressed: () async {
+              final sent = await showDialog<bool>(
+                context: context,
+                barrierDismissible: false,
+                builder: (_) =>
+                    _AdvanceDialog(widget.token, widget.api ?? BvnApi()),
+              );
+              if (!context.mounted || sent != true) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('ส่งคำขอเบิกเงินแล้ว รอผู้ดูแลอนุมัติ'),
+                ),
+              );
+              _filter = 'all';
+              await _load();
+            },
+          ),
+          const SizedBox(height: 10),
           Wrap(
             spacing: 6,
             children: [
@@ -2947,7 +3095,7 @@ class _RequestsPageState extends State<_RequestsPage> {
                     ),
                     const SizedBox(height: 3),
                     const Text(
-                      'คำขอลาและ OT จะแสดงตามสถานะที่เลือก',
+                      'การลา OT และเงินเบิกจะแสดงตามสถานะที่เลือก',
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -2956,7 +3104,7 @@ class _RequestsPageState extends State<_RequestsPage> {
             )
           else ...[
             Text(
-              'ใบลาและ OT',
+              'ประวัติคำขอ',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
