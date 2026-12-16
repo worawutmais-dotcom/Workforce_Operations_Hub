@@ -2480,10 +2480,10 @@ async function doPreview(btn){
 }
 
 function readyPayslipReviewDialog(rows, period){
-  const body=el(`<div><div class="notice blue"><div><b>รายการที่พร้อมออกสลิป</b><br><span class="sub">แสดงเฉพาะผู้ที่มีเวลาเข้าครบ เรตค่าจ้างครบ และไม่มี OT รออนุมัติในงวดนี้ เลือกพนักงานเพื่อตรวจรายการหักและออกสลิป</span></div></div><div class="panel" style="margin:12px 0 0"><div class="body flush"><table><thead><tr><th>พนักงาน</th><th class="num">รายได้ก่อนหัก</th><th class="num">เงินได้สุทธิ</th><th data-nosort></th></tr></thead><tbody>${rows.map((row,index)=>`<tr><td class="person">${esc(row.emp.name||empName(row.emp.id))}<span class="sub">${esc(row.emp.id)}</span></td><td class="num">${fmtBaht(row.line.grossPay)}</td><td class="num"><b>${fmtBaht(row.line.netPay!=null?row.line.netPay:row.line.grossPay)}</b></td><td class="num"><button class="btn sub sm" data-ready-slip="${index}">ตรวจและออกสลิป</button></td></tr>`).join("")}</tbody></table></div></div></div>`);
+  const body=el(`<div><div class="notice blue"><div><b>รายการที่พร้อมออกสลิป</b><br><span class="sub">แสดงเฉพาะผู้ที่มีเวลาเข้าครบ เรตค่าจ้างครบ และไม่มี OT รออนุมัติในงวดนี้ เลือกพนักงานเพื่อตรวจรายการหักและออกสลิป</span></div></div><div class="panel" style="margin:12px 0 0"><div class="body flush"><table><thead><tr><th>พนักงาน</th><th class="num">รายได้ก่อนหัก</th><th class="num">เงินได้สุทธิ</th><th data-nosort></th></tr></thead><tbody>${rows.map((row,index)=>`<tr><td class="person">${esc(row.emp.name||empName(row.emp.id))}<span class="sub">${esc(row.emp.id)}</span></td><td class="num">${fmtBaht(row.line.grossPay)}</td><td class="num"><b>${fmtBaht(row.line.netPay!=null?row.line.netPay:row.line.grossPay)}</b></td><td class="num"><button class="btn sub sm" data-ready-slip="${index}">ตรวจ Timesheet</button></td></tr>`).join("")}</tbody></table></div></div></div>`);
   const close=el(`<button class="btn sub">ปิด</button>`); close.onclick=closeModal;
   openModal("ตรวจสลิปที่พร้อมออก",body,[close]);
-  body.querySelectorAll("[data-ready-slip]").forEach(b=>b.onclick=()=>{ const row=rows[+b.dataset.readySlip]; closeModal(); issuePayslip({startDate:period.start,endDate:period.end},row.line.employeeId); });
+  body.querySelectorAll("[data-ready-slip]").forEach(b=>b.onclick=()=>{ const row=rows[+b.dataset.readySlip]; closeModal(); payrollTimesheetDialog(row.line,period); });
 }
 
 // Net for any payroll line, preview or locked snapshot: use the server net when
@@ -2555,7 +2555,7 @@ async function refreshPayrollPreviewInPlace(){
 // the evidence behind a payroll line visible before the irreversible lock;
 // corrections still flow through attendance/OT rules so the preview can be
 // recalculated from one source of truth.
-async function payrollTimesheetDialog(line, period){
+async function payrollTimesheetDialog(line, period, snapshot=null){
   if(!line||!period?.start||!period?.end){ toast("ไม่พบข้อมูลงวดสำหรับ Timesheet","bad"); return; }
   const body=el(`<div><div class="empty">กำลังโหลด Timesheet…</div></div>`);
   const close=el(`<button class="btn sub">ปิด</button>`); close.onclick=closeModal;
@@ -2604,7 +2604,7 @@ async function payrollTimesheetDialog(line, period){
     const startOt=line.draftOtGrossOverride!=null?Number(line.draftOtGrossOverride):calculatedOt;
     const startOther=Number(line.otherDeduction||0), draftNote0=line.draftNote||"";
     body.innerHTML=`
-      <div class="notice blue"><div><b>ขั้นตอน: ตรวจเวลา → ปรับและบันทึกยอด → ออกสลิป</b><br><span class="sub">ปรับได้เฉพาะงวดนี้ก่อนออกสลิป · การแก้เวลาเข้า–ออกต้องทำจากบันทึกเวลา ไม่แก้จากใบสลิป</span></div></div>
+      <div class="notice blue"><div><b>ตรวจ Timesheet แล้วเลือกพิมพ์ Timesheet หรือสลิปเงินเดือน</b><br><span class="sub">ปรับได้เฉพาะงวดนี้ก่อนออกสลิป · การแก้เวลาเข้า–ออกต้องทำจากบันทึกเวลา ไม่แก้จากใบสลิป</span></div></div>
       <div class="grid2" style="margin:12px 0">
         <div class="field"><label>พนักงาน</label><b>${esc(empName(line.employeeId))}</b><span class="sub">${esc(line.employeeId)}</span></div>
         <div class="field"><label>งวด</label><b>${fmtDate(period.start)} – ${fmtDate(period.end)}</b><span class="sub">ฐาน ${fmtBaht(line.baseGross)} · OT ${fmtBaht(line.otGross)}</span></div>
@@ -2618,6 +2618,19 @@ async function payrollTimesheetDialog(line, period){
           <div class="notice" style="margin-top:12px;align-items:center"><div><b>ยอดจ่ายสุทธิ (โดยประมาณ)</b><br><span class="sub">รายได้ − เบิก − ปกส. − ภาษี ณ ที่จ่าย − หักอื่น · ระบบคิดภาษีจริงตอนออกสลิป</span></div><b id="tsNet" style="font-size:22px;color:var(--blue-ink)">—</b></div>
         </div>
       </div>`;
+    const summary=el(`<div class="notice" style="flex-wrap:wrap;gap:12px"><span>ยอดก่อนปรับ · รายได้รวม <b>${fmtBaht(line.grossPay)}</b></span><span>หักเงินเบิกล่วงหน้า <b>${fmtBaht(adv)}</b></span><span>สุทธิ <b>${fmtBaht(line.netPay)}</b></span></div>`);
+    body.querySelector(".ts-review-table-wrap").after(summary);
+    if(snapshot){
+      body.querySelector(".panel")?.remove();
+      body.querySelectorAll("[data-ts-edit]").forEach(btn=>btn.remove());
+      body.querySelector(".notice").textContent="งวดล็อกแล้ว · ตรวจเวลาและเลือกเอกสาร ยอดเงินอ้างอิงงวดที่ล็อก";
+      const print=el('<button class="btn sub">พิมพ์ Timesheet</button>');
+      print.onclick=()=>printTimesheet(line,period,attendance.days||[],specialByDate);
+      const slip=el('<button class="btn">พิมพ์สลิปเงินเดือน</button>');
+      slip.onclick=()=>issuePayslip(snapshot,line.employeeId);
+      if(body.isConnected) $("#modal .m-foot").prepend(print,slip);
+      return;
+    }
     const refreshPayrollReview=()=>{ closeModal(); void refreshPayrollPreviewInPlace(); };
     body.querySelectorAll("[data-ts-edit]").forEach(button=>button.onclick=()=>{
       const day=reviewDays.find(d=>d.date===button.dataset.tsEdit); if(!day) return;
@@ -2629,11 +2642,11 @@ async function payrollTimesheetDialog(line, period){
     // ค่าใช้จ่าย 50% สูงสุด 100,000, ลดหย่อนส่วนตัว 60,000, ปกส.ทั้งปีสูงสุด 9,000).
     // ยอดจริงคำนวณที่ server ตอนออกสลิป; ลูกจ้างต่ำกว่าเกณฑ์ = 0 บาท.
     const estWHT=(gross,ssoM)=>{ const inc=Math.max(0,gross)*12; if(inc<=0)return 0; const exp=Math.min(inc*0.5,100000); const ssoY=Math.min(Math.max(0,ssoM)*12,9000); let t=Math.max(0,inc-exp-60000-ssoY),tax=0; const br=[[150000,0],[150000,.05],[200000,.10],[250000,.15],[250000,.20],[1000000,.25],[3000000,.30],[Infinity,.35]]; for(const[s,r]of br){ if(t<=0)break; const a=Math.min(t,s); tax+=a*r; t-=a; } return tax/12; };
-    const reNet=()=>{ const v=values(); const wht=estWHT(v.base+v.ot+Number(line.attendanceBonus||0),sso); netEl.textContent=fmtBaht(Math.max(0,v.base+v.ot+Number(line.attendanceBonus||0)-adv-sso-wht-v.other)); };
+    const reNet=()=>{ const v=values(); if(v.base===startBase && v.ot===startOt && v.other===startOther && line.netPay!=null){ netEl.textContent=fmtBaht(line.netPay); return; } const wht=estWHT(v.base+v.ot+Number(line.attendanceBonus||0),sso); netEl.textContent=fmtBaht(Math.max(0,v.base+v.ot+Number(line.attendanceBonus||0)-adv-sso-wht-v.other)); };
     [baseInput,otInput,otherInput].forEach(input=>input.oninput=reNet); reNet();
     const saveDraft=async(btn)=>{ const v=values(), note=(noteInput.value||"").trim(); const adjusted=v.base!==calculatedBase||v.ot!==calculatedOt||v.other>0;
       if(adjusted&&!note){ toast("กรุณาระบุเหตุผลสำหรับรายการที่ปรับ","bad"); noteInput.focus(); return false; }
-      return await withBtn(btn,async()=>{ try{ await api("admin_save_payroll_draft",{startDate:period.start,endDate:period.end,employeeId:line.employeeId,baseGrossOverride:v.base===calculatedBase?null:v.base,otGrossOverride:v.ot===calculatedOt?null:v.ot,otherDeduction:v.other,note}); Object.assign(line,{baseGross:v.base,otGross:v.ot,grossPay:v.base+v.ot+Number(line.attendanceBonus||0),otherDeduction:v.other,wht:estWHT(v.base+v.ot+Number(line.attendanceBonus||0),sso),netPay:Math.max(0,v.base+v.ot+Number(line.attendanceBonus||0)-adv-sso-estWHT(v.base+v.ot+Number(line.attendanceBonus||0),sso)-v.other),draftBaseGrossOverride:v.base===calculatedBase?null:v.base,draftOtGrossOverride:v.ot===calculatedOt?null:v.ot,draftNote:note}); toast("บันทึกร่างรายการเงินเดือนแล้ว","good"); return true; }catch(err){ toast(err.message||"บันทึกร่างไม่สำเร็จ","bad"); return false; } }); };
+      return await withBtn(btn,async()=>{ try{ await api("admin_save_payroll_draft",{startDate:period.start,endDate:period.end,employeeId:line.employeeId,baseGrossOverride:v.base===startBase?(line.draftBaseGrossOverride??null):v.base,otGrossOverride:v.ot===startOt?(line.draftOtGrossOverride??null):v.ot,otherDeduction:v.other,note}); Object.assign(line,{baseGross:v.base,otGross:v.ot,grossPay:v.base+v.ot+Number(line.attendanceBonus||0),otherDeduction:v.other,wht:estWHT(v.base+v.ot+Number(line.attendanceBonus||0),sso),netPay:Math.max(0,v.base+v.ot+Number(line.attendanceBonus||0)-adv-sso-estWHT(v.base+v.ot+Number(line.attendanceBonus||0),sso)-v.other),draftBaseGrossOverride:v.base===startBase?(line.draftBaseGrossOverride??null):v.base,draftOtGrossOverride:v.ot===startOt?(line.draftOtGrossOverride??null):v.ot,draftNote:note}); toast("บันทึกร่างรายการเงินเดือนแล้ว","good"); return true; }catch(err){ toast(err.message||"บันทึกร่างไม่สำเร็จ","bad"); return false; } }); };
     const calendar=el(`<button class="btn sub">ดูบันทึกเวลา</button>`);
     calendar.onclick=()=>openAttendanceCalendar(line.employeeId);
     const printTimesheetBtn=el(`<button class="btn sub">พิมพ์ Timesheet</button>`);
@@ -2644,13 +2657,13 @@ async function payrollTimesheetDialog(line, period){
       if(issue.dataset.busy)return;
       issue.dataset.busy="1";saveBtn.disabled=true;
       try{
-        if(await saveDraft(issue)){
+        if((values().base===startBase && values().ot===startOt && values().other===startOther && noteInput.value===draftNote0) || await saveDraft(issue)){
           issue.disabled=true;
           await issuePayslip({startDate:period.start,endDate:period.end},line.employeeId);
         }
       }finally{delete issue.dataset.busy;issue.disabled=false;saveBtn.disabled=false;}
     };
-    const modalFooter=$("#modal .m-foot"); if(modalFooter){ modalFooter.prepend(calendar,printTimesheetBtn,saveBtn,issue); }
+    const modalFooter=$("#modal .m-foot"); if(body.isConnected && modalFooter){ modalFooter.prepend(calendar,printTimesheetBtn,saveBtn,issue); }
   }catch(err){ body.innerHTML=`<div class="empty">${esc(err.message||"โหลด Timesheet ไม่สำเร็จ")}</div>`; }
 }
 
@@ -2816,12 +2829,12 @@ async function viewSnapshot(payrollId){
       <table><thead><tr><th>พนักงาน</th><th class="num">ปกติ</th><th class="num">OT</th><th class="num">รวม</th><th>เอกสาร</th></tr></thead>
       <tbody>${(data.lines||[]).map(l=>{const issue=issueByEmployee[l.employeeId]; return `<tr><td class="person">${esc(empName(l.employeeId))}<span class="sub">${esc(l.employeeId)}</span></td>
         <td class="num">${fmtHours(l.regularMinutes)}</td><td class="num">${fmtHours(l.otMinutes)}</td>
-        <td class="num"><b>${fmtBaht(l.grossPay)}</b></td><td>${issue?`<span class="badge good">ออกสลิปแล้ว · ${fmtDateTime(issue.issuedAt)} · #${issue.issueCount||1}</span>`:"<span class=\"sub\">ยังไม่ออกสลิป</span>"}<br><button class="btn sub sm" data-payslip="${esc(l.employeeId)}">${issue?"พิมพ์ซ้ำ":"ออกสลิปเงินเดือน"}</button></td></tr>`;}).join("")}</tbody></table></div>`);
+        <td class="num"><b>${fmtBaht(l.grossPay)}</b></td><td>${issue?`<span class="badge good">ออกสลิปแล้ว · ${fmtDateTime(issue.issuedAt)} · #${issue.issueCount||1}</span>`:"<span class=\"sub\">ยังไม่ออกสลิป</span>"}<br><button class="btn sub sm" data-payslip="${esc(l.employeeId)}">${issue?"ตรวจเวลา / พิมพ์ซ้ำ":"ตรวจ Timesheet"}</button></td></tr>`;}).join("")}</tbody></table></div>`);
     body.append(tbl);
     const exp=el(`<button class="btn sub">ส่งออก CSV</button>`); exp.onclick=()=>exportCSV(data,"locked");
     const register=el(`<button class="btn sub">เปิดทะเบียนสลิป</button>`); register.onclick=()=>viewPayslipRegister(payrollId);
     const close=el(`<button class="btn">ปิด</button>`); close.onclick=closeModal;
-    tbl.querySelectorAll("[data-payslip]").forEach(b=>b.onclick=()=>issuePayslip(data,b.dataset.payslip));
+    tbl.querySelectorAll("[data-payslip]").forEach(b=>b.onclick=()=>payrollTimesheetDialog(data.lines.find(l=>l.employeeId===b.dataset.payslip),{start:data.startDate,end:data.endDate},data));
     openModal("ตรวจงวดและออกสลิป "+payrollId, body, [register, exp, close]);
   }catch(err){ toast(err.message,"bad"); }
 }

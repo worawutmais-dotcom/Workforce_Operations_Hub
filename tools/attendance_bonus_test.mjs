@@ -20,10 +20,10 @@ const core=src.slice(src.indexOf("const reply ="),src.indexOf("Deno.serve(")).re
 const records={
   payroll_rules:[{employee_id:"A",pay_basis:"daily",base_rate:500,standard_hours:8}],
   employees:[{employee_id:"A",status:"active"}],
-  attendance_log:["2026-12-01","2027-01-25"].flatMap(date=>["check_in","check_out"].map((event_type,i)=>({employee_id:"A",event_type,event_time:date+(i?"T17:00:00":"T08:30:00")+"+07:00"})))
+  attendance_log:["2026-12-01","2027-01-25"].flatMap(date=>["check_in","check_out"].map((event_type,i)=>({employee_id:"A",validity:"accepted",event_type,event_time:date+(i?"T17:00:00":"T08:30:00")+"+07:00"})))
 };
 const db={from(table){
-  const query=new Proxy({data:records[table]||[]},{get(o,k){return (k==="then"||k==="error")?undefined:k in o?o[k]:()=>query}});
+  const query=new Proxy({data:records[table]||[],eq(key,value){this.data=this.data.filter(r=>r[key]===value);return query;}},{get(o,k){return (k==="then"||k==="error")?undefined:k in o?o[k]:()=>query}});
   return query;
 }};
 const {preview,pending}=new Function("db",stripTypeScriptTypes(core)+"\nreturn {preview:previewPayroll,pending:pendingBonusMonth}")(db);
@@ -37,3 +37,33 @@ assert.equal(jan.lines[0].baseGross,500);
 assert.equal(jan.lines[0].grossPay,900);
 assert.equal(jan.totalNet,900);
 console.log("Split payroll preview passed");
+records.payroll_rules[0].pay_basis="monthly";
+records.payroll_rules[0].base_rate=15000;
+records.settings=[{key:"workdays",value:"1, 2, 3, 4, 5"},{key:"sso_enabled",value:"true"}];
+records.holidays=[{date:"2027-01-01",name:"Company holiday"}];
+const logDays=Array.from({length:31},(_,i)=>new Date(Date.UTC(2027,0,i+1))).filter(d=>d.getUTCDay()>0&&d.getUTCDay()<6&&d.getUTCDate()>1);
+records.attendance_log=logDays.flatMap(d=>["check_in","check_out"].map((event_type,i)=>({
+  employee_id:"A",validity:"accepted",event_type,event_time:d.toISOString().slice(0,10)+(i?"T17:30:00":"T08:30:00")+"+07:00"
+})));
+records.advances=["pending","approved","rejected","settled","paid","paid","paid"].map((status,i)=>({
+  employee_id:"A",advance_id:"ADV-"+i,status,amount:i===4?1000:500,
+  paid_at:i===6?"2027-01-31T17:01:00Z":"2027-01-10T10:00:00Z"
+}));
+const ids=[];
+const run=await preview("2027-01-01","2027-01-31",ids);
+const line=run.lines[0];
+assert.equal(line.scheduledDays,20);
+assert.equal(line.absentDays,0);
+assert.equal(line.baseGross,15000);
+assert.equal(line.attendanceBonus,300);
+assert.equal(line.sso,750);
+assert.deepEqual(ids,["ADV-4","ADV-5"]);
+assert.equal(line.advanceDeduction,1500);
+assert.equal(line.netPay,13050);
+assert.equal(run.totalNet,13050);
+records.advances.forEach(a=>{if(ids.includes(a.advance_id)) a.status="settled"});
+records.attendance_log.splice(0,2);
+const rerun=await preview("2027-01-01","2027-01-31");
+assert.equal(rerun.lines[0].advanceDeduction,0);
+assert.equal(rerun.lines[0].absenceDeduction,500);
+console.log("Monthly payroll, advance eligibility, settlement and absence passed");
