@@ -827,8 +827,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!id) {
       const { data: all } = await db.from("employees").select("employee_id");
       let max = 0;
-      (all || []).forEach((e: any) => { const m = /^BVN-(\d+)$/i.exec(e.employee_id); if (m) max = Math.max(max, Number(m[1])); });
-      id = "BVN-" + String(max + 1).padStart(4, "0");
+      (all || []).forEach((e: any) => { const m = /^PPP-(\d+)$/i.exec(e.employee_id); if (m) max = Math.max(max, Number(m[1])); });
+      id = "PPP-" + String(max + 1).padStart(4, "0");
     }
     const row: any = { employee_id: id, name, role: String(p.role || ""), department: String(p.department || ""), status: lc(p.status) === "inactive" ? "inactive" : "active", location_required: p.locationRequired !== false };
     if (nationalId) row.national_id = nationalId;
@@ -836,10 +836,10 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     let initialPassword = "";
     if (p.password != null && String(p.password) !== "") row.password = await hashPw(String(p.password));
     else if (isNew) {
-      initialPassword = "bvn" + Math.floor(1000 + Math.random() * 9000);
+      initialPassword = "ppp" + Math.floor(1000 + Math.random() * 9000);
       row.password = await hashPw(initialPassword);
     }
-    const { error } = await db.from("employees").upsert(row, { onConflict: "employee_id" });
+    const { error } = isNew ? await db.from("employees").insert(row) : await db.from("employees").update(row).eq("employee_id", id).select("employee_id").single();
     if (error) {
       if (/national_id|phone/i.test(error.message || "")) return reply(false, "ฐานข้อมูลยังไม่ได้อัปเดตข้อมูลพนักงาน กรุณารัน patch_employee_identity.sql แล้วลองใหม่");
       return reply(false, error.message);
@@ -1833,10 +1833,11 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   async employee_submit_advance(p) {
     const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");
     const amount = num(p.amount), reason = String(p.reason || "").trim();
-    if (amount <= 0) return reply(false, "จำนวนเงินไม่ถูกต้อง");
-    if (amount > 100000) return reply(false, "จำนวนเงินเกินวงเงินที่อนุญาต");
-    const id = "ADV-" + new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14);
-    await db.from("advances").insert({ advance_id: id, employee_id: e.employee_id, amount, reason, request_date: todayISO(), status: "pending", created_at: nowISO() });
+    if (amount <= 0 || amount > 100000 || round(amount) !== amount || !reason || reason.length > 500)
+      return reply(false, "ระบุเหตุผลและจำนวนเงิน 0.01–100,000 บาท");
+    const id = "ADV-" + crypto.randomUUID();
+    const { error } = await db.from("advances").insert({ advance_id: id, employee_id: e.employee_id, amount, reason, request_date: todayISO(), status: "pending", created_at: nowISO() });
+    if (error) return reply(false, "บันทึกคำขอเบิกเงินไม่สำเร็จ");
     return reply(true, "ส่งคำขอเบิกเงินล่วงหน้าแล้ว", { advanceId: id });
   },
   async employee_advances(p) {

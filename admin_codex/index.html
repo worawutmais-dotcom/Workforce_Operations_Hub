@@ -6783,7 +6783,7 @@ async function employeeOnboardingDialog(){
     return draft.name;
   };
   const showIdentity=()=>{
-    const body=el(`<div><div class="flow-steps"><span class="step"><span class="n">1</span>ข้อมูลบัญชี</span><span class="line"></span><span class="step"><span class="n">2</span>เงินเดือนและ OT</span></div><div class="notice blue">ระบบจะออกรหัสพนักงาน BVN ให้อัตโนมัติ · เลขบัตรประชาชนและเบอร์โทรเว้นไว้ก่อนให้พนักงานยืนยันเองใน PWA ได้</div></div>`);
+    const body=el(`<div><div class="flow-steps"><span class="step"><span class="n">1</span>ข้อมูลบัญชี</span><span class="line"></span><span class="step"><span class="n">2</span>เงินเดือนและ OT</span></div><div class="notice blue">ระบบจะออกรหัสพนักงาน PPP ให้อัตโนมัติ · เลขบัตรประชาชนและเบอร์โทรเว้นไว้ก่อนให้พนักงานยืนยันเองใน PWA ได้</div></div>`);
     body.append(field("ชื่อ-นามสกุล",`<input id="obName" type="text" value="${esc(draft.name)}" autocomplete="name" required>`));
     const identity=el(`<div class="grid2"></div>`); identity.append(field("เลขบัตรประชาชน (ถ้ามี)",`<input id="obNationalId" type="text" inputmode="numeric" maxlength="17" value="${esc(draft.nationalId)}" placeholder="13 หลัก">`,"เว้นไว้ก่อนได้ แล้วค่อยให้พนักงานยืนยันใน PWA"),field("เบอร์โทรศัพท์ (ถ้ามี)",`<input id="obPhone" type="tel" maxlength="20" value="${esc(draft.phone)}" placeholder="เช่น 0812345678">`)); body.append(identity);
     const grid=el(`<div class="grid2"></div>`); grid.append(field("ตำแหน่ง",`<input id="obRole" type="text" value="${esc(draft.role)}">`),field("แผนก",`<input id="obDept" type="text" value="${esc(draft.department)}">`)); body.append(grid);
@@ -6834,11 +6834,11 @@ async function employeeOnboardingDialog(){
 // never sent to the API or database.
 function openThreeMonthPayrollDemo(){
   const people=[
-    ["BVN-0001","สมชาย ใจดี","รายเดือน",18000,"ก.ย. 18,000 · ต.ค. 18,000 · พ.ย. 18,000","฿54,000"],
-    ["BVN-0002","วิภา แสงทอง","รายวัน",650,"ก.ย. 21 วัน · ต.ค. 22 วัน · พ.ย. 20 วัน","฿40,950"],
-    ["BVN-0003","อนันต์ พูนผล","รายชั่วโมง",75,"ก.ย. 160 ชม. · ต.ค. 168 ชม. · พ.ย. 152 ชม.","฿36,000"],
-    ["BVN-0004","สุภาวดี แก้วดี","รายเดือน",22000,"ลาอนุมัติ 2 วัน · OT อนุมัติ 6 ชม.","฿67,320"],
-    ["BVN-0005","ธนา บุญมี","รายวัน",550,"ก.ย. 20 วัน · ต.ค. 21 วัน · พ.ย. 19 วัน","฿33,000"],
+    ["PPP-0001","สมชาย ใจดี","รายเดือน",18000,"ก.ย. 18,000 · ต.ค. 18,000 · พ.ย. 18,000","฿54,000"],
+    ["PPP-0002","วิภา แสงทอง","รายวัน",650,"ก.ย. 21 วัน · ต.ค. 22 วัน · พ.ย. 20 วัน","฿40,950"],
+    ["PPP-0003","อนันต์ พูนผล","รายชั่วโมง",75,"ก.ย. 160 ชม. · ต.ค. 168 ชม. · พ.ย. 152 ชม.","฿36,000"],
+    ["PPP-0004","สุภาวดี แก้วดี","รายเดือน",22000,"ลาอนุมัติ 2 วัน · OT อนุมัติ 6 ชม.","฿67,320"],
+    ["PPP-0005","ธนา บุญมี","รายวัน",550,"ก.ย. 20 วัน · ต.ค. 21 วัน · พ.ย. 19 วัน","฿33,000"],
   ];
   const body=el(`<div><div class="notice blue"><b>ตัวอย่างการคำนวณ 3 เดือน</b><br><span class="sub">ข้อมูลจำลองสำหรับอธิบายรูปแบบการจ่ายเงินเท่านั้น ไม่บันทึกลงฐานข้อมูล</span></div><div class="panel" style="margin:14px 0 0"><div class="head"><h2>กันยายน – พฤศจิกายน 2569</h2><span class="sub">OT รวมเฉพาะรายการที่ผู้ดูแลอนุมัติแล้ว</span></div><div class="body flush"><table><thead><tr><th>พนักงาน</th><th>วิธีจ่าย</th><th class="num">อัตรา</th><th>ข้อมูลลงเวลา 3 เดือน</th><th class="num">รายได้ก่อนหัก</th></tr></thead><tbody>${people.map(r=>`<tr><td class="person">${esc(r[1])}<span class="sub">${esc(r[0])}</span></td><td>${esc(r[2])}</td><td class="num">${fmtBaht(r[3])}</td><td>${esc(r[4])}</td><td class="num"><b>${esc(r[5])}</b></td></tr>`).join("")}</tbody></table></div></div><p class="sub" style="margin:12px 0 0">หลักการ: รายเดือน = เงินเดือน × จำนวนเดือน, รายวัน = อัตรา × วันที่ทำงาน, รายชั่วโมง = อัตรา × ชั่วโมงที่บันทึกจริง; OT จะถูกคิดเฉพาะเมื่อสถานะเป็น “อนุมัติ” เท่านั้น</p></div>`);
   const close=el(`<button class="btn">เข้าใจแล้ว</button>`); close.onclick=closeModal;
