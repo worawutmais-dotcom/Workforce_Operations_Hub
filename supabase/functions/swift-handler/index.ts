@@ -1484,6 +1484,10 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     // are excluded from pay, so locking would underpay a day actually worked.
     const incompleteCount = (data.autoExcludedIncompleteDays || []).length;
     if (incompleteCount) return reply(false, `มีวันเวลาเข้า–ออกไม่ครบ ${incompleteCount} รายการในงวดนี้ — ตรวจและแก้ให้ครบก่อนล็อกงวด (กันพนักงานไม่ได้ค่าจ้างวันที่ทำงานจริง)`);
+    // Pending OT would silently drop out of a locked period. Decide it first.
+    const { data: pendingOt } = await db.from("time_requests").select("request_id").eq("request_type", "overtime").eq("status", "pending")
+      .gte("work_date", data.startDate).lte("work_date", data.endDate);
+    if ((pendingOt || []).length) return reply(false, `มี OT รออนุมัติ ${pendingOt!.length} รายการในงวดนี้ — อนุมัติหรือปฏิเสธใน Timesheet ก่อนล็อกงวด`);
     const payrollId = "PAY-" + data.startDate.replace(/-/g, "") + "-" + data.endDate.replace(/-/g, "");
     const { data: periods } = await db.from("payroll_periods").select("payroll_id,start_date,end_date");
     const overlap = (periods || []).find((x: any) => String(x.start_date) <= data.endDate && String(x.end_date) >= data.startDate);
@@ -1551,12 +1555,10 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       await audit(a.display_name, "payslip_issued", `${payrollId}:${employeeId}`, "locked snapshot · FIN session");
       return reply(true, "ยืนยันและออกสลิปได้", { payrollId, startDate: period.start_date, endDate: period.end_date, lockedAt: period.locked_at, issuerSettings: period.issuer_snapshot || {}, line });
     }
-    if (pendingBonusMonth(startDate, endDate)) return reply(false, "รอให้สิ้นเดือนก่อนออกสลิป เพื่อคำนวณเบี้ยขยันครบทุกวัน");
-    const preview = await previewPayroll(startDate, endDate);
-    const line = (preview.lines || []).find((x: any) => x.employeeId === employeeId);
-    if (!line) return reply(false, "ไม่พบข้อมูลค่าจ้างที่พร้อมออกสลิปในงวดนี้");
-    await audit(a.display_name, "payslip_issued", `${startDate}:${endDate}:${employeeId}`, "live payroll preview · FIN session");
-    return reply(true, "ยืนยันและออกสลิปได้", { payrollId: "", startDate, endDate, lockedAt: nowISO(), issuerSettings: await settingsMap(), line });
+    // A payslip is a payment record: issue it only from a locked snapshot so
+    // the amount cannot change afterwards and advance repayments are recorded.
+    // Before locking, the Admin prints a watermarked draft from the preview.
+    return reply(false, "ล็อกงวดก่อนออกสลิป · ก่อนล็อกใช้ “ดูตัวอย่างสลิป (ร่าง)” ได้");
   },
   async admin_list_payslip_issues(p) {
     await verify(p.adminToken, FIN);

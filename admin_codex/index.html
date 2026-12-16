@@ -4918,6 +4918,12 @@ html:root #page-owner .pm-ts-row input.pm-pick{width:16px!important;height:16px!
 #page-dashboard .bonus-panel [data-bonus-review]{background:#1758ca!important;color:#fff!important;border-color:#1758ca!important}
 :root[data-theme="dark"] #page-dashboard .bonus-panel .badge.bad{background:#552134!important;color:#ffbecd!important}
 :root[data-theme="dark"] #page-dashboard .bonus-panel tbody tr:nth-child(even) td{background:#172943!important}
+
+/* Timesheet: pending OT must be decided before the period can be locked. */
+.pm-ot-pending{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;border-color:#f0d49a!important;background:#fff7ea!important;color:#6b4a0b}
+.pm-ot-pending .btn{flex:none}
+:root[data-theme="dark"] .pm-ot-pending{background:rgba(240,180,60,.12)!important;border-color:rgba(240,180,60,.45)!important;color:#f3d79a}
+.ot-review table td .row-actions{justify-content:flex-end}
 </style>
 </head>
 <body>
@@ -7107,6 +7113,7 @@ async function renderApprovals(){
         : `<div class="empty">${!items.length?"ยังไม่มีคำขอจากพนักงาน":(filter!=='all'||!decided)?"ไม่พบคำขอตามตัวกรองนี้ — ลองเลือก “ทั้งหมด” หรือเปิด “แสดงที่ตัดสินใจแล้ว”":"ไม่มีคำขอที่รอตัดสินใจ"}</div>`;
       box.querySelectorAll("[data-ap]").forEach(b=>b.onclick=()=>list[+b.dataset.ap].review(b,"approved"));
       box.querySelectorAll("[data-rj]").forEach(b=>b.onclick=()=>list[+b.dataset.rj].review(b,"rejected"));
+      attachButtonMenu(box,".approval-row");
     };
     $("#apFilters").querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{
       filter=b.dataset.filter;
@@ -7377,7 +7384,7 @@ async function printMonthlySummary(data){
     .pbtn{font:inherit;padding:8px 18px;border:0;border-radius:8px;background:#152c47;color:#fff;cursor:pointer}
     .tb{max-width:900px;margin:0 auto 12px;text-align:right}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none}.tb{display:none}}</style></head><body>
     <div class="tb"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ / บันทึก PDF</button></div>
-    <div class="sheet">
+    <div class="sheet"${isDraft?' style="position:relative"':""}>${isDraft?'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:120px;font-weight:700;color:rgba(190,30,30,.12);transform:rotate(-28deg)">ร่าง</div><div style="margin-bottom:14px;padding:8px 12px;border:1px solid #e6a4a4;background:#fdeeee;color:#8a1f1f;font-size:13px;border-radius:6px">ตัวอย่างก่อนล็อกงวด · ยอดอาจเปลี่ยน · ห้ามใช้เป็นหลักฐานการจ่ายเงิน</div>':""}
       <div class="top"><div class="issuer-brand">${printLogoMarkup(issuer)}<div><p class="co">${esc(issuer.name)}</p><div class="co-l">เลขประจำตัวผู้เสียภาษี ${esc(issuer.taxId)}</div></div></div>
         <div style="text-align:right"><h1>สรุปเงินเดือน</h1><div class="sub">งวด ${dateTh(data.startDate)} – ${dateTh(data.endDate)}</div></div></div>
       <table><thead><tr><th>พนักงาน</th><th class="num">วันทำงาน</th><th class="num">OT (ชม.)</th><th class="num">ลา (วัน)</th><th class="num">รวม gross</th><th class="num">หักเบิก</th><th class="num">ปกส./อื่นๆ</th><th class="num">ภาษี</th><th class="num">สุทธิ</th></tr></thead>
@@ -7505,7 +7512,7 @@ async function doPreview(btn){
         <div class="payroll-pay-scroll"><table class="payroll-pay-table"><thead><tr><th>พนักงาน</th><th>ความพร้อม</th><th class="num">วันทำงาน</th><th class="num">ชม.ปกติ</th><th class="num">OT</th>
           <th class="num">รวม gross</th><th class="num">หักรวม</th><th class="num net-col">สุทธิที่ต้องจ่าย</th><th data-nosort></th></tr></thead>
         <tbody>${payrollRows.map((row,idx)=>{ const l=row.line||{}; const badge=row.state==="ready"?"green":row.state==="waiting"?"amber":"red"; return `
-          <tr data-payroll-state="${esc(row.state)}"><td class="person">${esc(row.emp.name||empName(row.emp.id))}<span class="sub">${esc(row.emp.id)}</span></td>
+          <tr data-payroll-state="${esc(row.state)}" data-emp="${esc(row.emp.id)}"><td class="person">${esc(row.emp.name||empName(row.emp.id))}<span class="sub">${esc(row.emp.id)}</span></td>
             <td><span class="badge ${badge}">${esc(row.label)}</span></td><td class="num">${l.workDays!=null?fmtInt(l.workDays):"—"}</td><td class="num">${l.regularMinutes!=null?fmtHours(l.regularMinutes):"—"}</td>
             <td class="num">${l.otMinutes!=null?fmtHours(l.otMinutes):"—"}</td>
             <td class="num">${l.grossPay!=null?fmtBaht(l.grossPay):"—"}${l.attendanceBonus?`<span class="sub">รวมเบี้ยขยัน ${fmtBaht(l.attendanceBonus)}</span>`:""}</td>
@@ -7528,6 +7535,10 @@ async function doPreview(btn){
         </div>`;
       const fixOv=box.querySelector("#pFixOverlap"); if(fixOv) fixOv.onclick=()=>{ $("#pStart").value=nextFree; doPreview($("#previewBtn")); };
       box.querySelectorAll("[data-timesheet]").forEach(b=>b.onclick=()=>payrollTimesheetDialog(payrollRows[+b.dataset.timesheet].line, lastPreview.period));
+      attachButtonMenu(box,"tr[data-emp]",row=>{ const emp=row.dataset.emp, per=lastPreview?.period; if(!per) return [];
+        return [{label:"ตรวจ OT รออนุมัติ",fn:()=>otReviewDialog(emp,per.start,per.end,()=>refreshPayrollPreviewInPlace())},
+          {label:"ดูตัวอย่างสลิป (ร่าง)",fn:()=>draftPayslip(per,emp)},
+          {label:"เปิดปฏิทินการทำงาน",fn:()=>openAttendanceCalendar(emp)}]; });
       summary?.querySelectorAll("[data-payroll-desk-action]").forEach(button=>button.onclick=()=>{ if(button.dataset.payrollDeskAction==="issue") readyPayslipReviewDialog(readyPayrollRows,lastPreview.period); else box.scrollIntoView({behavior:"smooth",block:"start"}); });
       box.querySelectorAll("[data-payroll-filter]").forEach(button=>button.onclick=()=>{
         const filter=button.dataset.payrollFilter;
@@ -7728,14 +7739,14 @@ async function payrollTimesheetDialog(line, period, snapshot=null){
     const printTimesheetBtn=el(`<button class="btn sub">พิมพ์ Timesheet</button>`);
     printTimesheetBtn.onclick=()=>printTimesheet(line,period,attendance.days||[],specialByDate);
     const saveBtn=el(`<button class="btn sub">บันทึกร่าง</button>`); saveBtn.onclick=()=>saveDraft(saveBtn);
-    const issue=el(`<button class="btn">บันทึกและออกสลิป</button>`);
+    const issue=el(`<button class="btn">บันทึกและดูตัวอย่างสลิป (ร่าง)</button>`);
     issue.onclick=async()=>{
       if(issue.dataset.busy)return;
       issue.dataset.busy="1";saveBtn.disabled=true;
       try{
         if((values().base===startBase && values().ot===startOt && values().other===startOther && noteInput.value===draftNote0) || await saveDraft(issue)){
           issue.disabled=true;
-          await issuePayslip({startDate:period.start,endDate:period.end},line.employeeId);
+          await draftPayslip(period,line.employeeId);
         }
       }finally{delete issue.dataset.busy;issue.disabled=false;saveBtn.disabled=false;}
     };
@@ -7846,6 +7857,7 @@ async function loadPayrollHistory(){
     box.querySelectorAll("[data-pid]").forEach(b=>b.onclick=()=>viewSnapshot(b.dataset.pid));
     box.querySelectorAll("[data-unlock]").forEach(b=>b.onclick=()=>unlockPayrollDialog(b.dataset.unlock));
     box.querySelectorAll("[data-paid]").forEach(b=>b.onclick=()=>markPayrollPaidDialog(periods.find(p=>p.payrollId===b.dataset.paid)));
+    attachButtonMenu(box,"tbody tr");
   }catch(err){ box.innerHTML=`<div class="empty">${esc(err.message)}</div>`; }
 }
 
@@ -7927,6 +7939,63 @@ async function viewPayslipRegister(payrollId){
 }
 
 const issuingSlips=new Set();
+async function draftPayslip(period, employeeId){
+  try{
+    clearApiReadCache();
+    const data=await api("admin_preview_payroll",{startDate:period.start,endDate:period.end});
+    const line=(data.lines||[]).find(l=>l.employeeId===employeeId);
+    if(!line) return toast("ไม่พบยอดของพนักงานในงวดนี้","bad");
+    await printPayslip(line,{start:period.start,end:period.end,draft:true},true);
+    toast("เปิดตัวอย่างสลิปแล้ว · ล็อกงวดก่อนออกสลิปจริง","good");
+  }catch(err){ toast(err.message||"ดูตัวอย่างสลิปไม่สำเร็จ","bad"); }
+}
+async function pendingOtFor(employeeId,start,end){
+  clearApiReadCache();
+  const res=await api("admin_list_time_requests");
+  return (res.requests||[]).filter(r=>r.requestType==="overtime"&&r.status==="pending"&&(!employeeId||r.employeeId===employeeId)&&(!start||r.workDate>=start)&&(!end||r.workDate<=end))
+    .sort((a,b)=>String(a.workDate).localeCompare(String(b.workDate)));
+}
+// Decide pending OT without leaving Timesheet or Payroll. Locking refuses a
+// period that still has pending OT, so this is the step before the lock.
+async function otReviewDialog(employeeId,start,end,onDone){
+  let list; try{ list=await pendingOtFor(employeeId,start,end); }catch(err){ return toast(err.message,"bad"); }
+  let changed=false;
+  const body=el('<div class="stack ot-review"></div>');
+  const draw=()=>{
+    body.innerHTML=list.length?`<div class="notice blue">OT รออนุมัติ <b>${fmtInt(list.length)}</b> รายการ${start?` · ${fmtDate(start)} – ${fmtDate(end)}`:""} · ตัดสินใจให้ครบก่อนล็อกงวด</div>
+      <div class="table-wrap"><table><thead><tr><th>พนักงาน</th><th>วันที่</th><th class="num">ชั่วโมง</th><th>เหตุผล</th><th></th></tr></thead><tbody>${list.map(r=>`<tr data-req="${esc(r.requestId)}"><td>${esc(empName(r.employeeId)||r.employeeId)}</td><td>${fmtDate(r.workDate)}</td><td class="num">${fmtHours(r.requestedMinutes)}</td><td>${esc(r.reason||"—")}</td><td><div class="row-actions"><button type="button" class="btn ok sm" data-ot-dec="approved">อนุมัติ</button><button type="button" class="btn danger sm" data-ot-dec="rejected">ปฏิเสธ</button></div></td></tr>`).join("")}</tbody></table></div>`
+      :`<div class="empty">ไม่มี OT รออนุมัติ${start?"ในช่วงนี้":""}</div>`;
+    body.querySelectorAll("[data-ot-dec]").forEach(b=>b.onclick=async()=>{
+      const requestId=b.closest("tr").dataset.req, decision=b.dataset.otDec;
+      if(decision==="rejected"&&!confirm("ยืนยันการปฏิเสธคำขอ OT นี้?")) return;
+      await withBtn(b,async()=>{ try{
+        await api("admin_review_time_request",{requestId,decision,reviewer:state.reviewer||"Admin",reviewerNote:""});
+        list=list.filter(x=>x.requestId!==requestId); changed=true;
+        toast("บันทึกการ"+(decision==="approved"?"อนุมัติ":"ปฏิเสธ")+"แล้ว","good"); try{ refreshApprovalBadge(); }catch(_){}
+        draw();
+      }catch(err){ toast(err.message,"bad"); } });
+    });
+  };
+  draw();
+  const done=el('<button class="btn">เสร็จ</button>');
+  done.onclick=()=>{ closeModal(); if(changed&&onDone) onDone(); };
+  openModal("ตรวจ OT รออนุมัติ",body,[done]);
+}
+// Right-click on a row offers the same buttons the row already shows, plus
+// optional extras. The visible buttons stay the primary way in.
+function attachButtonMenu(container,rowSelector,extra){
+  container.querySelectorAll(rowSelector).forEach(row=>{
+    if(row.dataset.btnMenu) return; row.dataset.btnMenu="1";
+    row.addEventListener("contextmenu",e=>{
+      const items=[...row.querySelectorAll("button")].filter(b=>!b.disabled&&b.offsetParent&&!b.classList.contains("row-menu-btn")&&b.textContent.trim())
+        .map(b=>({label:esc(b.textContent.trim()),fn:()=>b.click(),danger:b.classList.contains("danger")}));
+      const more=extra?extra(row):[];
+      const all=[...items.filter(i=>!i.danger),...more,...items.filter(i=>i.danger)];
+      if(!all.length) return;
+      e.preventDefault(); openRowMenu(e.clientX,e.clientY,all);
+    });
+  });
+}
 async function issuePayslip(source, employeeId){
   if(!source||!employeeId)return;
   const key=[employeeId,source.payrollId,source.startDate,source.endDate].join("|");
@@ -8655,6 +8724,7 @@ function pmRenderMatrix(){
       {label:"ดูรายละเอียด", fn:()=>pmSelectEmployee(id)},
       {label:"บันทึก/แก้ไขเวลาวันนี้", fn:()=>attendanceCorrectionDialog(id)},
       {label:"เปิดปฏิทินการทำงาน", fn:()=>openAttendanceCalendar(id)},
+      {label:"ตรวจ OT รออนุมัติ", fn:()=>{ const rr=pmDisplayRange(); otReviewDialog(id,rr.start,rr.end,()=>PAGES[state.page].load()); }},
       ...(emp?[{label:"แก้ไขข้อมูลพนักงาน", fn:()=>employeeDialog(emp)}]:[]),
     ]);
   });
@@ -8721,10 +8791,20 @@ function pmRenderDetail(){
   }
   applyFilter(pmFilter);
   host.querySelectorAll("[data-pmview]").forEach(b=>b.onclick=()=>{ if(!pmLeave())return; pmDetailView=b.dataset.pmview; pmRenderDetail(); });
+  pendingOtFor(m.e.id,r.start,r.end).then(list=>{
+    if(!list.length||ownerState.pmSel!==m.e.id||host.querySelector(".pm-ot-pending")) return;
+    const bar=el(`<div class="notice pm-ot-pending" role="status"><span><b>OT รออนุมัติ ${fmtInt(list.length)} รายการ</b> · ต้องตัดสินใจก่อนล็อกงวด</span><button class="btn sm" type="button">ตรวจ OT</button></div>`);
+    bar.querySelector("button").onclick=()=>otReviewDialog(m.e.id,r.start,r.end,()=>PAGES[state.page].load());
+    host.querySelector(".pm-detail-head")?.after(bar);
+  }).catch(()=>{});
   if(!isTable){
     host.querySelectorAll("[data-detail-iso]").forEach(btn=>btn.onclick=()=>{ const c=m.cells.find(x=>x.iso===btn.dataset.detailIso); if(!c) return; const day=c.d||{employeeId:m.e.id,name:m.e.name,date:c.iso,checkIn:"",checkOut:"",status:"incomplete"}; openAttendanceRecordDialog(day,()=>refreshOwnerTimesheetInPlace()); });
     // Guard: right-click must never reach a delete/clear path for check-in/out times.
-    host.querySelectorAll(".pm-day").forEach(b=>b.oncontextmenu=e=>{ e.preventDefault(); });
+    host.querySelectorAll(".pm-day").forEach(b=>b.oncontextmenu=e=>{ e.preventDefault(); const iso=b.dataset.detailIso;
+      openRowMenu(e.clientX,e.clientY,[
+        {label:"ดู / แก้เวลาเข้า–ออกวันนี้",fn:()=>b.click()},
+        {label:"ตรวจ OT รออนุมัติของวันนี้",fn:()=>otReviewDialog(m.e.id,iso,iso,()=>PAGES[state.page].load())},
+        {label:"เปิดปฏิทินการทำงาน",fn:()=>openAttendanceCalendar(m.e.id)}]); });
   } else {
     const setT=(iso,field,time,expectedTime)=>api("admin_set_attendance_time",{employeeId:m.e.id,date:iso,eventType:field,time,expectedTime});
     const saveAll=host.querySelector("#pmSaveAll"),dirtyLbl=host.querySelector("#pmDirtyCount");
@@ -9224,6 +9304,7 @@ async function renderAdvances(){
       tb.querySelectorAll("[data-ap]").forEach(b=>b.onclick=()=>decideAdvance(b.dataset.ap,"approved"));
       tb.querySelectorAll("[data-rj]").forEach(b=>b.onclick=()=>decideAdvance(b.dataset.rj,"rejected"));
       tb.querySelectorAll("[data-paid]").forEach(b=>b.onclick=()=>markAdvancePaid(b.dataset.paid));
+      attachButtonMenu(tb,"tr");
     };
     $("#advFilters").querySelectorAll("[data-adv-filter]").forEach(b=>b.onclick=()=>drawAdv(b.dataset.advFilter));
     $("#newAdvance").onclick=async()=>{
@@ -9417,7 +9498,8 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
   const payYear=String(period?.start||period?.end||todayISO()).slice(0,4);
   const nationalId=empNationalId(l.employeeId);
   const ytd=await payslipYtd(l.employeeId, payYear);
-  const documentTitle="สลิปเงินเดือน";
+  const isDraft=!!period?.draft;
+  const documentTitle=isDraft?"ตัวอย่างสลิป (ร่าง)":"สลิปเงินเดือน";
   const documentSub="PAYSLIP";
   const periodText=(period&&period.start)?(dateTh(period.start)+" – "+dateTh(period.end)):(period&&period.label?esc(period.label):"—");
   // Payroll lines carry the immutable rate data, while the employee register is

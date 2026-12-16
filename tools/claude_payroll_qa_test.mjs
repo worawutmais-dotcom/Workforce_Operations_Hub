@@ -88,6 +88,10 @@ check("semimonthly: WHT halves both taxed, within 5% of monthly",()=>assert.ok(h
 check("full month SSO still 750",()=>assert.equal(full.sso,750));
 check("advance 5,000 / 10 installments = 9×500 + 500, 1,000 / 10 = 9×100 + 100",()=>{ for(const [amt,each] of [[5000,500],[1000,100],[3000,300]]){ const loan={amount:amt,installments:10,repayments:[]}; let sum=0; for(let i=0;i<10;i++){ const p=advanceProgress(loan); assert.equal(p.nextAmount,each); sum+=p.nextAmount; loan.repayments.push({amount:p.nextAmount}); } assert.equal(Math.round(sum*100)/100,amt); assert.equal(advanceProgress(loan).remaining,0); } });
 check("advance 2,000 / 7 installments sums to 2,000",()=>{ const loan={amount:2000,installments:7,repayments:[]}; let c=0; for(let i=0;i<7;i++){ const p=advanceProgress(loan); c+=Math.round(p.nextAmount*100); loan.repayments.push({}); } assert.equal(c,200000); });
+const lockSrc=src.slice(src.indexOf("async admin_lock_payroll"),src.indexOf("async admin_lock_payroll")+3000);
+check("lock refuses pending OT in the period",()=>{ assert.match(lockSrc,/eq\("status", "pending"\)[\s\S]*gte\("work_date", data\.startDate\)[\s\S]*lte\("work_date", data\.endDate\)/); assert.match(lockSrc,/OT รออนุมัติ/); });
+const issueSrc=src.slice(src.indexOf("async admin_issue_payslip"),src.indexOf("async admin_list_payslip_issues"));
+check("payslip only from a locked period",()=>{ assert.doesNotMatch(issueSrc,/previewPayroll\(/); assert.match(issueSrc,/ล็อกงวดก่อนออกสลิป/); });
 for(const r of results) console.log(r.join(" | "));
 const failed=results.filter(r=>r[0]==="FAIL");
 console.log(`CLAUDE_PAYROLL_QA ${results.length-failed.length}/${results.length} passed`);
