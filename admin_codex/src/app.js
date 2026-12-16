@@ -3170,7 +3170,7 @@ async function renderPayrules(){
         <td class="num">${r.hasRule?fmtBaht(r.baseRate)+(minWage>0&&r.status==="active"&&effectiveDailyRate(r.payBasis,r.baseRate,r.standardHours,r.daysPerMonth)<minWage?` <span title="ต่ำกว่าค่าจ้างขั้นต่ำ ${fmtBaht(minWage)}/วัน" style="color:#c0392b;font-weight:700">⚠</span>`:""):"—"}</td>
         <td class="num">${r.hasRule?r.standardHours:"—"}</td>
         <td>${r.hasRule?(r.effectiveFrom?fmtDate(r.effectiveFrom):(r.updatedAt?`<span class="sub" title="ยังไม่ได้ระบุวันที่มีผล — แสดงวันที่แก้ไขล่าสุด">แก้ไข ${fmtDate(String(r.updatedAt).slice(0,10))}</span>`:"—")):"—"}</td>
-        <td>${r.hasRule?(r.otEnabled?`<span class="badge">×${r.otMultiplier}</span>`:'<span class="badge grey">ปิด</span>'):"—"}</td>
+        <td>${r.hasRule?(r.otEnabled?(r.otHourlyRate?`<span class="badge">${fmtBaht(r.otHourlyRate)}/ชม.</span>`:`<span class="badge">×${r.otMultiplier}</span>`):'<span class="badge grey">ปิด</span>'):"—"}</td>
         <td>${r.hasRule&&r.premiumDate?`${esc(r.premiumDate)} <span class="sub">×${r.premiumMultiplier}</span>`:"—"}</td>
         <td>${r.status==="active"?'<span class="badge"><span class="dot"></span>ใช้งาน</span>':'<span class="badge grey">ปิดใช้งาน</span>'}</td>
         <td><div class="row-actions"><button class="btn sub sm" data-rule="${esc(r.employeeId)}">${r.hasRule?"แก้ไข":"ตั้งเรต"}</button></div></td>
@@ -3356,6 +3356,7 @@ function payRuleDialog(r){
     field("ชม.มาตรฐาน/วัน",`<input id="rHours" type="number" min="1" step="0.5" value="8">`),
     field("วันทำงาน/เดือน (ฐาน OT)",`<input id="rDays" type="number" min="1" max="31" step="1" value="30">`),
     field("ตัวคูณ OT",`<input id="rOtMul" type="number" min="1" step="0.1" value="1.5">`),
+    field("ค่า OT ต่อชั่วโมง (บาท)",`<input id="rOtFixed" type="number" min="0" step="0.01" placeholder="ว่าง = คิดจากค่าจ้าง">`),
     field("วันพิเศษ (ทางเลือก)",`<input id="rPremDate" type="date">`),
     field("ตัวคูณวันพิเศษ",`<input id="rPremMul" type="number" min="1" step="0.1" value="1">`),
     field("หักอื่นๆ ต่องวด (บาท)",`<input id="rOther" type="number" min="0" step="1" value="0">`),
@@ -3383,13 +3384,16 @@ function payRuleDialog(r){
   const updOt=()=>{
     const basis=body.querySelector("#rBasis").value, rate=parseFloat(body.querySelector("#rRate").value)||0,
       hours=parseFloat(body.querySelector("#rHours").value)||8, days=parseFloat(body.querySelector("#rDays").value)||30,
-      mul=parseFloat(body.querySelector("#rOtMul").value)||1.5;
+      mul=parseFloat(body.querySelector("#rOtMul").value)||1.5, fixed=parseFloat(body.querySelector("#rOtFixed").value)||0;
     if(rateLabelEl()) rateLabelEl().textContent = basis==="monthly"?"เงินเดือน (บาท/เดือน)":basis==="daily"?"ค่าแรง (บาท/วัน)":"ค่าแรง (บาท/ชม.)";
     body.querySelector("#rDays").closest(".field").style.display = basis==="monthly"?"":"none";
     const baseHr = basis==="monthly"? rate/days/hours : basis==="daily"? rate/hours : rate;
-    otBox.innerHTML = `ค่าแรง/ชม. (ฐาน) ≈ <b>${fmtBaht(baseHr)}</b> · อัตรา OT/ชม. ≈ <b>${fmtBaht(baseHr*mul)}</b>${basis==="monthly"?` <span class="sub">(${rate} ÷ ${days} ÷ ${hours})</span>`:""}`;
+    const legal=baseHr*1.5;
+    otBox.innerHTML = fixed>0
+      ? `ค่า OT วันปกติ <b>${fmtBaht(fixed)}</b>/ชม. (กำหนดเอง) · วันหยุด ×2 = <b>${fmtBaht(fixed*2/mul)}</b>/ชม.${fixed+0.005<legal?`<br><b style="color:#b42318">ต่ำกว่าขั้นต่ำตามกฎหมาย ${fmtBaht(legal)}/ชม.</b> <span class="sub">(1.5 เท่าของค่าจ้างต่อชั่วโมง ${fmtBaht(baseHr)})</span>`:""}`
+      : `ค่าแรง/ชม. (ฐาน) ≈ <b>${fmtBaht(baseHr)}</b> · อัตรา OT/ชม. ≈ <b>${fmtBaht(baseHr*mul)}</b>${basis==="monthly"?` <span class="sub">(${rate} ÷ ${days} ÷ ${hours})</span>`:""}`;
   };
-  ["#rBasis","#rRate","#rHours","#rDays","#rOtMul"].forEach(s=>body.querySelector(s).oninput=updOt);
+  ["#rBasis","#rRate","#rHours","#rDays","#rOtMul","#rOtFixed"].forEach(s=>body.querySelector(s).oninput=updOt);
   body.querySelector("#rBasis").onchange=updOt;
   body.querySelector("#rBasis").value = r.hasRule?r.payBasis:"monthly";
   if(r.hasRule){
@@ -3397,6 +3401,7 @@ function payRuleDialog(r){
     body.querySelector("#rHours").value=r.standardHours;
     body.querySelector("#rDays").value=r.daysPerMonth||30;
     body.querySelector("#rOtMul").value=r.otMultiplier;
+    body.querySelector("#rOtFixed").value=r.otHourlyRate||"";
     body.querySelector("#rPremDate").value=r.premiumDate||"";
     body.querySelector("#rPremMul").value=r.premiumMultiplier;
     body.querySelector("#rOther").value=r.otherDeduction||0;
@@ -3421,6 +3426,7 @@ function payRuleDialog(r){
         employeeId:r.employeeId, payBasis:body.querySelector("#rBasis").value, baseRate,
         standardHours:parseFloat(body.querySelector("#rHours").value)||8,
         otEnabled:body.querySelector("#rOt").checked, otMultiplier:parseFloat(body.querySelector("#rOtMul").value)||1.5,
+        otHourlyRate:parseFloat(body.querySelector("#rOtFixed").value)||null,
         premiumDate:body.querySelector("#rPremDate").value||"", premiumMultiplier:parseFloat(body.querySelector("#rPremMul").value)||1,
         otherDeduction:parseFloat(body.querySelector("#rOther").value)||0,
         daysPerMonth:parseFloat(body.querySelector("#rDays").value)||30,

@@ -319,6 +319,10 @@ function monthlyBaseForRange(salary: number, daysPerMonth: number, start: string
   return round(Math.min(salary, (salary / (daysPerMonth || 30)) * Math.max(0, days)));
 }
 function otHourly(rule: any): number {
+  // A fixed OT rate is the normal-day OT pay per hour. Holiday multipliers
+  // scale from it: 100 at x1.5 gives 133.33 at x2.
+  const fixedOt = num(rule.ot_hourly_rate);
+  if (fixedOt > 0) return fixedOt / (num(rule.ot_multiplier) || 1.5);
   const basis = lc(rule.pay_basis), rate = num(rule.base_rate), hours = num(rule.standard_hours) || 8;
   if (basis === "monthly") return rate / (num(rule.days_per_month) || 30) / hours;
   if (basis === "daily") return rate / hours;
@@ -1414,7 +1418,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       const r = rateOn(history, todayISO());
       return { employeeId: id, name: names[id].name, role: names[id].role, status: names[id].status, hasRule: !!r, history: history.map(v=>({effectiveFrom:v.effective_from||"",baseRate:num(v.base_rate),payBasis:v.pay_basis})),
         payBasis: r ? r.pay_basis : "", baseRate: r ? num(r.base_rate) : null, standardHours: r ? num(r.standard_hours) : 8,
-        otEnabled: r ? !!r.ot_enabled : false, otMultiplier: r ? num(r.ot_multiplier) : 1.5, premiumDate: r ? r.premium_date || "" : "",
+        otEnabled: r ? !!r.ot_enabled : false, otMultiplier: r ? num(r.ot_multiplier) : 1.5, otHourlyRate: r && num(r.ot_hourly_rate) > 0 ? num(r.ot_hourly_rate) : null, premiumDate: r ? r.premium_date || "" : "",
         premiumMultiplier: r ? num(r.premium_multiplier) : 1, otherDeduction: r ? num(r.other_deduction) : 0, daysPerMonth: r ? num(r.days_per_month) : 30,
         effectiveFrom: r && r.effective_from ? String(r.effective_from).slice(0, 10) : "",
         updatedAt: r ? r.updated_at || "" : "", updatedBy: r ? r.updated_by || "" : "" };
@@ -1425,8 +1429,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const a = await verify(p.adminToken, FIN);
     const id = String(p.employeeId || "").trim().toUpperCase(), basis = lc(p.payBasis);
     if (!["daily", "hourly", "monthly"].includes(basis)) return reply(false, "รูปแบบค่าจ้างไม่ถูกต้อง");
-    if (num(p.baseRate) < 0 || num(p.standardHours) <= 0 || num(p.standardHours) > 24 || num(p.otMultiplier) < 0 || num(p.premiumMultiplier) < 0) return reply(false, "ตั้งค่าอัตราค่าจ้างไม่ถูกต้อง");
-    const row = { employee_id: id, pay_basis: basis, base_rate: num(p.baseRate), standard_hours: num(p.standardHours) || 8, ot_enabled: p.otEnabled === true, ot_multiplier: num(p.otMultiplier) || 1.5, premium_date: String(p.premiumDate || ""), premium_multiplier: num(p.premiumMultiplier) || 1, other_deduction: num(p.otherDeduction), days_per_month: num(p.daysPerMonth) || 30, updated_at: nowISO(), updated_by: a.display_name };
+    if (num(p.baseRate) < 0 || num(p.standardHours) <= 0 || num(p.standardHours) > 24 || num(p.otMultiplier) < 0 || num(p.premiumMultiplier) < 0 || num(p.otHourlyRate) < 0) return reply(false, "ตั้งค่าอัตราค่าจ้างไม่ถูกต้อง");
+    const row = { employee_id: id, pay_basis: basis, base_rate: num(p.baseRate), standard_hours: num(p.standardHours) || 8, ot_enabled: p.otEnabled === true, ot_hourly_rate: num(p.otHourlyRate) > 0 ? round(num(p.otHourlyRate)) : null, ot_multiplier: num(p.otMultiplier) || 1.5, premium_date: String(p.premiumDate || ""), premium_multiplier: num(p.premiumMultiplier) || 1, other_deduction: num(p.otherDeduction), days_per_month: num(p.daysPerMonth) || 30, updated_at: nowISO(), updated_by: a.display_name };
     const eff = String(p.effectiveFrom || todayISO());
     if (!/^\d{4}-\d{2}-\d{2}$/.test(eff) || !Number.isFinite(Date.parse(eff)) || new Date(eff).toISOString().slice(0,10)!==eff) return reply(false,"วันที่มีผลไม่ถูกต้อง");
     if (row.base_rate <= 0 || row.days_per_month < 1 || row.days_per_month > 31) return reply(false,"ตรวจสอบค่าจ้างและจำนวนวันต่อเดือน");
