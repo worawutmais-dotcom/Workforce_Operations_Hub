@@ -222,7 +222,7 @@ async function leaveHolidays(from: string, to: string): Promise<Record<string, s
   if (error) throw error;
   return Object.fromEntries((data || []).map((row: any) => [row.date, row.name]));
 }
-function classifyLeaveDays(dates: string[], type: ReturnType<typeof leaveType>, settings: Record<string, string>, from: string) {
+function classifyLeaveDays(dates: string[], type: ReturnType<typeof leaveType>, settings: Record<string, string>, from: string, visit?: (date:string, eligible:boolean)=>void) {
   let paid = 0, unpaid = 0;
   const consumed = new Map<string, number>();
   for (const date of [...new Set(dates)].sort()) {
@@ -231,6 +231,7 @@ function classifyLeaveDays(dates: string[], type: ReturnType<typeof leaveType>, 
     const eligible = used < leaveQuota(settings, date)[type];
     if (eligible) consumed.set(year, used + 1);
     if (date >= from) {
+      visit?.(date,eligible);
       if (eligible) paid++;
       else unpaid++;
     }
@@ -272,8 +273,22 @@ async function todayAttState(employeeId: string) {
     .gte("event_time", day + "T00:00:00+07:00").lte("event_time", day + "T23:59:59+07:00");
   return { date: day, checkedIn: (data || []).some((r: any) => r.event_type === "check_in"), checkedOut: (data || []).some((r: any) => r.event_type === "check_out") };
 }
+// The last write can be backdated or scheduled. Never assume it is current.
+function payTimeline(row: any): any[] {
+  if (!row) return [];
+  const { rate_history, ...latest } = row;
+  return [latest, ...Object.values(rate_history || {})].sort((a:any,b:any) =>
+    String(b.effective_from || "").localeCompare(String(a.effective_from || "")));
+}
+function rateOn(timeline: any[], date: string) {
+  return timeline?.find(r => !r.effective_from || r.effective_from <= date);
+}
+function monthlyDaily(rule: any) {
+  return num(rule.base_rate) / (num(rule.days_per_month) || 30);
+}
 async function autoOvertime(employeeId: string, checkoutMs: number) {
-  const { data: rule } = await db.from("payroll_rules").select("*").eq("employee_id", employeeId).maybeSingle();
+  const { data: stored } = await db.from("payroll_rules").select("*").eq("employee_id", employeeId).maybeSingle();
+  const rule = rateOn(payTimeline(stored), dayOf(new Date(checkoutMs).toISOString()));
   if (!rule || !rule.ot_enabled) return null;
   const s = await settingsMap();
   const lunch = num(s.lunch_break_min) || 60, thr = (num(s.ot_threshold_hours) || 8) * 60, holOt = s.holiday_ot_enabled === "true";
@@ -541,7 +556,33 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   const activeEmp = new Set((empRes.data || []).filter((e: any) => String(e.status || "active").toLowerCase() === "active").map((e: any) => e.employee_id));
   const completeDaysByEmp: Record<string, Set<string>> = {};
   const ruleBy: Record<string, any> = {};
-  (rulesRes.data || []).forEach((r: any) => (ruleBy[r.employee_id] = r));
+  if (rulesRes.error) throw new Error(rulesRes.error.message);
+  const timelines = new Map<string, any[]>();
+  const rate = (id:string, date:string) => rateOn(timelines.get(id) || [], date);
+  const monthly = new Map<string,number>();
+  const shortDeductions = new Map<string,number>(), lateDeductions = new Map<string,number>();
+  const unpaidAmounts = new Map<string,number>(), unpaidCounts = new Map<string,number>();
+  for (const row of rulesRes.data || []) {
+    const id = row.employee_id, versions = payTimeline(row);
+    timelines.set(id, versions);
+    const last = rate(id,end);
+    if (!last) continue;
+    ruleBy[id] = last;
+    // Weight the existing range formula by calendar days at each rate. A
+    // single rate must give the same result even for custom cross-month runs.
+    const from = Date.parse(start), until = Date.parse(end) + 86400000;
+    let stop = until;
+    for (const active of versions) {
+      const begin = active.effective_from ? Math.max(from, Date.parse(active.effective_from)) : from;
+      if (begin >= stop) continue;
+      if (active.pay_basis === "monthly") {
+        const full = monthlyBaseForRange(num(active.base_rate), num(active.days_per_month)||30, start, end);
+        monthly.set(id,(monthly.get(id)||0) + full * ((stop - begin) / (until - from)));
+      }
+      stop = begin;
+      if (stop === from) break;
+    }
+  }
   const byDay = payrollDays(logsRes.data);
   const historyDays = Object.values(byDay);
   for (const key of Object.keys(byDay)) if (byDay[key].date < start) delete byDay[key];
@@ -565,7 +606,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   const shiftGrace = num(settings.shift_grace_min ?? 5);
   Object.values(byDay).forEach((it: any) => {
     if (!it.inTs || !it.outTs || it.outTs <= it.inTs) { incompleteByEmp[it.employeeId] = (incompleteByEmp[it.employeeId] || 0) + 1; return; }
-    const rule = ruleBy[it.employeeId]; if (!rule) return;
+    const rule = rateOn(timelines.get(it.employeeId) || [], it.date); if (!rule) return;
     (completeDaysByEmp[it.employeeId] = completeDaysByEmp[it.employeeId] || new Set()).add(it.date);
     const line = result[it.employeeId] || { employeeId: it.employeeId, regularMinutes: 0, workDays: 0, otMinutes: 0, baseGross: 0, otGross: 0, shortfallMinutes: 0, shortDays: 0, shortfallDeduction: 0, otTrimmedMinutes: 0, lateDays: 0, lateAbsenceDays: 0, lateAbsenceDeduction: 0 };
     const basis = lc(rule.pay_basis), rate = num(rule.base_rate), std = (num(rule.standard_hours) || 8) * 60;
@@ -578,6 +619,13 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     line.workDays += 1; line.regularMinutes += workedReg;
     if (isLate) { line.lateDays += 1; line.lateMinutes = (line.lateMinutes || 0) + Math.max(0, checkInMinute - shiftMinute - shiftGrace); }
     if (shortfall > 0) { line.shortfallMinutes += shortfall; line.shortDays += 1; }
+    if (basis === "monthly" && shortfallPolicy === "deduct_wage") {
+      shortDeductions.set(it.employeeId,(shortDeductions.get(it.employeeId)||0)+monthlyDaily(rule)*shortfall/std);
+    }
+    if (isLate && basis !== "hourly" && shortfallPolicy !== "deduct_wage") {
+      const minutesLate = checkInMinute - shiftMinute - shiftGrace;
+      lateDeductions.set(it.employeeId,(lateDeductions.get(it.employeeId)||0)+minutesLate*(basis==="monthly"?monthlyDaily(rule):rate)/std);
+    }
     if (basis === "daily") {
       const full = rate;
       const dayPay = (shortfallPolicy === "deduct_wage" && shortfall > 0 && std > 0) ? rate * (workedReg / std) : rate;
@@ -591,18 +639,14 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   // Every ACTIVE monthly employee gets a line even with no attendance at all,
   // so absence is deducted instead of the person silently dropping out.
   Object.values(ruleBy).forEach((r: any) => {
-    if (lc(r.pay_basis) !== "monthly" || !activeEmp.has(r.employee_id) || result[r.employee_id]) return;
+    if (!monthly.has(r.employee_id) || !activeEmp.has(r.employee_id) || result[r.employee_id]) return;
     result[r.employee_id] = { employeeId: r.employee_id, regularMinutes: 0, workDays: 0, otMinutes: 0, baseGross: 0, otGross: 0, shortfallMinutes: 0, shortDays: 0, shortfallDeduction: 0, otTrimmedMinutes: 0, lateDays: 0, lateAbsenceDays: 0, lateAbsenceDeduction: 0 };
   });
   Object.values(result).forEach((line: any) => {
-    const r = ruleBy[line.employeeId]; if (!(r && lc(r.pay_basis) === "monthly")) return;
-    // Full calendar month = full salary; a partial range is prorated by
-    // calendar days (salary ÷ days_per_month × days), capped at the salary.
-    line.baseGross = monthlyBaseForRange(num(r.base_rate), num(r.days_per_month) || 30, start, end);
-    if (shortfallPolicy === "deduct_wage" && line.shortfallMinutes > 0) {
-      const dpm = num(r.days_per_month) || 30, std = (num(r.standard_hours) || 8) * 60;
-      const dailyRate = dpm > 0 ? num(r.base_rate) / dpm : 0;
-      const ded = std > 0 ? dailyRate * (line.shortfallMinutes / std) : 0;
+    if (!monthly.has(line.employeeId)) return;
+    line.baseGross += round(monthly.get(line.employeeId)!);
+    const ded = shortDeductions.get(line.employeeId) || 0;
+    if (ded > 0) {
       line.baseGross = Math.max(0, line.baseGross - ded);
       line.shortfallDeduction += ded;
     }
@@ -618,14 +662,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     line.lateAbsenceDays = 0; // deprecated: lateness is now prorated per minute
     const lateMin = Math.max(0, Math.round(line.lateMinutes || 0));
     line.lateMinutes = lateMin;
-    const basis = lc(r.pay_basis), rate = num(r.base_rate), stdMin = (num(r.standard_hours) || 8) * 60;
-    // Hourly staff are already paid only for minutes actually worked, so a late
-    // arrival is unpaid time already — charging it again would double-deduct.
-    if (!lateMin || shortfallPolicy === "deduct_wage" || basis === "hourly") { line.lateAbsenceDeduction = 0; return; }
-    const dayRate = basis === "monthly" ? rate / (num(r.days_per_month) || 30)
-      : basis === "hourly" ? rate * (num(r.standard_hours) || 8) : rate;
-    const perMin = stdMin > 0 ? dayRate / stdMin : 0;
-    const deduction = Math.min(Math.max(0, line.baseGross), round(perMin * lateMin));
+    const deduction = Math.min(Math.max(0,line.baseGross), round(lateDeductions.get(line.employeeId)||0));
     line.baseGross -= deduction;
     line.lateAbsenceDeduction = deduction;
   });
@@ -649,19 +686,24 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     }
     Object.keys(inPeriod).forEach((emp) => {
       const rule = ruleBy[emp]; if (!rule) return;
-      const basis = lc(rule.pay_basis);
-      // Monthly salary already covers paid leave: count the days (so they are
-      // not treated as absence) but add no extra pay.
-      if (basis === "monthly" && !result[emp]) return;
-      if (basis !== "daily" && basis !== "hourly" && basis !== "monthly") return;
-      const dayRate = basis === "monthly" ? 0 : basis === "hourly" ? num(rule.base_rate) * (num(rule.standard_hours) || 8) : num(rule.base_rate);
       const line = result[emp] || { employeeId: emp, regularMinutes: 0, workDays: 0, otMinutes: 0, baseGross: 0, otGross: 0, shortfallMinutes: 0, shortDays: 0, shortfallDeduction: 0, otTrimmedMinutes: 0, lateDays: 0, lateAbsenceDays: 0, lateAbsenceDeduction: 0 };
       let paidDays = 0, unpaidDays = 0;
       for (const [type, dates] of Object.entries(inPeriod[emp])) {
-        const { paid, unpaid } = classifyLeaveDays(dates, type as ReturnType<typeof leaveType>, settings, start);
+        const { paid, unpaid } = classifyLeaveDays(dates, type as ReturnType<typeof leaveType>, settings, start, (date, eligible) => {
+          const active = rate(emp,date);
+          if (!active) return;
+          if (active.pay_basis === "monthly") {
+            if (!eligible) {
+              unpaidAmounts.set(emp,(unpaidAmounts.get(emp)||0)+monthlyDaily(active));
+              unpaidCounts.set(emp,(unpaidCounts.get(emp)||0)+1);
+            }
+          } else if (eligible) {
+            line.baseGross += num(active.base_rate)*(active.pay_basis==="hourly"?(num(active.standard_hours)||8):1);
+          }
+        });
         paidDays += paid;
         unpaidDays += unpaid;
-        line.baseGross += paid * dayRate;
+
       }
       if (!paidDays && !unpaidDays) return;
       line.paidLeaveDays = (line.paidLeaveDays || 0) + paidDays;
@@ -678,20 +720,23 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     const incompleteDates: Record<string, Set<string>> = {};
     Object.values(byDay).forEach((it: any) => { if (!it.inTs || !it.outTs || it.outTs <= it.inTs) (incompleteDates[it.employeeId] = incompleteDates[it.employeeId] || new Set()).add(it.date); });
     Object.values(result).forEach((line: any) => {
-      const r = ruleBy[line.employeeId]; if (!(r && lc(r.pay_basis) === "monthly")) return;
+      if (!monthly.has(line.employeeId)) return;
+      let absenceCost = unpaidAmounts.get(line.employeeId)||0;
       let scheduled = 0, absent = 0;
       for (let t = new Date(start + "T00:00:00Z").getTime(); ; t += 86400000) {
         const iso = new Date(t).toISOString().slice(0, 10);
         if (iso > end) break;
         if (!workdaySet.has(String(weekdayOf(iso))) || offHolidays.has(iso)) continue;
+        const active = rate(line.employeeId,iso);
+        if (active?.pay_basis !== "monthly") continue;
         scheduled += 1;
         if (iso > today) continue;
         if (completeDaysByEmp[line.employeeId]?.has(iso) || incompleteDates[line.employeeId]?.has(iso) || leaveDatesByEmp[line.employeeId]?.has(iso)) continue;
         absent += 1;
+        absenceCost += monthlyDaily(active);
       }
-      absent += line.unpaidLeaveDays || 0;
-      const dpm = num(r.days_per_month) || 30;
-      const ded = Math.min(Math.max(0, line.baseGross), round((num(r.base_rate) / dpm) * absent));
+      absent += unpaidCounts.get(line.employeeId)||0;
+      const ded = Math.min(Math.max(0, line.baseGross), round(absenceCost));
       line.scheduledDays = scheduled;
       line.absentDays = absent;
       line.absenceDeduction = ded;
@@ -699,7 +744,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     });
   }
   (otRes.data || []).forEach((r: any) => {
-    const rule = ruleBy[r.employee_id]; if (!rule) return;
+    const rule = rate(r.employee_id,r.work_date); if (!rule) return;
     const line = result[r.employee_id] || { employeeId: r.employee_id, regularMinutes: 0, workDays: 0, otMinutes: 0, baseGross: 0, otGross: 0, shortfallMinutes: 0, shortDays: 0, shortfallDeduction: 0, otTrimmedMinutes: 0, lateDays: 0, lateAbsenceDays: 0, lateAbsenceDeduction: 0 };
     const mult = rule.ot_enabled
       ? resolveOtMultiplier(r.work_date, holMult, holidayDays.has(r.work_date), settings, rule)
@@ -1347,11 +1392,13 @@ const H: Record<string, (p: any) => Promise<Response>> = {
 
   async admin_list_pay_rules(p) {
     await verify(p.adminToken, FIN);
-    const [{ data: rules }, names] = await Promise.all([db.from("payroll_rules").select("*"), nameMap()]);
+    const [{ data: rules, error }, names] = await Promise.all([db.from("payroll_rules").select("*"), nameMap()]);
+    if (error) return reply(false, error.message);
     const by: Record<string, any> = {}; (rules || []).forEach((r: any) => (by[r.employee_id] = r));
     const out = Object.keys(names).map((id) => {
-      const r = by[id];
-      return { employeeId: id, name: names[id].name, role: names[id].role, status: names[id].status, hasRule: !!r,
+      const history = payTimeline(by[id]);
+      const r = rateOn(history, todayISO());
+      return { employeeId: id, name: names[id].name, role: names[id].role, status: names[id].status, hasRule: !!r, history: history.map(v=>({effectiveFrom:v.effective_from||"",baseRate:num(v.base_rate),payBasis:v.pay_basis})),
         payBasis: r ? r.pay_basis : "", baseRate: r ? num(r.base_rate) : null, standardHours: r ? num(r.standard_hours) : 8,
         otEnabled: r ? !!r.ot_enabled : false, otMultiplier: r ? num(r.ot_multiplier) : 1.5, premiumDate: r ? r.premium_date || "" : "",
         premiumMultiplier: r ? num(r.premium_multiplier) : 1, otherDeduction: r ? num(r.other_deduction) : 0, daysPerMonth: r ? num(r.days_per_month) : 30,
@@ -1366,11 +1413,10 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!["daily", "hourly", "monthly"].includes(basis)) return reply(false, "รูปแบบค่าจ้างไม่ถูกต้อง");
     if (num(p.baseRate) < 0 || num(p.standardHours) <= 0 || num(p.standardHours) > 24 || num(p.otMultiplier) < 0 || num(p.premiumMultiplier) < 0) return reply(false, "ตั้งค่าอัตราค่าจ้างไม่ถูกต้อง");
     const row = { employee_id: id, pay_basis: basis, base_rate: num(p.baseRate), standard_hours: num(p.standardHours) || 8, ot_enabled: p.otEnabled === true, ot_multiplier: num(p.otMultiplier) || 1.5, premium_date: String(p.premiumDate || ""), premium_multiplier: num(p.premiumMultiplier) || 1, other_deduction: num(p.otherDeduction), days_per_month: num(p.daysPerMonth) || 30, updated_at: nowISO(), updated_by: a.display_name };
-    const eff = String(p.effectiveFrom || "");
-    if (eff && !/^\d{4}-\d{2}-\d{2}$/.test(eff)) return reply(false, "วันที่มีผลไม่ถูกต้อง");
-    let { error } = await db.from("payroll_rules").upsert(eff ? { ...row, effective_from: eff } : row, { onConflict: "employee_id" });
-    // Tolerate a database that has not yet run the effective_from migration.
-    if (error && eff && /effective_from/.test(error.message || "")) ({ error } = await db.from("payroll_rules").upsert(row, { onConflict: "employee_id" }));
+    const eff = String(p.effectiveFrom || todayISO());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(eff) || !Number.isFinite(Date.parse(eff)) || new Date(eff).toISOString().slice(0,10)!==eff) return reply(false,"วันที่มีผลไม่ถูกต้อง");
+    if (row.base_rate <= 0 || row.days_per_month < 1 || row.days_per_month > 31) return reply(false,"ตรวจสอบค่าจ้างและจำนวนวันต่อเดือน");
+    const { error } = await db.from("payroll_rules").upsert({ ...row, effective_from: eff }, { onConflict: "employee_id" });
     if (error) return reply(false, error.message);
     audit(a.display_name, "pay_rule_saved", id, basis + " @ " + row.base_rate + (eff ? " มีผล " + eff : ""));
     return reply(true, "บันทึกเรตค่าจ้างแล้ว", { employeeId: id });

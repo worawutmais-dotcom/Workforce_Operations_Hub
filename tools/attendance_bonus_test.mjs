@@ -150,3 +150,40 @@ if(process.env.PPP_SALARY_DEMO){
   }
 }
 console.log("Salary edit passed for 4 employees x 3 months",sampleEvents.length);
+
+// Persisted history shape from record_pay_rule: final write need not be latest in time.
+const original={employee_id:"A",pay_basis:"monthly",standard_hours:8,base_rate:15000,days_per_month:30,ot_enabled:true,ot_multiplier:1.5};
+records.employees=[{employee_id:"A",status:"active"}];
+const historyPreview=async (start,end,rule,skip=[])=>{
+  records.payroll_rules=[rule];
+  records.attendance_log=[];
+  for(let t=Date.parse(start);t<=Date.parse(end);t+=86400000){
+    const day=new Date(t),iso=day.toISOString().slice(0,10);
+    if([0,6].includes(day.getUTCDay())||skip.includes(iso))continue;
+    for(const event_type of ["check_in","check_out"])
+      records.attendance_log.push({employee_id:"A",event_type,event_time:iso+(event_type==="check_in"?"T08:30":"T17:30")+":00+07:00",validity:"accepted"});
+  }
+  return (await preview(start,end,[])).lines[0];
+};
+const edited={...original,effective_from:"2026-11-16",base_rate:18000,rate_history:{
+  "0001-01-01":original,"2027-01-01":{...original,effective_from:"2027-01-01",base_rate:21000}}};
+for(const [start,end,amount] of [["2026-10-01","2026-10-31",15000],["2026-11-01","2026-11-30",16500],["2026-12-01","2026-12-31",18000],["2027-01-01","2027-01-31",21000],["2026-12-16","2027-01-15",19451.61]]){
+  const line=await historyPreview(start,end,edited);
+  assert.equal(line.baseGross,amount,start);
+  if(start==="2026-10-01")assert.deepEqual(line,await historyPreview(start,end,original));
+}
+const nov=(rule,skip)=>historyPreview("2026-11-01","2026-11-30",rule,skip);
+assert.equal((await nov(edited,["2026-11-02","2026-11-16"])).absenceDeduction,1100);
+assert.equal(await nov({...original,effective_from:"2026-12-01"}),undefined);
+assert.equal((await nov({...original,effective_from:"2026-11-16"})).baseGross,7500);
+records.time_requests=["2026-11-02","2026-11-16"].map(work_date=>({employee_id:"A",work_date,requested_minutes:60,status:"approved",request_type:"overtime"}));
+assert.equal((await nov(edited)).otGross,206.25);
+records.time_requests=[];
+const daily={...original,pay_basis:"daily",base_rate:500};
+const raise={...daily,base_rate:600,effective_from:"2026-11-16",rate_history:{old:daily}};
+assert.equal((await nov(raise)).baseGross,11600);
+records.leave_requests=[{employee_id:"A",leave_type:"ลาป่วย",start_date:"2026-11-02",end_date:"2026-11-02",status:"approved"}];
+assert.equal((await nov(raise,["2026-11-02"])).baseGross,11600);
+records.leave_requests=[];
+assert.equal((await nov({...raise,pay_basis:"hourly",base_rate:80,rate_history:{old:{...daily,pay_basis:"hourly",base_rate:70}}})).baseGross,12640);
+console.log("Historical salary, mid-month, cross-year, absence, OT, leave, daily and hourly tests passed");
