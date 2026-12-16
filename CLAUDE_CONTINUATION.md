@@ -1,5 +1,7 @@
 # BVN Package — Claude Continuation Brief (2026-11-06)
 
+> **PPP · 2026-12-16** เริ่มงานเงินเดือนที่ [คู่มือตรวจและแก้ประวัติค่าจ้าง](docs/CLAUDE_PPP_SALARY_REVIEW.md) ข้อมูลเวอร์ชันและขั้นตอนเดิมด้านล่างเป็นบันทึกย้อนหลัง
+
 ## Current repository reality
 
 - Project root: `D:\Cowork\Workforce_Operations_Hub`

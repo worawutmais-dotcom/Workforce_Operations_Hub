@@ -1,5 +1,7 @@
 # BVN Package — Engineering Handoff for Claude
 
+> **PPP · 2026-12-16** เริ่มงานเงินเดือนที่ [คู่มือตรวจและแก้ประวัติค่าจ้าง](docs/CLAUDE_PPP_SALARY_REVIEW.md) ข้อมูลเวอร์ชันและขั้นตอนเดิมด้านล่างเป็นบันทึกย้อนหลัง
+
 ## 1. Mission and operating rules
 
 Build a Thai-first internal workforce system for **BVN Package**:
