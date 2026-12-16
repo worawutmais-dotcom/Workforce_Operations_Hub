@@ -363,7 +363,7 @@ function enterApp(dashboardData, preloaded={}){
   // that release mismatch into a clear notice instead of a raw API error.
   refreshBackendCapabilities().then(()=>{
     startRealtime();
-    if(["people","employees"].includes(state.page)) PAGES[state.page].load();
+    if(["people","employees"].includes(state.page)) softReload();
   });
   // warm the employee cache (used by many pages)
   if(!preloaded.employees) loadEmployees().catch(()=>{});
@@ -547,7 +547,7 @@ async function refreshConsole(btn){
   clearApiReadCache();
   state.backendHealth="checking";
   syncSystemStatus();
-  await withBtn(btn, async()=>{ await PAGES[state.page].load(); refreshApprovalBadge(); });
+  await withBtn(btn, async()=>{ await softReload(); refreshApprovalBadge(); });
 }
 $("#systemRefresh").addEventListener("click", ()=>refreshConsole($("#systemRefresh")));
 initAdminTheme();
@@ -567,6 +567,23 @@ $("#logoutLink").addEventListener("click", e=>{e.preventDefault();logout();});
 const AUTO_REFRESH_MS={dashboard:6000};
 var silentRefresh=false, _arTimer=null;
 let _realtimeClient=null, _realtimeChannel=null, _realtimeTimer=null;
+// Reload the current page after an action the way a desktop program would:
+// keep what is on screen (no spinner), keep the scroll position and the open
+// panels, and swap in fresh numbers when they arrive.
+let _softReloading=null;
+async function softReload(){
+  if(_softReloading) return _softReloading;
+  const main=$("#mainContent"), y=window.scrollY, top=main?main.scrollTop:0;
+  const pageEl=$("#page-"+state.page); if(pageEl) pageEl.classList.add("is-soft-refreshing");
+  const was=silentRefresh; silentRefresh=true; clearApiReadCache();
+  _softReloading=(async()=>{ try{ await PAGES[state.page].load(); } finally{
+    silentRefresh=was; _softReloading=null;
+    const restore=()=>{ window.scrollTo(0,y); if(main) main.scrollTop=top; };
+    restore(); requestAnimationFrame(restore); setTimeout(restore,120);
+    if(pageEl) pageEl.classList.remove("is-soft-refreshing");
+  } })();
+  return _softReloading;
+}
 function modalOpen(){ const s=$("#scrim"); return !!(s && s.classList.contains("show")); }
 function syncLiveBadge(){
   const b=$("#liveBadge");
@@ -1235,7 +1252,7 @@ async function renderDashboard(data, preloaded={}){
       const addOt=dashApproval.querySelector("#dashAddOt"); if(addOt) addOt.onclick=()=>addOvertimeDialog();
       attachButtonMenu(dashApproval,".daq-row",row=>{
         const ap=row.querySelector("[data-daq-approve]")?.dataset.daqApprove, adv=row.querySelector("[data-daq-advance]")?.dataset.daqAdvance;
-        const reload=()=>PAGES[state.page].load();
+        const reload=()=>softReload();
         if(adv) return recordMenu("advance",adv,reload);
         if(ap){ const [mode,id]=ap.split(":"); return recordMenu(mode==="ot"?"ot":"leave",id,reload); }
         return [];
@@ -1824,7 +1841,7 @@ async function issueResetForRequest(employeeId, requestId){
   if(!await confirmDialog("ออกรหัสผ่านใหม่", `สุ่มรหัสผ่านใหม่ให้ <b>${esc(emp?emp.name:employeeId)}</b> (${esc(employeeId)})?`, {okText:"ออกรหัสใหม่"})) return;
   try{ const data=await api("admin_reset_employee_password",{employeeId, requestId, reviewer:state.reviewer||"Admin"});
     showSecret("ออกรหัสผ่านใหม่แล้ว", [["Employee ID", employeeId],["รหัสผ่าน", data.temporaryPassword]], "แจ้งรหัสนี้ให้พนักงาน · ระบบจำไว้ถาวร");
-    PAGES[state.page].load();
+    softReload();
   }catch(err){ toast(err.message,"bad"); }
 }
 
@@ -1867,7 +1884,7 @@ async function employeeOnboardingDialog(){
         let payWarning="";
         try{ await api("admin_upsert_pay_rule",{employeeId,payBasis:$("#obBasis").value,baseRate,standardHours,otEnabled:$("#obOt").checked,otMultiplier,daysPerMonth,updatedBy:state.reviewer||"Admin"}); }
         catch(err){ payWarning="สร้างบัญชีแล้ว แต่บันทึกเรตค่าจ้างไม่สำเร็จ: "+err.message; }
-        closeModal(); await loadEmployees(true); PAGES[state.page].load();
+        closeModal(); await loadEmployees(true); softReload();
         showSecret("สร้างพนักงานพร้อมใช้งาน",[["Employee ID",employeeId||"—"],["รหัสผ่าน",created.initialPassword||draft.password||"—"]],payWarning||"สร้างบัญชีและเรตค่าจ้างแล้ว · แจ้งข้อมูลนี้ให้พนักงานใช้เข้า PWA");
         if(payWarning) toast(payWarning,"bad");
       }catch(err){ toast(err.message,"bad"); }
@@ -1957,7 +1974,7 @@ function employeeDialog(emp){
     try{
       const data=await api("admin_upsert_employee", fields);
       closeModal();
-      await loadEmployees(true); PAGES[state.page].load();
+      await loadEmployees(true); softReload();
       if(!isEdit && data.initialPassword) showSecret("สร้างพนักงานสำเร็จ",
         [["Employee ID", data.employee?.id||""],["รหัสผ่าน", data.initialPassword]],
         "แสดงรหัสครั้งนี้เท่านั้น หากลืม ให้ผู้ดูแลรีเซ็ตรหัสใหม่");
@@ -1981,7 +1998,7 @@ async function deactivate(emp){
   try{
     await api("admin_upsert_employee",{employeeId:emp.id, name:emp.name, role:emp.role||"Employee",
       department:emp.department||"", status:"inactive", locationRequired:emp.locationRequired, updatedBy:state.reviewer||"Admin"});
-    await loadEmployees(true); PAGES[state.page].load(); toast("ปิดใช้งานแล้ว","good");
+    await loadEmployees(true); softReload(); toast("ปิดใช้งานแล้ว","good");
   }catch(err){ toast(err.message,"bad"); }
 }
 
@@ -2009,7 +2026,7 @@ async function deleteEmployee(emp){
     }
     try{
       await api("admin_delete_employee",{employeeId:emp.id,password});
-      closeModal(); await loadEmployees(true); PAGES[state.page].load(); toast("ลบพนักงานแล้ว", "good");
+      closeModal(); await loadEmployees(true); softReload(); toast("ลบพนักงานแล้ว", "good");
     }catch(err){
       const message=String(err?.message||err);
       toast(/ยังไม่รองรับ action นี้บน Supabase: admin_delete_employee/.test(message)?"ปุ่มลบถาวรรอ deploy Backend รุ่นใหม่ — ตอนนี้ใช้ “ปิดใช้งาน” ได้ตามปกติ":message,"bad");
@@ -2214,7 +2231,7 @@ async function reviewLeave(btn, requestId, decision){
   }
   await withBtn(btn, async ()=>{
     try{ await api("admin_review_leave",{requestId, decision, reviewer:state.reviewer||"Admin", note});
-      toast("บันทึกการ"+(decision==="approved"?"อนุมัติ":"ปฏิเสธ")+"แล้ว","good"); PAGES[state.page].load(); refreshApprovalBadge();
+      toast("บันทึกการ"+(decision==="approved"?"อนุมัติ":"ปฏิเสธ")+"แล้ว","good"); softReload(); refreshApprovalBadge();
     }catch(err){ toast(err.message,"bad"); }
   });
 }
@@ -2222,7 +2239,7 @@ async function reviewTime(btn, requestId, decision){
   if(decision==="rejected" && !await confirmDialog("ปฏิเสธคำขอ OT","ยืนยันการปฏิเสธคำขอ OT นี้?",{danger:true,okText:"ปฏิเสธ"})) return;
   await withBtn(btn, async ()=>{
     try{ await api("admin_review_time_request",{requestId, decision, reviewer:state.reviewer||"Admin", reviewerNote:""});
-      toast("บันทึกการ"+(decision==="approved"?"อนุมัติ":"ปฏิเสธ")+"แล้ว","good"); PAGES[state.page].load(); refreshApprovalBadge();
+      toast("บันทึกการ"+(decision==="approved"?"อนุมัติ":"ปฏิเสธ")+"แล้ว","good"); softReload(); refreshApprovalBadge();
     }catch(err){ toast(err.message,"bad"); }
   });
 }
@@ -2819,6 +2836,7 @@ async function printTimesheet(line,period,days,specialByDate={}){
 
 async function doLock(btn){
   if(!lastPreview) return;
+  if(!await prelockChecklist({start:lastPreview.startDate,end:lastPreview.endDate})) return;
   if(!await confirmDialog("ล็อกงวดเงินเดือน",
     `ล็อกงวด <b>${fmtDate(lastPreview.startDate)} – ${fmtDate(lastPreview.endDate)}</b> ยอดรวม <b>${fmtBaht(lastPreview.totalGross)}</b>?<br>
      เมื่อล็อกแล้ว snapshot จะแก้ไม่ได้อีก (immutable) ตรวจตัวเลขให้ตรงกับที่คำนวณมือก่อน`,
@@ -2930,12 +2948,54 @@ async function viewPayslipRegister(payrollId){
 const issuingSlips=new Set();
 // One click from the Timesheet review: a real payslip needs a locked period,
 // so lock it first (after one confirmation) and issue from the locked snapshot.
+// Everything that blocks locking a period, for every employee, fixed in place:
+// missing check-in/out gets a time box, pending OT gets approve/reject. Resolves
+// true once nothing is left, false if the admin closes the list.
+async function prelockIssues(period){
+  clearApiReadCache();
+  const [pv,ot]=await Promise.all([api("admin_preview_payroll",{startDate:period.start,endDate:period.end}),api("admin_list_time_requests")]);
+  const days=(pv.incompleteDays||[]).filter(d=>d.payrollTreatment!=="included").map(d=>({kind:"time",employeeId:d.employeeId,date:d.date,field:d.issue==="no_checkin"?"check_in":"check_out"}));
+  const ots=(ot.requests||[]).filter(r=>r.requestType==="overtime"&&r.status==="pending"&&r.workDate>=period.start&&r.workDate<=period.end).map(r=>({kind:"ot",employeeId:r.employeeId,date:r.workDate,id:r.requestId,minutes:r.requestedMinutes,reason:r.reason}));
+  return [...days,...ots].sort((a,b)=>String(a.date).localeCompare(b.date));
+}
+function prelockChecklist(period){
+  return new Promise(async resolve=>{
+    let items; try{ items=await prelockIssues(period); }catch(err){ toast(err.message,"bad"); return resolve(false); }
+    if(!items.length) return resolve(true);
+    let done=false; const finish=v=>{ if(done) return; done=true; resolve(v); };
+    const body=el(`<div class="prelock"><div class="notice amber">ต้องแก้ ${items.length} รายการก่อนล็อกงวด ${fmtDate(period.start)} – ${fmtDate(period.end)} · การล็อกรวมพนักงานทุกคน แก้ได้ในรายการนี้เลย</div><div class="prelock-list"></div></div>`);
+    const list=body.querySelector(".prelock-list");
+    const next=el('<button class="btn" disabled>ไปขั้นล็อกงวด</button>'), cancel=el('<button class="btn sub">ปิด</button>');
+    const refresh=()=>{ const left=list.querySelectorAll(".prelock-row:not(.done)").length; next.disabled=left>0; next.textContent=left?`เหลือ ${left} รายการ`:"ไปขั้นล็อกงวด"; };
+    const markDone=(row,text)=>{ row.classList.add("done"); row.querySelector(".prelock-act").innerHTML=`<span class="badge good">${esc(text)}</span>`; refresh(); };
+    items.forEach(it=>{
+      const who=esc(empName(it.employeeId)||it.employeeId);
+      const row=el(`<div class="prelock-row"><div class="prelock-what"><b>${who}</b><small>${fmtDate(it.date)} · ${it.kind==="ot"?`OT รออนุมัติ ${fmtHours(it.minutes)}${it.reason?" · "+esc(it.reason):""}`:it.field==="check_out"?"ไม่มีเวลาออกงาน":"ไม่มีเวลาเข้างาน"}</small></div><div class="prelock-act"></div></div>`);
+      const act=row.querySelector(".prelock-act");
+      if(it.kind==="time"){
+        const inp=el(`<input type="time" aria-label="เวลา${it.field==="check_out"?"ออก":"เข้า"}งาน" value="${it.field==="check_out"?"17:00":"09:00"}">`), save=el('<button class="btn sm">บันทึกเวลา</button>');
+        save.onclick=()=>withBtn(save,async()=>{ try{ await api("admin_set_attendance_time",{employeeId:it.employeeId,date:it.date,eventType:it.field,time:inp.value}); markDone(row,"บันทึก "+inp.value); }catch(err){ toast(err.message,"bad"); } });
+        act.append(inp,save);
+      }else{
+        const ok=el('<button class="btn sm">อนุมัติ</button>'), no=el('<button class="btn sub sm">ปฏิเสธ</button>');
+        const decide=(b,d)=>withBtn(b,async()=>{ try{ await api("admin_review_time_request",{requestId:it.id,decision:d,reviewer:state.reviewer||"Admin",reviewerNote:""}); markDone(row,d==="approved"?"อนุมัติแล้ว":"ปฏิเสธแล้ว"); }catch(err){ toast(err.message,"bad"); } });
+        ok.onclick=()=>decide(ok,"approved"); no.onclick=()=>decide(no,"rejected"); act.append(ok,no);
+      }
+      list.append(row);
+    });
+    refresh();
+    cancel.onclick=()=>{ closeModal(); finish(false); };
+    next.onclick=()=>{ closeModal(); clearApiReadCache(); finish(true); };
+    openModal("ตรวจก่อนล็อกงวด",body,[cancel,next],{onClose:()=>finish(false)});
+  });
+}
 async function lockThenIssue(period, employeeId){
   try{
     clearApiReadCache();
     const list=await api("admin_list_payrolls");
     let payrollId=(list.periods||[]).find(x=>x.startDate===period.start&&x.endDate===period.end)?.payrollId;
     if(!payrollId){
+      if(!await prelockChecklist(period)) return false;
       if(!confirm(`งวด ${fmtDate(period.start)} – ${fmtDate(period.end)} ยังไม่ล็อก\n\nระบบจะล็อกยอดทั้งงวด (ทุกคน) แล้วออกสลิปนี้\nหลังล็อกแก้ยอดไม่ได้ ถ้าต้องแก้ต้องให้เจ้าของปลดล็อก\n\nล็อกงวดและออกสลิป?`)) return false;
       const d=await api("admin_lock_payroll",{startDate:period.start,endDate:period.end,lockedBy:state.reviewer||"Admin"});
       payrollId=d.payrollId; toast("ล็อกงวด "+payrollId+" แล้ว","good");
@@ -3017,7 +3077,7 @@ async function loadPmRequests(host,employeeId,range){
     host.querySelector(".pm-req-panel")?.remove();
     const panel=el(`<section class="pm-req-panel"><div class="pm-req-head"><b>คำขอ OT และลาในงวดนี้</b><small>${rows.length?"คลิกขวาหรือปุ่ม ⋯ เพื่อแก้ไขหรือลบ":"ไม่มีคำขอในงวดนี้"}</small></div>${rows.map(x=>`<div class="pm-req-row" data-kind="${x.kind}" data-id="${esc(x.id)}"><span class="pm-req-date">${fmtDate(x.date)}</span><span class="pm-req-text">${esc(x.text)}${x.reason?`<small>${esc(x.reason)}</small>`:""}</span><span class="badge ${x.status==="approved"?"good":x.status==="pending"?"amber":"grey"}">${esc(REQ_STATUS[x.status]||x.status)}</span><span class="pm-req-act"></span></div>`).join("")}</section>`);
     host.append(panel);
-    const reload=()=>PAGES[state.page].load();
+    const reload=()=>softReload();
     panel.querySelectorAll(".pm-req-row").forEach(row=>{
       const items=[...(row.dataset.kind==="ot"&&row.querySelector(".badge.amber")?[{label:"อนุมัติ / ปฏิเสธ OT",fn:()=>otReviewDialog(employeeId,range.start,range.end,reload)}]:[]),...recordMenu(row.dataset.kind,row.dataset.id,reload)];
       attachRowMenu(row,items,{button:true,into:".pm-req-act"});
@@ -3815,7 +3875,7 @@ function pmRenderMatrix(){
       {label:"ดูรายละเอียด", fn:()=>pmSelectEmployee(id)},
       {label:"บันทึก/แก้ไขเวลาวันนี้", fn:()=>attendanceCorrectionDialog(id)},
       {label:"เปิดปฏิทินการทำงาน", fn:()=>openAttendanceCalendar(id)},
-      {label:"ตรวจ OT รออนุมัติ", fn:()=>{ const rr=pmDisplayRange(); otReviewDialog(id,rr.start,rr.end,()=>PAGES[state.page].load()); }},
+      {label:"ตรวจ OT รออนุมัติ", fn:()=>{ const rr=pmDisplayRange(); otReviewDialog(id,rr.start,rr.end,()=>softReload()); }},
       ...(emp?[{label:"แก้ไขข้อมูลพนักงาน", fn:()=>employeeDialog(emp)}]:[]),
     ]);
   });
@@ -3888,7 +3948,7 @@ function pmRenderDetail(){
     if(!list.length||ownerState.pmSel!==m.e.id||host.querySelector(".pm-ot-pending")) return;
     const otBtn=host.querySelector("#pmOtReview"); if(otBtn){ otBtn.textContent=`อนุมัติ OT (${fmtInt(list.length)})`; otBtn.classList.remove("sub"); otBtn.classList.add("warn-btn"); }
     const bar=el(`<div class="notice pm-ot-pending" role="status"><span><b>OT รออนุมัติ ${fmtInt(list.length)} รายการ</b> · ต้องตัดสินใจก่อนล็อกงวด</span><button class="btn sm" type="button">ตรวจ OT</button></div>`);
-    bar.querySelector("button").onclick=()=>otReviewDialog(m.e.id,r.start,r.end,()=>PAGES[state.page].load());
+    bar.querySelector("button").onclick=()=>otReviewDialog(m.e.id,r.start,r.end,()=>softReload());
     host.querySelector(".pm-detail-head")?.after(bar);
   }).catch(()=>{});
   if(!isTable){
@@ -3897,7 +3957,7 @@ function pmRenderDetail(){
     host.querySelectorAll(".pm-day").forEach(b=>b.oncontextmenu=e=>{ e.preventDefault(); const iso=b.dataset.detailIso;
       openRowMenu(e.clientX,e.clientY,[
         {label:"ดู / แก้เวลาเข้า–ออกวันนี้",fn:()=>b.click()},
-        {label:"ตรวจ OT รออนุมัติของวันนี้",fn:()=>otReviewDialog(m.e.id,iso,iso,()=>PAGES[state.page].load())},
+        {label:"ตรวจ OT รออนุมัติของวันนี้",fn:()=>otReviewDialog(m.e.id,iso,iso,()=>softReload())},
         {label:"เปิดปฏิทินการทำงาน",fn:()=>openAttendanceCalendar(m.e.id)}]); });
   } else {
     const setT=(iso,field,time,expectedTime)=>api("admin_set_attendance_time",{employeeId:m.e.id,date:iso,eventType:field,time,expectedTime});
@@ -4019,7 +4079,7 @@ function pmRenderDetail(){
     sb.onclick=()=>pmDirty()?toast("บันทึกเวลาก่อนตรวจยอด","bad"):payrollTimesheetDialog({employeeId:m.e.id,name:m.e.name,role:m.e.role,...pl},{start:r.start,end:r.end});
   }
   const ob=host.querySelector("#pmOtReview");
-  if(ob) ob.onclick=()=>otReviewDialog(m.e.id,r.start,r.end,()=>PAGES[state.page].load());
+  if(ob) ob.onclick=()=>otReviewDialog(m.e.id,r.start,r.end,()=>softReload());
   const ps=host.querySelector("#pmPrintSlip");
   if(ps){
     ps.disabled=!m.previewOk;
@@ -4222,6 +4282,7 @@ function workScheduleDialog(s){
 }
 
 async function lockFromOwner(p){
+  if(!await prelockChecklist({start:p.start,end:p.end})) return;
   if(!await confirmDialog("ล็อกงวดเงินเดือน", `ล็อกงวด <b>${fmtDate(p.start)} – ${fmtDate(p.end)}</b> และบันทึกเป็น snapshot ถาวร?<br>หลังล็อกยอดในงวดนี้จะแก้ไขไม่ได้ (เป็นการบันทึกยอด ไม่ใช่การจ่ายเงินจริง)`, {okText:"ล็อกงวด"})) return;
   try{ const d=await api("admin_lock_payroll",{startDate:p.start, endDate:p.end, lockedBy:state.reviewer||"Admin"});
     toast("ล็อกงวดแล้ว: "+d.payrollId,"good"); loadPayrollHistory();
@@ -4406,7 +4467,7 @@ async function renderAdvances(){
       tb.querySelectorAll("[data-ap]").forEach(b=>b.onclick=()=>decideAdvance(b.dataset.ap,"approved"));
       tb.querySelectorAll("[data-rj]").forEach(b=>b.onclick=()=>decideAdvance(b.dataset.rj,"rejected"));
       tb.querySelectorAll("[data-paid]").forEach(b=>b.onclick=()=>markAdvancePaid(b.dataset.paid));
-      attachButtonMenu(tb,"tr[data-adv]",row=>recordMenu("advance",row.dataset.adv,()=>PAGES[state.page].load()));
+      attachButtonMenu(tb,"tr[data-adv]",row=>recordMenu("advance",row.dataset.adv,()=>softReload()));
     };
     $("#advFilters").querySelectorAll("[data-adv-filter]").forEach(b=>b.onclick=()=>drawAdv(b.dataset.advFilter));
     $("#newAdvance").onclick=async()=>{
@@ -4435,12 +4496,12 @@ async function renderAdvances(){
 async function decideAdvance(id, decision){
   const t=decision==="approved"?"อนุมัติ":"ปฏิเสธ";
   if(!await confirmDialog(t+"คำขอเบิกเงิน", `${t}คำขอเบิกเงินรายการนี้?`, {okText:t})) return;
-  try{ await api("admin_decide_advance",{advanceId:id, decision, reviewer:state.reviewer||"Admin"}); toast("บันทึกแล้ว","good"); PAGES[state.page].load(); }
+  try{ await api("admin_decide_advance",{advanceId:id, decision, reviewer:state.reviewer||"Admin"}); toast("บันทึกแล้ว","good"); softReload(); }
   catch(err){ toast(err.message,"bad"); }
 }
 async function markAdvancePaid(id){
   if(!await confirmDialog("บันทึกการจ่ายเงิน", "ยืนยันว่าได้จ่ายเงินเบิกล่วงหน้ารายการนี้ให้พนักงานแล้ว?", {okText:"จ่ายแล้ว"})) return;
-  try{ await api("admin_mark_advance_paid",{advanceId:id}); toast("บันทึกการจ่ายแล้ว","good"); PAGES[state.page].load(); }
+  try{ await api("admin_mark_advance_paid",{advanceId:id}); toast("บันทึกการจ่ายแล้ว","good"); softReload(); }
   catch(err){ toast(err.message,"bad"); }
 }
 
