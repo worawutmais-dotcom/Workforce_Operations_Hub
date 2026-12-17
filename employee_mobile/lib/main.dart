@@ -1769,20 +1769,8 @@ class _CheckInMapState extends State<_CheckInMap> {
               (nearest['lng'] as num).toDouble(),
             ),
         ];
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || mapPoints.isEmpty) return;
-          if (mapPoints.length == 1) {
-            _map.move(mapPoints.first, 16);
-          } else {
-            _map.fitCamera(
-              CameraFit.bounds(
-                bounds: LatLngBounds.fromPoints(mapPoints),
-                padding: const EdgeInsets.all(68),
-                maxZoom: 16,
-              ),
-            );
-          }
-        });
+        _fitPoints = mapPoints;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _fitView());
       }
     } catch (e) {
       if (mounted) {
@@ -1791,6 +1779,36 @@ class _CheckInMapState extends State<_CheckInMap> {
         });
       }
     }
+  }
+
+  // Points the camera frames on open, refresh and recentre: the employee
+  // and the nearest check-in point, so both are always in view.
+  List<LatLng> _fitPoints = const [];
+
+  void _fitView() {
+    if (!mounted || _fitPoints.isEmpty) return;
+    if (_fitPoints.length == 1) {
+      _map.move(_fitPoints.first, 16);
+    } else {
+      _map.fitCamera(
+        CameraFit.bounds(
+          bounds: LatLngBounds.fromPoints(_fitPoints),
+          padding: const EdgeInsets.all(68),
+          maxZoom: 16,
+        ),
+      );
+    }
+  }
+
+  // Distance from the employee to the nearest check-in point, in km.
+  String _distanceLabel(Map<String, dynamic>? site, double? metres) {
+    if (site == null) return 'ยังไม่มีจุดลงเวลา';
+    if (metres == null) return 'กำลังหาตำแหน่ง…';
+    final radius = (site['radius'] as num?)?.toDouble() ?? 0;
+    final km = metres / 1000;
+    final kmText = km >= 10 ? km.toStringAsFixed(1) : km.toStringAsFixed(2);
+    if (metres <= radius) return 'อยู่ในพื้นที่ · ห่าง $kmText กม.';
+    return 'ห่างจุดลงเวลา $kmText กม.';
   }
 
   @override
@@ -1836,10 +1854,10 @@ class _CheckInMapState extends State<_CheckInMap> {
                 initialCenter: center,
                 initialZoom: 16,
                 interactionOptions: const InteractionOptions(
-                  // Zoom is allowed for inspection; dragging is locked
-                  // so the map always remains a GPS confirmation view.
-                  flags:
-                      InteractiveFlag.pinchZoom | InteractiveFlag.doubleTapZoom,
+                  // Employees can pan and zoom to see the route to the site;
+                  // the recentre button brings the map back. Rotation stays
+                  // off so north is always up.
+                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                 ),
               ),
               children: [
@@ -1851,6 +1869,23 @@ class _CheckInMapState extends State<_CheckInMap> {
                 // The area is a positive allowed zone for both actions.
                 // Green at 50% opacity makes the business rule obvious
                 // while preserving a usable street map beneath it.
+                if (focus != null && _me != null)
+                  PolylineLayer(
+                    polylines: [
+                      Polyline(
+                        points: [
+                          _me!,
+                          LatLng(
+                            (focus['lat'] as num).toDouble(),
+                            (focus['lng'] as num).toDouble(),
+                          ),
+                        ],
+                        strokeWidth: 3,
+                        color: _ink.withValues(alpha: .55),
+                        pattern: StrokePattern.dashed(segments: const [8, 6]),
+                      ),
+                    ],
+                  ),
                 if (focus != null)
                   CircleLayer(
                     circles: [
@@ -1914,8 +1949,10 @@ class _CheckInMapState extends State<_CheckInMap> {
             top: 12,
             left: 12,
             child: _MapGlassControl(
-              icon: Icons.map_outlined,
-              label: 'ตำแหน่งปัจจุบัน',
+              icon: focusDistance == null
+                  ? Icons.map_outlined
+                  : Icons.straighten_rounded,
+              label: _distanceLabel(focus, focusDistance),
             ),
           ),
           Positioned(
@@ -1927,6 +1964,15 @@ class _CheckInMapState extends State<_CheckInMap> {
                   : Icons.refresh_rounded,
               tooltip: 'รีเฟรชตำแหน่ง',
               onTap: _loading ? null : _load,
+            ),
+          ),
+          Positioned(
+            top: 58,
+            right: 10,
+            child: _MapGlassControl(
+              icon: Icons.my_location_rounded,
+              tooltip: 'จัดให้เห็นทั้งที่ทำงานและตำแหน่งของฉัน',
+              onTap: _fitView,
             ),
           ),
         ],

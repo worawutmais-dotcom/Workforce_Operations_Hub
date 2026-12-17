@@ -178,7 +178,7 @@ void main() {
       ),
     );
 
-    expect(find.text('ตำแหน่งปัจจุบัน'), findsOneWidget);
+    expect(find.text('ยังไม่มีจุดลงเวลา'), findsOneWidget);
     expect(find.byType(FlutterMap), findsOneWidget);
     expect(find.text('ดูแผนที่และพื้นที่อนุญาต'), findsNothing);
     expect(find.text('ยืนยันพื้นที่เช็กอิน'), findsNothing);
