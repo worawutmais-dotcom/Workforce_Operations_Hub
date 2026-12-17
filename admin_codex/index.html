@@ -5290,6 +5290,11 @@ async function api(action, fields={}, timeoutMs=15000){
   const cached=ttl ? apiReadCache.get(cacheKey) : null;
   if(cached && Date.now()-cached.at < ttl) return cloneApiData(cached.data);
   if(ttl && apiInFlight.has(cacheKey)) return cloneApiData(await apiInFlight.get(cacheKey));
+  // Writes: the same action with the same fields while the first is still in
+  // flight (double click, Enter + click) joins that request instead of
+  // writing twice.
+  const writeKey=ttl ? "" : "w|"+[state.token,action,stableRequestFields(fields)].join("|");
+  if(writeKey && apiInFlight.has(writeKey)) return cloneApiData(await apiInFlight.get(writeKey));
 
   const request=(async()=>{
   // text/plain avoids a CORS preflight; Apps Script parses the body as JSON regardless.
@@ -5313,7 +5318,8 @@ async function api(action, fields={}, timeoutMs=15000){
     });
   }catch(err){
     setBackendHealth("offline");
-    if(err?.name==="AbortError") throw new Error("การเชื่อมต่อใช้เวลานานเกิน 15 วินาที กรุณาลองใหม่");
+    if(err?.name==="AbortError") throw new Error(ttl||/^(admin_)?(list|preview|get|version)/.test(action)?"การเชื่อมต่อใช้เวลานานเกิน 15 วินาที กรุณาลองใหม่":"เซิร์ฟเวอร์ตอบช้าเกิน 15 วินาที — อาจบันทึกไปแล้ว ตรวจรายการก่อนกดซ้ำ");
+    if(err instanceof TypeError) throw new Error("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ตรวจอินเทอร์เน็ตแล้วลองใหม่ (ข้อมูลที่กรอกยังอยู่)");
     throw err;
   }finally{ clearTimeout(timer); }
   let body;
@@ -5327,7 +5333,7 @@ async function api(action, fields={}, timeoutMs=15000){
   else clearApiReadCache();
   return data;
   })();
-  if(!ttl) return request;
+  if(!ttl){ apiInFlight.set(writeKey,request); try{ return cloneApiData(await request); } finally{ apiInFlight.delete(writeKey); } }
   apiInFlight.set(cacheKey,request);
   try{ return cloneApiData(await request); }
   finally{ apiInFlight.delete(cacheKey); }
@@ -5692,13 +5698,32 @@ let _realtimeClient=null, _realtimeChannel=null, _realtimeTimer=null;
 // keep what is on screen (no spinner), keep the scroll position and the open
 // panels, and swap in fresh numbers when they arrive.
 let _softReloading=null;
+// Screen state the user set (search text, dropdowns) lives in the page DOM,
+// which a refresh rebuilds. Capture it first and put it back, re-running the
+// same input/change handlers, so a save never resets the user's view.
+function captureViewState(pageEl){
+  if(!pageEl) return [];
+  return [...pageEl.querySelectorAll("input,select,textarea")].filter(x=>{
+    const t=(x.type||"").toLowerCase();
+    return x.offsetParent && !["hidden","password","file","checkbox","radio","button","submit"].includes(t) && x.value!=="" ;
+  }).map(x=>({key:x.id?"#"+x.id:x.name?`[name="${x.name}"]`:x.placeholder?`[placeholder="${x.placeholder}"]`:"", tag:x.tagName, value:x.value})).filter(v=>v.key);
+}
+function restoreViewState(pageEl,snap){
+  if(!pageEl) return;
+  for(const v of snap){ let x=null; try{ x=pageEl.querySelector(v.tag.toLowerCase()+v.key); }catch(_){}
+    if(!x||x.value===v.value) continue;
+    if(x.tagName==="SELECT"&&![...x.options].some(o=>o.value===v.value)) continue;
+    x.value=v.value; x.dispatchEvent(new Event(x.tagName==="SELECT"?"change":"input",{bubbles:true})); }
+}
 async function softReload(){
   if(_softReloading) return _softReloading;
   const main=$("#mainContent"), y=window.scrollY, top=main?main.scrollTop:0;
   const pageEl=$("#page-"+state.page); if(pageEl) pageEl.classList.add("is-soft-refreshing");
+  const snap=captureViewState(pageEl);
   const was=silentRefresh; silentRefresh=true; clearApiReadCache();
   _softReloading=(async()=>{ try{ await PAGES[state.page].load(); } finally{
     silentRefresh=was; _softReloading=null;
+    restoreViewState($("#page-"+state.page),snap);
     const restore=()=>{ window.scrollTo(0,y); if(main) main.scrollTop=top; };
     restore(); requestAnimationFrame(restore); setTimeout(restore,120);
     if(pageEl) pageEl.classList.remove("is-soft-refreshing");
@@ -9739,7 +9764,7 @@ async function renderAdvances(){
           <tbody id="advRows"></tbody></table></div>
       </div>`;
     const tb=$("#advRows");
-    const drawAdv=(filter="action")=>{
+    const drawAdv=(filter=state.advFilter||"action")=>{ state.advFilter=filter;
       $("#advFilters").querySelectorAll("[data-adv-filter]").forEach(b=>b.classList.toggle("active",b.dataset.advFilter===filter));
       const rows=filter==="action"?adv.filter(a=>a.status==="pending"||a.status==="approved"):filter==="paid"?adv.filter(a=>a.status==="paid"):adv;
       tb.innerHTML=rows.length? rows.map(a=>{
