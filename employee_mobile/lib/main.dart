@@ -1,3 +1,4 @@
+import 'dart:async';
 // Account-tab actions guard context use via a context.mounted check inside _snack.
 // ignore_for_file: use_build_context_synchronously
 import 'package:flutter/foundation.dart';
@@ -682,7 +683,7 @@ String thaiBuddhistDate(String iso) {
 
 /// Distinct GPS failure causes so the employee gets a specific explanation and
 /// the right one-tap fix instead of a transient, generic error toast.
-enum _GpsIssue { serviceOff, denied, deniedForever, mocked }
+enum _GpsIssue { serviceOff, denied, deniedForever, mocked, timeout }
 
 class EmployeeShell extends StatefulWidget {
   const EmployeeShell({
@@ -857,11 +858,19 @@ class _EmployeeShellState extends State<EmployeeShell>
           if (mounted) await _showGpsHelp(_GpsIssue.denied, type);
           return;
         }
-        p = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
-          ),
-        );
+        // Indoors a high-accuracy fix can take forever; give up after 20 s
+        // with a clear message instead of an endless spinner.
+        try {
+          p = await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+              timeLimit: Duration(seconds: 20),
+            ),
+          );
+        } on TimeoutException {
+          if (mounted) await _showGpsHelp(_GpsIssue.timeout, type);
+          return;
+        }
       }
       final mocked = p?.isMocked ?? false;
       if (mocked) {
@@ -950,6 +959,12 @@ class _EmployeeShellState extends State<EmployeeShell>
             'ตั้งค่า แล้วกลับมาลงเวลาใหม่',
         'เปิดการตั้งค่าแอป',
       ),
+      _GpsIssue.timeout => (
+        'หาตำแหน่งไม่เจอ',
+        'ใช้เวลาหาตำแหน่งนานเกิน 20 วินาที ลองออกไปใกล้หน้าต่างหรือที่โล่ง '
+            'เปิด Wi-Fi ไว้ช่วยหาตำแหน่ง แล้วลองอีกครั้ง',
+        'ลองอีกครั้ง',
+      ),
       _GpsIssue.mocked => (
         'ตรวจพบการปลอมตำแหน่ง',
         'ระบบพบแอปจำลองตำแหน่ง (Mock location) กำลังทำงาน ปิดแอปจำลองตำแหน่ง '
@@ -987,7 +1002,10 @@ class _EmployeeShellState extends State<EmployeeShell>
       case _GpsIssue.deniedForever:
         await Geolocator.openAppSettings();
       case _GpsIssue.denied:
-        if (mounted) await _attendance(type);
+      case _GpsIssue.timeout:
+        // Retry after the current attempt has released its busy flag;
+        // calling straight away would be ignored by the _busy guard.
+        Future.delayed(Duration.zero, () { if (mounted) _attendance(type); });
       case _GpsIssue.mocked:
         break;
     }
@@ -1059,6 +1077,8 @@ class _EmployeeShellState extends State<EmployeeShell>
         selectedIndex: _tab,
         onDestinationSelected: (value) {
           FocusScope.of(context).unfocus();
+          // A message about the previous tab no longer applies here.
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
           setState(() {
             _tab = value;
             if (value == 2) _openedLeave = true;
@@ -3275,12 +3295,59 @@ class _LeaveFormState extends State<_LeaveForm> {
   final _reason = TextEditingController();
   int? _selectedWorkdays;
   bool _checkingWorkdays = false;
+  Map<String, dynamic>? _balance;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBalance();
+  }
+
+  // Remaining days per leave type, so the employee sees what they have left
+  // before choosing dates. Pending requests already count against the quota.
+  Future<void> _loadBalance() async {
+    try {
+      final b = await BvnApi().leaveBalance(widget.token);
+      if (mounted) setState(() => _balance = b);
+    } catch (_) {
+      // Optional hint only; the form still works without it.
+    }
+  }
+
   @override
   void didUpdateWidget(covariant _LeaveForm oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.active && !oldWidget.active) {
       BvnApi().clearEmployeeCache(widget.token);
+      _loadBalance();
     }
+  }
+
+  Widget _balanceLine() {
+    final b = _balance;
+    if (b == null) return const SizedBox.shrink();
+    int n(dynamic m, String k) => ((m is Map ? m[k] : 0) as num? ?? 0).round();
+    String left(String k, String label) {
+      final quota = n(b['quota'], k);
+      final rem = quota - n(b['used'], k) - n(b['pending'], k);
+      return '$label เหลือ ${rem < 0 ? 0 : rem}/$quota';
+    }
+    final pend = ['sick', 'personal', 'vacation', 'other']
+        .fold<int>(0, (t, k) => t + n(b['pending'], k));
+    final pendText = pend > 0 ? '\nรออนุมัติ $pend วัน (หักจากสิทธิ์แล้ว)' : '';
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFF6F4),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        'สิทธิ์ลาปีนี้ (วันทำงาน): ${left('sick', 'ป่วย')} · '
+        '${left('personal', 'กิจ')} · ${left('vacation', 'พักร้อน')}$pendText',
+        style: const TextStyle(fontSize: 12.5, height: 1.45),
+      ),
+    );
   }
 
   @override
@@ -3343,6 +3410,9 @@ class _LeaveFormState extends State<_LeaveForm> {
         end: _end!,
         reason: _reason.text.trim(),
       );
+      // The month calendar and balance must show the new request right away.
+      BvnApi().clearEmployeeCache(widget.token);
+      _loadBalance();
       if (mounted) {
         setState(() {
           _start = null;
@@ -3440,6 +3510,7 @@ class _LeaveFormState extends State<_LeaveForm> {
           'ขอลางาน',
           style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
         ),
+        _balanceLine(),
         if (_start != null && _end != null && !_end!.isBefore(_start!)) ...[
           const SizedBox(height: 10),
           Builder(
@@ -4083,53 +4154,111 @@ class AccountScreen extends StatelessWidget {
   }
 
   Future<void> _changePasswordDialog(BuildContext context) async {
-    final oldPw = TextEditingController(), newPw = TextEditingController();
-    final ok = await showDialog<bool>(
+    final oldPw = TextEditingController(),
+        newPw = TextEditingController(),
+        again = TextEditingController();
+    String? error;
+    var saving = false;
+    // Validation and the server call happen inside the dialog, so a mistake
+    // shows next to the fields and nothing the employee typed is lost.
+    final done = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('เปลี่ยนรหัสผ่าน'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: oldPw,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'รหัสผ่านเดิม'),
+      barrierDismissible: false,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setDialog) {
+          Future<void> save() async {
+            final next = newPw.text.trim();
+            String? problem;
+            if (oldPw.text.isEmpty) {
+              problem = 'กรอกรหัสผ่านเดิม';
+            } else if (next.length < 4) {
+              problem = 'รหัสผ่านใหม่ต้องยาวอย่างน้อย 4 ตัว';
+            } else if (next != again.text.trim()) {
+              problem = 'รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน';
+            } else if (next == oldPw.text) {
+              problem = 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม';
+            }
+            if (problem != null) {
+              setDialog(() => error = problem);
+              return;
+            }
+            setDialog(() {
+              saving = true;
+              error = null;
+            });
+            try {
+              await BvnApi().changePassword(
+                token: token,
+                oldPassword: oldPw.text,
+                newPassword: next,
+              );
+              if (c.mounted) Navigator.pop(c, true);
+            } on BvnApiException catch (e) {
+              setDialog(() {
+                saving = false;
+                error = e.message;
+              });
+            } catch (_) {
+              setDialog(() {
+                saving = false;
+                error = 'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่';
+              });
+            }
+          }
+
+          return AlertDialog(
+            title: const Text('เปลี่ยนรหัสผ่าน'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: oldPw,
+                  obscureText: true,
+                  enabled: !saving,
+                  decoration: const InputDecoration(labelText: 'รหัสผ่านเดิม'),
+                ),
+                TextField(
+                  controller: newPw,
+                  obscureText: true,
+                  enabled: !saving,
+                  decoration: const InputDecoration(
+                    labelText: 'รหัสผ่านใหม่',
+                    helperText: 'อย่างน้อย 4 ตัว',
+                  ),
+                ),
+                TextField(
+                  controller: again,
+                  obscureText: true,
+                  enabled: !saving,
+                  onSubmitted: (_) => saving ? null : save(),
+                  decoration: const InputDecoration(
+                    labelText: 'พิมพ์รหัสผ่านใหม่อีกครั้ง',
+                  ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    error!,
+                    style: const TextStyle(color: kDanger, fontSize: 13),
+                  ),
+                ],
+              ],
             ),
-            TextField(
-              controller: newPw,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'รหัสผ่านใหม่'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: const Text('ยกเลิก'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('บันทึก'),
-          ),
-        ],
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.pop(c, false),
+                child: const Text('ยกเลิก'),
+              ),
+              FilledButton(
+                onPressed: saving ? null : save,
+                child: Text(saving ? 'กำลังบันทึก…' : 'บันทึก'),
+              ),
+            ],
+          );
+        },
       ),
     );
-    if (ok != true) return;
-    if (newPw.text.trim().length < 4) {
-      _snack(context, 'รหัสผ่านใหม่ต้องยาวอย่างน้อย 4 ตัว');
-      return;
-    }
-    try {
-      await BvnApi().changePassword(
-        token: token,
-        oldPassword: oldPw.text,
-        newPassword: newPw.text.trim(),
-      );
-      _snack(context, 'เปลี่ยนรหัสผ่านแล้ว');
-    } catch (e) {
-      _snack(context, e.toString());
-    }
+    if (done == true && context.mounted) _snack(context, 'เปลี่ยนรหัสผ่านแล้ว');
   }
 
   Future<void> _requestResetDialog(BuildContext context) async {
