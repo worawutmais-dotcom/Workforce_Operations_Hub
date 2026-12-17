@@ -9,7 +9,7 @@ const required = [
   '.page table thead th',
   '.page table tbody td',
   '.page .btn{min-height:32px;font-size:12px',
-  '#page-dashboard .cc-work .tc-pill{font-size:10px!important}',
+  '#page-dashboard .cc-work .tc-pill{font-size:11px!important}',
   '#page-dashboard .cc-summary-tiles .cc-stat small{color:#071824!important}',
   '#page-dashboard .wq-copy span{color:#314a61!important}',
   '#page-owner .pm-person small',
