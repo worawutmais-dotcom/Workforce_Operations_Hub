@@ -2293,7 +2293,7 @@ function payrollMonthYearOptions(selYYYYMM){
 // operator is working on so a trip to ตรวจเวลา and back keeps it.
 let _payrollLastRange=null, _payrollReturnBanner=false;
 function syncPayrollPeriod(range, activeKind=""){
-  if(range&&range.start&&range.end) _payrollLastRange={start:range.start,end:range.end,label:range.label||"",kind:activeKind};
+  if(range&&range.start&&range.end){ _payrollLastRange={start:range.start,end:range.end,label:range.label||"",kind:activeKind}; try{ sessionStorage.setItem(PAY_PERIOD_KEY,JSON.stringify(_payrollLastRange)); }catch(_){} }
   const start=$("#pStart"),end=$("#pEnd"),mSel=$("#pMonthSel"),ySel=$("#pYearSel"),label=$("#payrollPeriodLabel");
   if(!start||!end) return;
   start.value=range.start; end.value=range.end;
@@ -2305,7 +2305,59 @@ function syncPayrollPeriod(range, activeKind=""){
   if(startEcho) startEcho.textContent=fmtDate(range.start);
   if(endEcho) endEcho.textContent=fmtDate(range.end);
   if(label) label.textContent=`${fmtDate(range.start)} – ${fmtDate(range.end)}`;
+  const head=$("#payPeriodHeadLabel"); if(head) head.textContent=`${fmtDate(range.start)} – ${fmtDate(range.end)}`;
   document.querySelectorAll("[data-payroll-period]").forEach(button=>button.classList.toggle("active",button.dataset.payrollPeriod===activeKind));
+}
+// Step 1 of payroll: the admin sets the pay period (from – to) before anything
+// is calculated. Remembered for the browser session; "เปลี่ยนงวด" reopens it.
+const PAY_PERIOD_KEY="ppp_pay_period";
+function savedPayPeriod(){ try{ const v=JSON.parse(sessionStorage.getItem(PAY_PERIOD_KEY)||"null"); return v&&/^\d{4}-\d{2}-\d{2}$/.test(v.start)&&/^\d{4}-\d{2}-\d{2}$/.test(v.end)&&v.start<=v.end?v:null; }catch(_){ return null; } }
+function payPeriodDialog(current){
+  return new Promise(resolve=>{
+    let done=false; const finish=v=>{ if(done) return; done=true; resolve(v); };
+    const t=todayISO(), y=+t.slice(0,4), m=+t.slice(5,7);
+    const iso=(yy,mm,dd)=>`${yy}-${String(mm).padStart(2,"0")}-${String(dd).padStart(2,"0")}`;
+    const lastOf=(yy,mm)=>new Date(Date.UTC(yy,mm,0)).getUTCDate();
+    const pv=new Date(Date.UTC(y,m-2,1)), py=pv.getUTCFullYear(), pmo=pv.getUTCMonth()+1;
+    const presets=[
+      ["เดือนก่อนเต็มเดือน",iso(py,pmo,1),iso(py,pmo,lastOf(py,pmo))],
+      ["เดือนนี้ 1 – วันนี้",iso(y,m,1),t],
+      ["ครึ่งแรกเดือนนี้ 1–15",iso(y,m,1),iso(y,m,15)],
+      ["ครึ่งหลังเดือนก่อน 16–สิ้นเดือน",iso(py,pmo,16),iso(py,pmo,lastOf(py,pmo))],
+      ["ครึ่งแรกเดือนก่อน 1–15",iso(py,pmo,1),iso(py,pmo,15)],
+    ];
+    const cur=current||{start:presets[0][1],end:presets[0][2]};
+    const body=el(`<div class="pay-period-dlg">
+      <p class="sub" style="margin:0 0 12px">เลือกช่วงวันที่ของงวดนี้ก่อน ระบบจะคิดเวลาเข้า–ออก OT การขาด/ลา เบี้ยขยัน และการหักเงินเบิก เฉพาะช่วงนี้</p>
+      <div class="pay-period-presets" role="group" aria-label="งวดที่ใช้บ่อย">${presets.map(([l,a,b],i)=>`<button type="button" class="btn sub sm" data-pp="${i}">${esc(l)}<small>${fmtDate(a)} – ${fmtDate(b)}</small></button>`).join("")}</div>
+      <div class="grid2" style="margin-top:14px"><div class="field"><label for="ppStart">ตั้งแต่วันที่</label><input id="ppStart" type="date" value="${cur.start}"></div><div class="field"><label for="ppEnd">ถึงวันที่</label><input id="ppEnd" type="date" value="${cur.end}"></div></div>
+      <div class="notice blue" id="ppSummary" role="status"></div></div>`);
+    const ok=el('<button class="btn">ใช้งวดนี้และคำนวณ</button>'), cancel=el('<button class="btn sub">ยกเลิก</button>');
+    const sEl=body.querySelector("#ppStart"), eEl=body.querySelector("#ppEnd"), sum=body.querySelector("#ppSummary");
+    const upd=()=>{
+      const a=sEl.value,b=eEl.value; const bad=!a||!b||a>b;
+      ok.disabled=bad;
+      body.querySelectorAll("[data-pp]").forEach(btn=>{ const [,pa,pb]=presets[+btn.dataset.pp]; btn.classList.toggle("active",pa===a&&pb===b); });
+      if(bad){ sum.className="notice amber"; sum.textContent="วันที่เริ่มต้องไม่หลังวันที่สิ้นสุด"; return; }
+      const days=Math.round((Date.parse(b)-Date.parse(a))/864e5)+1;
+      const future=b>t?" · มีวันที่ยังมาไม่ถึง ยอดเป็นประมาณการและยังล็อกงวดไม่ได้จนถึงวันสุดท้าย":"";
+      sum.className="notice "+(future?"amber":"blue"); sum.textContent=`งวด ${fmtDate(a)} – ${fmtDate(b)} · ${days} วัน${future}`;
+    };
+    body.querySelectorAll("[data-pp]").forEach(btn=>btn.onclick=()=>{ const [,a,b]=presets[+btn.dataset.pp]; sEl.value=a; eEl.value=b; upd(); });
+    sEl.oninput=eEl.oninput=upd; upd();
+    cancel.onclick=()=>{ closeModal(); finish(null); };
+    ok.onclick=()=>{ const v={start:sEl.value,end:eEl.value,label:"",kind:""}; finish(v); closeModal(); };
+    openModal("ตั้งงวดคิดเงินเดือน",body,[cancel,ok]);
+    modalCloseHook=()=>finish(null);
+  });
+}
+async function choosePayPeriod(){
+  const v=await payPeriodDialog(_payrollLastRange||savedPayPeriod());
+  if(!v) return false;
+  try{ sessionStorage.setItem(PAY_PERIOD_KEY,JSON.stringify(v)); }catch(_){}
+  syncPayrollPeriod(v,"");
+  void doPreview($("#previewBtn"));
+  return true;
 }
 function applyPayrollPeriod(kind){
   const range=payrollRange(kind);
@@ -2321,7 +2373,7 @@ async function renderPayroll(){
   const periodHint=_payrollLastRange?"ตรวจสอบช่วงวันที่ก่อนออกสลิป":"เปิดงวดเดือนก่อนเต็มเดือนให้แล้ว · เลือกเดือนได้ทันที หรือกำหนดช่วงเองได้";
   node.innerHTML=`
     ${groupTabsHtml("payroll")}
-    <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">ศูนย์เงินเดือน</div><h2>ออกสลิปเงินเดือน</h2><p>เลือกงวด → ตรวจ Timesheet รายคน → ออกสลิป</p></div><div class="directory-count">งวด<br><b>${fmtDate(first)} – ${fmtDate(t)}</b></div></div>
+    <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">ศูนย์เงินเดือน</div><h2>ออกสลิปเงินเดือน</h2><p>เลือกงวด → ตรวจ Timesheet รายคน → ออกสลิป</p></div><div class="directory-count pay-period-head">งวดที่คิด<br><b id="payPeriodHeadLabel">${fmtDate(first)} – ${fmtDate(t)}</b><button type="button" class="btn sm" id="changePayPeriod">เปลี่ยนงวด</button></div></div>
     <div class="payroll-control-desk">
     <section class="payroll-workbench finance-workbench compact" aria-label="กำหนดงวดเงินเดือน">
       <div><div class="payroll-kicker"><i></i>งวดเงินเดือน</div><p style="margin:3px 0 0;font-size:12px;color:var(--muted)">${periodHint}</p></div>
@@ -2362,12 +2414,16 @@ async function renderPayroll(){
     if(!st||!en||st>en){toast("กรุณาตรวจสอบช่วงวันที่","bad");return;} reviewPayrollRange(st,en);
     go(button.dataset.flowNav);
   });
+  $("#changePayPeriod").onclick=()=>choosePayPeriod();
+  if(!_payrollLastRange&&savedPayPeriod()) _payrollLastRange=savedPayPeriod();
   if(_payrollLastRange&&_payrollLastRange.start&&_payrollLastRange.end) syncPayrollPeriod(_payrollLastRange,_payrollLastRange.kind||"");
   [$("#pStart"),$("#pEnd")].forEach(input=>input.onchange=()=>{
     const range={start:$("#pStart").value,end:$("#pEnd").value,label:"กำหนดช่วงเอง"};
     if(range.start&&range.end&&range.start<=range.end){ syncPayrollPeriod(range); void doPreview($("#previewBtn")); } else { lastPreview=null; $("#flowIssue").disabled=true; $("#previewResult").replaceChildren(); $("#payrollSummary").textContent="ตรวจสอบวันเริ่มและสิ้นสุด"; }
   });
-  void doPreview($("#previewBtn"));
+  // Nothing is calculated until a period is set: first visit opens the dialog.
+  if(_payrollLastRange) void doPreview($("#previewBtn"));
+  else { $("#payrollSummary").innerHTML='<div class="payroll-loading">ตั้งงวดคิดเงินเดือนก่อน · <button type="button" class="btn sm" id="setPayPeriodNow">ตั้งงวด</button></div>'; $("#setPayPeriodNow").onclick=()=>choosePayPeriod(); void choosePayPeriod(); }
 }
 
 // #8 Monthly summary report (print → PDF): payroll net + leave days + OT per employee.
