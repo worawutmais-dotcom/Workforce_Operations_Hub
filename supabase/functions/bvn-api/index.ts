@@ -1749,7 +1749,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     await verify(p.adminToken, OPS);
     const wanted = lc(p.status);
     const [{ data }, names] = await Promise.all([db.from("advances").select("*").order("created_at", { ascending: false }), nameMap()]);
-    const advances = (data || []).filter((a: any) => !wanted || a.status === wanted).map((r: any) => ({ advanceId: r.advance_id, ...advanceProgress(r), repayments: (r.repayments || []).map((x: any) => ({ payrollId: x.payroll_id || "", end: x.end || "", amount: num(x.amount) })), paidAt: r.paid_at, employeeId: r.employee_id, name: names[r.employee_id]?.name || r.employee_id, amount: num(r.amount), reason: r.reason || "", requestDate: r.request_date || "", status: r.status, reviewer: r.reviewer || "", decidedAt: r.decided_at || "", paidAt: r.paid_at || "" }));
+    const advances = (data || []).filter((a: any) => !wanted || a.status === wanted).map((r: any) => ({ advanceId: r.advance_id, ...advanceProgress(r), repayments: (r.repayments || []).map((x: any) => ({ payrollId: x.payrollId || x.payroll_id || "", end: x.end || x.endDate || "", amount: num(x.amount) })), paidAt: r.paid_at, employeeId: r.employee_id, name: names[r.employee_id]?.name || r.employee_id, amount: num(r.amount), reason: r.reason || "", requestDate: r.request_date || "", status: r.status, reviewer: r.reviewer || "", decidedAt: r.decided_at || "", paidAt: r.paid_at || "" }));
     return reply(true, "ok", { advances });
   },
   async admin_decide_advance(p) {
