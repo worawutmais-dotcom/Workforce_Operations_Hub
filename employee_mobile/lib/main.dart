@@ -2660,7 +2660,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
         _detailLine(
           Icons.event_outlined,
           'สถานะ',
-          status == 'future' ? 'ยังไม่ถึงวันทำงาน' : 'วันหยุดประจำสัปดาห์',
+          status == 'future' ? ('${d['date']}' == bangkokAttendanceDay(DateTime.now().toUtc()) ? 'ยังไม่ได้ลงเวลาวันนี้' : 'ยังไม่ถึงวันทำงาน') : 'วันหยุดประจำสัปดาห์',
           kMuted,
         ),
       );
