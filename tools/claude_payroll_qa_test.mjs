@@ -13,7 +13,7 @@ const db={from(table){
   const q=new Proxy({data:[...(records[table]||[])],eq(k,v){this.data=this.data.filter(r=>r[k]===v);return q;}},{get(o,k){return (k==="then"||k==="error")?undefined:k in o?o[k]:()=>q}});
   return q;
 }};
-const api=new Function("db",stripTypeScriptTypes(core)+"\nreturn {previewPayroll,advanceProgress,computePeriodWHT,bonusForToday}")(db);
+const api=new Function("db",stripTypeScriptTypes(core)+"\nreturn {previewPayroll,advanceProgress,computePeriodWHT,bonusForToday,payrollRangeError}")(db);
 const {previewPayroll,advanceProgress}=api;
 
 const round2=n=>Math.round(n*100)/100;
@@ -201,6 +201,12 @@ const q2=line(await quit([adv("R2",5000,1)],3000));
 check("resign, pay 1,451.61 < advance 5,000: takes what the pay covers, rest stays owed",()=>{ assert.equal(q2.advanceDeduction,q2.grossPay); assert.equal(q2.netPay,0); assert.equal(q2.advanceDetails[0].remaining,round2(5000-q2.grossPay)); });
 const q3=await quit([],15000,"2026-12-20");
 check("resign before the period: not in later payroll",()=>assert.equal(line(q3),undefined));
+// ---- 17. Payroll range guard (preview + lock)
+check("range: normal month ok",()=>assert.equal(api.payrollRangeError("2026-12-01","2026-12-31"),""));
+check("range: half month ok",()=>assert.equal(api.payrollRangeError("2026-12-16","2026-12-31"),""));
+check("range: end before start refused",()=>assert.notEqual(api.payrollRangeError("2026-12-31","2026-12-01"),""));
+check("range: month 13 / 30 Feb refused",()=>{ assert.notEqual(api.payrollRangeError("2026-13-01","2026-13-31"),""); assert.notEqual(api.payrollRangeError("2027-02-01","2027-02-30"),""); });
+check("range: 3 years refused",()=>assert.notEqual(api.payrollRangeError("2024-01-01","2026-12-31"),""));
 for(const r of results) console.log(r.join(" | "));
 const failed=results.filter(r=>r[0]==="FAIL");
 console.log(`CLAUDE_PAYROLL_QA ${results.length-failed.length}/${results.length} passed`);

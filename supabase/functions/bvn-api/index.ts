@@ -53,6 +53,14 @@ async function lockedPayrollForDate(workDate: string): Promise<string> {
     .eq("status", "locked").lte("start_date", workDate).gte("end_date", workDate).maybeSingle();
   return data?.payroll_id || "";
 }
+// A payroll range must be two real dates, start ≤ end, at most ~3 months.
+function payrollRangeError(start: string, end: string): string {
+  const ok = (d: string) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false; const t = Date.parse(d + "T00:00:00Z"); return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d; };
+  if (!ok(start) || !ok(end)) return "วันที่ของงวดไม่ถูกต้อง";
+  if (end < start) return "วันสิ้นสุดต้องไม่ก่อนวันเริ่มงวด";
+  if ((Date.parse(end) - Date.parse(start)) / 86400000 > 92) return "งวดเงินเดือนยาวได้ไม่เกิน 3 เดือน";
+  return "";
+}
 async function lockedPayrollForRange(start: string, end: string): Promise<string> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return "";
   const { data } = await db.from("payroll_periods").select("payroll_id").lte("start_date", end).gte("end_date", start).limit(1);
@@ -1399,6 +1407,17 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return reply(false, "รูปแบบเวลาไม่ถูกต้อง (HH:MM)");
     await ensurePayrollDateEditable(date);
     if (typeof p.expectedTime !== "string") return reply(false, "กรุณาโหลดหน้าตรวจเวลาใหม่ก่อนแก้ไข");
+    // Check-out must be after check-in (the screen checks too; this is the guard).
+    if (time) {
+      const other = field === "check_in" ? "check_out" : "check_in";
+      const { data: ev } = await db.from("attendance_log").select("event_time").eq("employee_id", employeeId).eq("validity", "accepted").eq("event_type", other)
+        .gte("event_time", date + "T00:00:00+07:00").lte("event_time", date + "T23:59:59+07:00").order("event_time", { ascending: field === "check_out" }).limit(1);
+      const t = ev?.[0]?.event_time;
+      if (t) {
+        const hm = new Date(Date.parse(t) + 7 * 3600000).toISOString().slice(11, 16);
+        if (field === "check_out" ? time <= hm : time >= hm) return reply(false, field === "check_out" ? `เวลาออกต้องหลังเวลาเข้า (${hm})` : `เวลาเข้าต้องก่อนเวลาออก (${hm})`);
+      }
+    }
     const { error } = await db.rpc("bvn_edit_time", {
       p_employee: employeeId, p_day: date, p_field: field, p_time: time,
       p_expected: p.expectedTime, p_actor: a.display_name
@@ -1572,6 +1591,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
 
   async admin_preview_payroll(p) {
     await verify(p.adminToken, FIN);
+    const rangeErr = payrollRangeError(String(p.startDate || ""), String(p.endDate || ""));
+    if (rangeErr) return reply(false, rangeErr);
     const whatIf = p.whatIfEmployeeId && p.whatIfLastWorkDate ? { [String(p.whatIfEmployeeId).toUpperCase()]: String(p.whatIfLastWorkDate) } : {};
     const data = await previewPayroll(String(p.startDate), String(p.endDate), [], whatIf);
     return reply(true, "ok", data);
@@ -1612,6 +1633,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   async admin_lock_payroll(p) {
     const a = await verify(p.adminToken, FIN);
     const end = String(p.endDate);
+    const rangeErr = payrollRangeError(String(p.startDate || ""), end);
+    if (rangeErr) return reply(false, rangeErr);
     if (pendingBonusMonth(String(p.startDate), end)) return reply(false, "รอให้สิ้นเดือนก่อนล็อกงวด เพื่อคำนวณเบี้ยขยันครบทุกวัน");
     const settleIds: string[] = [];
     const data = await previewPayroll(String(p.startDate), end, settleIds);
