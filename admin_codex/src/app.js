@@ -1575,6 +1575,7 @@ function peopleRow(i,idx,kind){
     <div class="row-actions" style="flex:none">${acts}</div>
   </div>`;
 }
+let peopleRulesD={rules:[]};
 async function renderPeople(){
   const node=$("#page-people"); skeleton(node);
   setRouteShell(node,"people");
@@ -1588,7 +1589,13 @@ async function renderPeople(){
       api("admin_list_time_requests").catch(()=>({requests:[]})),
       api("admin_list_advances").catch(()=>({advances:[]})),
       api("admin_leave_usage").catch(()=>({quota:{},rows:[]})),
-    ]);
+      api("admin_list_pay_rules").catch(()=>({rules:[]})),
+    ]).then(r=>{ peopleRulesD=r[5]; return r; });
+    const ruleBy={}; (peopleRulesD.rules||[]).forEach(r=>ruleBy[r.employeeId]=r);
+    const oweBy={}; (advD.advances||[]).filter(a=>a.status==="paid").forEach(a=>oweBy[a.employeeId]=(oweBy[a.employeeId]||0)+Number(a.remaining||0));
+    const payCell=(id)=>{ const r=ruleBy[id]; if(!r||!r.hasRule) return '<span class="employee-meta is-missing">ยังไม่ตั้งค่าจ้าง</span>';
+      return fmtBaht(r.baseRate)+'<span class="employee-meta">'+(r.payBasis==="daily"?"ต่อวัน":r.payBasis==="hourly"?"ต่อชั่วโมง":"ต่อเดือน")+'</span>'; };
+    const missingOf=(e)=>[!e.phone&&"เบอร์โทร",!e.nationalId&&"บัตรประชาชน"].filter(Boolean).join(" · ");
     const leaves=leaveD.requests||[], times=timeD.requests||[], advs=advD.advances||[];
     const leaveItems=leaves.map(r=>({mode:"leave",status:r.status,eid:r.employeeId,name:empName(r.employeeId),tag:"ลา",
       detail:`${esc(r.leaveType||"ลา")} · ${fmtDate(r.startDate)}${r.endDate&&r.endDate!==r.startDate?" – "+fmtDate(r.endDate):""}${r.reason?" · "+esc(r.reason):""}`,
@@ -1649,6 +1656,13 @@ async function renderPeople(){
       host.innerHTML=`<div class="people-dossier-header"><div class="pc-identity"><div class="employee-avatar">${esc((e.name||e.id).trim().slice(0,2))}</div><div><b>${esc(e.name||e.id)}</b><span>${esc(e.id)} · ${active?"ใช้งาน":"ปิดใช้งาน"}</span><small>${esc(e.role||"ยังไม่ระบุตำแหน่ง")}${e.department?` · ${esc(e.department)}`:""}</small></div></div><div class="people-dossier-facts"><span><small>ข้อมูลติดต่อ</small><b>${e.phone?esc(e.phone):"ยังไม่ระบุ"}</b></span><span><small>เอกสาร</small><b class="${e.nationalId?"good":"warn"}">${e.nationalId?"ครบแล้ว":"รอติดตาม"}</b></span><span><small>การลงเวลา</small><b>${e.locationRequired?"เช็กตามพื้นที่":"ไม่บังคับพื้นที่"}</b></span></div><div class="pc-actions"><button class="btn sub sm" id="pDetailCalendar">ปฏิทินเวลา</button>${allowedPages().includes("payrules")?`<button class="btn sub sm" id="pDetailSalary">แก้ไขเงินเดือน</button>`:""}<button class="btn sm" id="pDetailEdit">แก้ไขข้อมูล</button><button class="employee-icon-btn" id="pDetailMenu" title="จัดการ">⋯</button></div></div>
         <div class="people-dossier-tabs people-dossier-actions" aria-label="ทางลัดของพนักงาน"><button type="button" id="pDetailAttendance" title="เปิดปฏิทินเวลาเข้างานรายวัน">ปฏิทินเวลาเข้างาน ↗</button><button type="button" id="pDetailRequests" title="ไปหน้าหลักเพื่ออนุมัติคำขอ" ${pending?"":"disabled"}>คำขอรออนุมัติ <b>${fmtInt(pending)}</b>${pending?" ↗":""}</button><button type="button" id="pDetailDocuments" title="แก้ชื่อ ตำแหน่ง เบอร์โทร เลขบัตร">แก้ข้อมูล / เอกสาร ↗</button></div>
         <div class="people-dossier-body"><div class="pc-complete"><div><span>ความครบถ้วนของโปรไฟล์</span><b>${percent}%</b></div><i><em style="width:${percent}%"></em></i><small>กรอกแล้ว ${complete} จาก ${fields.length} รายการหลัก</small></div>
+        <div class="pc-section"><div class="pc-section-head"><b>ข้อมูลการจ้าง</b><span>${active?"ใช้งาน":"ปิดใช้งาน"}</span></div><dl class="people-facts">
+          <dt>ค่าจ้าง</dt><dd>${payCell(e.id).replace('employee-meta','employee-meta inline')}</dd>
+          <dt>เงินเบิกค้าง</dt><dd>${oweBy[e.id]?fmtBaht(oweBy[e.id]):"ไม่มี"}</dd>
+          <dt>เบอร์โทร</dt><dd>${e.phone?esc(e.phone):'<span class="people-missing">ยังไม่มี</span>'}</dd>
+          <dt>บัตรประชาชน</dt><dd>${e.nationalId?"•••••••••"+esc(String(e.nationalId).slice(-4)):'<span class="people-missing">ยังไม่มี</span>'}</dd>
+          <dt>การลงเวลา</dt><dd>${e.locationRequired?"เช็กอินตามพื้นที่":"ไม่บังคับตำแหน่ง"}</dd>
+        </dl></div>
         ${leaveQuotaHtml(usage, usageD.quota||{})}
         <div class="pc-section"><div class="pc-section-head"><b>งานที่ต้องจัดการ</b><span>${todo.length?`${todo.length} รายการ`:"พร้อม"}</span></div>${todo.length?`<div class="pc-todos">${todo.map(x=>`<button type="button" data-pc-action="edit"><i>!</i><span><b>${x[0]}</b><small>${x[1]}</small></span><em>›</em></button>`).join("")}</div>`:`<div class="pc-clear"><i>✓</i><span>ข้อมูลสำคัญพร้อมใช้งาน</span></div>`}</div></div>`;
       const salary=host.querySelector("#pDetailSalary");
@@ -1673,7 +1687,6 @@ async function renderPeople(){
         row.setAttribute("aria-selected",String(selected));
       });
       drawDetail();
-      const d=$("#pDetail"); if(d&&d.scrollIntoView) d.scrollIntoView({behavior:"smooth",block:"nearest"});
     };
     const drawList=(q="")=>{
       q=q.trim().toLowerCase();
@@ -1684,16 +1697,16 @@ async function renderPeople(){
         return matched&&profileMatched;
       });
       if(list.length&&!list.some(e=>e.id===_peopleSel)) _peopleSel=list[0].id;
-      $("#pList").innerHTML=list.length?`<table class="employee-table"><thead><tr><th>พนักงาน</th><th>ตำแหน่ง</th><th>ติดต่อ / เอกสาร</th><th>นโยบายลงเวลา</th><th class="num">งานค้าง</th><th style="text-align:right">จัดการ</th></tr></thead><tbody>${list.map(e=>{
+      $("#pList").innerHTML=list.length?`<table class="employee-table"><thead><tr><th>พนักงาน</th><th>ตำแหน่ง / แผนก</th><th class="num">ค่าจ้าง</th><th class="num">เงินเบิกค้าง</th><th class="num">งานค้าง</th><th aria-label="จัดการ"></th></tr></thead><tbody>${list.map(e=>{
         const pc=pendBy[e.id]||0, ini=(e.name||e.id).trim().slice(0,2), sel=_peopleSel===e.id;
         const active=String(e.status||"").toLowerCase()==="active";
         return `<tr class="p-emp ${sel?"is-selected":""}" data-emp="${esc(e.id)}" role="button" tabindex="0" aria-selected="${sel?"true":"false"}" title="เลือก ${esc(e.name||e.id)} เพื่อดูรายละเอียด">
-          <td><button class="p-open employee-name" data-emp="${esc(e.id)}" style="border:0;background:none;cursor:pointer;text-align:left;color:var(--ink);padding:0;width:100%"><span class="employee-avatar">${esc(ini)}</span><span><strong>${esc(e.name||e.id)}</strong><span class="employee-meta">${esc(e.id)} · ${e.lastWorkDate?`<b style="color:#b45309">ลาออก · วันสุดท้าย ${fmtDate(e.lastWorkDate)}</b>`:active?"ใช้งาน":"ปิดใช้งาน"}</span></span></button></td>
+          <td><button class="p-open employee-name" data-emp="${esc(e.id)}" style="border:0;background:none;cursor:pointer;text-align:left;color:var(--ink);padding:0;width:100%"><span class="employee-avatar">${esc(ini)}</span><span><strong>${esc(e.name||e.id)}</strong><span class="employee-meta">${esc(e.id)}${missingOf(e)?` · <b class="people-missing">⚠ ขาด${missingOf(e)}</b>`:""} · ${e.lastWorkDate?`<b style="color:#b45309">ลาออก · วันสุดท้าย ${fmtDate(e.lastWorkDate)}</b>`:active?"ใช้งาน":"ปิดใช้งาน"}</span></span></button></td>
           <td>${esc(e.role||"—")}<span class="employee-meta">${esc(e.department||"ไม่ระบุแผนก")}</span></td>
-          <td>${esc(e.phone||"—")}<span class="employee-meta ${e.nationalId&&e.phone?"is-ready":"is-missing"}">บัตรประชาชน ${e.nationalId?"•••••••••"+esc(String(e.nationalId).slice(-4)):"ยังไม่ระบุ"}</span></td>
-          <td><span class="employee-policy"><i class="dot ${e.locationRequired?"gps":""}"></i>${e.locationRequired?"เช็กอินตามพื้นที่":"ไม่บังคับตำแหน่ง"}</span></td>
+          <td class="num">${payCell(e.id)}</td>
+          <td class="num">${oweBy[e.id]?fmtBaht(oweBy[e.id]):`<span class="sub">—</span>`}</td>
           <td class="num">${pc?`<span class="badge amber">${fmtInt(pc)}</span>`:`<span class="sub">—</span>`}</td>
-          <td><div class="employee-actions"><button class="employee-icon-btn p-cal" data-emp="${esc(e.id)}" title="ดูปฏิทินเวลาเข้างาน" aria-label="ปฏิทินเวลาเข้างาน ${esc(e.name)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg><span>ปฏิทิน</span></button><button class="employee-icon-btn p-menu" data-emp="${esc(e.id)}" aria-label="เมนูจัดการ ${esc(e.name)}" title="แก้ไข · ปิดใช้งาน · ลบ">จัดการ ▾</button></div></td>
+          <td><button class="people-kebab p-menu" data-emp="${esc(e.id)}" aria-label="จัดการ ${esc(e.name)}" title="ปฏิทิน · แก้ไข · ปิดใช้งาน · ลบ">⋯</button></td>
         </tr>`;
       }).join("")}</tbody></table>`:`<div class="empty">${!emps.length?"ยังไม่มีพนักงานในระบบ — กด “เพิ่มพนักงาน” เพื่อเริ่มต้น":q?`ไม่พบพนักงานตามคำค้นหา “${esc(q)}”`:"ไม่มีพนักงานในตัวกรองนี้ — ลองเลือก “ทั้งหมด”"}</div>`;
       const menuFor=(id)=>{ const emp=state.empById[id]; if(!emp) return []; return [
