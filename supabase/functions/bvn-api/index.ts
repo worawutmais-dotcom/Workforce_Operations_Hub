@@ -153,7 +153,7 @@ const FIN = ["owner", "manager", "finance"];
 // decisions. We do not retain page views or ordinary clicks, keeping the database
 // small while preserving enough history to investigate a payroll result. Admin
 // edits to recorded times feed payroll, so who changed a time (and when) is kept.
-const FINANCIAL_AUDIT_ACTIONS = new Set([
+const FINANCIAL_AUDIT_ACTIONS = new Set(["employee_resignation_set", "employee_resignation_cleared", "employee_resigned_deactivated",
   "pay_rule_saved", "payroll_locked", "payroll_unlocked", "payroll_paid", "payslip_issued",
   "advance_approved", "advance_rejected", "advance_paid", "advance_edited", "advance_deleted",
   "time_request_edited", "time_request_deleted", "leave_edited", "leave_deleted",
@@ -337,7 +337,7 @@ function otHourly(rule: any): number {
   return rate;
 }
 // Select once per preview. Locking must settle exactly the rows used for net pay.
-type PaidAdvance = { advance_id: string; amount: number; installment: number; installments: number; remaining: number };
+type PaidAdvance = { advance_id: string; amount: number; installment: number; installments: number; remaining: number; final?: boolean };
 function advanceProgress(row: any) {
   const installments = Number(row.installments || 1);
   const paidCount = row.status === "settled" ? installments : (row.repayments || []).length;
@@ -369,6 +369,14 @@ async function outstandingAdvances(end: string) {
 function advanceFit(list: PaidAdvance[] | undefined, avail: number, settleIds: string[], details: PaidAdvance[]): number {
   let total = 0;
   for (const item of list || []) {
+    if (item.final) {
+      const take = round(Math.min(item.amount, round(avail) - total));
+      if (take <= 0) break;
+      total = round(total + take);
+      settleIds.push(item.advance_id);
+      details.push({ ...item, amount: take, remaining: round(item.amount - take) });
+      continue;
+    }
     const next = round(total + item.amount);
     if (next > round(avail)) break;
     total = next;
@@ -601,13 +609,21 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     db.from("payroll_draft_adjustments").select("*").eq("period_start", start).eq("period_end", end),
     db.from("payroll_adjustments").select("*").eq("target_start", start).eq("target_end", end).eq("status", "pending"),
     db.from("leave_requests").select("employee_id,leave_type,start_date,end_date").eq("status", "approved").gte("end_date", start.slice(0, 4) + "-01-01").lte("start_date", end),
-    db.from("employees").select("employee_id,status"),
+    db.from("employees").select("employee_id,status,last_work_date"),
     db.from("holidays").select("date,name").gte("date", start).lte("date", end),
   ]);
   const holidayDays = new Set(Object.keys(holMult));
   // Real day-off holidays (a "กำหนด OT รายวัน" row only sets an OT rate).
   const offHolidays = new Set((holNameRes.data || []).filter((h: any) => String(h.name || "") !== "กำหนด OT รายวัน").map((h: any) => String(h.date)));
-  const activeEmp = new Set((empRes.data || []).filter((e: any) => String(e.status || "active").toLowerCase() === "active").map((e: any) => e.employee_id));
+  // Resignation: paid up to last_work_date in the period that contains it,
+  // even after being deactivated; nothing in later periods.
+  const lastDay: Record<string, string> = {};
+  (empRes.data || []).forEach((e: any) => { if (e.last_work_date) lastDay[e.employee_id] = String(e.last_work_date).slice(0, 10); });
+  const activeEmp = new Set((empRes.data || []).filter((e: any) => {
+    const lwd = lastDay[e.employee_id];
+    if (lwd) return lwd >= start;
+    return String(e.status || "active").toLowerCase() === "active";
+  }).map((e: any) => e.employee_id));
   const completeDaysByEmp: Record<string, Set<string>> = {};
   const ruleBy: Record<string, any> = {};
   if (rulesRes.error) throw new Error(rulesRes.error.message);
@@ -625,7 +641,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     // Weight the existing range formula by calendar days at each rate. A
     // single rate must give the same result even for custom cross-month runs.
     const from = Date.parse(start), until = Date.parse(end) + 86400000;
-    let stop = until;
+    let stop = lastDay[id] && lastDay[id] < end ? Date.parse(lastDay[id]) + 86400000 : until;
     for (const active of versions) {
       const begin = active.effective_from ? Math.max(from, Date.parse(active.effective_from)) : from;
       if (begin >= stop) continue;
@@ -781,6 +797,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
         const iso = new Date(t).toISOString().slice(0, 10);
         if (iso > end) break;
         if (!workdaySet.has(String(weekdayOf(iso))) || offHolidays.has(iso)) continue;
+        if (lastDay[line.employeeId] && iso > lastDay[line.employeeId]) continue;
         const active = rate(line.employeeId,iso);
         if (active?.pay_basis !== "monthly") continue;
         scheduled += 1;
@@ -834,6 +851,12 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     });
   }
   const outstanding = await outstandingAdvances(end);
+  // Last pay of a resigning employee settles everything left on each advance
+  // (as far as the pay covers), not just one installment.
+  for (const [emp, lwd] of Object.entries(lastDay)) {
+    if (lwd < start || lwd > end || !outstanding[emp]) continue;
+    outstanding[emp] = outstanding[emp].map(it => ({ ...it, amount: round(it.amount + it.remaining), remaining: 0, final: true }));
+  }
   // Company policy (2026-12-16): daily-paid staff are not charged SSO unless
   // the owner turns sso_daily_enabled on.
   const ssoDaily = settings.sso_daily_enabled === "true";
@@ -904,7 +927,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   return {
     startDate: start, endDate: end, status: "preview",
     disclaimer: "สุทธิ = รายได้รวม − เบิกล่วงหน้า − ประกันสังคม − ภาษีหัก ณ ที่จ่าย − หักอื่นๆ",
-    lines, incompleteDays: autoExcludedIncompleteDays, autoExcludedIncompleteDays,
+    lines, incompleteDays: autoExcludedIncompleteDays, autoExcludedIncompleteDays, lastWorkDays: lastDay,
     incompletePolicy: "exclude_from_payroll",
     shortfallPolicy,
     lateAbsenceThreshold,
@@ -993,7 +1016,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       return reply(false, error.message || "โหลดรายชื่อพนักงานไม่สำเร็จ");
     }
     return reply(true, "Employees loaded", {
-      employees: (data || []).map((e: any) => ({ id: e.employee_id, name: e.name, role: e.role || "", department: e.department || "", nationalId: e.national_id || "", phone: e.phone || "", status: e.status || "active", locationRequired: e.location_required !== false })),
+      employees: (data || []).map((e: any) => ({ id: e.employee_id, name: e.name, lastWorkDate: e.last_work_date || "", role: e.role || "", department: e.department || "", nationalId: e.national_id || "", phone: e.phone || "", status: e.status || "active", locationRequired: e.location_required !== false })),
     });
   },
   async admin_upsert_employee(p) {
@@ -1043,6 +1066,26 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const items = tables.map(([, , label], i) => ({ label, count: res[i].count || 0, error: !!res[i].error }));
     const blockers = items.slice(0, 4).filter(x => x.count > 0 || x.error);
     return reply(true, "ok", { employeeId: id, items, canDelete: blockers.length === 0, blockers });
+  },
+  // Resignation: set (or clear with "") the last working day. Pay stops after
+  // it, the last pay settles remaining advances, and locking that period
+  // deactivates the employee. Returns a final-pay estimate for the dialog.
+  async admin_set_last_work_date(p) {
+    const a = await verify(p.adminToken, ["owner", "manager"]);
+    const id = String(p.employeeId || "").trim().toUpperCase();
+    const lwd = String(p.lastWorkDate || "").trim();
+    if (!id) return reply(false, "ต้องระบุรหัสพนักงาน");
+    if (lwd && !/^\d{4}-\d{2}-\d{2}$/.test(lwd)) return reply(false, "วันที่ไม่ถูกต้อง");
+    const { data: emp } = await db.from("employees").select("employee_id,name,status").eq("employee_id", id).maybeSingle();
+    if (!emp) return reply(false, "ไม่พบพนักงาน");
+    if (lwd) {
+      const locked = await lockedPayrollForRange(lwd, lwd);
+      if (locked) return reply(false, `วันที่ ${lwd} อยู่ในงวด ${locked} ที่ล็อกแล้ว — ปลดล็อกงวดก่อน หรือเลือกวันหลังจากนั้น`);
+    }
+    const { error } = await db.from("employees").update({ last_work_date: lwd || null, ...(lwd ? {} : { status: "active" }) }).eq("employee_id", id);
+    if (error) return reply(false, error.message);
+    audit(a.display_name, lwd ? "employee_resignation_set" : "employee_resignation_cleared", id, lwd || "");
+    return reply(true, lwd ? "บันทึกวันทำงานวันสุดท้ายแล้ว" : "ยกเลิกการลาออกแล้ว", { employeeId: id, lastWorkDate: lwd });
   },
   async admin_delete_employee(p) {
     const a = await verify(p.adminToken, ["owner"]);
@@ -1590,6 +1633,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       p_issuer_snapshot: { ...await settingsMap(), attendance_bonus_version: "1" },
     });
     if (error) {
+      if (/ADVANCE_CHANGED/.test(error.message || "") && data.lines.some((l: any) => (l.advanceDetails || []).some((d: any) => d.final))) return reply(false, "งวดนี้มีพนักงานลาออกที่ต้องหักเงินเบิกคงเหลือทั้งหมด — ฐานข้อมูลยังไม่ได้อัปเดตฟังก์ชันล็อกงวดสำหรับกรณีนี้ (migration lock_payroll_final_settlement)");
       if (/ADVANCE_CHANGED/.test(error.message || "")) return reply(false, "ยอดเงินเบิกเปลี่ยนไป โปรดคำนวณงวดใหม่");
       if (/PERIOD_EXISTS/.test(error.message || "")) return reply(false, "งวดนี้ถูกล็อกไปแล้ว");
       if (/PERIOD_OVERLAP/.test(error.message || "")) return reply(false, "ช่วงงวดนี้ทับกับงวดที่ล็อกแล้ว");
@@ -1598,6 +1642,12 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const { error: adjustmentError } = await db.from("payroll_adjustments").update({ status: "applied", applied_payroll_id: payrollId }).eq("target_start", data.startDate).eq("target_end", data.endDate).eq("status", "pending");
     if (adjustmentError) console.error("payroll adjustment settlement failed", adjustmentError.message);
     audit(a.display_name, "payroll_locked", payrollId, "net " + data.totalNet + " · settled " + settleIds.length);
+    // Final pay is locked: deactivate whoever's last working day is in it.
+    const leavers = data.lines.map((l: any) => l.employeeId).filter((id: string) => data.lastWorkDays?.[id] && data.lastWorkDays[id] <= data.endDate);
+    if (leavers.length) {
+      await db.from("employees").update({ status: "inactive" }).in("employee_id", leavers);
+      audit(a.display_name, "employee_resigned_deactivated", leavers.join(","), "final pay " + payrollId);
+    }
     return reply(true, "ล็อกงวดแล้ว", { payrollId, totalGross: data.totalGross, totalNet: data.totalNet, advancesSettled: settleIds.length });
   },
   async admin_list_payrolls(p) {

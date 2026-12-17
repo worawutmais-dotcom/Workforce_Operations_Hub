@@ -1663,7 +1663,7 @@ async function renderPeople(){
         const pc=pendBy[e.id]||0, ini=(e.name||e.id).trim().slice(0,2), sel=_peopleSel===e.id;
         const active=String(e.status||"").toLowerCase()==="active";
         return `<tr class="p-emp ${sel?"is-selected":""}" data-emp="${esc(e.id)}" role="button" tabindex="0" aria-selected="${sel?"true":"false"}" title="เลือก ${esc(e.name||e.id)} เพื่อดูรายละเอียด">
-          <td><button class="p-open employee-name" data-emp="${esc(e.id)}" style="border:0;background:none;cursor:pointer;text-align:left;color:var(--ink);padding:0;width:100%"><span class="employee-avatar">${esc(ini)}</span><span><strong>${esc(e.name||e.id)}</strong><span class="employee-meta">${esc(e.id)} · ${active?"ใช้งาน":"ปิดใช้งาน"}</span></span></button></td>
+          <td><button class="p-open employee-name" data-emp="${esc(e.id)}" style="border:0;background:none;cursor:pointer;text-align:left;color:var(--ink);padding:0;width:100%"><span class="employee-avatar">${esc(ini)}</span><span><strong>${esc(e.name||e.id)}</strong><span class="employee-meta">${esc(e.id)} · ${e.lastWorkDate?`<b style="color:#b45309">ลาออก · วันสุดท้าย ${fmtDate(e.lastWorkDate)}</b>`:active?"ใช้งาน":"ปิดใช้งาน"}</span></span></button></td>
           <td>${esc(e.role||"—")}<span class="employee-meta">${esc(e.department||"ไม่ระบุแผนก")}</span></td>
           <td>${esc(e.phone||"—")}<span class="employee-meta ${e.nationalId&&e.phone?"is-ready":"is-missing"}">บัตรประชาชน ${e.nationalId?"•••••••••"+esc(String(e.nationalId).slice(-4)):"ยังไม่ระบุ"}</span></td>
           <td><span class="employee-policy"><i class="dot ${e.locationRequired?"gps":""}"></i>${e.locationRequired?"เช็กอินตามพื้นที่":"ไม่บังคับตำแหน่ง"}</span></td>
@@ -1675,6 +1675,7 @@ async function renderPeople(){
         {label:"ดูปฏิทินรายคน", fn:()=>openAttendanceCalendar(id)},
         {label:"แก้ไขข้อมูล", fn:()=>employeeDialog(emp)},
         {label:"รีเซ็ตรหัสผ่าน", fn:()=>resetPassword(emp)},
+        ...(canResign()&&(emp.status==="active"||emp.lastWorkDate)?[{label:emp.lastWorkDate?"แก้ไข / ยกเลิกการลาออก…":"พนักงานลาออก…", fn:()=>resignDialog(emp)}]:[]),
         ...(emp.status==="active"?[{label:"ปิดใช้งาน", danger:true, fn:()=>deactivate(emp)}]:[]),
         ...(state.role==="owner"&&hasBackendCapability("employeeDelete")?[{label:"ลบถาวร…", danger:true, fn:()=>deleteEmployee(emp)}]:[]),
       ]; };
@@ -1777,7 +1778,7 @@ async function renderEmployees(){
             return `<code style="font-size:11px">${esc(pw)}</code>`;})()}</td>
           <td>${esc(e.role||"—")}<span class="sub">${esc(e.department||"")}</span></td>
           <td>${e.locationRequired?'<span class="badge blue">บังคับ GPS</span>':'<span class="badge grey">ไม่บังคับ</span>'}</td>
-          <td>${e.status==="active"?'<span class="badge"><span class="dot"></span>ใช้งาน</span>':'<span class="badge grey">ปิดใช้งาน</span>'}</td>
+          <td>${e.lastWorkDate?`<span class="badge amber" title="วันทำงานวันสุดท้าย">ลาออก ${fmtDate(e.lastWorkDate)}</span>`:e.status==="active"?'<span class="badge"><span class="dot"></span>ใช้งาน</span>':'<span class="badge grey">ปิดใช้งาน</span>'}</td>
           <td><div class="row-actions">
             <button class="btn sub sm" data-edit="${esc(e.id)}">แก้ไข</button>
             <button class="btn ghost sm" data-reset="${esc(e.id)}">รีเซ็ตรหัส</button>
@@ -1793,6 +1794,7 @@ async function renderEmployees(){
         attachRowMenu(tr, [
           {label:"แก้ไขข้อมูล", fn:()=>employeeDialog(e)},
           {label:"รีเซ็ตรหัสผ่าน", fn:()=>resetPassword(e)},
+          ...(canResign()&&(e.status==="active"||e.lastWorkDate)?[{label:e.lastWorkDate?"แก้ไข / ยกเลิกการลาออก…":"พนักงานลาออก…", fn:()=>resignDialog(e)}]:[]),
           ...(e.status==="active"?[{label:"⛔ ปิดใช้งาน", danger:true, fn:()=>deactivate(e)}]:[]),
           ...(state.role==="owner"&&hasBackendCapability("employeeDelete")?[{label:"ลบถาวร…", danger:true, fn:()=>deleteEmployee(e)}]:[]),
         ]);
@@ -2016,6 +2018,52 @@ async function resetPassword(emp){
   }catch(err){ toast(err.message,"bad"); }
 }
 
+// Resignation: pick the last working day, see the final pay before saving.
+// Pay runs to that day, the last pay collects what is left of each advance
+// (as far as it covers), and locking that period deactivates the employee.
+const canResign=()=>["owner","manager"].includes(state.role);
+async function resignDialog(emp){
+  const firstOfMonth=d=>d.slice(0,8)+"01", lastOfMonth=d=>{ const [y,m]=d.split("-").map(Number); return `${y}-${pad(m)}-${pad(new Date(y,m,0).getDate())}`; };
+  const body=el(`<div class="resign-dialog">
+    <p style="margin:0 0 12px;line-height:1.6">ระบบจะคิดค่าจ้าง<b>ถึงวันทำงานวันสุดท้าย</b> วันหลังจากนั้นไม่นับเป็นขาดงาน · เงินเบิกที่ค้างจะ<b>หักทั้งหมดจากค่าจ้างงวดสุดท้าย</b>เท่าที่ค่าจ้างพอ · เมื่อล็อกงวดนั้นแล้ว ระบบปิดใช้งานพนักงานให้อัตโนมัติ</p>
+    <div class="field"><span>วันทำงานวันสุดท้าย</span><input id="rsDate" type="date" value="${esc(emp.lastWorkDate||todayISO())}"></div>
+    <div id="rsPreview" class="resign-preview"><div class="sub">กำลังคำนวณ…</div></div></div>`);
+  const preview=body.querySelector("#rsPreview"), dateIn=body.querySelector("#rsDate");
+  let seq=0;
+  const calc=async()=>{
+    const lwd=dateIn.value; if(!lwd){ preview.innerHTML='<div class="sub">เลือกวันที่</div>'; return; }
+    const my=++seq; preview.innerHTML='<div class="sub">กำลังคำนวณ…</div>';
+    try{
+      const [pv,advData]=await Promise.all([api("admin_preview_payroll",{startDate:firstOfMonth(lwd),endDate:lwd}),api("admin_list_advances")]);
+      if(my!==seq) return;
+      const l=(pv.lines||[]).find(x=>x.employeeId===emp.id);
+      const owed=(advData.advances||[]).filter(a=>a.employeeId===emp.id&&a.status==="paid").reduce((t,a)=>t+Number(a.remaining||0),0);
+      const pending=(advData.advances||[]).filter(a=>a.employeeId===emp.id&&["pending","approved"].includes(a.status));
+      const gross=l?Number(l.grossPay||0):0, sso=l?Number(l.sso||0):0, wht=l?Number(l.wht||0):0, other=l?Number(l.otherDeduction||0):0;
+      const room=Math.max(0,gross-sso-wht-other), take=Math.min(owed,room), net=Math.max(0,room-take), left=Math.max(0,owed-take);
+      const row=(k,v,cls="")=>`<div class="rs-row ${cls}"><span>${k}</span><b>${v}</b></div>`;
+      preview.innerHTML=`<div class="rs-head">ค่าจ้างงวดสุดท้าย · ${fmtDate(firstOfMonth(lwd))} – ${fmtDate(lwd)}</div>
+        ${row("ค่าจ้าง"+(l?` (ทำงาน ${fmtInt(l.workDays||0)} วัน${l.absentDays?` · ขาด ${fmtInt(l.absentDays)} วัน`:""})`:""),fmtBaht(gross))}
+        ${sso?row("หักประกันสังคม","−"+fmtBaht(sso)):""}${wht?row("หักภาษี ณ ที่จ่าย","−"+fmtBaht(wht)):""}${other?row("หักอื่นๆ","−"+fmtBaht(other)):""}
+        ${owed?row(`หักเงินเบิกคงเหลือ (ค้าง ${fmtBaht(owed)})`,"−"+fmtBaht(take)):""}
+        ${row("รับสุทธิ",fmtBaht(net),"total")}
+        ${left?`<div class="notice bad" style="margin-top:10px">ค่าจ้างไม่พอหักเงินเบิก · <b>พนักงานต้องคืนเงินสดอีก ${fmtBaht(left)}</b> ก่อนวันสุดท้าย</div>`:""}
+        ${pending.length?`<div class="notice amber" style="margin-top:10px">มีคำขอเบิกที่ยังไม่จ่าย ${fmtInt(pending.length)} รายการ · ควรปฏิเสธก่อน</div>`:""}
+        ${owed?`<div class="sub" style="margin-top:8px;line-height:1.5">การหักหนี้จากค่าจ้างควรมีหนังสือยินยอมที่พนักงานลงชื่อ</div>`:""}
+        <div class="sub" style="margin-top:6px">ยอดประมาณการ · ยอดจริงตามวันล็อกงวด${lwd<lastOfMonth(lwd)?` (งวดปกติถึง ${fmtDate(lastOfMonth(lwd))})`:""}</div>`;
+    }catch(err){ if(my===seq) preview.innerHTML=`<div class="notice bad">${esc(err.message)}</div>`; }
+  };
+  dateIn.onchange=calc;
+  const cancel=el('<button class="btn sub">ยกเลิก</button>'); cancel.onclick=closeModal;
+  const btns=[cancel];
+  if(emp.lastWorkDate){ const undo=el('<button class="btn sub">ยกเลิกการลาออก</button>'); undo.onclick=()=>withBtn(undo,async()=>{ try{ await api("admin_set_last_work_date",{employeeId:emp.id,lastWorkDate:""}); closeModal(); await loadEmployees(true); softReload(); toast("ยกเลิกการลาออกแล้ว","good"); }catch(err){ toast(err.message,"bad"); } }); btns.push(undo); }
+  const save=el('<button class="btn danger">บันทึกการลาออก</button>');
+  save.onclick=()=>withBtn(save,async()=>{ const lwd=dateIn.value; if(!lwd){ fieldBad("#rsDate","เลือกวันที่",body); return; }
+    try{ await api("admin_set_last_work_date",{employeeId:emp.id,lastWorkDate:lwd}); closeModal(); await loadEmployees(true); softReload(); toast(`บันทึกแล้ว · ${emp.name} ทำงานวันสุดท้าย ${fmtDate(lwd)}`,"good"); }catch(err){ toast(err.message,"bad"); } });
+  btns.push(save);
+  openModal(`พนักงานลาออก · ${emp.name}`, body, btns);
+  calc();
+}
 async function deactivate(emp){
   if(!await confirmDialog("ปิดใช้งานพนักงาน", `ปิดใช้งาน <b>${esc(emp.name)}</b>?<br>ประวัติเวลางาน เงินเดือน และ audit จะยังอยู่ครบ`, {danger:true, okText:"ปิดใช้งาน"})) return;
   try{

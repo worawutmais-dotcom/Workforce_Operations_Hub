@@ -4970,3 +4970,9 @@ th,.employee-table th{font-size:12px}
 label,.field>span,.field label{font-size:12px}
 td .sub,.person .sub{font-size:12px}
 .route-eyebrow{font-size:11px}
+
+/* Resignation dialog */
+.resign-preview{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--card)}
+.resign-preview .rs-head{font-weight:600;margin-bottom:8px}
+.resign-preview .rs-row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dashed var(--line);font-variant-numeric:tabular-nums}
+.resign-preview .rs-row.total{border-bottom:0;font-size:15px;padding-top:8px}

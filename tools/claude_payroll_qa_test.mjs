@@ -189,6 +189,18 @@ globalThis.__today="2027-01-20";
 records={payroll_rules:[rule(15000,"2026-01-01")],employees:[{employee_id:"A",status:"active"}],settings:baseSettings,attendance_log:shifts("A",weekdays(2027,1).filter(d=>d<"2027-01-20"))};
 const mid=line(await previewPayroll("2027-01-01","2027-01-20"));
 check("preview ending today: no absence for today (was 500)",()=>{ assert.equal(mid.absentDays,0); assert.equal(mid.absenceDeduction,0); });
+// ---- 16. Resignation: last working day 15 Jan 2027.
+globalThis.__today="2027-02-01";
+const quit=async(advances,rate=15000,lwd="2027-01-15")=>{ records={payroll_rules:[rule(rate,"2026-01-01")],employees:[{employee_id:"A",status:"inactive",last_work_date:lwd}],settings:baseSettings,attendance_log:shifts("A",weekdays(2027,1).filter(d=>d<=lwd)),advances}; return await previewPayroll("2027-01-01","2027-01-31"); };
+const q1=await quit([adv("R1",5000,5,"paid",{repayments:[{payrollId:"P0",end:"2026-12-31",amount:1000}]})]); const q1l=line(q1);
+check("resign 15 Jan: inactive but paid · 15/31 of 15,000 = 7,258.06",()=>assert.equal(q1l.baseGross,7258.06));
+check("resign 15 Jan: days after the last day are not absences",()=>{ assert.equal(q1l.absentDays,0); assert.equal(q1l.absenceDeduction||0,0); });
+check("resign: remaining advance 4,000 taken in full, marked final",()=>{ assert.equal(q1l.advanceDeduction,4000); assert.equal(q1l.advanceDetails[0].final,true); assert.equal(q1l.advanceDetails[0].remaining,0); });
+check("resign: preview reports lastWorkDays",()=>assert.equal(q1.lastWorkDays.A,"2027-01-15"));
+const q2=line(await quit([adv("R2",5000,1)],3000)); 
+check("resign, pay 1,451.61 < advance 5,000: takes what the pay covers, rest stays owed",()=>{ assert.equal(q2.advanceDeduction,q2.grossPay); assert.equal(q2.netPay,0); assert.equal(q2.advanceDetails[0].remaining,round2(5000-q2.grossPay)); });
+const q3=await quit([],15000,"2026-12-20");
+check("resign before the period: not in later payroll",()=>assert.equal(line(q3),undefined));
 for(const r of results) console.log(r.join(" | "));
 const failed=results.filter(r=>r[0]==="FAIL");
 console.log(`CLAUDE_PAYROLL_QA ${results.length-failed.length}/${results.length} passed`);
