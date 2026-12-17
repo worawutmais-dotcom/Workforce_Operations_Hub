@@ -110,7 +110,7 @@ const required = [
   'บันทึกเวลาแทน',
   'data-payroll-period="previous"',
   'function payrollRange(',
-  'ออกสลิปสุดท้ายให้ก่อนลบ',
+  'admin_employee_delete_check', 'ปิดใช้งานแทน', // final-slip-before-delete removed 2026-12-17: slips now come only from locked periods
   'deleteAdminPw',
   'admin_issue_payslip',
   'settings-command',

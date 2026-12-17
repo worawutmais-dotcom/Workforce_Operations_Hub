@@ -6933,26 +6933,28 @@ async function employeeOnboardingDialog(){
     body.append(field("รหัสผ่านเริ่มต้น",`<input id="obPass" type="text" value="${esc(draft.password)}" autocomplete="new-password" placeholder="เว้นว่างให้ระบบสุ่ม">`,`แจ้ง Employee ID และรหัสนี้ให้พนักงานเพื่อเข้า PWA`));
     body.append(el(`<label class="check"><input type="checkbox" id="obLoc" ${draft.locationRequired?"checked":""}> บังคับ GPS ตอนเช็กอิน</label>`));
     const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
-    const next=el(`<button class="btn">ต่อไป: ตั้งค่าค่าจ้าง</button>`); next.onclick=()=>{ if(!readIdentity()){toast("กรอกชื่อพนักงานก่อน","bad");return;} if(draft.nationalId&&!/^\d{13}$/.test(draft.nationalId)){toast("เลขบัตรประชาชนต้องมี 13 หลัก หรือเว้นไว้ก่อน","bad");return;} closeModal(); showPay(); };
+    const next=el(`<button class="btn">ต่อไป: ตั้งค่าค่าจ้าง</button>`); next.onclick=()=>{ if(!readIdentity()){toast("กรอกชื่อพนักงานก่อน","bad");return;} if(draft.nationalId&&!/^\d{13}$/.test(draft.nationalId)){toast("เลขบัตรประชาชนต้องมี 13 หลัก หรือเว้นไว้ก่อน","bad");return;} if(draft.nationalId&&!validThaiId(draft.nationalId)){toast("เลขบัตรประชาชนไม่ถูกต้อง (เลขหลักสุดท้ายไม่ตรง) · ตรวจอีกครั้งหรือเว้นไว้ก่อน","bad");return;} if(draft.phone&&!PHONE_RE.test(draft.phone)){toast("รูปแบบเบอร์โทรศัพท์ไม่ถูกต้อง · ใช้ตัวเลข 7–20 หลัก เช่น 0812345678","bad");return;} closeModal(); showPay(); };
     openModal("เพิ่มพนักงาน · ขั้นที่ 1 จาก 2",body,[cancel,next]);
   };
   const showPay=()=>{
     const body=el(`<div><div class="flow-steps"><span class="step"><span class="n">1</span>ข้อมูลบัญชี</span><span class="line"></span><span class="step"><span class="n">2</span>กำหนดค่าจ้าง</span></div><div class="notice blue"><b>${esc(draft.name)}</b><br><span class="sub">เลือกวิธีจ่ายเพียงแบบเดียว แล้วกรอกยอดตามที่ตกลง</span></div></div>`);
     body.append(field("วิธีจ่ายค่าจ้าง",`<select id="obBasis"><option value="monthly">เงินเดือนรายเดือน</option><option value="daily">ค่าจ้างรายวัน</option><option value="hourly">ค่าจ้างรายชั่วโมง</option></select>`));
-    const grid=el(`<div class="grid2"></div>`); grid.append(field(`เงินเดือนต่อเดือน`,`<input id="obRate" type="number" min="0.01" step="0.01" value="${esc(draft.baseRate)}" placeholder="เช่น 18000">`,`<span id="obRateHelp">ยอดก่อนหักต่อเดือน</span>`),field("ชั่วโมงทำงานมาตรฐาน/วัน",`<input id="obHours" type="number" min="1" max="24" step="0.5" value="${esc(draft.standardHours)}">`),field("ตัวคูณ OT",`<input id="obOtMul" type="number" min="1" step="0.25" value="${esc(draft.otMultiplier)}">`),field("วันทำงานต่อเดือน",`<input id="obDays" type="number" min="1" max="31" step="1" value="${esc(draft.daysPerMonth)}">`)); body.append(grid);
+    const grid=el(`<div class="grid2"></div>`); grid.append(field(`เงินเดือนต่อเดือน`,`<input id="obRate" type="number" min="0.01" step="0.01" value="${esc(draft.baseRate)}" placeholder="เช่น 18000">`,`<span id="obRateHelp">ยอดก่อนหักต่อเดือน</span>`),field("ชั่วโมงทำงานมาตรฐาน/วัน",`<input id="obHours" type="number" min="1" max="24" step="0.5" value="${esc(draft.standardHours)}">`),field("ตัวคูณ OT",`<input id="obOtMul" type="number" min="1" step="0.25" value="${esc(draft.otMultiplier)}">`),field("วันทำงานต่อเดือน",`<input id="obDays" type="number" min="1" max="31" step="1" value="${esc(draft.daysPerMonth)}">`),field("เริ่มงาน / เริ่มคิดค่าจ้าง",`<input id="obEff" type="date" value="${esc(draft.effectiveFrom||todayISO())}">`,`<span>ค่าจ้างคิดตั้งแต่วันนี้ · วันก่อนหน้าไม่นับเป็นขาดงาน</span>`)); body.append(grid);
     body.append(el(`<div class="notice" id="obPayPreview">กำหนดเงินเดือนรายเดือนก่อนสร้างพนักงาน</div>`));
     body.append(el(`<label class="check"><input type="checkbox" id="obOt" ${draft.otEnabled?"checked":""}> เปิด OT ให้พนักงานคนนี้</label>`));
-    const back=el(`<button class="btn sub">ย้อนกลับ</button>`); back.onclick=()=>{ draft.payBasis=$("#obBasis").value; draft.baseRate=$("#obRate").value; draft.standardHours=$("#obHours").value; draft.otMultiplier=$("#obOtMul").value; draft.daysPerMonth=$("#obDays").value; draft.otEnabled=$("#obOt").checked; closeModal(); showIdentity(); };
+    const back=el(`<button class="btn sub">ย้อนกลับ</button>`); back.onclick=()=>{ draft.payBasis=$("#obBasis").value; draft.baseRate=$("#obRate").value; draft.standardHours=$("#obHours").value; draft.otMultiplier=$("#obOtMul").value; draft.daysPerMonth=$("#obDays").value; draft.otEnabled=$("#obOt").checked; draft.effectiveFrom=$("#obEff").value; closeModal(); showIdentity(); };
     const save=el(`<button class="btn">สร้างพนักงาน</button>`);
     save.onclick=()=>withBtn(save,async()=>{
       const baseRate=Number($("#obRate").value), standardHours=Number($("#obHours").value), otMultiplier=Number($("#obOtMul").value), daysPerMonth=Number($("#obDays").value);
       if(!Number.isFinite(baseRate)||baseRate<=0){fieldBad("#obRate","อัตราค่าจ้างต้องมากกว่า 0 บาท");return;}
       if(!Number.isFinite(standardHours)||standardHours<=0){fieldBad("#obHours","ชั่วโมงทำงานต่อวันต้องมากกว่า 0");return;}
+      const effectiveFrom=$("#obEff").value; if(!effectiveFrom){fieldBad("#obEff","เลือกวันที่เริ่มงาน");return;}
+      { const warn=rateLooksWrong($("#obBasis").value,baseRate); if(warn&&!confirm(warn)) return; }
       try{
         const created=await api("admin_upsert_employee",{name:draft.name,role:draft.role,department:draft.department,nationalId:draft.nationalId,phone:draft.phone,locationRequired:draft.locationRequired,password:draft.password,updatedBy:state.reviewer||"Admin"});
         const employeeId=created.employee?.id;
         let payWarning="";
-        try{ await api("admin_upsert_pay_rule",{employeeId,payBasis:$("#obBasis").value,baseRate,standardHours,otEnabled:$("#obOt").checked,otMultiplier,daysPerMonth,updatedBy:state.reviewer||"Admin"}); }
+        try{ await api("admin_upsert_pay_rule",{employeeId,payBasis:$("#obBasis").value,baseRate,standardHours,otEnabled:$("#obOt").checked,otMultiplier,daysPerMonth,effectiveFrom,updatedBy:state.reviewer||"Admin"}); }
         catch(err){ payWarning="สร้างบัญชีแล้ว แต่บันทึกเรตค่าจ้างไม่สำเร็จ: "+err.message; }
         closeModal(); await loadEmployees(true); softReload();
         showSecret("สร้างพนักงานพร้อมใช้งาน",[["Employee ID",employeeId||"—"],["รหัสผ่าน",created.initialPassword||draft.password||"—"]],payWarning||"สร้างบัญชีและเรตค่าจ้างแล้ว · แจ้งข้อมูลนี้ให้พนักงานใช้เข้า PWA");
@@ -7002,6 +7004,17 @@ function openThreeMonthPayrollDemo(){
   openModal("ตัวอย่างพนักงาน 4 คน · 3 เดือน",body,[close]);
 }
 
+// Thai national ID: 13 digits, last digit = (11 - Σ digit_i × (13 - i)) mod 11, mod 10.
+function validThaiId(id){ if(!/^\d{13}$/.test(id)) return false; let s=0; for(let i=0;i<12;i++) s+=Number(id[i])*(13-i); return (11-s%11)%10===Number(id[12]); }
+const PHONE_RE=/^[0-9+()\-\s]{7,20}$/;
+// A rate that does not fit the chosen pay type is almost always a slip (e.g.
+// switching monthly → daily and keeping 12,000). Ask before saving it.
+function rateLooksWrong(basis,rate){
+  if(basis==="daily"&&rate>3000) return `ค่าจ้างรายวัน ${fmtBaht(rate)} ต่อวัน สูงผิดปกติ (เดือนละประมาณ ${fmtBaht(rate*26)}) · ตั้งใจใส่ยอดนี้หรือไม่?`;
+  if(basis==="hourly"&&rate>500) return `ค่าจ้างรายชั่วโมง ${fmtBaht(rate)} ต่อชั่วโมง สูงผิดปกติ · ตั้งใจใส่ยอดนี้หรือไม่?`;
+  if(basis==="monthly"&&rate<3000) return `เงินเดือน ${fmtBaht(rate)} ต่อเดือน ต่ำผิดปกติ ดูเหมือนเป็นค่าจ้างรายวัน · ตั้งใจใส่ยอดนี้หรือไม่?`;
+  return "";
+}
 function employeeDialog(emp){
   if(!emp){ void employeeOnboardingDialog(); return; }
   const isEdit=!!emp;
@@ -7036,6 +7049,9 @@ function employeeDialog(emp){
   save.onclick=()=>withBtn(save, async ()=>{
     const name=$("#fName").value.trim();
     if(!name){ fieldBad("#fName","ต้องกรอกชื่อพนักงาน"); return; }
+    { const nid=$("#fNationalId").value.replace(/[^0-9]/g,""), ph=$("#fPhone").value.trim();
+      if(nid&&!validThaiId(nid)){ fieldBad("#fNationalId",nid.length===13?"เลขบัตรประชาชนไม่ถูกต้อง (เลขหลักสุดท้ายไม่ตรง)":"เลขบัตรประชาชนต้องมี 13 หลัก"); return; }
+      if(ph&&!PHONE_RE.test(ph)){ fieldBad("#fPhone","รูปแบบเบอร์โทรศัพท์ไม่ถูกต้อง เช่น 0812345678"); return; } }
     const fields={
       name, role:$("#fRole").value.trim(), department:$("#fDept").value.trim(), nationalId:$("#fNationalId").value.replace(/[^0-9]/g,""), phone:$("#fPhone").value.trim(),
       locationRequired:$("#fLoc").checked, password:$("#fPw").value.trim(), updatedBy:state.reviewer||"Admin",
@@ -7075,32 +7091,34 @@ async function deactivate(emp){
 async function deleteEmployee(emp){
   if(state.role!=="owner"){ toast("เฉพาะ Owner เท่านั้นที่ลบพนักงานถาวรได้", "bad"); return; }
   if(!hasBackendCapability("employeeDelete")){ toast("ลบถาวรรอ deploy Backend รุ่นปัจจุบัน — ตอนนี้ใช้ “ปิดใช้งาน” ได้ตามปกติ", "bad"); return; }
-  const range=payrollRange("current");
-  const body=el(`<div><div class="notice bad"><b>ลบถาวร</b> จะลบพนักงาน<b>พร้อม log เข้า-ออกงานทั้งหมด</b>ของคนนี้<br>ใช้ได้เฉพาะคนที่ยังไม่มีประวัติ<b>เงินเดือน การลา OT หรือเบิกเงิน</b> — ถ้ามี ระบบจะปฏิเสธ ให้ใช้ “ปิดใช้งาน” แทน</div>
-    <label style="display:flex;gap:9px;align-items:flex-start;margin:14px 0 6px;font-size:13px;line-height:1.5;cursor:pointer"><input type="checkbox" id="delFinalSlip" checked style="margin-top:2px"><span>ออกสลิปสุดท้ายให้ก่อนลบ — คิดค่าจ้างถึงวันนี้ (<b>${fmtDate(range.start)} – ${fmtDate(range.end)}</b>)</span></label>
+  // Ask the server first what would block the delete, and say it before the
+  // owner types anything. People with payroll/leave/OT/advance history are
+  // deactivated instead (their records stay for audit).
+  let check=null;
+  try{ check=await api("admin_employee_delete_check",{employeeId:emp.id}); }catch(_){ check=null; }
+  const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
+  if(check&&!check.canDelete){
+    const body=el(`<div><div class="notice amber"><b>ลบถาวรไม่ได้</b> เพราะ ${esc(emp.name)} มีประวัติที่ต้องเก็บไว้เป็นหลักฐาน:<ul style="margin:8px 0 0 18px">${check.blockers.map(b=>`<li>${esc(b.label)} ${fmtInt(b.count)} รายการ</li>`).join("")}</ul></div>
+      <p style="line-height:1.6">ใช้ <b>ปิดใช้งาน</b> แทน: พนักงานเข้าแอปไม่ได้ ไม่ถูกคิดเงินเดือนงวดใหม่ แต่ประวัติ สลิป และรายการเงินยังอยู่ครบ · เปิดใช้งานกลับได้ภายหลัง</p></div>`);
+    const off=el(`<button class="btn danger">ปิดใช้งานแทน</button>`);
+    off.onclick=()=>withBtn(off,async()=>{ try{ await api("admin_upsert_employee",{id:emp.id,employeeId:emp.id,name:emp.name,role:emp.role,department:emp.department,nationalId:emp.nationalId,phone:emp.phone,locationRequired:emp.locationRequired,status:"inactive",updatedBy:state.reviewer||"Admin"}); closeModal(); await loadEmployees(true); softReload(); toast("ปิดใช้งาน "+emp.name+" แล้ว","good"); }catch(err){ toast(err.message,"bad"); } });
+    openModal(`ลบ ${emp.name}`, body, [cancel,off]);
+    return;
+  }
+  const logs=check?.items?.find(x=>x.label==="บันทึกเข้า-ออกงาน")?.count||0;
+  const body=el(`<div><div class="notice bad"><b>ลบถาวร</b> จะลบบัญชี เรตค่าจ้าง${logs?` และบันทึกเข้า-ออกงาน <b>${fmtInt(logs)} รายการ</b>`:""}ของคนนี้ · กู้คืนไม่ได้</div>
     <p style="line-height:1.6;margin:12px 0 8px">พิมพ์รหัส <b>${esc(emp.id)}</b> และ<b>รหัสผ่านผู้ดูแล</b>เพื่อยืนยันการลบ <b>${esc(emp.name)}</b></p></div>`);
   body.append(field("ยืนยันรหัสพนักงาน", `<input id="deleteEmployeeId" type="text" autocomplete="off" placeholder="${esc(emp.id)}">`));
   body.append(field("รหัสผ่านผู้ดูแล", `<input id="deleteAdminPw" type="password" autocomplete="current-password" placeholder="รหัสผ่านของคุณ">`));
-  const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
   const confirm=el(`<button class="btn danger" disabled>ลบถาวร</button>`);
   const idInput=body.querySelector("#deleteEmployeeId"), pwInput=body.querySelector("#deleteAdminPw");
   const recheck=()=>{ confirm.disabled=!(idInput.value.trim().toUpperCase()===emp.id && pwInput.value.length>0); };
   idInput.oninput=recheck; pwInput.oninput=recheck;
   confirm.onclick=()=>withBtn(confirm,async()=>{
-    const password=pwInput.value;
-    if(body.querySelector("#delFinalSlip").checked){
-      try{ const r=await api("admin_issue_payslip",{payrollId:"",startDate:range.start,endDate:range.end,employeeId:emp.id});
-        await printPayslip(r.line,{start:r.startDate,end:r.endDate,lockedAt:r.lockedAt},false,r.issuerSettings||{});
-        toast("ออกสลิปสุดท้ายแล้ว","good");
-      }catch(slipErr){ toast("ออกสลิปสุดท้ายไม่ได้: "+(slipErr.message||"ไม่มีข้อมูลค่าจ้าง")+" — จะดำเนินการลบต่อ","bad"); }
-    }
     try{
-      await api("admin_delete_employee",{employeeId:emp.id,password});
+      await api("admin_delete_employee",{employeeId:emp.id,password:pwInput.value});
       closeModal(); await loadEmployees(true); softReload(); toast("ลบพนักงานแล้ว", "good");
-    }catch(err){
-      const message=String(err?.message||err);
-      toast(/ยังไม่รองรับ action นี้บน Supabase: admin_delete_employee/.test(message)?"ปุ่มลบถาวรรอ deploy Backend รุ่นใหม่ — ตอนนี้ใช้ “ปิดใช้งาน” ได้ตามปกติ":message,"bad");
-    }
+    }catch(err){ toast(String(err?.message||err),"bad"); }
   });
   openModal(`ลบ ${emp.name} ถาวร`, body, [cancel,confirm]);
 }
@@ -8702,7 +8720,7 @@ function payRuleDialog(r){
       : `ค่าแรง/ชม. (ฐาน) ≈ <b>${fmtBaht(baseHr)}</b> · อัตรา OT/ชม. ≈ <b>${fmtBaht(baseHr*mul)}</b>${basis==="monthly"?` <span class="sub">(${rate} ÷ ${days} ÷ ${hours})</span>`:""}`;
   };
   ["#rBasis","#rRate","#rHours","#rDays","#rOtMul","#rOtFixed"].forEach(s=>body.querySelector(s).oninput=updOt);
-  body.querySelector("#rBasis").onchange=updOt;
+  body.querySelector("#rBasis").onchange=()=>{ const rr=body.querySelector("#rRate"); if(rr.value){ rr.value=""; fieldBad("#rRate","เปลี่ยนรูปแบบค่าจ้างแล้ว กรอกยอดใหม่ตามรูปแบบนี้",body); } rr.focus(); updOt(); };
   body.querySelector("#rBasis").value = r.hasRule?r.payBasis:"monthly";
   if(r.hasRule){
     body.querySelector("#rRate").value=r.baseRate;
@@ -8725,6 +8743,7 @@ function payRuleDialog(r){
   ok.onclick=()=>withBtn(ok, async ()=>{
     const baseRate=parseFloat(body.querySelector("#rRate").value);
     if(!(baseRate>0)||!body.querySelector("#rRate").validity.valid){ fieldBad("#rRate","กรอกค่าจ้างมากกว่า 0 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง",body); return; }
+    { const warn=rateLooksWrong(body.querySelector("#rBasis").value,baseRate); if(warn&&!confirm(warn)) return; }
     const effectiveFrom=body.querySelector("#rEff").value;
     if(!effectiveFrom){ fieldBad("#rEff","เลือกวันที่เรตนี้มีผล",body); return; }
     const same=history.find(v=>v.effectiveFrom===effectiveFrom);

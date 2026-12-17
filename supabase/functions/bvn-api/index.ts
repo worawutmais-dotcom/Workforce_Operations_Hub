@@ -1030,6 +1030,18 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   // A permanent removal is intentionally much narrower than deactivation.
   // Payroll, attendance and requests are legal/operational records, so staff
   // with any such history must be retained and marked inactive instead.
+  // Read-only: what would block a permanent delete, so the dialog can say so
+  // before the owner types the employee id and password.
+  async admin_employee_delete_check(p) {
+    await verify(p.adminToken, ["owner"]);
+    const id = String(p.employeeId || "").trim().toUpperCase();
+    if (!id) return reply(false, "ต้องระบุรหัสพนักงาน");
+    const tables: [string, string, string][] = [["payroll_lines", "employee_id", "รายการเงินเดือน"], ["leave_requests", "request_id", "คำขอลา"], ["time_requests", "request_id", "รายการ OT"], ["advances", "advance_id", "คำขอเบิกเงิน"], ["attendance_log", "id", "บันทึกเข้า-ออกงาน"]];
+    const res = await Promise.all(tables.map(([t, col]) => db.from(t).select(col, { count: "exact", head: true }).eq("employee_id", id)));
+    const items = tables.map(([, , label], i) => ({ label, count: res[i].count || 0, error: !!res[i].error }));
+    const blockers = items.slice(0, 4).filter(x => x.count > 0 || x.error);
+    return reply(true, "ok", { employeeId: id, items, canDelete: blockers.length === 0, blockers });
+  },
   async admin_delete_employee(p) {
     const a = await verify(p.adminToken, ["owner"]);
     const id = String(p.employeeId || p.id || "").trim().toUpperCase();
@@ -1492,8 +1504,21 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const eff = String(p.effectiveFrom || todayISO());
     if (!/^\d{4}-\d{2}-\d{2}$/.test(eff) || !Number.isFinite(Date.parse(eff)) || new Date(eff).toISOString().slice(0,10)!==eff) return reply(false,"วันที่มีผลไม่ถูกต้อง");
     if (row.base_rate <= 0 || row.days_per_month < 1 || row.days_per_month > 31) return reply(false,"ตรวจสอบค่าจ้างและจำนวนวันต่อเดือน");
+    const { data: before } = await db.from("payroll_rules").select("*").eq("employee_id", id).maybeSingle();
     const { error } = await db.from("payroll_rules").upsert({ ...row, effective_from: eff }, { onConflict: "employee_id" });
     if (error) return reply(false, error.message);
+    // Settings other than the pay rate and pay type (OT, hours, days per month,
+    // other deduction, special day) apply from this date onward: re-save every
+    // later dated rate with them, so a scheduled raise does not silently drop a
+    // fixed OT rate. Each upsert goes through the history trigger as usual.
+    const carry = { standard_hours: row.standard_hours, ot_enabled: row.ot_enabled, ot_hourly_rate: row.ot_hourly_rate, ot_multiplier: row.ot_multiplier,
+      premium_date: row.premium_date, premium_multiplier: row.premium_multiplier, other_deduction: row.other_deduction, days_per_month: row.days_per_month };
+    const later = payTimeline(before).filter((r: any) => r.effective_from && r.effective_from > eff).sort((x: any, y: any) => String(x.effective_from).localeCompare(String(y.effective_from)));
+    for (const r of later) {
+      const { rate_history: _h, ...plain } = r;
+      const { error: e2 } = await db.from("payroll_rules").upsert({ ...plain, ...carry, employee_id: id, updated_by: a.display_name }, { onConflict: "employee_id" });
+      if (e2) return reply(false, "บันทึกอัตราล่วงหน้าไม่สำเร็จ: " + e2.message);
+    }
     audit(a.display_name, "pay_rule_saved", id, basis + " @ " + row.base_rate + (eff ? " มีผล " + eff : ""));
     return reply(true, "บันทึกเรตค่าจ้างแล้ว", { employeeId: id });
   },
