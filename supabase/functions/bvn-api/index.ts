@@ -591,7 +591,7 @@ async function bonusForToday(ids:string[], employeeId?:string) {
   return bonusView(Object.values(payrollDays(logs.data)),today,settings,ids,absence);
 }
 
-async function previewPayroll(start: string, end: string, settleIds: string[] = []) {
+async function previewPayroll(start: string, end: string, settleIds: string[] = [], whatIf: Record<string, string> = {}) {
   const months = bonusMonths(start, end, todayISO());
   const from = new Date((months[0] || "2026-12") + "-01T00:00:00Z");
   from.setUTCMonth(from.getUTCMonth() - 3);
@@ -619,6 +619,8 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   // even after being deactivated; nothing in later periods.
   const lastDay: Record<string, string> = {};
   (empRes.data || []).forEach((e: any) => { if (e.last_work_date) lastDay[e.employee_id] = String(e.last_work_date).slice(0, 10); });
+  // Preview only (resignation dialog): try a last working day before saving it.
+  for (const [id, d] of Object.entries(whatIf)) if (/^\d{4}-\d{2}-\d{2}$/.test(d)) lastDay[id] = d;
   const activeEmp = new Set((empRes.data || []).filter((e: any) => {
     const lwd = lastDay[e.employee_id];
     if (lwd) return lwd >= start;
@@ -1570,7 +1572,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
 
   async admin_preview_payroll(p) {
     await verify(p.adminToken, FIN);
-    const data = await previewPayroll(String(p.startDate), String(p.endDate));
+    const whatIf = p.whatIfEmployeeId && p.whatIfLastWorkDate ? { [String(p.whatIfEmployeeId).toUpperCase()]: String(p.whatIfLastWorkDate) } : {};
+    const data = await previewPayroll(String(p.startDate), String(p.endDate), [], whatIf);
     return reply(true, "ok", data);
   },
   async admin_save_payroll_draft(p) {

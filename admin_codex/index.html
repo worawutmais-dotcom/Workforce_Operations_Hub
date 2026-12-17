@@ -7109,7 +7109,7 @@ async function resetPassword(emp){
 // (as far as it covers), and locking that period deactivates the employee.
 const canResign=()=>["owner","manager"].includes(state.role);
 async function resignDialog(emp){
-  const firstOfMonth=d=>d.slice(0,8)+"01", lastOfMonth=d=>{ const [y,m]=d.split("-").map(Number); return `${y}-${pad(m)}-${pad(new Date(y,m,0).getDate())}`; };
+  const firstOfMonth=d=>d.slice(0,8)+"01", lastOfMonth=d=>{ const [y,m]=d.split("-").map(Number); const p2=n=>String(n).padStart(2,"0"); return `${y}-${p2(m)}-${p2(new Date(y,m,0).getDate())}`; };
   const body=el(`<div class="resign-dialog">
     <p style="margin:0 0 12px;line-height:1.6">ระบบจะคิดค่าจ้าง<b>ถึงวันทำงานวันสุดท้าย</b> วันหลังจากนั้นไม่นับเป็นขาดงาน · เงินเบิกที่ค้างจะ<b>หักทั้งหมดจากค่าจ้างงวดสุดท้าย</b>เท่าที่ค่าจ้างพอ · เมื่อล็อกงวดนั้นแล้ว ระบบปิดใช้งานพนักงานให้อัตโนมัติ</p>
     <div class="field"><span>วันทำงานวันสุดท้าย</span><input id="rsDate" type="date" value="${esc(emp.lastWorkDate||todayISO())}"></div>
@@ -7120,7 +7120,7 @@ async function resignDialog(emp){
     const lwd=dateIn.value; if(!lwd){ preview.innerHTML='<div class="sub">เลือกวันที่</div>'; return; }
     const my=++seq; preview.innerHTML='<div class="sub">กำลังคำนวณ…</div>';
     try{
-      const [pv,advData]=await Promise.all([api("admin_preview_payroll",{startDate:firstOfMonth(lwd),endDate:lwd}),api("admin_list_advances")]);
+      const [pv,advData]=await Promise.all([api("admin_preview_payroll",{startDate:firstOfMonth(lwd),endDate:lastOfMonth(lwd),whatIfEmployeeId:emp.id,whatIfLastWorkDate:lwd}),api("admin_list_advances")]);
       if(my!==seq) return;
       const l=(pv.lines||[]).find(x=>x.employeeId===emp.id);
       const owed=(advData.advances||[]).filter(a=>a.employeeId===emp.id&&a.status==="paid").reduce((t,a)=>t+Number(a.remaining||0),0);
@@ -7128,7 +7128,7 @@ async function resignDialog(emp){
       const gross=l?Number(l.grossPay||0):0, sso=l?Number(l.sso||0):0, wht=l?Number(l.wht||0):0, other=l?Number(l.otherDeduction||0):0;
       const room=Math.max(0,gross-sso-wht-other), take=Math.min(owed,room), net=Math.max(0,room-take), left=Math.max(0,owed-take);
       const row=(k,v,cls="")=>`<div class="rs-row ${cls}"><span>${k}</span><b>${v}</b></div>`;
-      preview.innerHTML=`<div class="rs-head">ค่าจ้างงวดสุดท้าย · ${fmtDate(firstOfMonth(lwd))} – ${fmtDate(lwd)}</div>
+      preview.innerHTML=`<div class="rs-head">ค่าจ้างงวดสุดท้าย · ${fmtDate(firstOfMonth(lwd))} – ${fmtDate(lastOfMonth(lwd))} (ทำงานถึง ${fmtDate(lwd)})</div>
         ${row("ค่าจ้าง"+(l?` (ทำงาน ${fmtInt(l.workDays||0)} วัน${l.absentDays?` · ขาด ${fmtInt(l.absentDays)} วัน`:""})`:""),fmtBaht(gross))}
         ${sso?row("หักประกันสังคม","−"+fmtBaht(sso)):""}${wht?row("หักภาษี ณ ที่จ่าย","−"+fmtBaht(wht)):""}${other?row("หักอื่นๆ","−"+fmtBaht(other)):""}
         ${owed?row(`หักเงินเบิกคงเหลือ (ค้าง ${fmtBaht(owed)})`,"−"+fmtBaht(take)):""}
@@ -7136,7 +7136,7 @@ async function resignDialog(emp){
         ${left?`<div class="notice bad" style="margin-top:10px">ค่าจ้างไม่พอหักเงินเบิก · <b>พนักงานต้องคืนเงินสดอีก ${fmtBaht(left)}</b> ก่อนวันสุดท้าย</div>`:""}
         ${pending.length?`<div class="notice amber" style="margin-top:10px">มีคำขอเบิกที่ยังไม่จ่าย ${fmtInt(pending.length)} รายการ · ควรปฏิเสธก่อน</div>`:""}
         ${owed?`<div class="sub" style="margin-top:8px;line-height:1.5">การหักหนี้จากค่าจ้างควรมีหนังสือยินยอมที่พนักงานลงชื่อ</div>`:""}
-        <div class="sub" style="margin-top:6px">ยอดประมาณการ · ยอดจริงตามวันล็อกงวด${lwd<lastOfMonth(lwd)?` (งวดปกติถึง ${fmtDate(lastOfMonth(lwd))})`:""}</div>`;
+        <div class="sub" style="margin-top:6px">ยอดประมาณการ · ยอดจริงตามวันล็อกงวด · จ่ายพร้อมรอบเงินเดือนปกติ</div>`;
     }catch(err){ if(my===seq) preview.innerHTML=`<div class="notice bad">${esc(err.message)}</div>`; }
   };
   dateIn.onchange=calc;
