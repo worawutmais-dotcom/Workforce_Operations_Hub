@@ -5232,7 +5232,8 @@ const $ = (sel, root=document) => root.querySelector(sel);
 const el = (html) => { const t=document.createElement("template"); t.innerHTML=html.trim(); return t.content.firstElementChild; };
 const esc = (s) => String(s==null?"":s).replace(/[&<>"]/g, c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 let fieldSequence=0;
-const fmtBaht = (n) => "฿" + Number(n||0).toLocaleString("th-TH",{minimumFractionDigits:0,maximumFractionDigits:2});
+// Whole baht stays short (฿5,000); any satang shows both digits (฿47,820.80, never ฿47,820.8).
+const fmtBaht = (n) => { const v=Math.round(Number(n||0)*100)/100, frac=Number.isInteger(v)?0:2; return "฿" + v.toLocaleString("th-TH",{minimumFractionDigits:frac,maximumFractionDigits:2}); };
 const fmtInt = (n) => Number(n||0).toLocaleString("th-TH");
 const fmtHours = (minutes) => { const n=Math.round(Number(minutes||0)); return n>0&&n<60 ? `${n} นาที` : (n/60).toLocaleString("th-TH",{maximumFractionDigits:1}) + " ชม."; };
 const todayISO = () => new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Bangkok"});
@@ -10245,7 +10246,12 @@ const AUDIT_LABEL={
   overtime_added:"บันทึก OT",payroll_locked:"ล็อกงวดเงินเดือน",attendance_voided:"ยกเลิกบันทึกเวลา",
   attendance_manual_check_in:"ลงเวลาเข้าแทน",attendance_manual_check_out:"ลงเวลาออกแทน",
   password_reset:"รีเซ็ตรหัสผ่าน",pay_rule_saved:"ตั้งเรตค่าจ้าง",settings_saved:"แก้ตั้งค่า",
-  admin_user_saved:"บันทึกบัญชีแอดมิน",admin_user_deleted:"ลบบัญชีแอดมิน"};
+  admin_user_saved:"บันทึกบัญชีแอดมิน",admin_user_deleted:"ลบบัญชีแอดมิน",
+  advance_deleted:"ลบคำขอเบิก",advance_edited:"แก้ไขคำขอเบิก",attendance_admin:"แอดมินแก้เวลา",attendance_clear:"ล้างเวลาวันนั้น",attendance_set:"ตั้งเวลาเข้า/ออก",
+  employee_resignation_set:"บันทึกลาออก",employee_resignation_cleared:"ยกเลิกการลาออก",employee_resigned_deactivated:"ปิดบัญชีพนักงานที่ลาออก",
+  invoice_created:"สร้างใบแจ้งหนี้",invoice_issued:"ออกใบแจ้งหนี้",invoice_paid:"ชำระใบแจ้งหนี้",invoice_void:"ยกเลิกใบแจ้งหนี้",
+  leave_deleted:"ลบคำขอลา",leave_edited:"แก้ไขคำขอลา",payroll_paid:"จ่ายงวดเงินเดือน",payroll_unlocked:"ปลดล็อกงวดเงินเดือน",payslip_issued:"ออกสลิปเงินเดือน",
+  time_request_deleted:"ลบคำขอ OT/เวลา",time_request_edited:"แก้ไขคำขอ OT/เวลา",employee_deleted:"ลบพนักงาน",employee_deactivated:"ปิดใช้งานพนักงาน"};
 async function renderAudit(){
   const node=$("#page-audit"); skeleton(node);
   try{
