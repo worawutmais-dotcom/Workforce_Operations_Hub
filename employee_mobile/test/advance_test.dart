@@ -70,7 +70,7 @@ void main() {
     await tester.tap(find.text('ส่งคำขอ'));
     await tester.pumpAndSettle();
     expect(submitted, 1);
-    expect(find.textContaining('2000.00'), findsOneWidget);
+    expect(find.textContaining('2,000'), findsOneWidget);
     expect(find.text('รอตรวจ'), findsOneWidget);
   });
 }

@@ -1125,6 +1125,14 @@ double todayMapHeightForViewport(double viewportHeight) =>
 /// currently inside the zone.
 const double kGeofenceAllowedAreaOpacity = .50;
 
+/// 5000 -> "5,000", 1234.5 -> "1,234.50" (Thai money display).
+String thaiBaht(num v) {
+  final whole = v == v.roundToDouble();
+  final parts = v.toStringAsFixed(whole ? 0 : 2).split('.');
+  final i = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+  return parts.length > 1 ? '$i.${parts[1]}' : i;
+}
+
 class BonusBadge extends StatelessWidget {
   final Object? level;
   const BonusBadge(this.level, {super.key});
@@ -1145,7 +1153,7 @@ class BonusBadge extends StatelessWidget {
         border: Border.all(color: Color(ink).withAlpha(60)),
       ),
       child: Text(
-        level == null ? '—' : 'LV$level',
+        level == null || (level is num && (level as num) <= 0) ? 'ยังไม่ได้' : 'LV$level',
         style: TextStyle(
           color: Color(ink),
           fontWeight: FontWeight.w800,
@@ -2145,6 +2153,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
   Widget build(BuildContext context) {
     final worked = _days.where(isCompletedAttendance);
     final incomplete = _days.where((d) => d['status'] == 'incomplete').length;
+    final absentCnt = _days.where((d) => d['status'] == 'absent').length;
 
     final otMin = _days.fold<int>(
       0,
@@ -2276,6 +2285,8 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                   _stat('มาทำงาน', '${worked.length} วัน'),
                   _statDivider(),
                   _stat('มาสาย', '$lateCnt วัน'),
+                  _statDivider(),
+                  _stat('ขาด', '$absentCnt วัน'),
                   _statDivider(),
                   _stat('ไม่ครบ', '$incomplete วัน'),
                   _statDivider(),
@@ -2647,8 +2658,8 @@ class _MonthCalendarState extends State<_MonthCalendar> {
         _detailLine(
           Icons.info_outline,
           'สถานะ',
-          'ไม่มีบันทึกการลงเวลา',
-          const Color(0xFFC23636),
+          status == 'future' ? 'ยังไม่ได้ลงเวลา' : 'ไม่มีบันทึกการลงเวลา',
+          status == 'future' ? const Color(0xFF64748B) : const Color(0xFFC23636),
         ),
       );
     }
@@ -2729,7 +2740,7 @@ String repaymentHint(int amount, int count) {
   final cents = amount * 100;
   final base = cents ~/ count;
   final last = cents - base * (count - 1);
-  String baht(int n) => (n / 100).toStringAsFixed(2);
+  String baht(int n) => thaiBaht(n / 100);
   if (count == 1) return 'หักครั้งเดียว ${baht(cents)} บาท';
   if (base == last) return 'งวดละ ${baht(base)} บาท × $count งวด';
   return '${count - 1} งวดแรก งวดละ ${baht(base)} บาท\nงวดสุดท้าย ${baht(last)} บาท';
@@ -2987,7 +2998,7 @@ class _RequestsPageState extends State<RequestsPage> {
               children: [
                 Text(
                   item['advanceId'] != null
-                      ? 'เบิกเงิน ฿${(item["amount"] as num).toStringAsFixed(2)}'
+                      ? 'เบิกเงิน ฿${thaiBaht(item["amount"] as num)}'
                       : item['requestType'] == 'overtime'
                       ? 'OT · ${item['requestedMinutes']} นาที'
                       : '${item['leaveType'] ?? 'ลางาน'}',
@@ -3011,7 +3022,7 @@ class _RequestsPageState extends State<RequestsPage> {
                 if (item['advanceId'] != null &&
                     ['paid', 'settled'].contains(item['status']))
                   Text(
-                    'หักแล้ว ${item["paidCount"] ?? 0}/${item["installments"] ?? 1} งวด · คงเหลือ ฿${((item["remaining"] ?? item["amount"]) as num).toStringAsFixed(2)}',
+                    'หักแล้ว ${item["paidCount"] ?? 0}/${item["installments"] ?? 1} งวด · คงเหลือ ฿${thaiBaht((item["remaining"] ?? item["amount"]) as num)}',
                     style: const TextStyle(fontSize: 12),
                   ),
                 if ('${item['reason'] ?? ''}'.trim().isNotEmpty) ...[

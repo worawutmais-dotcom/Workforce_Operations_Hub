@@ -2100,7 +2100,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
         else status = "incomplete";
       } else if (leaveType) status = "leave";
       else if (isHoliday) status = holidayOpen ? "holiday_work" : "holiday";
-      else if (dateStr > todayStr) status = "future";
+      // Today is not an absence yet: the shift may still be ahead.
+      else if (dateStr >= todayStr) status = "future";
       else if (workdays.indexOf(String(dow)) >= 0) status = "absent";
       else status = "off";
       // Premium pay multiplier shown to the employee for this calendar day.
