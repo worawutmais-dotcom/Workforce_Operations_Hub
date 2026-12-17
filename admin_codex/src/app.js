@@ -3464,9 +3464,9 @@ async function renderPayrules(){
         <div class="body">
           <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px;font-size:12px;color:var(--muted)">
             <span><span class="lgd" style="background:#eef0f3;border:.5px solid var(--line)"></span> ปกติ ×1</span>
-            <span><span class="lgd" style="background:#C0DD97"></span> ×1.5</span>
-            <span><span class="lgd" style="background:#FAC775"></span> ×2</span>
-            <span><span class="lgd" style="background:#F09595"></span> ×3 / วันหยุด</span>
+            <span><span class="lgd" style="background:#e4f6ea;border:1px solid #12834b"></span> ×1.5</span>
+            <span><span class="lgd" style="background:#fbeed9;border:1px solid #a95e00"></span> ×2</span>
+            <span><span class="lgd" style="background:#fce7ea;border:1px solid #b7354c"></span> ×3 / วันหยุด</span>
           </div>
           <div class="otcal-dow" style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;font-size:11px;color:var(--muted);margin-bottom:5px">
             <div>อา</div><div>จ</div><div>อ</div><div>พ</div><div>พฤ</div><div>ศ</div><div>ส</div></div>
@@ -3511,13 +3511,13 @@ async function renderOtRules(){
     <label class="check" style="display:flex;gap:10px;align-items:center;padding:10px 12px;background:var(--blue-soft);border-radius:8px;margin-bottom:14px">
       <input type="checkbox" id="otAuto" ${autoOn?"checked":""}> คิดค่าแรงให้อัตโนมัติเมื่ออนุมัติ (ปิด = ใช้ตัวคูณ OT รายคนแบบเดิม)</label>
     <div style="display:grid;grid-template-columns:1fr auto;gap:10px 14px;align-items:center;max-width:460px">
-      <div><span class="lgd" style="background:#C0DD97"></span> OT วันทำงานปกติ</div>
+      <div><span class="lgd" style="background:#e4f6ea;border:1px solid #12834b"></span> OT วันทำงานปกติ</div>
       <div>× <input id="otMul" type="number" min="1" step="0.1" value="${esc(v("ot_multiplier","1.5"))}" style="width:80px"></div>
-      <div><span class="lgd" style="background:#FAC775"></span> วันอาทิตย์</div>
+      <div><span class="lgd" style="background:#fbeed9;border:1px solid #a95e00"></span> วันอาทิตย์</div>
       <div>× <input id="otSun" type="number" min="1" step="0.1" value="${esc(v("ot_sunday_multiplier","2"))}" style="width:80px"></div>
       <div><label class="check" style="gap:6px"><input type="checkbox" id="otSatOn" ${satOn?"checked":""}> วันเสาร์</label></div>
       <div>× <input id="otSat" type="number" min="1" step="0.1" value="${esc(v("ot_saturday_multiplier","1.5"))}" style="width:80px"></div>
-      <div><span class="lgd" style="background:#F09595"></span> วันหยุดนักขัตฤกษ์</div>
+      <div><span class="lgd" style="background:#fce7ea;border:1px solid #b7354c"></span> วันหยุดนักขัตฤกษ์</div>
       <div>× <input id="otHol" type="number" min="1" step="0.1" value="${esc(v("holiday_multiplier","2"))}" style="width:80px"></div>
     </div>
     <div class="notice blue" style="margin-top:14px">ลำดับ: ตัวคูณในปฏิทิน (รายวัน) → วันหยุดนักขัตฤกษ์ → เสาร์/อาทิตย์ → OT ปกติ</div>
@@ -3540,7 +3540,7 @@ async function renderOtRules(){
 /* ===== OT multiplier calendar ===== */
 let _otCalMonth=null, _otHolidays=[];
 const OTCAL_TH_MON=["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
-const OT_COLORS={1.5:["#C0DD97","#27500A"],2:["#FAC775","#633806"],3:["#F09595","#791F1F"]};
+const OT_COLORS={1.5:["#e4f6ea","#12834b"],2:["#fbeed9","#a95e00"],3:["#fce7ea","#b7354c"]};
 // Dark theme: same hue per multiplier, as deep tints with light text, so the
 // calendar keeps its colour meaning without bright pastel blocks.
 const OT_COLORS_DARK={1.5:["#26401a","#c5e59e"],2:["#4a3410","#fbd08a"],3:["#4d1f22","#f7a8a8"]};
