@@ -5061,3 +5061,18 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 #page-dashboard .dash-bento .bento-team .tc-actions{display:flex!important;flex-direction:row!important;gap:4px;width:auto!important;white-space:nowrap}
 #page-dashboard .dash-bento .bento-team .tc-actions .btn{writing-mode:horizontal-tb!important;white-space:nowrap;padding:4px 8px!important;width:auto!important;height:auto!important}
 @media (max-width:1500px){#page-dashboard .dash-bento .bento-team .tc-actions .btn{display:none!important}}
+/* Bento tone pass: one teal accent, white cards, no navy block. */
+#page-dashboard .dash-bento .bento-hero{background:#fff!important;color:var(--ink)!important;border:1px solid var(--line);border-top:4px solid #0d8577}
+#page-dashboard .dash-bento .bento-hero h2{color:var(--ink)!important}
+#page-dashboard .dash-bento .bento-hero-stats span{background:#f2f8f7!important}
+#page-dashboard .dash-bento .bento-hero-stats b{color:var(--ink)!important}
+#page-dashboard .dash-bento .bento-hero-stats small,#page-dashboard .dash-bento .bento-hero .cc-eyebrow{color:var(--muted)!important}
+#page-dashboard .dash-bento .bento-hero .dashboard-time-entry{background:#0d8577!important;color:#fff!important}
+:root:not([data-theme="dark"]) #page-dashboard .dash-bento .focused-attendance-legend .out i{background:#cbd5df!important}
+:root:not([data-theme="dark"]) #page-dashboard .dash-bento .focused-attendance-legend .out{background:#f4f6f8!important}
+:root:not([data-theme="dark"]) #page-dashboard .dash-bento .focused-attendance-legend .ok i{background:#0d8577!important}
+/* Calendar no longer spans the full width: it shares the last row with the bonus card. */
+#page-dashboard .dash-bento{grid-template-areas:"hero hero ring kpi" "team team queue queue" "team team alert alert" "bonus bonus cal cal"!important}
+@media (max-width:1200px){#page-dashboard .dash-bento{grid-template-areas:"hero hero" "ring kpi" "team team" "queue queue" "alert alert" "bonus bonus" "cal cal"!important}}
+@media (max-width:640px){#page-dashboard .dash-bento{grid-template-areas:"hero" "ring" "kpi" "team" "queue" "alert" "bonus" "cal"!important}}
+#page-dashboard .dash-bento>.bonus-panel .bonus-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}

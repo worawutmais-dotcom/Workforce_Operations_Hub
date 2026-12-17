@@ -1059,8 +1059,8 @@ async function renderDashboard(data, preloaded={}){
       // an overlapping work queue, not a mutually exclusive attendance state,
       // so it remains a red alert in the legend and does not distort the ring.
       const _overviewLegend=[
-        {tone:"ok",label:"เข้างานแล้ว",value:_present,color:"#16a34a"},
-        {tone:"out",label:"ยังไม่เข้า",value:_nAbsent,color:"#f59e0b"},
+        {tone:"ok",label:"เข้างานแล้ว",value:_present,color:"#0d8577"},
+        {tone:"out",label:"ยังไม่เข้า",value:_nAbsent,color:"#cbd5df"},
         ...( _nLeave?[{tone:"leave",label:"ลา",value:_nLeave,color:"#8b5cf6"}]:[] ),
         {tone:"review",label:"ต้องตรวจ",value:Number(data.exceptions)||0,color:"#dc2626",alert:true}
       ];
