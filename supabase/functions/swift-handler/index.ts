@@ -469,6 +469,7 @@ function pendingBonusMonth(start: string, end: string) {
 // Owner policy (2026-12-16): a month earns the bonus only with no late arrival
 // AND no absence. Absent = a scheduled workday (not a day-off holiday, not in
 // the future) with no attendance record and no approved leave.
+// until is exclusive: today is not over, so a day without a check-in yet is not an absence.
 type BonusAbsence = { workdays: Set<string>; offHolidays: Set<string>; leave: Record<string, Set<string>>; until: string };
 async function bonusAbsenceInfo(from: string, until: string, settings: Record<string, string>): Promise<BonusAbsence> {
   const [hol, lv] = await Promise.all([
@@ -506,7 +507,7 @@ function bonusTotals(days: any[], months: string[], cutoff: number, absence?: Bo
         const last = new Date(Date.UTC(+key.slice(0, 4), +key.slice(5, 7), 0)).toISOString().slice(0, 10);
         for (let t = Date.parse(key + "-01T00:00:00Z"); ; t += 86400000) {
           const iso = new Date(t).toISOString().slice(0, 10);
-          if (iso > last || iso > absence.until) break;
+          if (iso > last || iso >= absence.until) break;
           if (!absence.workdays.has(String(weekdayOf(iso))) || absence.offHolidays.has(iso)) continue;
           if (seen.get(id)?.has(iso) || absence.leave[id]?.has(iso)) continue;
           history.set(key, -2); break;
@@ -783,7 +784,8 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
         const active = rate(line.employeeId,iso);
         if (active?.pay_basis !== "monthly") continue;
         scheduled += 1;
-        if (iso > today) continue;
+        // Today is not over: no check-in yet is not an absence.
+        if (iso >= today) continue;
         if (completeDaysByEmp[line.employeeId]?.has(iso) || incompleteDates[line.employeeId]?.has(iso) || leaveDatesByEmp[line.employeeId]?.has(iso)) continue;
         absent += 1; absentScheduled += 1;
         absenceCost += monthlyDaily(active);
@@ -865,7 +867,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     issue: !it.inTs ? "no_checkin" : !it.outTs ? "no_checkout" : "invalid_time",
   }));
   const autoExcludedIncompleteDays = incompleteDays.map((day: any) => ({ ...day, payrollTreatment: "excluded" }));
-  const bonusAbsence = months.length ? await bonusAbsenceInfo(bonusStart, end < todayISO() ? end : todayISO(), settings) : undefined;
+  const bonusAbsence = months.length ? await bonusAbsenceInfo(bonusStart, end < todayISO() ? new Date(Date.parse(end + "T00:00:00Z") + 86400000).toISOString().slice(0, 10) : todayISO(), settings) : undefined;
   const bonuses = bonusTotals(historyDays, months, shiftMinute + shiftGrace, bonusAbsence);
   for (const id of bonuses.keys()) {
     if (!result[id] && activeEmp.has(id) && ruleBy[id]) {
@@ -1747,7 +1749,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     await verify(p.adminToken, OPS);
     const wanted = lc(p.status);
     const [{ data }, names] = await Promise.all([db.from("advances").select("*").order("created_at", { ascending: false }), nameMap()]);
-    const advances = (data || []).filter((a: any) => !wanted || a.status === wanted).map((r: any) => ({ advanceId: r.advance_id, ...advanceProgress(r), employeeId: r.employee_id, name: names[r.employee_id]?.name || r.employee_id, amount: num(r.amount), reason: r.reason || "", requestDate: r.request_date || "", status: r.status, reviewer: r.reviewer || "", decidedAt: r.decided_at || "", paidAt: r.paid_at || "" }));
+    const advances = (data || []).filter((a: any) => !wanted || a.status === wanted).map((r: any) => ({ advanceId: r.advance_id, ...advanceProgress(r), repayments: (r.repayments || []).map((x: any) => ({ payrollId: x.payroll_id || "", end: x.end || "", amount: num(x.amount) })), paidAt: r.paid_at, employeeId: r.employee_id, name: names[r.employee_id]?.name || r.employee_id, amount: num(r.amount), reason: r.reason || "", requestDate: r.request_date || "", status: r.status, reviewer: r.reviewer || "", decidedAt: r.decided_at || "", paidAt: r.paid_at || "" }));
     return reply(true, "ok", { advances });
   },
   async admin_decide_advance(p) {

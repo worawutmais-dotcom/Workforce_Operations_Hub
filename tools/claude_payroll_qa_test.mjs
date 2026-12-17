@@ -13,7 +13,7 @@ const db={from(table){
   const q=new Proxy({data:[...(records[table]||[])],eq(k,v){this.data=this.data.filter(r=>r[k]===v);return q;}},{get(o,k){return (k==="then"||k==="error")?undefined:k in o?o[k]:()=>q}});
   return q;
 }};
-const api=new Function("db",stripTypeScriptTypes(core)+"\nreturn {previewPayroll,advanceProgress,computePeriodWHT}")(db);
+const api=new Function("db",stripTypeScriptTypes(core)+"\nreturn {previewPayroll,advanceProgress,computePeriodWHT,bonusForToday}")(db);
 const {previewPayroll,advanceProgress}=api;
 
 const round2=n=>Math.round(n*100)/100;
@@ -179,6 +179,16 @@ check("bonus: approved leave that day keeps 300",()=>assert.equal(lv1.attendance
 check("bonus: day-off holiday is not an absence → 300",()=>assert.equal(hol1.attendanceBonus,300));
 const abJan=await bonusRun([...shifts("A",bonusDays.filter(d=>d!=="2027-01-12"),"09:00","18:00")],"2027-02-01","2027-02-28","2027-03-05");
 check("bonus: absence in Jan resets streak → Feb 300",()=>assert.equal(abJan.attendanceBonus,300));
+// ---- 14. Dashboard estimate mid-month: today without a check-in yet is not an absence.
+globalThis.__today="2026-12-17";
+records={payroll_rules:[rule(15000,"2026-01-01")],employees:[{employee_id:"A",status:"active"}],settings:baseSettings,attendance_log:shifts("A",weekdays(2026,12).filter(d=>d<"2026-12-17"),"09:00","18:00")};
+const est=(await api.bonusForToday(["A"]))[0];
+check("dashboard 17 Dec: on time 1–16 Dec, no check-in yet today → eligible 300",()=>{ assert.equal(est.status,"eligible"); assert.equal(est.amount,300); });
+// ---- 15. Monthly pay mid-period: today without a check-in yet is not deducted as an absence.
+globalThis.__today="2027-01-20";
+records={payroll_rules:[rule(15000,"2026-01-01")],employees:[{employee_id:"A",status:"active"}],settings:baseSettings,attendance_log:shifts("A",weekdays(2027,1).filter(d=>d<"2027-01-20"))};
+const mid=line(await previewPayroll("2027-01-01","2027-01-20"));
+check("preview ending today: no absence for today (was 500)",()=>{ assert.equal(mid.absentDays,0); assert.equal(mid.absenceDeduction,0); });
 for(const r of results) console.log(r.join(" | "));
 const failed=results.filter(r=>r[0]==="FAIL");
 console.log(`CLAUDE_PAYROLL_QA ${results.length-failed.length}/${results.length} passed`);
