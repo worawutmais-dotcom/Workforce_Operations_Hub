@@ -2137,7 +2137,10 @@ class _MonthCalendarState extends State<_MonthCalendar> {
           _shiftStart = RegExp(r'^\d{1,2}:\d{2}$').hasMatch(shiftStart)
               ? shiftStart
               : '';
-          _selected = hasToday
+          // Keep the day the employee was looking at across a refresh.
+          _selected = _selected != null && days.any((d) => '${d['date']}' == _selected)
+              ? _selected
+              : hasToday
               ? todayStr
               : (days.isNotEmpty ? '${days.last['date']}' : null);
           _loading = false;
@@ -2165,6 +2168,8 @@ class _MonthCalendarState extends State<_MonthCalendar> {
     setState(() {
       _month = m;
       _year = y;
+      // A different month: the old grid would be wrong, so show the loader.
+      _days = [];
     });
     _load();
   }
@@ -2227,11 +2232,19 @@ class _MonthCalendarState extends State<_MonthCalendar> {
               ],
             ),
           ),
-          if (_loading)
+          // First load: spinner. Refresh: a 2px bar in a fixed slot, so the
+          // grid neither disappears nor jumps.
+          if (_loading && _days.isEmpty)
             const Padding(
               padding: EdgeInsets.all(30),
               child: Center(child: CircularProgressIndicator()),
             ),
+          SizedBox(
+            height: 2,
+            child: _loading && _days.isNotEmpty
+                ? const LinearProgressIndicator(minHeight: 2)
+                : null,
+          ),
           if (_err != null)
             Padding(
               padding: const EdgeInsets.all(12),
@@ -2240,7 +2253,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                 style: const TextStyle(color: Color(0xFFC23636)),
               ),
             ),
-          if (!_loading && _err == null) ...[
+          if (_days.isNotEmpty) ...[
             Row(
               children: [
                 for (var i = 0; i < 7; i++)
@@ -2938,6 +2951,12 @@ class _RequestsPageState extends State<RequestsPage> {
           _loading = false;
           _error = 'ยังดึงคำขอจากระบบไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
         });
+        // Rows already on screen stay; say the refresh failed instead.
+        if (_leaves.isNotEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(_error!)),
+          );
+        }
       }
     }
   }
@@ -3205,12 +3224,18 @@ class _RequestsPageState extends State<RequestsPage> {
                 ),
             ],
           ),
-          if (_loading)
+          SizedBox(
+            height: 2,
+            child: _loading && _leaves.isNotEmpty
+                ? const LinearProgressIndicator(minHeight: 2)
+                : null,
+          ),
+          if (_loading && _leaves.isEmpty)
             const Padding(
               padding: EdgeInsets.all(30),
               child: Center(child: CircularProgressIndicator()),
             )
-          else if (_error != null)
+          else if (_error != null && _leaves.isEmpty)
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
