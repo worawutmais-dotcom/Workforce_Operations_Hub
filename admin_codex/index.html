@@ -4975,6 +4975,15 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 .advance-repay .repay-bar i{flex:1;height:8px;border-radius:4px;background:#94a3b84d}
 .advance-repay .repay-bar i.hit{background:#259b24}
 .advance-repay td small{color:var(--muted)}
+
+/* Readability floor (2026-12-17 UX pass): Thai script below 12px is hard to
+   read for headers, badges, card notes and form labels. */
+th,.employee-table th{font-size:12px}
+.badge{font-size:11.5px}
+.card .label,.card .note{font-size:12px}
+label,.field>span,.field label{font-size:12px}
+td .sub,.person .sub{font-size:12px}
+.route-eyebrow{font-size:11px}
 </style>
 </head>
 <body>
@@ -5589,6 +5598,7 @@ function go(page){
   page=LEGACY_ROUTE_REDIRECT[page]||page;
   if(!PAGES[page]||!allowedPages().includes(page)){ toast("บัญชีนี้ไม่มีสิทธิ์เปิดหน้านี้","bad"); return; }
   if(state.page==="owner"&&!pmLeave()) return;
+  if(document.querySelector("#scrim.show")) closeModal();
   if(state.page==="owner" && page==="payroll") _payrollLastRange=timesheetPayrollRange();
   if(state.page==="payroll" && page==="owner"){
     const start=$("#pStart")?.value,end=$("#pEnd")?.value;
@@ -5867,17 +5877,18 @@ function dashboardTeamCalendarHtml(month, team, attendanceDays, workdays, leaves
     let cls="";
     if(!scheduled){ cls="off weekend"; }
     else if(future){ cls="off future"; }
+    else if(isToday){ cls=complete+open>0?"ok run":"off"; }
     else if(missing>0){ cls="warn"; }
     else if(open>0){ cls="ok run"; }
     else if(expectedN>0){ cls="ok"; }
     else { cls="off"; }
-    if(scheduled && !future){ mWorkdays++; if(missing>0) mReview++; else if(open>0) mRunning++; else mComplete++; }
+    if(scheduled && !future && !isToday){ mWorkdays++; if(missing>0) mReview++; else if(open>0) mRunning++; else mComplete++; }
     dailySummaries[iso]={day,iso,scheduled,future,complete,open,missing,expected:expectedN,ratio,cls,leaveList,leaveNames,holiday,holidayOpen,otList};
     const title=`${fmtDate(iso)} · มา ${fmtInt(complete+open)}/${fmtInt(team.length)}${holiday?` · ${holiday.name||"วันหยุด"}${holidayOpen?` · เปิด OT ×${holiday.multiplier}`:" · ยังไม่เปิด OT"}`:""}${leaveCount?` · ลา: ${leaveNames.join(", ")}`:""}${otList.length?` · OT: ${otList.map(x=>x.name).join(", ")}`:""}`;
     const dots=[complete?`<i class="tcd-dot is-complete" title="ครบ ${fmtInt(complete)}"></i>`:"",open?`<i class="tcd-dot is-running" title="กำลังทำงาน ${fmtInt(open)}"></i>`:"",missing?`<i class="tcd-dot is-review" title="ต้องตรวจ ${fmtInt(missing)}"></i>`:"",leaveCount?`<i class="tcd-dot is-leave" title="ลา ${fmtInt(leaveCount)}"></i>`:"",holiday?`<i class="tcd-dot ${holidayOpen?"is-holiday-open":"is-holiday"}" title="${esc(holidayOpen?`เปิด OT ×${holiday.multiplier}`:holiday.name||"วันหยุด")}"></i>`:"",otList.length?`<i class="tcd-dot is-ot" title="เปิด OT ${fmtInt(otList.length)} คน"></i>`:""].join("");
     const otMultiplier=Number(holiday?.multiplier||0);
     if(otMultiplier>0) mOtConfigured++;
-    const stateLabel=holidayOpen?`เปิด OT ×${otMultiplier}`:holiday?"วันหยุด":!scheduled?"หยุด":future?"ตามแผน":missing>0?"ต้องตรวจ":open>0?"กำลังทำงาน":"ครบ";
+    const stateLabel=holidayOpen?`เปิด OT ×${otMultiplier}`:holiday?"วันหยุด":!scheduled?"หยุด":future?"ตามแผน":isToday?`วันนี้ · มา ${fmtInt(complete+open)}`:missing>0?"ต้องตรวจ":open>0?"กำลังทำงาน":"ครบ";
     grid+=`<button type="button" class="team-cal-day ${cls}${holidayOpen?" holiday-open":""}${otMultiplier>0?" has-ot-plan":""}${isToday?" today":""}" data-team-day="${iso}" title="${esc(title)} · คลิกดูทีม / คลิกขวากำหนด OT" aria-label="เปิดข้อมูลทีมวันที่ ${fmtDate(iso)} · สถานะทีม: ${stateLabel}"><span class="tcd-date"><span class="tcd-n">${day}</span>${isToday?'<span class="tcd-today">วันนี้</span>':""}</span><span class="tcd-body">${scheduled&&!future?(missing>0?`<span class="tcd-pill s-warn">ตรวจ ${fmtInt(missing)}</span>`:open>0?`<span class="tcd-pill s-run">ทำงาน ${fmtInt(open)}</span>`:expectedN>0?`<span class="tcd-pill s-ok">ครบ ${fmtInt(complete)}/${fmtInt(expectedN)}</span>`:""):""}${leaveCount?`<span class="tcd-pill s-leave">ลา ${fmtInt(leaveCount)}</span>`:""}${otMultiplier>0?`<span class="tcd-pill s-ot">OT ×${otMultiplier}</span>`:holiday?`<span class="tcd-note">${esc(holiday.name||"วันหยุด")}</span>`:""}</span></button>`;
   }
   const anchor=(today.startsWith(`${y}-${pad(m+1)}`)?new Date(y,m,Math.min(new Date().getDate(),last)):new Date(y,m,last));
@@ -9615,7 +9626,7 @@ function advanceRepaySummary(adv){
       <td><div class="repay-bar" role="img" aria-label="คืนแล้ว ${done} จาก ${n} งวด">${Array.from({length:n},(_,i)=>`<i class="${i<done?"hit":""}"></i>`).join("")}</div><small>คืนแล้ว <b>${done}/${n}</b> งวด</small></td>
       <td class="num">${fmtBaht(repaid)}</td><td class="num"><b>${fmtBaht(finished?0:a.remaining)}</b></td>
       <td class="num">${finished?'<span class="badge good">คืนครบ</span>':fmtBaht(a.nextAmount)}</td>
-      <td>${last?`${esc(last.payrollId||"")}<span class="sub">${last.end?fmtDate(last.end):""} · ${fmtBaht(last.amount)}</span>`:'<span class="sub">ยังไม่เคยหัก</span>'}</td></tr>`;
+      <td>${last?`${fmtBaht(last.amount)}<span class="sub" style="display:block" title="${esc(last.payrollId||"")}">งวดสิ้นสุด ${last.end?fmtDate(last.end):"—"}</span>`:'<span class="sub">ยังไม่เคยหัก</span>'}</td></tr>`;
   }).join("");
   return `<div class="panel advance-repay"><div class="head"><div><h2>สรุปการคืนเงินเบิก</h2><span class="sub">ค้างคืน ${fmtInt(owed.length)} รายการ · คงเหลือรวม <b>${fmtBaht(totalLeft)}</b> · งวดเงินเดือนถัดไปหักรวม <b>${fmtBaht(nextTotal)}</b></span></div></div>
     <div class="body flush"><table><thead><tr><th>พนักงาน</th><th class="num">ยอดเบิก</th><th>ความคืบหน้า</th><th class="num">คืนแล้ว</th><th class="num">คงเหลือ</th><th class="num">งวดถัดไป</th><th>หักล่าสุด</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
@@ -9631,11 +9642,11 @@ async function renderAdvances(){
     node.innerHTML=`
       ${groupTabsHtml("advances")}
       <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">รายการหักเงินเดือน</div><h2>เงินล่วงหน้าพนักงาน</h2><p>อนุมัติ จ่าย และตรวจผลกระทบก่อนออกสลิปจากตารางเดียว</p></div><div class="directory-count"><b>${fmtInt(pending.length+approved.length)}</b> รายการต้องดำเนินการ</div></div>
-      <div class="notice blue">ขั้นตอน: <b>อนุมัติ</b> → <b>บันทึกจ่ายแล้ว</b> → <b>ตรวจยอดหักใน Payroll</b> → ออกสลิป ระบบหักเพียงครั้งเดียวและเปลี่ยนสถานะเป็น “หักแล้ว”</div>
+      <div class="notice blue">ขั้นตอน: <b>อนุมัติ</b> → <b>บันทึกจ่ายแล้ว</b> → <b>ตรวจยอดหักใน Payroll</b> → ออกสลิป · แบ่งคืนได้ 1–10 งวด ระบบหักงวดละเท่ากันทุกครั้งที่ล็อกงวดเงินเดือน และเปลี่ยนเป็น “คืนครบ” เมื่อหักครบ</div>
       <div class="cards">
         <div class="card"><div class="label">รออนุมัติ</div><div class="value">${fmtInt(pending.length)}</div><div class="note ${pending.length?"bad":""}">${fmtBaht(sum(pending))}</div></div>
         <div class="card"><div class="label">อนุมัติแล้ว รอจ่ายเงิน</div><div class="value">${fmtBaht(sum(approved))}</div><div class="note">${fmtInt(approved.length)} รายการ</div></div>
-        <div class="card"><div class="label">จ่ายแล้ว รอตรวจใน Payroll</div><div class="value">${fmtBaht(sum(paid))}</div><div class="note">${fmtInt(paid.length)} รายการ · แสดงเป็นยอดหักก่อนออกสลิป</div></div>
+        <div class="card"><div class="label">ค้างคืน · หักผ่านเงินเดือน</div><div class="value">${fmtBaht(sum(paid))}</div><div class="note">${fmtInt(paid.length)} รายการ · ยอดคงเหลือที่ยังไม่ได้หัก</div></div>
         <div class="card"><div class="label">คำขอทั้งหมด</div><div class="value">${fmtInt(adv.length)}</div><div class="note">ทุกสถานะ</div></div>
       </div>
       ${advanceRepaySummary(adv)}

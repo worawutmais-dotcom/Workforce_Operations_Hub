@@ -4961,3 +4961,12 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 .advance-repay .repay-bar i{flex:1;height:8px;border-radius:4px;background:#94a3b84d}
 .advance-repay .repay-bar i.hit{background:#259b24}
 .advance-repay td small{color:var(--muted)}
+
+/* Readability floor (2026-12-17 UX pass): Thai script below 12px is hard to
+   read for headers, badges, card notes and form labels. */
+th,.employee-table th{font-size:12px}
+.badge{font-size:11.5px}
+.card .label,.card .note{font-size:12px}
+label,.field>span,.field label{font-size:12px}
+td .sub,.person .sub{font-size:12px}
+.route-eyebrow{font-size:11px}
