@@ -1201,6 +1201,8 @@ async function renderDashboard(data, preloaded={}){
             <div class="bento-hero-top"><span class="cc-eyebrow"><i></i>${fmtDate(todayISO())} · <span id="ccClock" aria-label="เวลาปัจจุบัน">--:--</span> · กะงานวันนี้ ${esc(dashShiftStart)}–${esc(shiftEnd)} น. · ผ่อนผัน ${fmtInt(dashGrace)} นาที</span>
               <button class="btn dashboard-time-entry" data-act="clock">${SVG.clock} บันทึกเวลาแทน</button></div>
             <h2>${heroHeadline}</h2>
+            <div class="bento-hero-bar" role="img" aria-label="สัดส่วนสถานะทีมวันนี้">${[["on",cOn],["late",cLate],["done",cDone],["leave",cLeave],["out",cOut]].map(([k,v])=>v?`<i class="is-${k}" style="flex:${v}"></i>`:"").join("")}</div>
+            <div class="bento-hero-feed"><div class="bento-hero-feed-head"><b>เข้า–ออกล่าสุด</b><span>${_acts.length?fmtInt(_acts.length)+" รายการวันนี้":""}</span></div><ul>${_acts.length?_acts.slice(0,4).map(a=>`<li class="act-${a.tone}"><span>${a.time?esc(a.time):"—"}</span><i></i><b>${esc(a.name)}</b><small>${a.label}</small></li>`).join(""):`<li class="is-empty">ยังไม่มีใครลงเวลาวันนี้ · กะเริ่ม ${esc(dashShiftStart)} น.</li>`}</ul></div>
             <div class="bento-hero-stats">
               <span><small>ตรงเวลา</small><b>${fmtInt(cOn)}</b></span>
               <span><small>มาสาย</small><b>${fmtInt(cLate)}</b></span>

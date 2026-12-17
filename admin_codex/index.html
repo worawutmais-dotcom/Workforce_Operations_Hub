@@ -5090,6 +5090,21 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 @media (max-width:1200px){#page-dashboard .dash-bento{grid-template-areas:"hero hero" "ring kpi" "team team" "queue queue" "alert alert" "bonus bonus" "cal cal"!important}}
 @media (max-width:640px){#page-dashboard .dash-bento{grid-template-areas:"hero" "ring" "kpi" "team" "queue" "alert" "bonus" "cal"!important}}
 #page-dashboard .dash-bento>.bonus-panel .bonus-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+/* Hero fill: status bar + latest check-ins instead of empty space. */
+#page-dashboard .dash-bento .bento-hero-bar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:#e6ebf0}
+#page-dashboard .dash-bento .bento-hero-bar i{display:block;height:100%}
+#page-dashboard .dash-bento .bento-hero-bar .is-on{background:#0d8577}#page-dashboard .dash-bento .bento-hero-bar .is-late{background:#d58a1c}#page-dashboard .dash-bento .bento-hero-bar .is-done{background:#3f7fd6}#page-dashboard .dash-bento .bento-hero-bar .is-leave{background:#8b5cf6}#page-dashboard .dash-bento .bento-hero-bar .is-out{background:#cbd5df}
+#page-dashboard .dash-bento .bento-hero-feed{flex:1;min-height:0;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+#page-dashboard .dash-bento .bento-hero-feed-head{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}#page-dashboard .dash-bento .bento-hero-feed-head span{color:var(--muted);font-size:12px}
+#page-dashboard .dash-bento .bento-hero-feed ul{list-style:none;margin:0;padding:0}
+#page-dashboard .dash-bento .bento-hero-feed li{display:grid;grid-template-columns:46px 10px minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
+#page-dashboard .dash-bento .bento-hero-feed li:first-child{border-top:0}
+#page-dashboard .dash-bento .bento-hero-feed li span{color:var(--muted);font-variant-numeric:tabular-nums}
+#page-dashboard .dash-bento .bento-hero-feed li i{width:8px;height:8px;border-radius:50%;background:#0d8577}
+#page-dashboard .dash-bento .bento-hero-feed li.act-late i{background:#d58a1c}#page-dashboard .dash-bento .bento-hero-feed li.act-out i{background:#3f7fd6}#page-dashboard .dash-bento .bento-hero-feed li.act-leave i{background:#8b5cf6}
+#page-dashboard .dash-bento .bento-hero-feed li small{color:var(--muted)}
+#page-dashboard .dash-bento .bento-hero-feed li.is-empty{display:block;color:var(--muted);padding:14px 0;text-align:center}
+#page-dashboard .dash-bento .bento-hero-stats{margin-top:0}
 </style>
 </head>
 <body>
@@ -6387,6 +6402,8 @@ async function renderDashboard(data, preloaded={}){
             <div class="bento-hero-top"><span class="cc-eyebrow"><i></i>${fmtDate(todayISO())} · <span id="ccClock" aria-label="เวลาปัจจุบัน">--:--</span> · กะงานวันนี้ ${esc(dashShiftStart)}–${esc(shiftEnd)} น. · ผ่อนผัน ${fmtInt(dashGrace)} นาที</span>
               <button class="btn dashboard-time-entry" data-act="clock">${SVG.clock} บันทึกเวลาแทน</button></div>
             <h2>${heroHeadline}</h2>
+            <div class="bento-hero-bar" role="img" aria-label="สัดส่วนสถานะทีมวันนี้">${[["on",cOn],["late",cLate],["done",cDone],["leave",cLeave],["out",cOut]].map(([k,v])=>v?`<i class="is-${k}" style="flex:${v}"></i>`:"").join("")}</div>
+            <div class="bento-hero-feed"><div class="bento-hero-feed-head"><b>เข้า–ออกล่าสุด</b><span>${_acts.length?fmtInt(_acts.length)+" รายการวันนี้":""}</span></div><ul>${_acts.length?_acts.slice(0,4).map(a=>`<li class="act-${a.tone}"><span>${a.time?esc(a.time):"—"}</span><i></i><b>${esc(a.name)}</b><small>${a.label}</small></li>`).join(""):`<li class="is-empty">ยังไม่มีใครลงเวลาวันนี้ · กะเริ่ม ${esc(dashShiftStart)} น.</li>`}</ul></div>
             <div class="bento-hero-stats">
               <span><small>ตรงเวลา</small><b>${fmtInt(cOn)}</b></span>
               <span><small>มาสาย</small><b>${fmtInt(cLate)}</b></span>
