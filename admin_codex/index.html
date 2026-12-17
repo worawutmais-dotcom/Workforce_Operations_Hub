@@ -7893,7 +7893,25 @@ async function printTimesheet(line,period,days,specialByDate={}){
   const hm=(m)=>{ m=Number(m||0); if(!m) return "—"; return Math.floor(m/60)+":"+String(m%60).padStart(2,"0"); };
   if(!state.empById[line.employeeId]){ try{ await loadEmployees(true); }catch(_){} }
   const empRole=state.empById[line.employeeId]?.role||line.role||"";
-  const list=(days||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  // A timesheet lists every day of the period, not only days with a punch:
+  // absent workdays, approved leave, days off and holidays are part of the record.
+  let list=(days||[]).slice();
+  if(period?.start&&period?.end){
+    const [st,hl,lv]=await Promise.all([api("admin_get_settings").catch(()=>({settings:{}})),api("admin_list_holidays").catch(()=>({holidays:[]})),api("admin_list_leave_requests").catch(()=>({requests:[]}))]);
+    const workdays=new Set(String(st.settings?.workdays||"1,2,3,4,5").split(",").map(x=>x.trim()));
+    const hol={}; (hl.holidays||[]).forEach(h=>{ if(String(h.name||"")!=="กำหนด OT รายวัน") hol[h.date]=h.name||"วันหยุด"; });
+    const leave=new Set(); (lv.requests||[]).filter(r=>r.employeeId===line.employeeId&&r.status==="approved").forEach(r=>{ for(let t=Date.parse(r.startDate+"T00:00:00Z");t<=Date.parse((r.endDate||r.startDate)+"T00:00:00Z");t+=864e5) leave.add(new Date(t).toISOString().slice(0,10)); });
+    const have=new Map(list.map(d=>[String(d.date),d])), today=todayISO();
+    for(let t=Date.parse(period.start+"T00:00:00Z");t<=Date.parse(period.end+"T00:00:00Z");t+=864e5){
+      const iso=new Date(t).toISOString().slice(0,10); const cur=have.get(iso);
+      if(cur&&(cur.checkIn||cur.checkOut)) continue;
+      const dow=new Date(t).getUTCDay();
+      const base=leave.has(iso)?"leave":hol[iso]?"off":!workdays.has(String(dow))?"off":iso>today?"future":"absent";
+      have.set(iso,{...(cur||{}),date:iso,checkIn:"",checkOut:"",workedMinutes:0,status:base,base,holName:hol[iso]||cur?.holName||""});
+    }
+    list=[...have.values()];
+  }
+  list.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   let sumWorked=0, present=0, absent=0, late=0, holidayWork=0;
   const rows=list.map(d=>{
     const dt=new Date(String(d.date)+"T00:00:00+07:00"), dow=isNaN(dt)?0:dt.getDay();
@@ -8055,9 +8073,10 @@ async function viewSnapshot(payrollId){
     body.append(tbl);
     const exp=el(`<button class="btn sub">ส่งออก CSV</button>`); exp.onclick=()=>exportCSV(data,"locked");
     const register=el(`<button class="btn sub">เปิดทะเบียนสลิป</button>`); register.onclick=()=>viewPayslipRegister(payrollId);
+    const all=el(`<button class="btn">ออกสลิปทุกคน (${(data.lines||[]).length} ใบ)</button>`); all.onclick=()=>withBtn(all,async()=>{ await issueAllPayslips(data); closeModal(); viewSnapshot(payrollId); });
     const close=el(`<button class="btn">ปิด</button>`); close.onclick=closeModal;
     tbl.querySelectorAll("[data-payslip]").forEach(b=>b.onclick=()=>payrollTimesheetDialog(data.lines.find(l=>l.employeeId===b.dataset.payslip),{start:data.startDate,end:data.endDate},data));
-    openModal("ตรวจงวดและออกสลิป "+payrollId, body, [register, exp, close]);
+    openModal("ตรวจงวดและออกสลิป "+payrollId, body, [register, exp, close, all]);
   }catch(err){ toast(err.message,"bad"); }
 }
 
@@ -9853,9 +9872,37 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
         <div class="sign"><div class="line">ผู้จ่ายเงิน<br>${esc(issuer.name)}</div></div>
       </div>
     </div></body></html>`;
+  if(payslipCapture){ payslipCapture.push(html); return; }
   const w=window.open("","_blank");
   if(!w){ toast("เบราว์เซอร์บล็อก popup — อนุญาตแล้วลองใหม่","bad"); return; }
   w.document.open(); w.document.write(html); w.document.close();
+}
+// Issue every slip of a locked period at once and print them in ONE document
+// (one page per employee). The window is opened on the click itself so the
+// browser's pop-up blocker allows it; slips are written in when ready.
+let payslipCapture=null;
+async function issueAllPayslips(data){
+  const lines=data.lines||[];
+  if(!lines.length) return toast("งวดนี้ไม่มีพนักงาน","bad");
+  const w=window.open("","_blank");
+  if(!w) return toast("เบราว์เซอร์บล็อก popup — อนุญาตแล้วลองใหม่","bad");
+  w.document.write('<p style="font:16px sans-serif;padding:24px">กำลังออกสลิป '+lines.length+' ใบ…</p>');
+  const pages=[], failed=[];
+  payslipCapture=pages;
+  try{
+    for(const l of lines){
+      try{
+        const r=await api("admin_issue_payslip",{payrollId:data.payrollId,startDate:data.startDate,endDate:data.endDate,employeeId:l.employeeId});
+        await printPayslip(r.line,{start:r.startDate,end:r.endDate,lockedAt:r.lockedAt,paidAt:r.paidAt,paymentReference:r.paymentReference},false,r.issuerSettings||{});
+      }catch(err){ failed.push(empName(l.employeeId)+": "+err.message); }
+    }
+  }finally{ payslipCapture=null; }
+  if(!pages.length){ w.close(); return toast("ออกสลิปไม่สำเร็จ · "+failed.join(" · "),"bad"); }
+  const style=(pages[0].match(/<style[\s\S]*?<\/style>/)||[""])[0];
+  const bodyOf=h=>(h.match(/<body[^>]*>([\s\S]*)<\/body>/)||[,h])[1].replace(/<div class="tb">[\s\S]*?<\/div>/,"");
+  const doc=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>สลิปเงินเดือน ${esc(data.payrollId)} (${pages.length} ใบ)</title>${style}<style>.slip-page{break-after:page;page-break-after:always}.slip-page:last-child{break-after:auto;page-break-after:auto}@media screen{.slip-page{margin-bottom:28px}}</style></head><body><div class="tb"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ทั้งหมด / บันทึก PDF (${pages.length} ใบ)</button></div>${pages.map(h=>'<section class="slip-page">'+bodyOf(h)+'</section>').join("")}</body></html>`;
+  w.document.open(); w.document.write(doc); w.document.close();
+  toast(`ออกสลิปแล้ว ${pages.length} ใบ${failed.length?" · ไม่สำเร็จ "+failed.length+": "+failed.join(" · "):""}`,failed.length?"bad":"good");
 }
 
 function compressInvoiceLogo(file){
