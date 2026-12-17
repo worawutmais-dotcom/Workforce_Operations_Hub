@@ -3320,59 +3320,13 @@ class _LeaveFormState extends State<_LeaveForm> {
   final _reason = TextEditingController();
   int? _selectedWorkdays;
   bool _checkingWorkdays = false;
-  Map<String, dynamic>? _balance;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadBalance();
-  }
-
-  // Remaining days per leave type, so the employee sees what they have left
-  // before choosing dates. Pending requests already count against the quota.
-  Future<void> _loadBalance() async {
-    try {
-      final b = await BvnApi().leaveBalance(widget.token);
-      if (mounted) setState(() => _balance = b);
-    } catch (_) {
-      // Optional hint only; the form still works without it.
-    }
-  }
 
   @override
   void didUpdateWidget(covariant _LeaveForm oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.active && !oldWidget.active) {
       BvnApi().clearEmployeeCache(widget.token);
-      _loadBalance();
     }
-  }
-
-  Widget _balanceLine() {
-    final b = _balance;
-    if (b == null) return const SizedBox.shrink();
-    int n(dynamic m, String k) => ((m is Map ? m[k] : 0) as num? ?? 0).round();
-    String left(String k, String label) {
-      final quota = n(b['quota'], k);
-      final rem = quota - n(b['used'], k) - n(b['pending'], k);
-      return '$label เหลือ ${rem < 0 ? 0 : rem}/$quota';
-    }
-    final pend = ['sick', 'personal', 'vacation', 'other']
-        .fold<int>(0, (t, k) => t + n(b['pending'], k));
-    final pendText = pend > 0 ? '\nรออนุมัติ $pend วัน (หักจากสิทธิ์แล้ว)' : '';
-    return Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEFF6F4),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        'สิทธิ์ลาปีนี้ (วันทำงาน): ${left('sick', 'ป่วย')} · '
-        '${left('personal', 'กิจ')} · ${left('vacation', 'พักร้อน')}$pendText',
-        style: const TextStyle(fontSize: 12.5, height: 1.45),
-      ),
-    );
   }
 
   @override
@@ -3437,7 +3391,6 @@ class _LeaveFormState extends State<_LeaveForm> {
       );
       // The month calendar and balance must show the new request right away.
       BvnApi().clearEmployeeCache(widget.token);
-      _loadBalance();
       if (mounted) {
         setState(() {
           _start = null;
@@ -3535,7 +3488,6 @@ class _LeaveFormState extends State<_LeaveForm> {
           'ขอลางาน',
           style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
         ),
-        _balanceLine(),
         if (_start != null && _end != null && !_end!.isBefore(_start!)) ...[
           const SizedBox(height: 10),
           Builder(
