@@ -5111,6 +5111,17 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 :root:not(#_) #page-dashboard .dash-bento .bento-alert.focused-attention .focused-attention-list{margin:0!important;padding:0!important;display:grid;gap:6px}
 :root:not(#_) #page-dashboard .dash-bento .bento-alert.focused-attention .focused-attention-row{width:100%!important;margin:0!important;box-sizing:border-box;border-radius:10px!important;min-width:0}
 :root:not(#_) #page-dashboard .dash-bento .bento-alert.focused-attention .focused-attention-row *{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* Bento dark mode: cards on dark surface, readable text. */
+:root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero,:root[data-theme="dark"] #page-dashboard .dash-bento .bento-card,:root[data-theme="dark"]:not(#_) #page-dashboard .dash-bento .bento-alert.focused-attention{background:var(--dark-surface)!important;border-color:var(--dark-line)!important;color:var(--dark-text)!important}
+:root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero{border-top-color:#2bb3a0!important}
+:root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero h2,:root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero-stats b,:root[data-theme="dark"] #page-dashboard .dash-bento .bento-kpi b,:root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero-feed b,:root[data-theme="dark"] #page-dashboard .dash-bento .bento-title{color:var(--dark-text)!important}
+:root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero-stats span,:root[data-theme="dark"] #page-dashboard .dash-bento .bento-kpi{background:var(--dark-raised)!important;border-color:var(--dark-line)!important;color:var(--dark-text)!important}
+:root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero-stats small,:root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero .cc-eyebrow,:root[data-theme="dark"] #page-dashboard .dash-bento .bento-kpi small,:root[data-theme="dark"] #page-dashboard .dash-bento .bento-kpi span,:root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero-feed small,:root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero-feed li span,:root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero-feed-head span{color:var(--dark-muted)!important}
+:root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero-feed,:root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero-feed li{border-color:var(--dark-line)!important}
+:root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero-bar{background:var(--dark-raised)}
+:root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero-bar .is-out{background:#3a4d63}
+/* Hero meta line: keep date and time pieces from breaking mid-phrase on phones. */
+#page-dashboard .dash-bento .bento-hero .cc-eyebrow{line-height:1.6}
 </style>
 </head>
 <body>
