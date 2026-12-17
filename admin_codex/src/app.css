@@ -5024,3 +5024,40 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 #page-people .people-dossier-top .people-dossier-actions{flex-wrap:wrap}
 #page-people .employee-table{min-width:0!important}
 #page-people .employee-table td,#page-people .employee-table th{padding-left:10px;padding-right:10px}
+
+/* ===== Dashboard Bento (2026-12-17) ===== */
+#page-dashboard .dash-bento{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"hero hero ring kpi" "team team queue queue" "team team alert alert" "bonus bonus bonus bonus" "cal cal cal cal";gap:14px!important;align-items:start}
+#page-dashboard .dash-bento>*{margin:0!important;min-width:0}
+#page-dashboard .bento-hero{grid-area:hero;background:#15324f;color:#fff;border-radius:14px;padding:18px 20px;align-self:stretch;display:flex;flex-direction:column;gap:10px}
+#page-dashboard .bento-hero-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+#page-dashboard .bento-hero .cc-eyebrow{color:#c3d1df;font-size:12px}
+#page-dashboard .bento-hero h2{margin:0;font-size:24px;line-height:1.25;color:#fff}
+#page-dashboard .bento-hero-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:auto}
+#page-dashboard .bento-hero-stats span{background:rgba(255,255,255,.08);border-radius:10px;padding:8px 10px}
+#page-dashboard .bento-hero-stats small{display:block;color:#c3d1df;font-size:12px}#page-dashboard .bento-hero-stats b{font-size:22px;color:#fff}
+#page-dashboard .bento-hero .dashboard-time-entry{background:#fff;color:#15324f}
+#page-dashboard .bento-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;align-self:stretch}
+#page-dashboard .bento-ring{grid-area:ring;display:flex;flex-direction:column;align-items:center;gap:10px}
+#page-dashboard .bento-ring .focused-attendance-legend{width:100%}
+#page-dashboard .bento-kpis{grid-area:kpi;display:flex;flex-direction:column;gap:10px;padding:10px}
+#page-dashboard .bento-kpi{flex:1;text-align:left;border:1px solid var(--line);background:var(--soft,#f4f7fb);border-radius:10px;padding:10px 12px;cursor:pointer;font:inherit;color:var(--ink)}
+#page-dashboard .bento-kpi:hover{border-color:var(--c-teal,#0d8577)}
+#page-dashboard .bento-kpi small{display:block;color:var(--muted);font-size:12px}#page-dashboard .bento-kpi b{display:block;font-size:22px;line-height:1.25}#page-dashboard .bento-kpi span{font-size:12px;color:var(--muted)}
+#page-dashboard .bento-team{grid-area:team}#page-dashboard .bento-queue{grid-area:queue}#page-dashboard .bento-alert{grid-area:alert;padding:14px}
+#page-dashboard .dash-bento>.bonus-panel{grid-area:bonus}#page-dashboard .bento-cal{grid-area:cal}
+@media (max-width:1200px){#page-dashboard .dash-bento{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"hero hero" "ring kpi" "team team" "queue queue" "alert alert" "bonus bonus" "cal cal"}}
+@media (max-width:640px){#page-dashboard .dash-bento{grid-template-columns:1fr;grid-template-areas:"hero" "ring" "kpi" "team" "queue" "alert" "bonus" "cal"}#page-dashboard .bento-hero-stats{grid-template-columns:repeat(3,1fr)}}
+#page-dashboard .bento-title{align-self:flex-start;font-size:14px}
+#page-dashboard .dash-bento .bento-hero h2{color:#fff!important;font-size:24px!important}
+#page-dashboard .dash-bento .bento-hero-stats b{color:#fff!important}
+#page-dashboard .dash-bento .bento-hero-stats small,#page-dashboard .dash-bento .bento-hero .cc-eyebrow{color:#c3d1df!important}
+#page-dashboard .dash-bento .bento-hero .dashboard-time-entry{white-space:nowrap;background:#fff!important;color:#15324f!important;border:0!important;display:inline-flex;align-items:center;gap:6px;width:auto!important;height:auto!important;padding:7px 12px!important}
+#page-dashboard .dash-bento .bento-hero .dashboard-time-entry svg{width:16px;height:16px}
+#page-dashboard .dash-bento .bento-ring .focused-attendance-donut{width:150px!important;height:150px!important;flex:none}
+/* Team card in the bento: 5 tidy columns; the clock buttons sit on the right in one line. */
+#page-dashboard .dash-bento .bento-team .team-register-head{display:none!important}
+#page-dashboard .dash-bento .bento-team .team-row{grid-template-columns:32px minmax(0,1fr) auto auto auto!important;gap:10px!important;align-items:center}
+#page-dashboard .dash-bento .bento-team .tc-time-flow{min-width:0;width:auto!important}
+#page-dashboard .dash-bento .bento-team .tc-actions{display:flex!important;flex-direction:row!important;gap:4px;width:auto!important;white-space:nowrap}
+#page-dashboard .dash-bento .bento-team .tc-actions .btn{writing-mode:horizontal-tb!important;white-space:nowrap;padding:4px 8px!important;width:auto!important;height:auto!important}
+@media (max-width:1500px){#page-dashboard .dash-bento .bento-team .tc-actions .btn{display:none!important}}

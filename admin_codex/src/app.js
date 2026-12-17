@@ -934,7 +934,11 @@ async function renderDashboard(data, preloaded={}){
     // HR needs to know whether attendance is ready for payroll before leaving
     // the dashboard. This is a summary read only; the payroll page remains the
     // sole place that can calculate, lock, pay, or issue a statement.
-    const [owner, payrollList]=canFinance ? await Promise.all([optional(true,"admin_owner_overview",{}), optional(true,"admin_list_payrolls",{periods:[]})]) : [{}, {periods:[]}];
+    const [owner, payrollList, dashAdvD]=canFinance ? await Promise.all([optional(true,"admin_owner_overview",{}), optional(true,"admin_list_payrolls",{periods:[]}), optional(true,"admin_list_advances",{advances:[]})]) : [{}, {periods:[]}, {advances:[]}];
+    const dashAdvs=dashAdvD.advances||[];
+    const advOwed=dashAdvs.filter(a=>a.status==="paid").reduce((t,a)=>t+Number(a.remaining||0),0);
+    const advOwedPeople=new Set(dashAdvs.filter(a=>a.status==="paid"&&Number(a.remaining||0)>0).map(a=>a.employeeId)).size;
+    const advToPay=dashAdvs.filter(a=>a.status==="approved");
     // Locked but not yet marked paid for more than a day: easy to forget, and
     // employees ask "was I paid?". Surface it in the work queue (owner review).
     const unpaidLocked=(payrollList.periods||[]).filter(p=>p.status==="locked"&&p.paymentStatus!=="paid"&&p.lockedAt&&(Date.now()-Date.parse(p.lockedAt))>24*3600*1000);
@@ -1189,28 +1193,34 @@ async function renderDashboard(data, preloaded={}){
         ? `<button class="cc-command-alert" type="button" data-nav="owner"><span class="cc-command-alert-icon">!</span><span><b>มี ${fmtInt(commandAlertCount)} จุดที่ต้องติดตามวันนี้</b><small>${heroSub}</small></span><em>เปิด Timesheet ›</em></button>`
         : `<div class="cc-command-alert calm"><span class="cc-command-alert-icon">✓</span><span><b>สถานะเวลาทำงานปกติ</b><small>ไม่มีเวลาเข้า–ออกหรือสถานะทีมที่ต้องตรวจเพิ่ม</small></span></div>`;
       const SVG={clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',late:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 4.3 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z"/></svg>',inbox:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M4 7h16v12H4z"/></svg>',search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',wallet:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12"/><circle cx="17" cy="13" r="1.3"/></svg>'};
+      const queueBreakdown=[["time","เวลาไม่ครบ"],["ot","OT รออนุมัติ"],["leave","ลารออนุมัติ"],["profile","ข้อมูลไม่ครบ"],["payroll","เงินเดือน"]]
+        .map(([k,l])=>[l,actionQueue.filter(x=>x.kind===k).length]).filter(x=>x[1]>0).map(x=>`${x[0]} ${fmtInt(x[1])}`).join(" · ")||"ไม่มีงานค้าง";
       node.innerHTML=`
-        <div class="cc dashboard-operations-canvas">
-          <header class="focused-command" aria-label="คำสั่งภาพรวมวันนี้">
-            <div><div class="cc-eyebrow"><i></i>ศูนย์ปฏิบัติการกำลังคน · ${fmtDate(todayISO())}</div><h2>ภาพรวมวันนี้</h2></div>
-            <div class="focused-command-actions"><span>${lineIcon("calendar")} ${fmtDate(todayISO())}</span><span id="ccClock" aria-label="เวลาปัจจุบัน">--:--</span><span>กะ ${esc(dashShiftStart)}–${esc(shiftEnd)} น.</span><button class="btn dashboard-time-entry" data-act="clock">${SVG.clock} บันทึกเวลาแทน</button></div>
-          </header>
-          <section class="focused-attendance-overview" aria-label="สรุปการลงเวลาวันนี้">
-            <div class="focused-attendance-title"><b>ภาพรวมการลงเวลา</b><span>${heroHeadline}</span><button type="button" class="btn sub sm" data-jump-queue>ดูงานค้าง · ${fmtInt(actionQueue.length)}</button></div>
-            <div class="focused-attendance-body">
-              <div class="focused-attendance-donut" style="background:conic-gradient(${_stops})"><div><b>${_presentPct}%</b><span>เข้างานแล้ว</span></div></div>
-              <div class="focused-attendance-legend">${overviewLegendHtml}</div>
-            </div>
-            <aside class="focused-attention" aria-label="ประเด็นที่ต้องดูแลก่อน"><div class="focused-attention-head"><div><b>ประเด็นที่ต้องดูแลก่อน</b><span>รายการที่กระทบการลงเวลาและกำลังคน</span></div><em>${priorityAttentionLabel}</em></div>${priorityAttentionHtml}</aside>
-            <div class="focused-attendance-shift"><span>กะงานวันนี้</span><b>${esc(dashShiftStart)}–${esc(shiftEnd)} น.</b><small>ผ่อนผันสาย ${fmtInt(dashGrace)} นาที</small></div>
-          </section>
-          <section class="cc-main cc-team-first focused-team-layout dashboard-flat-workspace dashboard-expanded-workspace dash-work">
-            <div class="cc-main-col cc-work cc-team-primary">
-            <div class="panel cc-decide cc-work-queue-left"><div class="head"><div class="wq-title"><b>งานที่ต้องจัดการ</b><span>${fmtInt(actionQueue.length)} รายการ</span></div><div class="spacer"></div><button class="btn ok sm" type="button" data-act="ot">+ บันทึก OT</button></div><div class="body flush work-queue">${workQueueHtml}</div></div>
-            <div class="panel team-register hr-team"><div class="head"><div><b>ทีมวันนี้</b><span class="sub" style="margin-left:8px">คลิกชื่อเพื่อดูประวัติ · ปุ่ม ⋯ เพื่อบันทึกเวลาหรือแก้ข้อมูล</span></div><div class="spacer"></div><div class="team-status-summary" aria-label="สรุปสถานะทีม"><span class="not-in">ยังไม่เข้า <b>${fmtInt(cOut)}</b></span><span class="working">ทำงาน <b>${fmtInt(cOn+cLate)}</b></span><span class="finished">ออกแล้ว <b>${fmtInt(cDone)}</b></span></div></div><div class="body"><div class="team-register-head"><span></span><span>พนักงาน</span><span>เข้างาน</span><span>ออกงาน</span><span>สถานะ</span><span>การทำงาน</span></div><div class="team-grid">${teamHtml}</div></div></div>
+        <div class="cc dashboard-operations-canvas dash-bento">
+          <section class="bento-hero" aria-label="สถานะวันนี้">
+            <div class="bento-hero-top"><span class="cc-eyebrow"><i></i>${fmtDate(todayISO())} · <span id="ccClock" aria-label="เวลาปัจจุบัน">--:--</span> · กะงานวันนี้ ${esc(dashShiftStart)}–${esc(shiftEnd)} น. · ผ่อนผัน ${fmtInt(dashGrace)} นาที</span>
+              <button class="btn dashboard-time-entry" data-act="clock">${SVG.clock} บันทึกเวลาแทน</button></div>
+            <h2>${heroHeadline}</h2>
+            <div class="bento-hero-stats">
+              <span><small>ตรงเวลา</small><b>${fmtInt(cOn)}</b></span>
+              <span><small>มาสาย</small><b>${fmtInt(cLate)}</b></span>
+              <span><small>ลา</small><b>${fmtInt(cLeave)}</b></span>
+              <span><small>ยังไม่เข้า</small><b>${fmtInt(cOut)}</b></span>
+              <span><small>ออกแล้ว</small><b>${fmtInt(cDone)}</b></span>
             </div>
           </section>
-          <section class="dash-cal-full">
+          <section class="bento-card bento-ring" aria-label="สัดส่วนการเข้างาน"><b class="bento-title">ภาพรวมการลงเวลา</b>
+            <div class="focused-attendance-donut" style="background:conic-gradient(${_stops})"><div><b>${_presentPct}%</b><span>เข้างานแล้ว</span></div></div>
+            <div class="focused-attendance-legend">${overviewLegendHtml}</div>
+          </section>
+          <section class="bento-card bento-kpis" aria-label="ตัวเลขสำคัญ">
+            <button type="button" class="bento-kpi" data-jump-queue><small>งานค้าง</small><b>${fmtInt(actionQueue.length)}</b><span>${esc(queueBreakdown)}</span></button>
+            ${canFinance?`<button type="button" class="bento-kpi" data-nav="advances"><small>เงินเบิกค้างคืน</small><b>${fmtBaht(advOwed)}</b><span>${fmtInt(advOwedPeople)} คน${advToPay.length?` · รอจ่าย ${fmtInt(advToPay.length)} รายการ`:""}</span></button>`:""}
+          </section>
+          <section class="panel team-register hr-team bento-team"><div class="head"><div><b>ทีมวันนี้</b><span class="sub" style="margin-left:8px">คลิกชื่อเพื่อดูประวัติ · ปุ่ม ⋯ เพื่อบันทึกเวลาหรือแก้ข้อมูล</span></div></div><div class="body"><div class="team-register-head"><span></span><span>พนักงาน</span><span>เข้างาน</span><span>ออกงาน</span><span>สถานะ</span><span>การทำงาน</span></div><div class="team-grid">${teamHtml}</div></div></section>
+          <section class="panel cc-decide cc-work-queue-left bento-queue"><div class="head"><div class="wq-title"><b>งานที่ต้องจัดการ</b><span>${fmtInt(actionQueue.length)} รายการ</span></div><div class="spacer"></div><button class="btn ok sm" type="button" data-act="ot">+ บันทึก OT</button></div><div class="body flush work-queue">${workQueueHtml}</div></section>
+          <aside class="panel focused-attention bento-alert" aria-label="ประเด็นที่ต้องดูแลก่อน"><div class="focused-attention-head"><div><b>เรื่องผิดปกติวันนี้</b><span>สาย · ลา · เวลาไม่ครบ</span></div><em>${priorityAttentionLabel}</em></div>${priorityAttentionHtml}</aside>
+          <section class="dash-cal-full bento-cal">
             ${canOperations?`<aside class="dashboard-calendar-rail" aria-label="ปฏิทินทีม">${dashboardTeamCalendarHtml(calendarMonth, team, calendarDays, String(dashSettings.workdays||"1,2,3,4,5"), leaves, holidayD.holidays||[], times)}</aside>`:""}
           </section>
         </div>`;
