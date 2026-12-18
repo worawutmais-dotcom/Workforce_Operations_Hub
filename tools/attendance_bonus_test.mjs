@@ -189,3 +189,12 @@ assert.equal((await nov(raise,["2026-11-02"])).baseGross,11600);
 records.leave_requests=[];
 assert.equal((await nov({...raise,pay_basis:"hourly",base_rate:80,rate_history:{old:{...daily,pay_basis:"hourly",base_rate:70}}})).baseGross,12640);
 console.log("Historical salary, mid-month, cross-year, absence, OT, leave, daily and hourly tests passed");
+
+const openShiftStatus=(date,time,approved=false)=>bonusView(
+  [{employeeId:"A",date,inTs:Date.parse(date+"T"+time+":00+07:00")}],date,
+  {shift_start:"08:30"},["A"],{until:date,workdays:new Set(["1","2","3","4","5"]),offHolidays:new Set(),leave:approved?{A:new Set(["2027-04-01"])}:{}}
+)[0].status;
+assert.equal(openShiftStatus("2027-04-01","08:30"),"waiting");
+assert.equal(openShiftStatus("2027-04-01","09:00"),"late");
+assert.equal(openShiftStatus("2027-04-02","08:30"),"absent");
+assert.equal(openShiftStatus("2027-04-02","08:30",true),"waiting");

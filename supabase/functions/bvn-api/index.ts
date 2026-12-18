@@ -584,7 +584,22 @@ function bonusView(days:any[], date:string, settings:Record<string,string>, ids:
     return hour*60+min>cutoff;
   }).map(d=>d.employeeId));
   const absentIds = new Set<string>();
-  if (absence) for (const id of ids) { const own = days.filter(d => d.employeeId === id && d.date.startsWith(month)); if (own.length && !totals.get(id) && !late.has(id)) absentIds.add(id); }
+  // An open shift has not earned a bonus yet. Only elapsed scheduled
+  // days without a check-in or approved leave establish an absence.
+  if (absence) for (const id of ids) {
+    if (totals.get(id) || late.has(id)) continue;
+    const seen = new Set(days.filter(d => d.employeeId === id && d.inTs && d.date.startsWith(month)).map(d => d.date));
+    if (!seen.size) continue;
+    for (let t = Date.parse(month + "-01T00:00:00Z"); t < Date.parse(date); t += 86400000) {
+      const iso = new Date(t).toISOString().slice(0,10);
+      if (iso >= absence.until) break;
+      if (absence.workdays.has(String(weekdayOf(iso))) && !absence.offHolidays.has(iso)
+        && !seen.has(iso) && !absence.leave[id]?.has(iso)) {
+        absentIds.add(id);
+        break;
+      }
+    }
+  }
   return ids.map(employeeId=>{
     const amount = totals.get(employeeId) || 0;
     return { employeeId, amount, level:amount ? amount/100-2 : 0, status:amount?"eligible":late.has(employeeId)?"late":absentIds.has(employeeId)?"absent":"waiting" };

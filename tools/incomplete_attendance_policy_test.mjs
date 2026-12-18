@@ -22,7 +22,7 @@ for (const [name, source] of [['bvn-api', api], ['swift-handler', mirror]]) {
 }
 requireToken(admin, 'ตัดออกอัตโนมัติ', 'admin audit label');
 requireToken(admin, 'ยังแสดงใน Timesheet', 'admin audit explanation');
-requireToken(admin, 'ไม่ต้องกดตัด', 'admin makes automatic treatment explicit');
+requireToken(admin, 'ตรวจเวลาและ OT ให้ครบก่อนออกสลิป', 'block early issue while allowing timesheet review');
 forbidToken(admin, 'data-ts-void', 'manual void control');
 requireToken(css, 'ts-auto-cut-cell', 'admin keeps automatic deduction status and correction action from overlapping');
 
