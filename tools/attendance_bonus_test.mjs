@@ -198,3 +198,13 @@ assert.equal(openShiftStatus("2027-04-01","08:30"),"waiting");
 assert.equal(openShiftStatus("2027-04-01","09:00"),"late");
 assert.equal(openShiftStatus("2027-04-02","08:30"),"absent");
 assert.equal(openShiftStatus("2027-04-02","08:30",true),"waiting");
+
+// Imported history affects only explicitly enrolled employees.
+const importedStarts = new Map([["imported","2026-08-01"]]);
+const importedLogs = ["imported","regular"].flatMap(employeeId =>
+  ["08","09","10","11","12"].map(m=>({...logs[0],employeeId,date:"2026-"+m+"-01"})));
+assert.deepEqual(bonusMonths("2026-11-01","2026-11-30","2026-12-18","2026-08-01"),["2026-11"]);
+const novImported = bonusTotals(importedLogs,["2026-11"],515,undefined,importedStarts);
+assert.equal(novImported.get("imported"),600);
+assert.equal(novImported.has("regular"),false);
+assert.equal(bonusTotals(importedLogs,["2026-12"],515,undefined,importedStarts).get("regular"),300);
