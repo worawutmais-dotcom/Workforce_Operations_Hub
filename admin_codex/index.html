@@ -7610,12 +7610,12 @@ let _payWeeklyOn=false, _payWeekday="1", _payWeekOffset=0;
 let _payGroup=(()=>{ try{ return sessionStorage.getItem("ppp_pay_group")||"monthly"; }catch(_){ return "monthly"; } })();
 const payGroupArg=()=>_payWeeklyOn?{payGroup:_payGroup}:{};
 const PAY_WEEKDAY_TH=["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"];
-// The 7 days ending the day before the latest payday on or before today
+// The 7 days ending the day before the next payday on or after today
 // (offset 1 = the week before that).
 function weeklyPayRange(offset=0, weekday=_payWeekday, reference=todayISO()){
   const ref=Date.parse(reference+"T00:00:00Z"), wd=Number(weekday)||0;
-  const back=(new Date(ref).getUTCDay()-wd+7)%7;
-  const pay=ref-back*864e5-offset*7*864e5;
+  const ahead=(wd-new Date(ref).getUTCDay()+7)%7;
+  const pay=ref+ahead*864e5-offset*7*864e5;
   const iso=t=>new Date(t).toISOString().slice(0,10);
   const start=iso(pay-7*864e5), end=iso(pay-864e5), payday=iso(pay);
   return {start,end,payday,label:`สัปดาห์ ${fmtDate(start)} – ${fmtDate(end)} · จ่าย${PAY_WEEKDAY_TH[wd]} ${fmtDate(payday)}`};
@@ -7929,6 +7929,11 @@ async function doPreview(btn){
       const rateWarn=changes.length?'<div class="notice blue">อัตราที่เริ่มใช้ระหว่างงวด · '+changes.join(" / ")+'</div>':"";
       const groupBasis=id=>{ const r=ruleByEmp[id]; const b=r&&(r.payBasis||r.history?.[0]?.payBasis); return b==="daily"?"daily":"monthly"; };
       const activeEmployees=(state.employees||[]).filter(e=>String(e.status||"active").toLowerCase()==="active"&&(!_payWeeklyOn||groupBasis(e.id)===(_payGroup==="daily"?"daily":"monthly")));
+      if(_payWeeklyOn&&_payGroup==="daily"&&!activeEmployees.length){
+        box.innerHTML='<div class="empty" style="padding:28px">ยังไม่มีพนักงานรายวัน · ตั้งประเภทค่าจ้างเป็น “รายวัน” ในหน้ากฎค่าจ้างก่อน</div>';
+        if(summary) summary.innerHTML='<div class="payroll-loading">ไม่มีพนักงานรายวันในงวดนี้</div>';
+        return;
+      }
       const lineByEmp={}; (data.lines||[]).forEach(l=>lineByEmp[l.employeeId]=l);
       const payrollRows=(activeEmployees.length?activeEmployees:(data.lines||[]).map(l=>({id:l.employeeId,name:empName(l.employeeId)}))).map(emp=>{
         const line=lineByEmp[emp.id];
@@ -9967,10 +9972,16 @@ async function renderAdvances(){
     const adv=data.advances||[];
     const pending=adv.filter(a=>a.status==="pending"), approved=adv.filter(a=>a.status==="approved"), paid=adv.filter(a=>a.status==="paid");
     const sum=(arr)=>arr.reduce((s,a)=>s+Number(a.status==="paid" ? a.remaining ?? a.amount : a.amount),0);
+    const lockedNow={};
+    for(const a of adv){
+      if(a.status==="paid"&&Number(a.remaining||0)>0) (lockedNow[a.employeeId]||={name:a.name,owed:0,req:false}).owed+=Number(a.remaining||0);
+      else if(a.status==="pending"||a.status==="approved") (lockedNow[a.employeeId]||={name:a.name,owed:0,req:false}).req=true;
+    }
+    const advLockedHtml=Object.keys(lockedNow).length?`<div style="margin-top:6px">ตอนนี้เบิกใหม่ไม่ได้: ${Object.values(lockedNow).map(x=>`<b>${esc(x.name)}</b> (${x.owed>0?"ค้าง "+fmtBaht(x.owed):"มีคำขอค้าง"})`).join(" · ")}</div>`:"";
     node.innerHTML=`
       ${groupTabsHtml("advances")}
       <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">รายการหักเงินเดือน</div><h2>เงินล่วงหน้าพนักงาน</h2><p>อนุมัติ จ่าย และตรวจผลกระทบก่อนออกสลิปจากตารางเดียว</p></div><div class="directory-count"><b>${fmtInt(pending.length+approved.length)}</b> รายการต้องดำเนินการ</div></div>
-      <div class="notice amber">กติกา: พนักงานต้อง<b>หักเงินเบิกเดิมครบ</b>และไม่มีคำขอค้าง จึงขอเบิกใหม่ได้ · เจ้าของข้ามได้โดยระบุเหตุผล</div>
+      <div class="notice amber">กติกา: พนักงานต้อง<b>หักเงินเบิกเดิมครบ</b>และไม่มีคำขอค้าง จึงขอเบิกใหม่ได้ · เจ้าของข้ามได้โดยระบุเหตุผล${advLockedHtml}</div>
       <div class="notice blue">ขั้นตอน: <b>อนุมัติ</b> → <b>บันทึกจ่ายแล้ว</b> → <b>ตรวจยอดหักใน Payroll</b> → ออกสลิป · แบ่งคืนได้ 1–10 งวด ระบบหักงวดละเท่ากันทุกครั้งที่ล็อกงวดเงินเดือน และเปลี่ยนเป็น “คืนครบ” เมื่อหักครบ</div>
       <div class="cards">
         <div class="card"><div class="label">รออนุมัติ</div><div class="value">${fmtInt(pending.length)}</div><div class="note ${pending.length?"bad":""}">${fmtBaht(sum(pending))}</div></div>
