@@ -381,7 +381,7 @@ async function advanceBlock(employeeId: string) {
 // What the payslip needs to explain base pay deductions (absence, lateness,
 // short hours) after the run is locked. Stored in payroll_lines.breakdown.
 function slipBreakdown(l: any) {
-  return { absentDays: l.absentDays || 0, absenceDeduction: round(num(l.absenceDeduction)), lateMinutes: Math.round(num(l.lateMinutes)), lateAbsenceDeduction: round(num(l.lateAbsenceDeduction)), shortfallMinutes: Math.round(num(l.shortfallMinutes)), shortfallDeduction: round(num(l.shortfallDeduction)), unpaidLeaveDays: l.unpaidLeaveDays || 0, paidLeaveDays: l.paidLeaveDays || 0, payBasis: l.payBasis || "", employmentType: l.employmentType || "employee", whtRate: l.whtRate ?? null };
+  return { absentDays: l.absentDays || 0, absenceDeduction: round(num(l.absenceDeduction)), lateMinutes: Math.round(num(l.lateMinutes)), lateAbsenceDeduction: round(num(l.lateAbsenceDeduction)), shortfallMinutes: Math.round(num(l.shortfallMinutes)), shortfallDeduction: round(num(l.shortfallDeduction)), unpaidLeaveDays: l.unpaidLeaveDays || 0, paidLeaveDays: l.paidLeaveDays || 0, adjustmentItems: l.adjustmentItems || [], adjustmentEarnings: round(num(l.adjustmentEarnings)), adjustmentDeductions: round(num(l.adjustmentDeductions)), payBasis: l.payBasis || "", employmentType: l.employmentType || "employee", whtRate: l.whtRate ?? null };
 }
 type PayGroup = "all" | "monthly" | "daily" | "outsource";
 function payGroupFor(raw: unknown, settings: Record<string, string>): PayGroup {
@@ -909,6 +909,8 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     const line = result[r.employee_id] || { employeeId: r.employee_id, regularMinutes: 0, workDays: 0, otMinutes: 0, baseGross: 0, otGross: 0, shortfallMinutes: 0, shortDays: 0, shortfallDeduction: 0, otTrimmedMinutes: 0, lateDays: 0, lateAbsenceDays: 0, lateAbsenceDeduction: 0 };
     if (r.adjustment_type === "earning") line.adjustment_earnings = (line.adjustment_earnings || 0) + num(r.amount);
     else line.adjustment_deductions = (line.adjustment_deductions || 0) + num(r.amount);
+    // Each extra item (e.g. an outsource event fee) is listed on the slip/bill.
+    (line.adjustmentItems = line.adjustmentItems || []).push({ type: r.adjustment_type === "earning" ? "earning" : "deduction", amount: round(num(r.amount)), label: String(r.reason || "").slice(0, 120) });
     result[r.employee_id] = line;
   });
   // trim_ot: cancel OT up to each employee's total shortfall for the period.

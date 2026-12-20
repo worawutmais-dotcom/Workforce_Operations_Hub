@@ -71,6 +71,15 @@ await check("payGroupFor keeps 'outsource'",()=>assert.equal(payGroupFor("outsou
 records.settings=records.settings.filter(s=>s.key!=="daily_weekly_pay");
 await check("weekly pay off: monthly run includes daily staff, still not outsource",async()=>assert.deepEqual((await previewPayroll("2027-01-11","2027-01-17",[],{},"monthly")).lines.map(l=>l.employeeId).sort(),["D","M"]));
 
+// ---- Named extra items (outsource event fees) are listed on the line
+records.settings=records.settings.concat([{key:"daily_weekly_pay",value:"true"}]);
+records.payroll_adjustments=[
+  {employee_id:"O",target_start:"2027-01-11",target_end:"2027-01-17",adjustment_type:"earning",amount:1500,reason:"งาน Event A",status:"pending"},
+  {employee_id:"O",target_start:"2027-01-11",target_end:"2027-01-17",adjustment_type:"earning",amount:800,reason:"งาน Event B",status:"pending"}];
+const ev=(await previewPayroll("2027-01-11","2027-01-17",[],{},"outsource")).lines[0];
+await check("event items: listed, gross 2,700 + 2,300 = 5,000, WHT 3% = 150",()=>{ assert.deepEqual(ev.adjustmentItems.map(i=>i.label),["งาน Event A","งาน Event B"]); assert.equal(ev.grossPay,5000); assert.equal(ev.wht,150); assert.equal(ev.netPay,4850); });
+records.payroll_adjustments=[];
+
 // ---- Advance rule
 records={advances:[{employee_id:"D",advance_id:"ADV-1",amount:2000,installments:2,repayments:[{amount:1000}],status:"paid"}]};
 await check("block: 1,000 still owed",async()=>{ const b=await advanceBlock("D"); assert.equal(b.blocked,true); assert.equal(b.owed,1000); assert.match(b.reason,/ค้างคืน/); });

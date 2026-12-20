@@ -2316,6 +2316,23 @@ async function bulkApproveOt(requests){
   openModal("อนุมัติ OT หลายรายการ",body,[cancel,ok]);
 }
 
+// Add a named item to this unlocked run (owner 2026-12-20): e.g. an outsource
+// event fee. Each item is its own row on the slip/bill; WHT/SSO follow the run.
+function addRunItemDialog(period, employeeId){
+  const body=el(`<div><div class="notice blue">${esc(empName(employeeId))} · งวด ${fmtDate(period.start)} – ${fmtDate(period.end)} · แสดงเป็นรายการแยกในบิล/สลิป</div>
+    <div class="field"><label for="riLabel">ชื่อรายการ</label><input id="riLabel" maxlength="120" placeholder="เช่น งาน Event เปิดตัวสินค้า 24 ธ.ค." required></div>
+    <div class="grid2"><div class="field"><label for="riType">ประเภท</label><select id="riType"><option value="earning">เพิ่มเงิน</option><option value="deduction">หักเงิน</option></select></div>
+    <div class="field"><label for="riAmount">จำนวนเงิน (บาท)</label><input id="riAmount" type="number" min="0.01" step="0.01" required></div></div></div>`);
+  const cancel=el('<button class="btn sub">ยกเลิก</button>'); cancel.onclick=closeModal;
+  const save=el('<button class="btn ok">เพิ่มรายการ</button>');
+  save.onclick=()=>withBtn(save,async()=>{
+    const label=$("#riLabel",body).value.trim(), amount=Number($("#riAmount",body).value);
+    if(!label||!(amount>0)) return toast("กรอกชื่อรายการและจำนวนเงิน","bad");
+    try{ await api("admin_create_payroll_adjustment",{employeeId,targetStart:period.start,targetEnd:period.end,type:$("#riType",body).value,amount,reason:label}); closeModal(); toast("เพิ่มรายการแล้ว","good"); await refreshPayrollPreviewInPlace(); }
+    catch(err){ toast(err.message,"bad"); }
+  });
+  openModal("เพิ่มรายการในงวดนี้",body,[cancel,save]);
+}
 async function addPayrollAdjustmentDialog(){
   await loadEmployees().catch(()=>{}); const start=$("#pStart")?.value,end=$("#pEnd")?.value;
   const opts=(state.employees||[]).filter(e=>e.status==="active").map(e=>`<option value="${esc(e.id)}">${esc(e.name)} (${esc(e.id)})</option>`).join("");
@@ -2802,7 +2819,8 @@ async function doPreview(btn){
       attachButtonMenu(box,"tr[data-emp]",row=>{ const emp=row.dataset.emp, per=lastPreview?.period; if(!per) return [];
         const ln=(lastPreview?.lines||[]).find(x=>x.employeeId===emp);
         const advItem=ln&&ln.advanceOwed>0?[{label:ln.advanceSkipped?`หักเงินเบิกงวดนี้ (${fmtBaht(ln.advanceDue)})`:`ไม่หักเงินเบิกงวดนี้ · เลื่อนไปงวดหน้า`,fn:()=>setAdvanceSkip(per,emp,!ln.advanceSkipped)}]:[];
-        return [...advItem,{label:"ตรวจ OT รออนุมัติ",fn:()=>otReviewDialog(emp,per.start,per.end,()=>refreshPayrollPreviewInPlace())},
+        const itemLbl=isOutsourceEmp(emp)?"เพิ่มรายการงาน (เช่น ค่างาน Event)":"เพิ่มรายการเงินในงวดนี้";
+        return [...advItem,{label:itemLbl,fn:()=>addRunItemDialog(per,emp)},{label:"ตรวจ OT รออนุมัติ",fn:()=>otReviewDialog(emp,per.start,per.end,()=>refreshPayrollPreviewInPlace())},
           {label:"ดูตัวอย่างสลิป (ร่าง)",fn:()=>draftPayslip(per,emp)},
           {label:"เปิดปฏิทินการทำงาน",fn:()=>openAttendanceCalendar(emp)}]; });
       summary?.querySelectorAll("[data-payroll-desk-action]").forEach(button=>button.onclick=()=>{ if(button.dataset.payrollDeskAction==="issue") readyPayslipReviewDialog(readyPayrollRows,lastPreview.period); else box.scrollIntoView({behavior:"smooth",block:"start"}); });
@@ -5099,7 +5117,15 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
   // own row (absence, lateness, short hours) so the employee can see why.
   const absenceDed=Number(l.absenceDeduction||0), shortDed=Number(l.shortfallDeduction||0);
   const attendDed=round2(absenceDed+lateAbsenceDeduction+shortDed);
-  const fullBase=round2(Number(l.baseGross||0)+attendDed);
+  // Extra items (e.g. outsource event fees) are listed one per row; base pay
+  // excludes them so the rows add up to the gross.
+  const items=Array.isArray(l.adjustmentItems)?l.adjustmentItems:[];
+  const earnItems=items.filter(i=>i.type==="earning"), dedItems=items.filter(i=>i.type!=="earning");
+  const earnSum=round2(earnItems.reduce((t,i)=>t+Number(i.amount||0),0)), dedSum=round2(dedItems.reduce((t,i)=>t+Number(i.amount||0),0));
+  const pureBase=round2(Number(l.baseGross||0)-earnSum);
+  const fullBase=round2(pureBase+attendDed);
+  const itemRowsHtml=earnItems.map(i=>`<tr><td>${esc(i.label||"รายการเพิ่ม")}</td><td class="num">1 รายการ</td><td class="num">${money(i.amount)}</td></tr>`).join("");
+  const otherRest=round2(other-dedSum);
   const subRow=(label,amt)=>`<tr><td style="padding-left:26px;color:#7a2e1a">${label}</td><td class="num">—</td><td class="num" style="color:#7a2e1a">-${money(amt)}</td></tr>`;
   const isMonthlyLine=(l.payBasis||state.empById[l.employeeId]?.payBasis)!=="daily";
   const baseRowsHtml=attendDed>0
@@ -5107,7 +5133,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
       +(absenceDed?subRow(`หักขาดงาน${l.absentDays?` ${fmtInt(l.absentDays)} วัน`:""}`,absenceDed):"")
       +(lateAbsenceDeduction?subRow(`หักมาสาย ${fmtInt(l.lateMinutes||0)} นาที`,lateAbsenceDeduction):"")
       +(shortDed?subRow(`หักชั่วโมงไม่ครบ${l.shortfallMinutes?` ${hrs(l.shortfallMinutes)}`:""}`,shortDed):"")
-    : `<tr><td>ค่าแรงฐาน · ${fmtInt(l.workDays)} วัน (${hrs(l.regularMinutes)})</td><td class="num">${fmtInt(l.workDays)} วัน</td><td class="num">${money(l.baseGross)}</td></tr>`;
+    : (pureBase>0||!earnItems.length?`<tr><td>ค่าแรงฐาน · ${fmtInt(l.workDays)} วัน (${hrs(l.regularMinutes)})</td><td class="num">${fmtInt(l.workDays)} วัน</td><td class="num">${money(pureBase)}</td></tr>`:"");
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8">
     <title>${documentTitle} ${esc(employeeName)}</title>
     <style>${PRINT_FONTS}
@@ -5142,7 +5168,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
       <div class="paysum"><div><span>วันทำงาน</span><b>${fmtInt(l.workDays)} วัน</b></div><div><span>ชั่วโมงปกติ</span><b>${hrs(l.regularMinutes)}</b></div><div><span>ล่วงเวลา (OT)</span><b>${Number(l.otMinutes||0)?hrs(l.otMinutes):"—"}</b></div></div>
       <table><thead><tr><th>รายการ</th><th class="num">จำนวน</th><th class="num">เงิน (บาท)</th></tr></thead>
         <tbody>
-          ${baseRowsHtml}
+          ${baseRowsHtml}${itemRowsHtml}
           ${l.attendanceBonus?`<tr><td>เบี้ยขยัน</td><td class="num">—</td><td class="num">${money(l.attendanceBonus)}</td></tr>`:""}
           ${Number(l.otGross||0)?`<tr><td>ค่าล่วงเวลา (OT) · ${hrs(l.otMinutes)}</td><td class="num">${hrs(l.otMinutes)}</td><td class="num">${money(l.otGross)}</td></tr>`:""}
         </tbody></table>
@@ -5152,7 +5178,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
         ${adv?`<div class="ded"><span>หักเงินล่วงหน้า</span><span>-${money(adv)}</span></div>`:""}
         ${outsourceDoc?"":`<div class="ded"><span>เงินสมทบกองทุนประกันสังคม</span><span>${sso?"-"+money(sso):money(0)}</span></div>`}
         ${wht?`<div class="ded"><span>${outsourceDoc?`หัก ณ ที่จ่าย ${l.whtRate??state.empById[l.employeeId]?.outsourceWhtRate??3}% (ภ.ง.ด.3)`:"ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)"}</span><span>-${money(wht)}</span></div>`:""}
-        ${other?`<div class="ded"><span>รายการหักอื่น</span><span>-${money(other)}</span></div>`:""}
+        ${dedItems.map(i=>`<div class="ded"><span>${esc(i.label||"รายการหัก")}</span><span>-${money(i.amount)}</span></div>`).join("")}${otherRest>0?`<div class="ded"><span>รายการหักอื่น</span><span>-${money(otherRest)}</span></div>`:""}
         <div class="grand"><span>เงินได้สุทธิ</span><span>฿${money(net)}</span></div>
       </div>
       ${ytd?`<div class="paysum" style="margin-top:20px;grid-template-columns:repeat(2,1fr)"><div><span>รายได้สะสมทั้งปี ${esc(String(Number(payYear)+543))} (${fmtInt(ytd.periods)} งวด)</span><b>฿${money(ytd.gross)}</b></div>${outsourceDoc?"":`<div><span>เงินสมทบประกันสังคมสะสม ${esc(String(Number(payYear)+543))}</span><b>฿${money(ytd.sso)}</b></div>`}</div>`:""}
