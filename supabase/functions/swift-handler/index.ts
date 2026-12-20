@@ -378,10 +378,10 @@ async function advanceBlock(employeeId: string) {
 }
 // Daily-paid staff can be paid weekly (settings.daily_weekly_pay). A run then
 // belongs to one pay group so the same dates can be paid once per group.
-type PayGroup = "all" | "monthly" | "daily";
+type PayGroup = "all" | "monthly" | "daily" | "outsource";
 function payGroupFor(raw: unknown, settings: Record<string, string>): PayGroup {
   const g = lc(raw);
-  if (g === "daily" || g === "monthly") return g;
+  if (g === "daily" || g === "monthly" || g === "outsource") return g;
   return settings.daily_weekly_pay === "true" ? "monthly" : "all";
 }
 async function outstandingAdvances(end: string) {
@@ -657,7 +657,7 @@ async function bonusForToday(ids:string[], employeeId?:string) {
 }
 
 async function previewPayroll(start: string, end: string, settleIds: string[] = [], whatIf: Record<string, string> = {}, group: PayGroup = "all") {
-  const empRes = await db.from("employees").select("employee_id,status,last_work_date,bonus_history_from");
+  const empRes = await db.from("employees").select("*");
   if (empRes.error) throw new Error(empRes.error.message);
   const { first, starts } = bonusHistory(empRes.data || []);
   const months = bonusMonths(start, end, todayISO(), first);
@@ -966,7 +966,20 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
       result[id] = { employeeId: id, workDays: 0, regularMinutes: 0, otMinutes: 0, baseGross: 0, otGross: 0 };
     }
   }
-  const inGroup = (id: string) => group === "all" || ((lc(ruleBy[id]?.pay_basis) === "daily") === (group === "daily"));
+  // Outsource staff are paid in their own run (bill, 3% WHT, no SSO).
+  // Monthly runs include daily staff unless weekly pay is on.
+  const outsourceIds = new Set((empRes.data || []).filter((e: any) => e.employment_type === "outsource").map((e: any) => e.employee_id));
+  const whtRateBy: Record<string, number> = {};
+  (empRes.data || []).forEach((e: any) => { whtRateBy[e.employee_id] = e.outsource_wht_rate == null ? 3 : num(e.outsource_wht_rate); });
+  const weeklyOn = settings.daily_weekly_pay === "true";
+  const inGroup = (id: string) => {
+    if (group === "all") return true;
+    const out = outsourceIds.has(id);
+    if (group === "outsource") return out;
+    if (out) return false;
+    const daily = lc(ruleBy[id]?.pay_basis) === "daily";
+    return group === "daily" ? daily : (!daily || !weeklyOn);
+  };
   const lines = Object.values(result).filter((line: any) => inGroup(line.employeeId)).map((line: any) => {
     const rule = ruleBy[line.employeeId] || {};
     const draft = draftByEmployee[line.employeeId] || {};
@@ -978,13 +991,16 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     const gross = round(baseGross + otGross + attendanceBonus);
     // ประกันสังคม base is the regular wage only — OT is excluded from the SSO base.
     const ssoBase = Math.max(0, baseGross);
-    const ssoApplies = ssoEnabled && (ssoDaily || lc(rule.pay_basis) !== "daily");
+    const isOutsource = outsourceIds.has(line.employeeId);
+    const ssoApplies = !isOutsource && ssoEnabled && (ssoDaily || lc(rule.pay_basis) !== "daily");
     const calculatedSso = ssoApplies ? round(Math.min((ssoBase * ssoRate) / 100, runSsoCap)) : 0;
     // This is a company-wide Settings policy, not a per-payslip option.
     const sso = calculatedSso;
     const other = (draft.other_deduction != null ? round(num(draft.other_deduction)) : round(num(rule.other_deduction))) + adjustmentDeductions;
     // ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1) — คำนวณจาก gross ของงวดนี้ (ไม่รวม OT ก็ได้ แต่ใช้ gross ตามจริง).
-    const wht = whtEnabled ? round(computePeriodWHT(gross, sso, whtPersonalAllowance, whtPeriodsPerYear)) : 0;
+    // Outsource: flat withholding (ภ.ง.ด.3, default 3%, 0 = off) on gross pay.
+    const wht = isOutsource ? round(gross * (whtRateBy[line.employeeId] ?? 3) / 100)
+      : whtEnabled ? round(computePeriodWHT(gross, sso, whtPersonalAllowance, whtPeriodsPerYear)) : 0;
     const advanceDetails: PaidAdvance[] = [];
     // The admin may skip this run's installment (draft advance_deduction = 0);
     // it then stays due and is taken in the next run. A leaver's final pay
@@ -998,7 +1014,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     const net = round(Math.max(0, gross - adv - sso - other - wht));
     const advanceDue = round((outstanding[line.employeeId] || []).reduce((t, it) => t + it.amount, 0));
     const advanceOwed = round((outstanding[line.employeeId] || []).reduce((t, it) => t + it.amount + it.remaining, 0));
-    return { ...line, payBasis: lc(rule.pay_basis) || "", advanceSkipped, advanceDue, advanceOwed, advanceDetails, attendanceBonus, adjustmentEarnings, adjustmentDeductions, baseGross, otGross, grossPay: gross, advanceDeduction: adv, sso, wht, otherDeduction: other, netPay: net, draftReview: !!draftByEmployee[line.employeeId], draftBaseGrossOverride: draft.base_gross_override != null ? baseGross : null, draftOtGrossOverride: draft.ot_gross_override != null ? otGross : null, ssoEnabled, draftNote: String(draft.note || ""), shortfallMinutes: Math.round(line.shortfallMinutes || 0), shortDays: line.shortDays || 0, shortfallDeduction: round(line.shortfallDeduction || 0), otTrimmedMinutes: Math.round(line.otTrimmedMinutes || 0), lateDays: line.lateDays || 0, lateMinutes: Math.round(line.lateMinutes || 0), lateAbsenceDays: line.lateAbsenceDays || 0, lateAbsenceDeduction: round(line.lateAbsenceDeduction || 0) };
+    return { ...line, payBasis: lc(rule.pay_basis) || "", employmentType: isOutsource ? "outsource" : "employee", whtRate: isOutsource ? (whtRateBy[line.employeeId] ?? 3) : null, advanceSkipped, advanceDue, advanceOwed, advanceDetails, attendanceBonus, adjustmentEarnings, adjustmentDeductions, baseGross, otGross, grossPay: gross, advanceDeduction: adv, sso, wht, otherDeduction: other, netPay: net, draftReview: !!draftByEmployee[line.employeeId], draftBaseGrossOverride: draft.base_gross_override != null ? baseGross : null, draftOtGrossOverride: draft.ot_gross_override != null ? otGross : null, ssoEnabled, draftNote: String(draft.note || ""), shortfallMinutes: Math.round(line.shortfallMinutes || 0), shortDays: line.shortDays || 0, shortfallDeduction: round(line.shortfallDeduction || 0), otTrimmedMinutes: Math.round(line.otTrimmedMinutes || 0), lateDays: line.lateDays || 0, lateMinutes: Math.round(line.lateMinutes || 0), lateAbsenceDays: line.lateAbsenceDays || 0, lateAbsenceDeduction: round(line.lateAbsenceDeduction || 0) };
   });
   const sum = (k: string) => round(lines.reduce((s: number, l: any) => s + (l[k] || 0), 0));
   return {
@@ -1093,7 +1109,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       return reply(false, error.message || "โหลดรายชื่อพนักงานไม่สำเร็จ");
     }
     return reply(true, "Employees loaded", {
-      employees: (data || []).map((e: any) => ({ id: e.employee_id, name: e.name, lastWorkDate: e.last_work_date || "", role: e.role || "", department: e.department || "", nationalId: e.national_id || "", phone: e.phone || "", status: e.status || "active", locationRequired: e.location_required !== false })),
+      employees: (data || []).map((e: any) => ({ id: e.employee_id, name: e.name, lastWorkDate: e.last_work_date || "", role: e.role || "", department: e.department || "", nationalId: e.national_id || "", phone: e.phone || "", status: e.status || "active", employmentType: e.employment_type === "outsource" ? "outsource" : "employee", taxId: e.tax_id || "", outsourceWhtRate: e.outsource_wht_rate == null ? 3 : num(e.outsource_wht_rate), locationRequired: e.location_required !== false })),
     });
   },
   async admin_upsert_employee(p) {
@@ -1115,6 +1131,19 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const row: any = { employee_id: id, name, role: String(p.role || ""), department: String(p.department || ""), status: lc(p.status) === "inactive" ? "inactive" : "active", location_required: p.locationRequired !== false };
     if (nationalId) row.national_id = nationalId;
     if (p.phone !== undefined) row.phone = phone;
+    // Outsource staff use the same attendance/payroll flow; only the document,
+    // SSO and withholding differ. Older callers leave these fields untouched.
+    if (p.employmentType !== undefined) row.employment_type = lc(p.employmentType) === "outsource" ? "outsource" : "employee";
+    if (p.taxId !== undefined) {
+      const taxId = String(p.taxId || "").replace(/[^0-9]/g, "");
+      if (taxId && !/^\d{13}$/.test(taxId)) return reply(false, "เลขผู้เสียภาษีต้องมี 13 หลัก");
+      row.tax_id = taxId;
+    }
+    if (p.outsourceWhtRate !== undefined) {
+      const rate = num(p.outsourceWhtRate);
+      if (!(rate >= 0 && rate <= 15)) return reply(false, "อัตราหัก ณ ที่จ่ายต้องอยู่ระหว่าง 0–15%");
+      row.outsource_wht_rate = rate;
+    }
     let initialPassword = "";
     if (p.password != null && String(p.password) !== "") row.password = await hashPw(String(p.password));
     else if (isNew) {
@@ -1738,7 +1767,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const { data: pendingOt } = await db.from("time_requests").select("request_id").eq("request_type", "overtime").eq("status", "pending")
       .gte("work_date", data.startDate).lte("work_date", data.endDate);
     if ((pendingOt || []).length) return reply(false, `มี OT รออนุมัติ ${pendingOt!.length} รายการในงวดนี้ — อนุมัติหรือปฏิเสธใน Timesheet ก่อนล็อกงวด`);
-    const payrollId = (group === "daily" ? "PAYW-" : "PAY-") + data.startDate.replace(/-/g, "") + "-" + data.endDate.replace(/-/g, "");
+    const payrollId = (group === "daily" ? "PAYW-" : group === "outsource" ? "PAYO-" : "PAY-") + data.startDate.replace(/-/g, "") + "-" + data.endDate.replace(/-/g, "");
     const { data: periods } = await db.from("payroll_periods").select("payroll_id,start_date,end_date,pay_group");
     const overlap = (periods || []).find((x: any) => String(x.start_date) <= data.endDate && String(x.end_date) >= data.startDate
       && (group === "all" || (x.pay_group || "all") === "all" || x.pay_group === group));

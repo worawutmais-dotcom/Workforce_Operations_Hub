@@ -2027,6 +2027,13 @@ function employeeDialog(emp){
   body.append(el(`<div class="notice blue">จุดเช็กอินจัดการรวมที่หน้า “ตั้งค่า” ไม่ต้องกำหนดรายพนักงาน</div>`));
   body.append(field(isEdit?"รหัสผ่าน":"รหัสผ่านเริ่มต้น (ถ้าต้องการ)", `<input id="fPw" type="text" value="${esc(emp?.password||"")}" autocomplete="new-password" placeholder="${isEdit?"เว้นว่าง = ไม่เปลี่ยนรหัส":"เว้นว่าง = ระบบสุ่มให้"}">`,
     isEdit?"โหมดใช้งานง่าย: รหัสผ่านที่เก็บใน Google Sheet แสดงได้และแก้ไขได้ที่นี่":"ระบบจะแสดงรหัสที่สุ่มให้และบันทึกเป็นข้อความปกติใน Google Sheet"));
+  const outs=emp?.employmentType==="outsource";
+  const typeBox=el(`<div class="grid2"><div class="field"><label for="fEmpType">ประเภทการจ้าง</label><select id="fEmpType"><option value="employee">พนักงาน</option><option value="outsource" ${outs?"selected":""}>Outsource (จ้างทำของ / ผู้รับเหมา)</option></select></div>
+    <div class="field outs-only" ${outs?"":"hidden"}><label for="fTaxId">เลขผู้เสียภาษี (13 หลัก)</label><input id="fTaxId" inputmode="numeric" maxlength="17" value="${esc(emp?.taxId||"")}"></div>
+    <div class="field outs-only" ${outs?"":"hidden"}><label for="fWht">หัก ณ ที่จ่าย (%) · 0 = ไม่หัก</label><input id="fWht" type="number" min="0" max="15" step="0.5" value="${emp?.outsourceWhtRate??3}"></div>
+    <div class="field outs-only sub" ${outs?"":"hidden"} style="align-self:end">Outsource: ใช้ลงเวลา ลา OT เบิก เบี้ยขยันเหมือนพนักงาน · ไม่หักประกันสังคม · ออกเป็นบิลค่าจ้าง</div></div>`);
+  body.append(typeBox);
+  typeBox.querySelector("#fEmpType").onchange=e=>typeBox.querySelectorAll(".outs-only").forEach(x=>x.hidden=e.target.value!=="outsource");
   const chk=el(`<label class="check"><input type="checkbox" id="fLoc" ${(!emp||emp.locationRequired)?"checked":""}> บังคับ GPS ตอนเช็กอิน</label>`);
   body.append(chk);
   if(isEdit){
@@ -2045,7 +2052,9 @@ function employeeDialog(emp){
     const fields={
       name, role:$("#fRole").value.trim(), department:$("#fDept").value.trim(), nationalId:$("#fNationalId").value.replace(/[^0-9]/g,""), phone:$("#fPhone").value.trim(),
       locationRequired:$("#fLoc").checked, password:$("#fPw").value.trim(), updatedBy:state.reviewer||"Admin",
+      employmentType:$("#fEmpType").value, taxId:$("#fTaxId").value.replace(/[^0-9]/g,""), outsourceWhtRate:Number($("#fWht").value||0),
     };
+    if(fields.employmentType==="outsource"&&fields.taxId&&!validThaiId(fields.taxId)){ fieldBad("#fTaxId","เลขผู้เสียภาษีไม่ถูกต้อง"); return; }
     if(isEdit){ fields.employeeId=emp.id; fields.status=$("#fActive").checked?"active":"inactive"; }
     try{
       const data=await api("admin_upsert_employee", fields);
@@ -2374,9 +2383,13 @@ async function reviewTime(btn, requestId, decision){
 let lastPreview=null;
 // Weekly pay for daily staff (owner 2026-12-20). When it is on, payroll runs
 // one pay group at a time: monthly staff by month, daily staff by week.
-let _payWeeklyOn=false, _payWeekday="1", _payWeekOffset=0;
+let _payWeeklyOn=false, _payWeekday="1", _payWeekOffset=0, _payHasOutsource=false;
+// Pay groups are on when weekly pay is on or any outsource staff exist.
+const payGroupsOn=()=>_payWeeklyOn||_payHasOutsource;
+const isOutsourceEmp=id=>state.empById?.[id]?.employmentType==="outsource";
+const payWeekly=()=>_payWeeklyOn&&(_payGroup==="daily"||_payGroup==="outsource");
 let _payGroup=(()=>{ try{ return sessionStorage.getItem("ppp_pay_group")||"monthly"; }catch(_){ return "monthly"; } })();
-const payGroupArg=()=>_payWeeklyOn?{payGroup:_payGroup}:{};
+const payGroupArg=()=>payGroupsOn()?{payGroup:_payGroup}:{};
 const PAY_WEEKDAY_TH=["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"];
 // The 7 days ending the day before the next payday on or after today
 // (offset 1 = the week before that).
@@ -2389,20 +2402,21 @@ function weeklyPayRange(offset=0, weekday=_payWeekday, reference=todayISO()){
   return {start,end,payday,label:`สัปดาห์ ${fmtDate(start)} – ${fmtDate(end)} · จ่าย${PAY_WEEKDAY_TH[wd]} ${fmtDate(payday)}`};
 }
 function payGroupBarHtml(){
-  if(!_payWeeklyOn) return "";
+  if(!payGroupsOn()) return "";
   const w=weeklyPayRange(_payWeekOffset);
   return `<div class="pay-group-tabs" role="tablist" aria-label="กลุ่มการจ่าย">
-      <button type="button" role="tab" data-pay-group="monthly" aria-selected="${_payGroup!=="daily"}">พนักงานรายเดือน</button>
-      <button type="button" role="tab" data-pay-group="daily" aria-selected="${_payGroup==="daily"}">พนักงานรายวัน · จ่ายรายสัปดาห์</button>
+      <button type="button" role="tab" data-pay-group="monthly" aria-selected="${_payGroup==="monthly"}">${_payWeeklyOn?"พนักงานรายเดือน":"พนักงาน"}</button>
+      ${_payWeeklyOn?`<button type="button" role="tab" data-pay-group="daily" aria-selected="${_payGroup==="daily"}">พนักงานรายวัน · จ่ายรายสัปดาห์</button>`:""}
+      ${_payHasOutsource?`<button type="button" role="tab" data-pay-group="outsource" aria-selected="${_payGroup==="outsource"}">Outsource</button>`:""}
     </div>
-    ${_payGroup==="daily"?`<div class="pay-week-bar"><button type="button" class="btn sub sm" data-pay-week="1">‹ สัปดาห์ก่อน</button><b>${esc(w.label)}</b><button type="button" class="btn sub sm" data-pay-week="-1" ${_payWeekOffset<=0?"disabled":""}>สัปดาห์ถัดไป ›</button></div>`:""}`;
+    ${payWeekly()?`<div class="pay-week-bar"><button type="button" class="btn sub sm" data-pay-week="1">‹ สัปดาห์ก่อน</button><b>${esc(w.label)}</b><button type="button" class="btn sub sm" data-pay-week="-1" ${_payWeekOffset<=0?"disabled":""}>สัปดาห์ถัดไป ›</button></div>`:""}`;
 }
 function bindPayGroupBar(){
   const host=$("#payGroupBar"); if(!host) return;
   host.innerHTML=payGroupBarHtml();
   host.querySelectorAll("[data-pay-group]").forEach(b=>b.onclick=()=>{
     _payGroup=b.dataset.payGroup; try{ sessionStorage.setItem("ppp_pay_group",_payGroup); }catch(_){}
-    if(_payGroup==="daily"){ _payWeekOffset=0; const w=weeklyPayRange(0); syncPayrollPeriod(w,"week"); }
+    if(payWeekly()){ _payWeekOffset=0; const w=weeklyPayRange(0); syncPayrollPeriod(w,"week"); }
     else { const r=payrollRange("previous"); syncPayrollPeriod(r,"previous"); }
     bindPayGroupBar(); void doPreview($("#previewBtn"));
   });
@@ -2415,8 +2429,10 @@ function bindPayGroupBar(){
 async function loadPayWeeklySetting(){
   try{ const pol=(await api("admin_get_ot_policy")).policy||{}; _payWeeklyOn=pol.daily_weekly_pay==="true"; _payWeekday=String(pol.daily_pay_weekday||"1"); }
   catch(_){ _payWeeklyOn=false; }
-  if(!_payWeeklyOn) _payGroup="monthly";
-  return _payWeeklyOn;
+  try{ await loadEmployees(); }catch(_){}
+  _payHasOutsource=(state.employees||[]).some(e=>e.employmentType==="outsource"&&String(e.status||"active")==="active");
+  if((_payGroup==="daily"&&!_payWeeklyOn)||(_payGroup==="outsource"&&!_payHasOutsource)||!["monthly","daily","outsource"].includes(_payGroup)) _payGroup="monthly";
+  return payGroupsOn();
 }
 function payrollRange(kind="current", reference=todayISO()){
   const y=Number(reference.slice(0,4)), m=Number(reference.slice(5,7));
@@ -2589,7 +2605,7 @@ async function renderPayroll(){
   });
   // Weekly pay: daily staff open on last week's run; switching tabs swaps the period.
   if(await loadPayWeeklySetting()){
-    if(_payGroup==="daily"){ const w=weeklyPayRange(_payWeekOffset); _payrollLastRange={...w,kind:"week"}; syncPayrollPeriod(w,"week"); }
+    if(payWeekly()){ const w=weeklyPayRange(_payWeekOffset); _payrollLastRange={...w,kind:"week"}; syncPayrollPeriod(w,"week"); }
     bindPayGroupBar();
   }
   // Nothing is calculated until a period is set: first visit opens the dialog.
@@ -2672,7 +2688,7 @@ async function doPreview(btn){
       if(stale())return;
       // A range overlapping an already-locked period would pay those days twice
       // in the preview and is rejected at lock time — say so up front.
-      const grpNow=_payWeeklyOn?_payGroup:"all";
+      const grpNow=payGroupsOn()?_payGroup:"all";
       const lockedOverlap=(periodsData.periods||[]).filter(p=>String(p.startDate)<=endDate&&String(p.endDate)>=startDate&&(grpNow==="all"||(p.payGroup||"all")==="all"||p.payGroup===grpNow)).sort((a,b)=>String(b.endDate).localeCompare(String(a.endDate)));
       const nextFree=lockedOverlap.length?(()=>{ const d=new Date(String(lockedOverlap[0].endDate).slice(0,10)+"T00:00:00Z"); d.setUTCDate(d.getUTCDate()+1); return d.toISOString().slice(0,10); })():"";
       lastPreview={startDate:data.startDate, endDate:data.endDate, lines:data.lines, totalGross:data.totalGross, totalAdvance:data.totalAdvance, totalNet:data.totalNet, period:{start:data.startDate, end:data.endDate, label:""}};
@@ -2696,10 +2712,11 @@ async function doPreview(btn){
       const absWarn=absLines.length?`<div class="notice blue">หักขาดงาน (พนักงานรายเดือน · เงินเดือน ÷ วัน/เดือน × วันขาด): ${absLines.map(l=>`<b>${esc(empName(l.employeeId))}</b> ขาด ${fmtInt(l.absentDays)} วัน จาก ${fmtInt(l.scheduledDays||0)} วันทำงาน = −${fmtBaht(l.absenceDeduction||0)}`).join(" · ")}</div>`:"";
       const rateWarn=changes.length?'<div class="notice blue">อัตราที่เริ่มใช้ระหว่างงวด · '+changes.join(" / ")+'</div>':"";
       const groupBasis=id=>{ const r=ruleByEmp[id]; const b=r&&(r.payBasis||r.history?.[0]?.payBasis); return b==="daily"?"daily":"monthly"; };
-      const activeEmployees=(state.employees||[]).filter(e=>String(e.status||"active").toLowerCase()==="active"&&(!_payWeeklyOn||groupBasis(e.id)===(_payGroup==="daily"?"daily":"monthly")));
-      if(_payWeeklyOn&&_payGroup==="daily"&&!activeEmployees.length){
-        box.innerHTML='<div class="empty" style="padding:28px">ยังไม่มีพนักงานรายวัน · ตั้งประเภทค่าจ้างเป็น “รายวัน” ในหน้ากฎค่าจ้างก่อน</div>';
-        if(summary) summary.innerHTML='<div class="payroll-loading">ไม่มีพนักงานรายวันในงวดนี้</div>';
+      const inPayGroup=id=>{ if(!payGroupsOn()) return true; const out=isOutsourceEmp(id); if(_payGroup==="outsource") return out; if(out) return false; const daily=groupBasis(id)==="daily"; return _payGroup==="daily"?daily:(!daily||!_payWeeklyOn); };
+      const activeEmployees=(state.employees||[]).filter(e=>String(e.status||"active").toLowerCase()==="active"&&inPayGroup(e.id));
+      if(payGroupsOn()&&_payGroup!=="monthly"&&!activeEmployees.length){
+        box.innerHTML=`<div class="empty" style="padding:28px">${_payGroup==="daily"?"ยังไม่มีพนักงานรายวัน · ตั้งประเภทค่าจ้างเป็น “รายวัน” ในหน้ากฎค่าจ้างก่อน":"ยังไม่มี Outsource · ตั้งประเภทการจ้างเป็น Outsource ในหน้าพนักงาน"}</div>`;
+        if(summary) summary.innerHTML=`<div class="payroll-loading">ไม่มี${_payGroup==="daily"?"พนักงานรายวัน":" Outsource"}ในงวดนี้</div>`;
         return;
       }
       const lineByEmp={}; (data.lines||[]).forEach(l=>lineByEmp[l.employeeId]=l);
@@ -3110,7 +3127,8 @@ async function printTimesheet(line,period,days,specialByDate={}){
 async function doLock(btn){
   if(!lastPreview) return;
   if(!await prelockChecklist({start:lastPreview.startDate,end:lastPreview.endDate})) return;
-  if(!await confirmDialog("ล็อกงวดเงินเดือน",
+  if(!await preIssueReview({start:lastPreview.startDate,end:lastPreview.endDate})) return;
+  if(false&&!await confirmDialog("ล็อกงวดเงินเดือน",
     `ล็อกงวด <b>${fmtDate(lastPreview.startDate)} – ${fmtDate(lastPreview.endDate)}</b> ยอดรวม <b>${fmtBaht(lastPreview.totalGross)}</b>?<br>
      เมื่อล็อกแล้ว snapshot จะแก้ไม่ได้อีก (immutable) ตรวจตัวเลขให้ตรงกับที่คำนวณมือก่อน`,
     {danger:true, okText:"ยืนยันล็อก"})) return;
@@ -3264,14 +3282,78 @@ function prelockChecklist(period){
     modalCloseHook=()=>finish(false);
   });
 }
+// Before a run is locked (owner 2026-12-20): 1) review advance installments
+// due this run and choose who is deducted, 2) preview slips/bills, 3) confirm
+// totals. Nothing is locked until step 3 is confirmed.
+function preIssueReview(period){
+  return new Promise(async resolve=>{
+    let done=false; const finish=v=>{ if(done) return; done=true; resolve(v); };
+    let pv;
+    const load=async()=>{ clearApiReadCache(); pv=await api("admin_preview_payroll",{startDate:period.start,endDate:period.end,...payGroupArg()}); };
+    try{ await load(); }catch(err){ toast(err.message,"bad"); return resolve(false); }
+    const docName=_payGroup==="outsource"&&payGroupsOn()?"บิล":"สลิป";
+    let step=1;
+    const body=el('<div class="preissue"></div>');
+    const back=el('<button class="btn sub">ยกเลิก</button>'), next=el('<button class="btn"></button>');
+    const lines=()=>(pv.lines||[]).filter(l=>(l.grossPay||0)>0||(l.netPay||0)>0);
+    const draw=()=>{
+      const steps=["งวดเงินเบิกที่ครบกำหนด",`ดู${docName}ตัวอย่าง`,"ยืนยันและออก"].map((t,i)=>`<span class="${i+1===step?"on":i+1<step?"done":""}">${i+1} ${t}</span>`).join("");
+      let html=`<div class="preissue-steps">${steps}</div>`;
+      if(step===1){
+        const due=(pv.lines||[]).filter(l=>l.advanceOwed>0);
+        const sumDue=due.filter(l=>!l.advanceSkipped).reduce((t,l)=>t+(l.advanceDeduction||0),0);
+        html+=due.length?`<div class="notice amber">งวดนี้มีเงินเบิกครบกำหนด <b>${fmtInt(due.length)} คน</b> · จะหักรวม <b>${fmtBaht(sumDue)}</b> · เลือกว่าจะหักใครในงวดนี้</div>
+          <div class="table-wrap"><table><thead><tr><th>ผู้รับเงิน</th><th>งวดที่</th><th class="num">ครบกำหนดงวดนี้</th><th class="num">ค้างหลังงวดนี้</th><th>หักงวดนี้</th></tr></thead><tbody>${due.map(l=>{
+            const d=(l.advanceDetails||[])[0], short=!l.advanceSkipped&&(l.advanceDeduction||0)<(l.advanceDue||0);
+            const after=Math.max(0,(l.advanceOwed||0)-(l.advanceDeduction||0));
+            return `<tr><td class="person">${esc(empName(l.employeeId))}<span class="sub">${esc(l.employeeId)}</span></td>
+              <td>${d?`${d.installment}/${d.installments}${d.remaining===0?' <span class="badge good">งวดสุดท้าย</span>':""}`:"—"}</td>
+              <td class="num">${fmtBaht(l.advanceDue)}</td><td class="num">${fmtBaht(after)}</td>
+              <td>${short&&!(l.advanceDeduction>0)?'<span class="badge red">ค่าจ้างไม่พอ · เลื่อนอัตโนมัติ</span>':`<label class="adv-skip-toggle${l.advanceSkipped?"":" on"}" style="justify-content:flex-start"><input type="checkbox" data-pi-skip="${esc(l.employeeId)}" ${l.advanceSkipped?"":"checked"}> ${l.advanceSkipped?"ไม่หัก · เลื่อนไปงวดหน้า":"หัก "+fmtBaht(l.advanceDeduction)}</label>`}</td></tr>`;}).join("")}</tbody></table></div>
+          <p class="sub">ถ้าค่าจ้างงวดนั้นไม่พอหักทั้งงวด ระบบเลื่อนทั้งงวดไปงวดหน้าให้เอง · สุทธิไม่ติดลบ</p>`
+          :'<div class="notice blue">งวดนี้ไม่มีเงินเบิกที่ต้องหัก</div>';
+        back.textContent="ยกเลิก"; next.textContent=`ถัดไป: ดู${docName}ตัวอย่าง ›`;
+      }else if(step===2){
+        html+=`<div class="notice blue">กดดู${docName}ตัวอย่างทีละคนก่อนออกจริง · ยังไม่ล็อกงวด</div><div class="table-wrap"><table><thead><tr><th>ผู้รับเงิน</th><th class="num">รายได้</th><th class="num">หัก</th><th class="num">สุทธิ</th><th></th></tr></thead><tbody>${lines().map(l=>`<tr><td class="person">${esc(empName(l.employeeId))}${l.employmentType==="outsource"?' <span class="badge purple">Outsource</span>':""}</td><td class="num">${fmtBaht(l.grossPay)}</td><td class="num">-${fmtBaht((l.advanceDeduction||0)+(l.sso||0)+(l.wht||0)+(l.otherDeduction||0))}</td><td class="num"><b>${fmtBaht(l.netPay)}</b></td><td><button class="btn sub sm" data-pi-slip="${esc(l.employeeId)}">ดูตัวอย่าง</button></td></tr>`).join("")||'<tr><td colspan="5"><div class="empty">ไม่มีรายการ</div></td></tr>'}</tbody></table></div>`;
+        back.textContent="‹ ย้อนกลับ"; next.textContent="ถัดไป: ยืนยัน ›";
+      }else{
+        const L=lines(), t=k=>L.reduce((a,l)=>a+(l[k]||0),0);
+        html+=`<table class="preissue-sum"><tbody>
+          <tr><td>ผู้รับเงิน</td><td class="num">${fmtInt(L.length)} คน</td></tr>
+          <tr><td>รายได้รวม</td><td class="num">${fmtBaht(t("grossPay"))}</td></tr>
+          ${t("sso")?`<tr><td>ประกันสังคม</td><td class="num">-${fmtBaht(t("sso"))}</td></tr>`:""}
+          ${t("wht")?`<tr><td>หัก ณ ที่จ่าย</td><td class="num">-${fmtBaht(t("wht"))}</td></tr>`:""}
+          ${t("advanceDeduction")?`<tr><td>หักเงินเบิก (${fmtInt(L.filter(l=>l.advanceDeduction>0).length)} คน)</td><td class="num">-${fmtBaht(t("advanceDeduction"))}</td></tr>`:""}
+          ${t("otherDeduction")?`<tr><td>หักอื่นๆ</td><td class="num">-${fmtBaht(t("otherDeduction"))}</td></tr>`:""}
+          <tr class="tot"><td><b>ยอดโอนรวม</b></td><td class="num"><b>${fmtBaht(t("netPay"))}</b></td></tr></tbody></table>
+          <div class="notice amber" style="margin-top:10px">กดแล้ว: ล็อกงวด ${fmtDate(period.start)} – ${fmtDate(period.end)} · บันทึกการหักเงินเบิกจริง · แก้ยอดไม่ได้จนกว่าเจ้าของปลดล็อก</div>`;
+        back.textContent="‹ ย้อนกลับ"; next.textContent=`ยืนยัน ล็อกงวด และออก${docName}`;
+      }
+      body.innerHTML=html;
+      body.querySelectorAll("[data-pi-skip]").forEach(cb=>cb.onchange=async()=>{
+        cb.disabled=true;
+        try{ await api("admin_set_advance_skip",{startDate:period.start,endDate:period.end,employeeId:cb.dataset.piSkip,skip:!cb.checked}); await load(); }
+        catch(err){ toast(err.message,"bad"); }
+        draw();
+      });
+      body.querySelectorAll("[data-pi-slip]").forEach(b=>b.onclick=()=>draftPayslip(period,b.dataset.piSlip));
+    };
+    back.onclick=()=>{ if(step===1){ closeModal(); finish(false); } else { step--; draw(); } };
+    next.onclick=()=>{ if(step<3){ step++; draw(); } else { finish(true); closeModal(); } };
+    draw();
+    openModal(`ตรวจก่อนออก${docName} · ${fmtDate(period.start)} – ${fmtDate(period.end)}`,body,[back,next]);
+    modalCloseHook=()=>finish(false);
+  });
+}
 async function lockThenIssue(period, employeeId){
   try{
     clearApiReadCache();
     const list=await api("admin_list_payrolls");
-    let payrollId=(list.periods||[]).find(x=>x.startDate===period.start&&x.endDate===period.end)?.payrollId;
+    const grp=payGroupsOn()?_payGroup:"all";
+    let payrollId=(list.periods||[]).find(x=>x.startDate===period.start&&x.endDate===period.end&&(grp==="all"||(x.payGroup||"all")===grp||(x.payGroup||"all")==="all"))?.payrollId;
     if(!payrollId){
       if(!await prelockChecklist(period)) return false;
-      if(!confirm(`งวด ${fmtDate(period.start)} – ${fmtDate(period.end)} ยังไม่ล็อก\n\nระบบจะล็อกยอดทั้งงวด (ทุกคน) แล้วออกสลิปนี้\nหลังล็อกแก้ยอดไม่ได้ ถ้าต้องแก้ต้องให้เจ้าของปลดล็อก\n\nล็อกงวดและออกสลิป?`)) return false;
+      if(!await preIssueReview(period)) return false;
       const d=await api("admin_lock_payroll",{startDate:period.start,endDate:period.end,lockedBy:state.reviewer||"Admin",...payGroupArg()});
       payrollId=d.payrollId; toast("ล็อกงวด "+payrollId+" แล้ว","good");
       try{ loadPayrollHistory(); }catch(_){}
@@ -4990,8 +5072,9 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
   const nationalId=empNationalId(l.employeeId);
   const ytd=await payslipYtd(l.employeeId, payYear);
   const isDraft=!!period?.draft;
-  const documentTitle=isDraft?"ตัวอย่างสลิป (ร่าง)":"สลิปเงินเดือน";
-  const documentSub="PAYSLIP";
+  const outsourceDoc=l.employmentType==="outsource"||state.empById[l.employeeId]?.employmentType==="outsource";
+  const documentTitle=outsourceDoc?(isDraft?"ตัวอย่างบิลค่าจ้าง Outsource (ร่าง)":"บิลค่าจ้าง Outsource"):(isDraft?"ตัวอย่างสลิป (ร่าง)":"สลิปเงินเดือน");
+  const documentSub=outsourceDoc?"OUTSOURCE PAYMENT VOUCHER":"PAYSLIP";
   const periodText=(period&&period.start)?(dateTh(period.start)+" – "+dateTh(period.end)):(period&&period.label?esc(period.label):"—");
   // Payroll lines carry the immutable rate data, while the employee register is
   // the source of the display name. Never let an internal BVN code take the
@@ -5028,7 +5111,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
         <div class="doc-title"><h1>${documentTitle}</h1><div class="sub">${documentSub}</div><div class="document-id">เลขที่เอกสาร PAY-${esc(l.employeeId)}-${esc(String(period?.start||"").replaceAll("-",""))}</div></div>
       </div>
       <div class="meta">
-        <div><div><span class="k">พนักงาน</span> <strong>${esc(employeeName)}</strong></div><div><span class="k">รหัส</span> ${esc(l.employeeId)}${l.role?" · "+esc(l.role):""}</div>${nationalId?`<div><span class="k">ผู้ประกันตน</span> ${esc(nationalId)}</div>`:""}</div>
+        <div><div><span class="k">พนักงาน</span> <strong>${esc(employeeName)}</strong></div><div><span class="k">รหัส</span> ${esc(l.employeeId)}${l.role?" · "+esc(l.role):""}${outsourceDoc&&state.empById[l.employeeId]?.taxId?" · เลขผู้เสียภาษี "+esc(state.empById[l.employeeId].taxId):""}</div>${nationalId?`<div><span class="k">ผู้ประกันตน</span> ${esc(nationalId)}</div>`:""}</div>
         <div style="text-align:right"><div><span class="k">งวดค่าจ้าง</span> <strong>${periodText}</strong></div><div><span class="k">${isInternal?"จัดทำเมื่อ":"วันที่จ่าย"}</span> ${isInternal?today:dateTh(period.paidAt||period.lockedAt)}</div></div>
       </div>
       <div class="paysum"><div><span>วันทำงาน</span><b>${fmtInt(l.workDays)} วัน</b></div><div><span>ชั่วโมงปกติ</span><b>${hrs(l.regularMinutes)}</b></div><div><span>ล่วงเวลา (OT)</span><b>${Number(l.otMinutes||0)?hrs(l.otMinutes):"—"}</b></div></div>
@@ -5042,8 +5125,8 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
         <div><span>รวมรายได้ก่อนหัก</span><span>${money(gross)}</span></div>
         ${(l.advanceDetails||[]).map(d=>`<div class="ded" style="font-size:11px"><span>เงินเบิก งวด ${d.installment}/${d.installments} · คงเหลือ ${money(d.remaining)}</span><span>${money(d.amount)}</span></div>`).join('')}
         <div class="ded"><span>หักเงินล่วงหน้า</span><span>${adv?"-"+money(adv):money(0)}</span></div>
-        <div class="ded"><span>เงินสมทบกองทุนประกันสังคม</span><span>${sso?"-"+money(sso):money(0)}</span></div>
-        ${wht?`<div class="ded"><span>ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)</span><span>-${money(wht)}</span></div>`:""}
+        ${outsourceDoc?"":`<div class="ded"><span>เงินสมทบกองทุนประกันสังคม</span><span>${sso?"-"+money(sso):money(0)}</span></div>`}
+        ${wht?`<div class="ded"><span>${outsourceDoc?`หัก ณ ที่จ่าย ${l.whtRate??state.empById[l.employeeId]?.outsourceWhtRate??3}% (ภ.ง.ด.3)`:"ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)"}</span><span>-${money(wht)}</span></div>`:""}
         ${other?`<div class="ded"><span>รายการหักอื่น</span><span>-${money(other)}</span></div>`:""}
         <div class="grand"><span>เงินได้สุทธิ</span><span>฿${money(net)}</span></div>
       </div>

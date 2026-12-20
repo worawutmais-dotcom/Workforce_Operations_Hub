@@ -5122,3 +5122,11 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 :root[data-theme="dark"] .pay-group-tabs,:root[data-theme="dark"] .pay-week-bar{background:var(--dark-surface);border-color:var(--dark-line)}
 :root[data-theme="dark"] .pay-group-tabs button{color:var(--dark-muted)}
 :root[data-theme="dark"] .pay-group-tabs button[aria-selected="true"]{color:#fff}
+/* Pre-issue review + outsource (2026-12-20) */
+.preissue-steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.preissue-steps span{font-size:12.5px;padding:4px 10px;border-radius:99px;background:#eef2f6;color:var(--muted)}
+.preissue-steps .on{background:#0d8577;color:#fff}.preissue-steps .done{background:#e8f5f3;color:#0d8577}
+.preissue-sum{width:100%}.preissue-sum td{padding:7px 4px;border-bottom:1px solid var(--line)}.preissue-sum .tot td{font-size:16px;border-bottom:0}
+.badge.purple{background:#f3edff;color:#6d28d9}
+:root[data-theme="dark"] .preissue-steps span{background:var(--dark-surface);color:var(--dark-muted)}
+:root[data-theme="dark"] .preissue-steps .on{background:#0d8577;color:#fff}

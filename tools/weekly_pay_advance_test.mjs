@@ -54,6 +54,23 @@ const skipped=(await previewPayroll("2027-01-11","2027-01-17",ids,{},"daily")).l
 await check("skip: no advance taken, net = 2,400, nothing to settle",()=>{ assert.equal(skipped.advanceSkipped,true); assert.equal(skipped.advanceDeduction,0); assert.equal(skipped.netPay,2400); assert.deepEqual(ids,[]); });
 await check("skip: other deductions still follow the pay rule (null draft value)",()=>assert.equal(skipped.otherDeduction,0));
 
+// ---- Outsource staff: own run, flat 3% WHT, no SSO
+records={...base(),advances:[],
+  employees:[{employee_id:"D",status:"active"},{employee_id:"M",status:"active"},{employee_id:"O",status:"active",employment_type:"outsource",outsource_wht_rate:3}],
+  payroll_rules:[...base().payroll_rules,{employee_id:"O",pay_basis:"daily",base_rate:450,standard_hours:8,ot_enabled:false,effective_from:"2026-01-01"}],
+  settings:settings.map(s=>s.key==="sso_enabled"?{key:"sso_enabled",value:"true"}:s).concat([{key:"sso_daily_enabled",value:"true"}]),
+  attendance_log:[...shifts("D",week),...shifts("M",week),...shifts("O",week)]};
+const out=await previewPayroll("2027-01-11","2027-01-17",[],{},"outsource");
+await check("outsource run: only the outsource person",()=>assert.deepEqual(out.lines.map(l=>l.employeeId),["O"]));
+await check("outsource: 6 × 450 = 2,700, WHT 3% = 81, no SSO, net 2,619",()=>{ const o=out.lines[0]; assert.equal(o.grossPay,2700); assert.equal(o.wht,81); assert.equal(o.sso,0); assert.equal(o.netPay,2619); assert.equal(o.employmentType,"outsource"); });
+await check("outsource is excluded from daily and monthly runs",async()=>{
+  assert.deepEqual((await previewPayroll("2027-01-11","2027-01-17",[],{},"daily")).lines.map(l=>l.employeeId),["D"]);
+  assert.deepEqual((await previewPayroll("2027-01-11","2027-01-17",[],{},"monthly")).lines.map(l=>l.employeeId),["M"]);
+});
+await check("payGroupFor keeps 'outsource'",()=>assert.equal(payGroupFor("outsource",{}),"outsource"));
+records.settings=records.settings.filter(s=>s.key!=="daily_weekly_pay");
+await check("weekly pay off: monthly run includes daily staff, still not outsource",async()=>assert.deepEqual((await previewPayroll("2027-01-11","2027-01-17",[],{},"monthly")).lines.map(l=>l.employeeId).sort(),["D","M"]));
+
 // ---- Advance rule
 records={advances:[{employee_id:"D",advance_id:"ADV-1",amount:2000,installments:2,repayments:[{amount:1000}],status:"paid"}]};
 await check("block: 1,000 still owed",async()=>{ const b=await advanceBlock("D"); assert.equal(b.blocked,true); assert.equal(b.owed,1000); assert.match(b.reason,/ค้างคืน/); });
