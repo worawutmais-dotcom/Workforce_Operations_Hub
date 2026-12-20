@@ -1681,6 +1681,12 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (items.some((i: any) => !i.label || !(i.qty > 0) || !(i.unitPrice > 0))) return reply(false, "ทุกรายการต้องมีชื่องาน จำนวน และราคามากกว่า 0");
     const subtotal = round(items.reduce((t: number, i: any) => t + i.amount, 0));
     const wht = round(subtotal * rate / 100), net = round(subtotal - wht);
+    // An issued bill is final: refuse before touching the payee list.
+    if (p.billId) {
+      const { data: cur0 } = await db.from("outsource_bills").select("status").eq("bill_id", String(p.billId)).maybeSingle();
+      if (!cur0) return reply(false, "ไม่พบร่างบิล");
+      if (cur0.status !== "draft") return reply(false, "บิลที่ออกแล้วแก้ไม่ได้ · ยกเลิกแล้วออกใหม่");
+    }
     // Remember the payee for next time (same name + tax id = same payee).
     const { data: found } = await db.from("outsource_payees").select("payee_id").ilike("name", name.replace(/[%_\\]/g, (m) => "\\" + m)).eq("tax_id", taxId || "").maybeSingle();
     let payeeId = found?.payee_id;
