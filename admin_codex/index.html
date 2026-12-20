@@ -5144,6 +5144,7 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 .badge.purple{background:#f3edff;color:#6d28d9}
 :root[data-theme="dark"] .preissue-steps span{background:var(--dark-surface);color:var(--dark-muted)}
 :root[data-theme="dark"] .preissue-steps .on{background:#0d8577;color:#fff}
+.run-items{display:grid;gap:6px}.run-item{display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line);border-radius:9px}.run-item span{flex:1;min-width:0}.run-item b{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -7559,7 +7560,10 @@ async function bulkApproveOt(requests){
 // Add a named item to this unlocked run (owner 2026-12-20): e.g. an outsource
 // event fee. Each item is its own row on the slip/bill; WHT/SSO follow the run.
 function addRunItemDialog(period, employeeId){
-  const body=el(`<div><div class="notice blue">${esc(empName(employeeId))} · งวด ${fmtDate(period.start)} – ${fmtDate(period.end)} · แสดงเป็นรายการแยกในบิล/สลิป</div>
+  // Items already on this run: delete to remove, or delete and add again to edit.
+  const cur=((lastPreview?.lines||[]).find(x=>x.employeeId===employeeId)?.adjustmentItems)||[];
+  const curHtml=cur.length?`<div class="field"><label>รายการในงวดนี้</label><div class="run-items">${cur.map(i=>`<div class="run-item"><span>${esc(i.label)}</span><b>${i.type==="earning"?"+":"−"}${fmtBaht(i.amount)}</b>${i.id?`<button type="button" class="btn sub sm" data-del-item="${esc(i.id)}">ลบ</button>`:""}</div>`).join("")}</div><span class="sub">แก้ไข = ลบแล้วเพิ่มใหม่</span></div>`:"";
+  const body=el(`<div><div class="notice blue">${esc(empName(employeeId))} · งวด ${fmtDate(period.start)} – ${fmtDate(period.end)} · แสดงเป็นรายการแยกในบิล/สลิป</div>${curHtml}
     <div class="field"><label for="riLabel">ชื่อรายการ</label><input id="riLabel" maxlength="120" placeholder="เช่น งาน Event เปิดตัวสินค้า 24 ธ.ค." required></div>
     <div class="grid2"><div class="field"><label for="riType">ประเภท</label><select id="riType"><option value="earning">เพิ่มเงิน</option><option value="deduction">หักเงิน</option></select></div>
     <div class="field"><label for="riAmount">จำนวนเงิน (บาท)</label><input id="riAmount" type="number" min="0.01" step="0.01" required></div></div></div>`);
@@ -7571,7 +7575,11 @@ function addRunItemDialog(period, employeeId){
     try{ await api("admin_create_payroll_adjustment",{employeeId,targetStart:period.start,targetEnd:period.end,type:$("#riType",body).value,amount,reason:label}); closeModal(); toast("เพิ่มรายการแล้ว","good"); await refreshPayrollPreviewInPlace(); }
     catch(err){ toast(err.message,"bad"); }
   });
-  openModal("เพิ่มรายการในงวดนี้",body,[cancel,save]);
+  body.querySelectorAll("[data-del-item]").forEach(b=>b.onclick=()=>withBtn(b,async()=>{
+    try{ await api("admin_delete_payroll_adjustment",{adjustmentId:b.dataset.delItem}); b.closest(".run-item").remove(); toast("ลบรายการแล้ว","good"); await refreshPayrollPreviewInPlace(); }
+    catch(err){ toast(err.message,"bad"); }
+  }));
+  openModal("รายการเงินในงวดนี้",body,[cancel,save]);
 }
 async function addPayrollAdjustmentDialog(){
   await loadEmployees().catch(()=>{}); const start=$("#pStart")?.value,end=$("#pEnd")?.value;
@@ -8059,7 +8067,8 @@ async function doPreview(btn){
       attachButtonMenu(box,"tr[data-emp]",row=>{ const emp=row.dataset.emp, per=lastPreview?.period; if(!per) return [];
         const ln=(lastPreview?.lines||[]).find(x=>x.employeeId===emp);
         const advItem=ln&&ln.advanceOwed>0?[{label:ln.advanceSkipped?`หักเงินเบิกงวดนี้ (${fmtBaht(ln.advanceDue)})`:`ไม่หักเงินเบิกงวดนี้ · เลื่อนไปงวดหน้า`,fn:()=>setAdvanceSkip(per,emp,!ln.advanceSkipped)}]:[];
-        const itemLbl=isOutsourceEmp(emp)?"เพิ่มรายการงาน (เช่น ค่างาน Event)":"เพิ่มรายการเงินในงวดนี้";
+        const nItems=(ln?.adjustmentItems||[]).length;
+        const itemLbl=(isOutsourceEmp(emp)?"รายการงาน (เช่น ค่างาน Event)":"รายการเงินในงวดนี้")+(nItems?` · ${nItems} รายการ`:" · เพิ่ม");
         return [...advItem,{label:itemLbl,fn:()=>addRunItemDialog(per,emp)},{label:"ตรวจ OT รออนุมัติ",fn:()=>otReviewDialog(emp,per.start,per.end,()=>refreshPayrollPreviewInPlace())},
           {label:"ดูตัวอย่างสลิป (ร่าง)",fn:()=>draftPayslip(per,emp)},
           {label:"เปิดปฏิทินการทำงาน",fn:()=>openAttendanceCalendar(emp)}]; });

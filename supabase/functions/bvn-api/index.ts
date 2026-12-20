@@ -102,7 +102,7 @@ const REALTIME_MUTATIONS = new Set([
   "admin_confirm_factory_reset", "admin_save_holiday", "admin_delete_holiday",
   "admin_record_attendance", "admin_record_attendance_correction", "admin_void_attendance_day", "admin_set_attendance_time",
   "admin_review_leave", "admin_review_time_request", "admin_add_overtime", "admin_upsert_pay_rule",
-  "admin_save_payroll_draft", "admin_lock_payroll", "admin_unlock_payroll", "admin_mark_payroll_paid", "admin_create_invoice",
+  "admin_save_payroll_draft", "admin_delete_payroll_adjustment", "admin_lock_payroll", "admin_unlock_payroll", "admin_mark_payroll_paid", "admin_create_invoice",
   "admin_update_invoice_status", "admin_submit_advance", "admin_decide_advance", "admin_mark_advance_paid", "admin_save_site",
   "admin_upsert_admin_user", "admin_delete_admin_user", "employee_submit_identity", "attendance",
   "leave_request", "time_request", "employee_submit_advance", "employee_request_password_reset",
@@ -910,7 +910,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     if (r.adjustment_type === "earning") line.adjustment_earnings = (line.adjustment_earnings || 0) + num(r.amount);
     else line.adjustment_deductions = (line.adjustment_deductions || 0) + num(r.amount);
     // Each extra item (e.g. an outsource event fee) is listed on the slip/bill.
-    (line.adjustmentItems = line.adjustmentItems || []).push({ type: r.adjustment_type === "earning" ? "earning" : "deduction", amount: round(num(r.amount)), label: String(r.reason || "").slice(0, 120) });
+    (line.adjustmentItems = line.adjustmentItems || []).push({ type: r.adjustment_type === "earning" ? "earning" : "deduction", amount: round(num(r.amount)), label: String(r.reason || "").slice(0, 120), id: r.adjustment_id });
     result[r.employee_id] = line;
   });
   // trim_ot: cancel OT up to each employee's total shortfall for the period.
@@ -1633,6 +1633,20 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (/^\d{4}-\d{2}-\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(end)) q = q.eq("target_start", start).eq("target_end", end);
     const [{ data }, names] = await Promise.all([q, nameMap()]);
     return reply(true, "ok", { adjustments: (data || []).map((r: any) => ({ adjustmentId:r.adjustment_id, employeeId:r.employee_id, name:names[r.employee_id]?.name||r.employee_id, targetStart:r.target_start,targetEnd:r.target_end,type:r.adjustment_type,amount:num(r.amount),reason:r.reason,status:r.status,createdAt:r.created_at,createdBy:r.created_by,appliedPayrollId:r.applied_payroll_id||"" })) });
+  },
+  // Remove a pending (not yet locked) extra item. Applied items belong to a
+  // locked run and can only change through unlock.
+  async admin_delete_payroll_adjustment(p) {
+    const a = await verify(p.adminToken, FIN);
+    const id = String(p.adjustmentId || "").trim();
+    if (!id) return reply(false, "ไม่พบรายการ");
+    const { data: row } = await db.from("payroll_adjustments").select("*").eq("adjustment_id", id).maybeSingle();
+    if (!row) return reply(false, "ไม่พบรายการ อาจถูกลบไปแล้ว");
+    if (row.status !== "pending") return reply(false, "รายการนี้อยู่ในงวดที่ล็อกแล้ว · ปลดล็อกงวดก่อน");
+    const { error } = await db.from("payroll_adjustments").delete().eq("adjustment_id", id).eq("status", "pending");
+    if (error) return reply(false, error.message);
+    await audit(a.display_name, "payroll_adjustment_deleted", `${row.employee_id}:${row.target_start}:${row.target_end}`, `${row.adjustment_type} ${row.amount} · ${row.reason}`);
+    return reply(true, "ลบรายการแล้ว");
   },
   async admin_create_payroll_adjustment(p) {
     const a = await verify(p.adminToken, FIN);

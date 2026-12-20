@@ -5130,3 +5130,4 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 .badge.purple{background:#f3edff;color:#6d28d9}
 :root[data-theme="dark"] .preissue-steps span{background:var(--dark-surface);color:var(--dark-muted)}
 :root[data-theme="dark"] .preissue-steps .on{background:#0d8577;color:#fff}
+.run-items{display:grid;gap:6px}.run-item{display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line);border-radius:9px}.run-item span{flex:1;min-width:0}.run-item b{font-variant-numeric:tabular-nums}
