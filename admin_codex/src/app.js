@@ -5067,6 +5067,7 @@ function weeklyPayday(period,l){
   while(new Date(t).getUTCDay()!==wd) t+=864e5;
   return new Date(t).toISOString().slice(0,10);
 }
+const round2=n=>Math.round((Number(n)||0)*100)/100;
 async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
   if(!l){ toast("ไม่พบข้อมูลพนักงาน","bad"); return; }
   // Payroll preview may be opened directly after login, before the people
@@ -5094,6 +5095,19 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
   const employeeName=String(state.empById[l.employeeId]?.name||payloadName||"ไม่พบชื่อพนักงาน").trim();
   const gross=Number(l.grossPay||0), adv=Number(l.advanceDeduction||0), sso=Number(l.sso||0), wht=Number(l.wht||0), other=Number(l.otherDeduction||0), lateAbsenceDeduction=Number(l.lateAbsenceDeduction||0);
   const net=l.netPay!=null?Number(l.netPay):Math.max(0,gross-adv-sso-wht-other);
+  // Owner 2026-12-20: show full base pay, then each attendance deduction on its
+  // own row (absence, lateness, short hours) so the employee can see why.
+  const absenceDed=Number(l.absenceDeduction||0), shortDed=Number(l.shortfallDeduction||0);
+  const attendDed=round2(absenceDed+lateAbsenceDeduction+shortDed);
+  const fullBase=round2(Number(l.baseGross||0)+attendDed);
+  const subRow=(label,amt)=>`<tr><td style="padding-left:26px;color:#7a2e1a">${label}</td><td class="num">—</td><td class="num" style="color:#7a2e1a">-${money(amt)}</td></tr>`;
+  const isMonthlyLine=(l.payBasis||state.empById[l.employeeId]?.payBasis)!=="daily";
+  const baseRowsHtml=attendDed>0
+    ? `<tr><td>${isMonthlyLine?"เงินเดือน (เต็มงวด)":"ค่าแรงฐาน"} · ทำงาน ${fmtInt(l.workDays)} วัน (${hrs(l.regularMinutes)})</td><td class="num">${fmtInt(l.workDays)} วัน</td><td class="num">${money(fullBase)}</td></tr>`
+      +(absenceDed?subRow(`หักขาดงาน${l.absentDays?` ${fmtInt(l.absentDays)} วัน`:""}`,absenceDed):"")
+      +(lateAbsenceDeduction?subRow(`หักมาสาย ${fmtInt(l.lateMinutes||0)} นาที`,lateAbsenceDeduction):"")
+      +(shortDed?subRow(`หักชั่วโมงไม่ครบ${l.shortfallMinutes?` ${hrs(l.shortfallMinutes)}`:""}`,shortDed):"")
+    : `<tr><td>ค่าแรงฐาน · ${fmtInt(l.workDays)} วัน (${hrs(l.regularMinutes)})</td><td class="num">${fmtInt(l.workDays)} วัน</td><td class="num">${money(l.baseGross)}</td></tr>`;
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8">
     <title>${documentTitle} ${esc(employeeName)}</title>
     <style>${PRINT_FONTS}
@@ -5128,14 +5142,14 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
       <div class="paysum"><div><span>วันทำงาน</span><b>${fmtInt(l.workDays)} วัน</b></div><div><span>ชั่วโมงปกติ</span><b>${hrs(l.regularMinutes)}</b></div><div><span>ล่วงเวลา (OT)</span><b>${Number(l.otMinutes||0)?hrs(l.otMinutes):"—"}</b></div></div>
       <table><thead><tr><th>รายการ</th><th class="num">จำนวน</th><th class="num">เงิน (บาท)</th></tr></thead>
         <tbody>
-          <tr><td>ค่าแรงฐาน · ${fmtInt(l.workDays)} วัน (${hrs(l.regularMinutes)})${lateAbsenceDeduction?`<br><span style="font-size:11px;color:#51657b">หักจากมาสาย ${fmtInt(l.lateMinutes||0)} นาที (ตามนาทีจริง ${money(lateAbsenceDeduction)} บาท)</span>`:""}</td><td class="num">${fmtInt(l.workDays)} วัน</td><td class="num">${money(l.baseGross)}</td></tr>
+          ${baseRowsHtml}
           ${l.attendanceBonus?`<tr><td>เบี้ยขยัน</td><td class="num">—</td><td class="num">${money(l.attendanceBonus)}</td></tr>`:""}
           ${Number(l.otGross||0)?`<tr><td>ค่าล่วงเวลา (OT) · ${hrs(l.otMinutes)}</td><td class="num">${hrs(l.otMinutes)}</td><td class="num">${money(l.otGross)}</td></tr>`:""}
         </tbody></table>
       <div class="totals">
         <div><span>รวมรายได้ก่อนหัก</span><span>${money(gross)}</span></div>
         ${(l.advanceDetails||[]).map(d=>`<div class="ded" style="font-size:11px"><span>เงินเบิก งวด ${d.installment}/${d.installments} · คงเหลือ ${money(d.remaining)}</span><span>${money(d.amount)}</span></div>`).join('')}
-        <div class="ded"><span>หักเงินล่วงหน้า</span><span>${adv?"-"+money(adv):money(0)}</span></div>
+        ${adv?`<div class="ded"><span>หักเงินล่วงหน้า</span><span>-${money(adv)}</span></div>`:""}
         ${outsourceDoc?"":`<div class="ded"><span>เงินสมทบกองทุนประกันสังคม</span><span>${sso?"-"+money(sso):money(0)}</span></div>`}
         ${wht?`<div class="ded"><span>${outsourceDoc?`หัก ณ ที่จ่าย ${l.whtRate??state.empById[l.employeeId]?.outsourceWhtRate??3}% (ภ.ง.ด.3)`:"ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)"}</span><span>-${money(wht)}</span></div>`:""}
         ${other?`<div class="ded"><span>รายการหักอื่น</span><span>-${money(other)}</span></div>`:""}

@@ -378,6 +378,11 @@ async function advanceBlock(employeeId: string) {
 }
 // Daily-paid staff can be paid weekly (settings.daily_weekly_pay). A run then
 // belongs to one pay group so the same dates can be paid once per group.
+// What the payslip needs to explain base pay deductions (absence, lateness,
+// short hours) after the run is locked. Stored in payroll_lines.breakdown.
+function slipBreakdown(l: any) {
+  return { absentDays: l.absentDays || 0, absenceDeduction: round(num(l.absenceDeduction)), lateMinutes: Math.round(num(l.lateMinutes)), lateAbsenceDeduction: round(num(l.lateAbsenceDeduction)), shortfallMinutes: Math.round(num(l.shortfallMinutes)), shortfallDeduction: round(num(l.shortfallDeduction)), unpaidLeaveDays: l.unpaidLeaveDays || 0, paidLeaveDays: l.paidLeaveDays || 0, payBasis: l.payBasis || "", employmentType: l.employmentType || "employee", whtRate: l.whtRate ?? null };
+}
 type PayGroup = "all" | "monthly" | "daily" | "outsource";
 function payGroupFor(raw: unknown, settings: Record<string, string>): PayGroup {
   const g = lc(raw);
@@ -1776,7 +1781,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     // the PERIOD_EXISTS guard inside rolls back a duplicate/concurrent lock.
     const { error } = await db.rpc("lock_payroll_commit", {
       p_payroll_id: payrollId, p_start: data.startDate, p_end: data.endDate, p_locked_by: a.display_name,
-      p_lines: data.lines.map((l: any) => ({ employee_id: l.employeeId, regular_minutes: l.regularMinutes, ot_minutes: l.otMinutes, base_gross: l.baseGross, ot_gross: l.otGross, gross_pay: l.grossPay, advance_deduction: l.advanceDeduction, net_pay: l.netPay, sso: l.sso, other_deduction: l.otherDeduction, advance_details: l.advanceDetails, work_days: l.workDays, attendance_bonus: l.attendanceBonus, wht: l.wht })),
+      p_lines: data.lines.map((l: any) => ({ employee_id: l.employeeId, regular_minutes: l.regularMinutes, ot_minutes: l.otMinutes, base_gross: l.baseGross, ot_gross: l.otGross, gross_pay: l.grossPay, advance_deduction: l.advanceDeduction, net_pay: l.netPay, sso: l.sso, other_deduction: l.otherDeduction, advance_details: l.advanceDetails, work_days: l.workDays, attendance_bonus: l.attendanceBonus, wht: l.wht, breakdown: slipBreakdown(l) })),
       p_settle_ids: settleIds,
       p_issuer_snapshot: { ...await settingsMap(), attendance_bonus_version: "1", pay_group: group },
       p_pay_group: group,
@@ -1835,7 +1840,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
         nameMap(),
       ]);
       if (!row) return reply(false, "ไม่พบรายการพนักงานในงวดนี้");
-      const line = { employeeId, name: names[employeeId]?.name || employeeId, role: names[employeeId]?.role || "", regularMinutes: row.regular_minutes, otMinutes: row.ot_minutes, baseGross: num(row.base_gross), advanceDetails: row.advance_details || [], workDays: num(row.work_days), wht: num(row.wht), attendanceBonus: row.attendance_bonus != null ? num(row.attendance_bonus) : period.issuer_snapshot?.attendance_bonus_version === "1" ? round(num(row.gross_pay) - num(row.base_gross) - num(row.ot_gross)) : 0, otGross: num(row.ot_gross), grossPay: num(row.gross_pay), advanceDeduction: num(row.advance_deduction), sso: num(row.sso), otherDeduction: num(row.other_deduction), netPay: num(row.net_pay) };
+      const line = { ...(row.breakdown || {}), employeeId, name: names[employeeId]?.name || employeeId, role: names[employeeId]?.role || "", regularMinutes: row.regular_minutes, otMinutes: row.ot_minutes, baseGross: num(row.base_gross), advanceDetails: row.advance_details || [], workDays: num(row.work_days), wht: num(row.wht), attendanceBonus: row.attendance_bonus != null ? num(row.attendance_bonus) : period.issuer_snapshot?.attendance_bonus_version === "1" ? round(num(row.gross_pay) - num(row.base_gross) - num(row.ot_gross)) : 0, otGross: num(row.ot_gross), grossPay: num(row.gross_pay), advanceDeduction: num(row.advance_deduction), sso: num(row.sso), otherDeduction: num(row.other_deduction), netPay: num(row.net_pay) };
       const { error: issueError } = await db.rpc("bvn_register_slip", {
         p_payroll: payrollId, p_employee: employeeId, p_actor: a.display_name
       });
