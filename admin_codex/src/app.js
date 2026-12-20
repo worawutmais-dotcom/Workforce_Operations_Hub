@@ -5180,13 +5180,13 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
       <table><thead><tr><th>รายการ</th><th class="num">จำนวน</th><th class="num">เงิน (บาท)</th></tr></thead>
         <tbody>
           ${baseRowsHtml}${itemRowsHtml}
-          ${l.attendanceBonus?`<tr><td>เบี้ยขยัน</td><td class="num">—</td><td class="num">${money(l.attendanceBonus)}</td></tr>`:""}
+          <tr><td>เบี้ยขยัน</td><td class="num">—</td><td class="num">${money(l.attendanceBonus||0)}</td></tr>
           ${Number(l.otGross||0)?`<tr><td>ค่าล่วงเวลา (OT) · ${hrs(l.otMinutes)}</td><td class="num">${hrs(l.otMinutes)}</td><td class="num">${money(l.otGross)}</td></tr>`:""}
         </tbody></table>
       <div class="totals">
         <div><span>รวมรายได้ก่อนหัก</span><span>${money(gross)}</span></div>
         ${(l.advanceDetails||[]).map(d=>`<div class="ded" style="font-size:11px"><span>เงินเบิก งวด ${d.installment}/${d.installments} · คงเหลือ ${money(d.remaining)}</span><span>${money(d.amount)}</span></div>`).join('')}
-        ${adv?`<div class="ded"><span>หักเงินล่วงหน้า</span><span>-${money(adv)}</span></div>`:""}
+        <div class="ded"><span>หักเงินเบิกล่วงหน้า</span><span>${adv?"-"+money(adv):money(0)}</span></div>
         ${outsourceDoc?"":`<div class="ded"><span>เงินสมทบกองทุนประกันสังคม</span><span>${sso?"-"+money(sso):money(0)}</span></div>`}
         ${wht?`<div class="ded"><span>${outsourceDoc?`หัก ณ ที่จ่าย ${l.whtRate??state.empById[l.employeeId]?.outsourceWhtRate??3}% (ภ.ง.ด.3)`:"ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)"}</span><span>-${money(wht)}</span></div>`:""}
         ${dedItems.map(i=>`<div class="ded"><span>${esc(i.label||"รายการหัก")}</span><span>-${money(i.amount)}</span></div>`).join("")}${otherRest>0?`<div class="ded"><span>รายการหักอื่น</span><span>-${money(otherRest)}</span></div>`:""}
@@ -5237,10 +5237,11 @@ async function issueAllPayslips(data){
 // items, withholding 0/1/2/3/5%, numbered OSB-<พ.ศ.>-NNNN when issued.
 const OBILL_STATUS={draft:["ร่าง","grey"],unpaid:["ยังไม่จ่าย","amb"],paid:["จ่ายแล้ว","ok"],void:["ยกเลิก","grey"]};
 let _obillMonth="";
-function obillCalc(items, rate){
+function obillCalc(items, rate, advance=0, bonus=0){
   const rows=items.map(i=>({...i,amount:round2(Number(i.qty||0)*Number(i.unitPrice||0))}));
-  const subtotal=round2(rows.reduce((t,i)=>t+i.amount,0)), wht=round2(subtotal*Number(rate||0)/100);
-  return {rows,subtotal,wht,net:round2(subtotal-wht)};
+  const subtotal=round2(rows.reduce((t,i)=>t+i.amount,0)), bon=round2(Math.max(0,Number(bonus||0))), gross=round2(subtotal+bon), wht=round2(gross*Number(rate||0)/100);
+  const adv=round2(Math.max(0,Number(advance||0)));
+  return {rows,subtotal,bonus:bon,gross,wht,advance:adv,net:round2(gross-wht-adv)};
 }
 async function renderOutsourceBills(){
   const node=$("#page-obills"); skeleton(node); setRouteShell(node,"obills");
@@ -5289,7 +5290,7 @@ async function renderOutsourceBills(){
   }catch(err){ node.innerHTML=`<div class="notice red">โหลดบิลไม่สำเร็จ · ${esc(err.message)}</div>`; }
 }
 function outsourceBillDialog(bill, payees=[]){
-  const b=bill||{payeeName:"",taxId:"",address:"",whtRate:3,billDate:todayISO(),payDate:"",items:[{label:"",qty:1,unitPrice:""}],note:""};
+  const b=bill||{attendanceBonus:0,advanceDeduction:0,payeeName:"",taxId:"",address:"",whtRate:3,billDate:todayISO(),payDate:"",items:[{label:"",qty:1,unitPrice:""}],note:""};
   const rates=[0,1,2,3,5];
   const body=el(`<div class="obill-form"><div class="obill-left">
     <div class="field"><label for="obName">ผู้รับเงิน (ชื่อบุคคลหรือบริษัท)</label><input id="obName" list="obPayees" maxlength="160" value="${esc(b.payeeName)}" placeholder="พิมพ์ชื่อใหม่ หรือเลือกคนเดิม" autocomplete="off"><datalist id="obPayees">${payees.map(p=>`<option value="${esc(p.name)}">${esc(p.taxId||"")}</option>`).join("")}</datalist></div>
@@ -5299,6 +5300,9 @@ function outsourceBillDialog(bill, payees=[]){
     <div class="grid2"><div class="field"><label for="obDate">วันที่บิล</label><input id="obDate" type="date" value="${esc(b.billDate)}"></div><div class="field"><label for="obPay">วันที่จ่าย</label><input id="obPay" type="date" value="${esc(b.payDate)}"></div></div>
     <div class="field"><label>รายการงาน</label><table class="obill-items"><thead><tr><th>รายการ</th><th style="width:70px">จำนวน</th><th style="width:110px">ราคา/หน่วย</th><th class="num" style="width:96px">รวม</th><th style="width:34px"></th></tr></thead><tbody id="obItems"></tbody></table>
       <button type="button" class="btn sub sm" id="obAdd" style="margin-top:6px">+ เพิ่มรายการ</button></div>
+    <div class="grid2"><div class="field"><label for="obBonus">เบี้ยขยัน (บาท)</label><input id="obBonus" type="number" min="0" step="0.01" value="${esc(String(b.attendanceBonus||0))}"></div>
+      <div class="field"><label for="obAdv">หักเงินเบิกล่วงหน้า (บาท)</label><input id="obAdv" type="number" min="0" step="0.01" value="${esc(String(b.advanceDeduction||0))}"></div></div>
+    <span class="sub">ไม่มีให้ใส่ 0 · ทั้งสองแถวแสดงในบิลทุกครั้ง</span>
     <div class="field"><label for="obNote">หมายเหตุ</label><input id="obNote" maxlength="500" value="${esc(b.note)}"></div>
   </div><div class="obill-right"><div class="obill-preview" id="obPreview"></div></div></div>`);
   const tbody=$("#obItems",body);
@@ -5309,19 +5313,19 @@ function outsourceBillDialog(bill, payees=[]){
     tr.querySelectorAll("input").forEach(i=>i.oninput=refresh); tbody.append(tr);
   };
   const read=()=>({payeeName:$("#obName",body).value.trim(),taxId:$("#obTax",body).value.replace(/\D/g,""),address:$("#obAddr",body).value.trim(),whtRate:Number($("#obRate",body).value),
-    billDate:$("#obDate",body).value,payDate:$("#obPay",body).value,note:$("#obNote",body).value.trim(),
+    advanceDeduction:Number($("#obAdv",body).value||0),attendanceBonus:Number($("#obBonus",body).value||0),billDate:$("#obDate",body).value,payDate:$("#obPay",body).value,note:$("#obNote",body).value.trim(),
     items:[...tbody.children].map(tr=>({label:$(".ob-l",tr).value.trim(),qty:Number($(".ob-q",tr).value),unitPrice:Number($(".ob-u",tr).value)})).filter(i=>i.label||i.unitPrice)});
   const refresh=()=>{
-    const v=read(), c=obillCalc(v.items,v.whtRate);
+    const v=read(), c=obillCalc(v.items,v.whtRate,v.advanceDeduction,v.attendanceBonus);
     [...tbody.children].forEach(tr=>{ const a=round2(Number($(".ob-q",tr).value||0)*Number($(".ob-u",tr).value||0)); $(".ob-a",tr).textContent=a?fmtMoney(a):"—"; });
     $("#obPreview",body).innerHTML=`<div class="obp-top"><b>บิลค่าจ้าง Outsource</b><span>${b.billNo?esc(b.billNo):"เลขที่ออกให้ตอนกดออกบิล"}</span></div>
       <div class="obp-meta"><div><span>ผู้รับเงิน</span> <b>${esc(v.payeeName||"—")}</b>${v.taxId?`<div class="sub">เลขผู้เสียภาษี ${esc(v.taxId)}</div>`:""}</div><div style="text-align:right"><span>วันที่</span> ${v.billDate?fmtDate(v.billDate):"—"}${v.payDate?`<div><span>วันที่จ่าย</span> ${fmtDate(v.payDate)}</div>`:""}</div></div>
-      <table><tr><th>รายการ</th><th class="num">จำนวน</th><th class="num">เงิน (บาท)</th></tr>${c.rows.filter(i=>i.label).map(i=>`<tr><td>${esc(i.label)}</td><td class="num">${fmtNum(i.qty)}</td><td class="num">${fmtMoney(i.amount)}</td></tr>`).join("")||'<tr><td colspan="3" class="sub">ยังไม่มีรายการ</td></tr>'}</table>
-      <div class="obp-sum"><div><span>รวม</span><span>${fmtMoney(c.subtotal)}</span></div>${v.whtRate?`<div><span>หัก ณ ที่จ่าย ${v.whtRate}% (ภ.ง.ด.3)</span><span>−${fmtMoney(c.wht)}</span></div>`:""}<div class="t"><span>จ่ายสุทธิ</span><span>฿${fmtMoney(c.net)}</span></div></div>`;
+      <table><tr><th>รายการ</th><th class="num">จำนวน</th><th class="num">เงิน (บาท)</th></tr>${c.rows.filter(i=>i.label).map(i=>`<tr><td>${esc(i.label)}</td><td class="num">${fmtNum(i.qty)}</td><td class="num">${fmtMoney(i.amount)}</td></tr>`).join("")||'<tr><td colspan="3" class="sub">ยังไม่มีรายการ</td></tr>'}<tr><td>เบี้ยขยัน</td><td class="num">—</td><td class="num">${fmtMoney(c.bonus)}</td></tr></table>
+      <div class="obp-sum"><div><span>รวมรายได้ก่อนหัก</span><span>${fmtMoney(c.gross)}</span></div>${v.whtRate?`<div><span>หัก ณ ที่จ่าย ${v.whtRate}% (ภ.ง.ด.3)</span><span>−${fmtMoney(c.wht)}</span></div>`:""}<div><span>หักเงินเบิกล่วงหน้า</span><span>${c.advance?"−"+fmtMoney(c.advance):fmtMoney(0)}</span></div><div class="t"><span>จ่ายสุทธิ</span><span>฿${fmtMoney(c.net)}</span></div></div>`;
   };
   (b.items?.length?b.items:[{label:"",qty:1,unitPrice:""}]).forEach(addRow);
   $("#obAdd",body).onclick=()=>{ addRow(); refresh(); $(".ob-l",tbody.lastElementChild).focus(); };
-  body.querySelectorAll("#obName,#obTax,#obAddr,#obRate,#obDate,#obPay,#obNote").forEach(i=>{ i.oninput=refresh; i.onchange=refresh; });
+  body.querySelectorAll("#obName,#obTax,#obAddr,#obRate,#obDate,#obPay,#obNote,#obAdv,#obBonus").forEach(i=>{ i.oninput=refresh; i.onchange=refresh; });
   $("#obName",body).addEventListener("change",()=>{ const p=payees.find(x=>x.name===$("#obName",body).value.trim()); if(p){ if(!$("#obTax",body).value) $("#obTax",body).value=p.taxId; if(!$("#obAddr",body).value) $("#obAddr",body).value=p.address; $("#obRate",body).value=String(p.whtRate); refresh(); } });
   refresh();
   let billId=b.billId||"";
@@ -5330,7 +5334,8 @@ function outsourceBillDialog(bill, payees=[]){
     if(!v.payeeName) return toast("กรอกชื่อผู้รับเงิน","bad");
     if(!v.items.length||v.items.some(i=>!i.label||!(i.qty>0)||!(i.unitPrice>0))) return toast("ทุกรายการต้องมีชื่องาน จำนวน และราคา","bad");
     if(v.taxId&&v.taxId.length!==13) return toast("เลขผู้เสียภาษีต้องมี 13 หลัก","bad");
-    if(issue){ const c=obillCalc(v.items,v.whtRate); if(!confirm(`ออกบิลให้ ${v.payeeName}\nจ่ายสุทธิ ฿${fmtMoney(c.net)}\n\nออกแล้วแก้ไม่ได้ ต้องยกเลิกแล้วออกใหม่`)) return; }
+    { const c=obillCalc(v.items,v.whtRate,v.advanceDeduction,v.attendanceBonus); if(v.advanceDeduction<0||c.net<0) return toast("ยอดหักเงินเบิกต้องไม่เกินยอดหลังหัก ณ ที่จ่าย","bad"); }
+    if(issue){ const c=obillCalc(v.items,v.whtRate,v.advanceDeduction,v.attendanceBonus); if(!confirm(`ออกบิลให้ ${v.payeeName}\nจ่ายสุทธิ ฿${fmtMoney(c.net)}\n\nออกแล้วแก้ไม่ได้ ต้องยกเลิกแล้วออกใหม่`)) return; }
     try{
       const r=await api("admin_save_outsource_bill",{...v,billId,issue});
       billId=r.billId||billId; closeModal(); toast(issue?`ออกบิล ${r.billNo} แล้ว`:"บันทึกร่างแล้ว","good");
@@ -5393,8 +5398,8 @@ async function printOutsourceBill(b){
       <div class="meta"><div><div><span class="k">ผู้รับเงิน</span> <strong>${esc(b.payeeName)}</strong></div>${b.taxId?`<div><span class="k">เลขผู้เสียภาษี</span> ${esc(b.taxId)}</div>`:""}${b.address?`<div><span class="k">ที่อยู่</span> ${esc(b.address)}</div>`:""}</div>
         <div style="text-align:right"><div><span class="k">วันที่</span> <strong>${dateTh(b.billDate)}</strong></div>${b.payDate?`<div><span class="k">วันที่จ่าย</span> ${dateTh(b.payDate)}</div>`:""}${b.status==="paid"?`<div><span class="k">สถานะ</span> จ่ายแล้ว${b.paidRef?" · "+esc(b.paidRef):""}</div>`:""}</div></div>
       <table><thead><tr><th>รายการ</th><th class="num">จำนวน</th><th class="num">ราคา/หน่วย</th><th class="num">เงิน (บาท)</th></tr></thead><tbody>
-        ${b.items.map(i=>`<tr><td>${esc(i.label)}</td><td class="num">${fmtNum(i.qty)}</td><td class="num">${money(i.unitPrice)}</td><td class="num">${money(i.amount)}</td></tr>`).join("")}</tbody></table>
-      <div class="totals"><div><span>รวม</span><span>${money(b.subtotal)}</span></div>${b.whtRate?`<div class="ded"><span>หัก ณ ที่จ่าย ${b.whtRate}% (ภ.ง.ด.3)</span><span>-${money(b.wht)}</span></div>`:""}<div class="grand"><span>จ่ายสุทธิ</span><span>฿${money(b.net)}</span></div></div>
+        ${b.items.map(i=>`<tr><td>${esc(i.label)}</td><td class="num">${fmtNum(i.qty)}</td><td class="num">${money(i.unitPrice)}</td><td class="num">${money(i.amount)}</td></tr>`).join("")}<tr><td>เบี้ยขยัน</td><td class="num">—</td><td class="num">—</td><td class="num">${money(b.attendanceBonus||0)}</td></tr></tbody></table>
+      <div class="totals"><div><span>รวมรายได้ก่อนหัก</span><span>${money(round2(b.subtotal+(b.attendanceBonus||0)))}</span></div>${b.whtRate?`<div class="ded"><span>หัก ณ ที่จ่าย ${b.whtRate}% (ภ.ง.ด.3)</span><span>-${money(b.wht)}</span></div>`:""}<div class="ded"><span>หักเงินเบิกล่วงหน้า</span><span>${b.advanceDeduction?"-"+money(b.advanceDeduction):money(0)}</span></div><div class="grand"><span>จ่ายสุทธิ</span><span>฿${money(b.net)}</span></div></div>
       ${b.note||isVoid?`<div class="note">${b.note?esc(b.note):""}${isVoid?`${b.note?"<br>":""}<b>ยกเลิกแล้ว</b> · ${esc(b.voidReason)}`:""}</div>`:""}
       <div class="foot"><div>ลงชื่อผู้รับเงิน<br>${esc(b.payeeName)}</div><div>ผู้จ่ายเงิน<br>${esc(issuer.name)}</div></div>
     </div></body></html>`;

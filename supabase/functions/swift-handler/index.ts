@@ -176,7 +176,7 @@ const FINANCIAL_AUDIT_ACTIONS = new Set(["employee_resignation_set", "employee_r
 ]);
 function outsourceBillOut(r: any) {
   return { billId: r.bill_id, billNo: r.bill_no || "", status: r.status, payeeId: r.payee_id, payeeName: r.payee_name, taxId: r.payee_tax_id || "", address: r.payee_address || "",
-    billDate: r.bill_date, payDate: r.pay_date || "", items: Array.isArray(r.items) ? r.items : [], subtotal: num(r.subtotal), whtRate: num(r.wht_rate), wht: num(r.wht), net: num(r.net),
+    billDate: r.bill_date, payDate: r.pay_date || "", items: Array.isArray(r.items) ? r.items : [], subtotal: num(r.subtotal), whtRate: num(r.wht_rate), wht: num(r.wht), advanceDeduction: num(r.advance_deduction), attendanceBonus: num(r.attendance_bonus), net: num(r.net),
     note: r.note || "", paidAt: r.paid_at || "", paidRef: r.paid_ref || "", paidBy: r.paid_by || "", voidReason: r.void_reason || "", voidedAt: r.voided_at || "", voidedBy: r.voided_by || "",
     issuedAt: r.issued_at || "", issuedBy: r.issued_by || "", createdAt: r.created_at, createdBy: r.created_by || "" };
 }
@@ -1680,7 +1680,12 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!items.length || items.length > 50) return reply(false, "เพิ่มรายการงานอย่างน้อย 1 รายการ (ไม่เกิน 50)");
     if (items.some((i: any) => !i.label || !(i.qty > 0) || !(i.unitPrice > 0))) return reply(false, "ทุกรายการต้องมีชื่องาน จำนวน และราคามากกว่า 0");
     const subtotal = round(items.reduce((t: number, i: any) => t + i.amount, 0));
-    const wht = round(subtotal * rate / 100), net = round(subtotal - wht);
+    const bonus = round(Math.max(0, num(p.attendanceBonus) || 0));
+    const gross = round(subtotal + bonus);
+    const wht = round(gross * rate / 100);
+    const advance = round(Math.max(0, num(p.advanceDeduction) || 0));
+    if (advance > round(gross - wht)) return reply(false, "ยอดหักเงินเบิกต้องไม่เกินยอดหลังหัก ณ ที่จ่าย");
+    const net = round(gross - wht - advance);
     // An issued bill is final: refuse before touching the payee list.
     if (p.billId) {
       const { data: cur0 } = await db.from("outsource_bills").select("status").eq("bill_id", String(p.billId)).maybeSingle();
@@ -1693,7 +1698,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!payeeId && !taxId) { const { data: f2 } = await db.from("outsource_payees").select("payee_id").ilike("name", name.replace(/[%_\\]/g, (m) => "\\" + m)).is("tax_id", null).maybeSingle(); payeeId = f2?.payee_id; }
     if (payeeId) await db.from("outsource_payees").update({ address: address || null, wht_rate: rate, updated_at: nowISO() }).eq("payee_id", payeeId);
     else { const { data: ins, error: pe } = await db.from("outsource_payees").insert({ name, tax_id: taxId || null, address: address || null, wht_rate: rate }).select("payee_id").single(); if (pe) return reply(false, pe.message); payeeId = ins.payee_id; }
-    const row = { payee_id: payeeId, payee_name: name, payee_tax_id: taxId || null, payee_address: address || null, bill_date: billDate, pay_date: payDate || null, items, subtotal, wht_rate: rate, wht, net, note: note || null, updated_at: nowISO() };
+    const row = { payee_id: payeeId, payee_name: name, payee_tax_id: taxId || null, payee_address: address || null, bill_date: billDate, pay_date: payDate || null, items, subtotal, wht_rate: rate, wht, attendance_bonus: bonus, advance_deduction: advance, net, note: note || null, updated_at: nowISO() };
     let billId = String(p.billId || "");
     if (billId) {
       const { data: cur } = await db.from("outsource_bills").select("status").eq("bill_id", billId).maybeSingle();
@@ -1709,7 +1714,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!p.issue) return reply(true, "บันทึกร่างแล้ว", { billId });
     const { data: billNo, error: ie } = await db.rpc("issue_outsource_bill", { p_bill_id: billId, p_issued_by: a.display_name });
     if (ie) return reply(false, ie.message.includes("BILL_NOT_DRAFT") ? "บิลนี้ออกไปแล้ว" : ie.message, { billId });
-    await audit(a.display_name, "outsource_bill_issued", String(billNo), `${name} · ${subtotal} − WHT ${wht} = ${net}`);
+    await audit(a.display_name, "outsource_bill_issued", String(billNo), `${name} · ${subtotal}${bonus ? ` + เบี้ยขยัน ${bonus}` : ""} − WHT ${wht}${advance ? ` − เบิก ${advance}` : ""} = ${net}`);
     const { data: bill } = await db.from("outsource_bills").select("*").eq("bill_id", billId).single();
     return reply(true, "ออกบิลแล้ว", { billId, billNo, bill: outsourceBillOut(bill) });
   },
