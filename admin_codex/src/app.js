@@ -3512,7 +3512,7 @@ async function issuePayslip(source, employeeId){
       }
     }
     const result=await api("admin_issue_payslip",{payrollId:source.payrollId||"",startDate:source.startDate||"",endDate:source.endDate||"",employeeId});
-    await printPayslip(result.line,{start:result.startDate,end:result.endDate,lockedAt:result.lockedAt,paidAt:result.paidAt,paymentReference:result.paymentReference},false,result.issuerSettings||{});
+    await printPayslip(result.line,{start:result.startDate,end:result.endDate,payrollId:result.payrollId,lockedAt:result.lockedAt,paidAt:result.paidAt,paymentReference:result.paymentReference},false,result.issuerSettings||{});
     toast("ออกสลิปเงินเดือนแล้ว","good");
   }catch(err){ toast(err.message||"ออกสลิปไม่สำเร็จ","bad"); }
   finally{ issuingSlips.delete(key); }
@@ -5057,6 +5057,16 @@ async function payslipYtd(employeeId, year){
     return gross>0?{gross,sso,periods:count}:null;
   }catch(_){ return null; }
 }
+// A weekly run (PAYW-…, or a 7-day daily run) is paid on the payday after it
+// ends, not on the day it was locked. Returns "" for any other run.
+function weeklyPayday(period,l){
+  if(!period?.end) return "";
+  const id=String(period.payrollId||""), days=Math.round((Date.parse(period.end)-Date.parse(period.start))/864e5)+1;
+  if(!(/^PAYW-/.test(id)||(!id&&l?.payBasis==="daily"&&days===7&&_payWeeklyOn))) return "";
+  const wd=Number(_payWeekday)||0; let t=Date.parse(period.end+"T00:00:00Z")+864e5;
+  while(new Date(t).getUTCDay()!==wd) t+=864e5;
+  return new Date(t).toISOString().slice(0,10);
+}
 async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
   if(!l){ toast("ไม่พบข้อมูลพนักงาน","bad"); return; }
   // Payroll preview may be opened directly after login, before the people
@@ -5113,7 +5123,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
       </div>
       <div class="meta">
         <div><div><span class="k">พนักงาน</span> <strong>${esc(employeeName)}</strong></div><div><span class="k">รหัส</span> ${esc(l.employeeId)}${l.role?" · "+esc(l.role):""}${outsourceDoc&&state.empById[l.employeeId]?.taxId?" · เลขผู้เสียภาษี "+esc(state.empById[l.employeeId].taxId):""}</div>${nationalId?`<div><span class="k">ผู้ประกันตน</span> ${esc(nationalId)}</div>`:""}</div>
-        <div style="text-align:right"><div><span class="k">งวดค่าจ้าง</span> <strong>${periodText}</strong></div><div><span class="k">${isInternal?"จัดทำเมื่อ":"วันที่จ่าย"}</span> ${isInternal?today:dateTh(period.paidAt||period.lockedAt)}</div></div>
+        <div style="text-align:right"><div><span class="k">งวดค่าจ้าง</span> <strong>${periodText}</strong></div><div><span class="k">${isInternal?"จัดทำเมื่อ":"วันที่จ่าย"}</span> ${isInternal?today:dateTh(period.paidAt||weeklyPayday(period,l)||period.lockedAt)}</div></div>
       </div>
       <div class="paysum"><div><span>วันทำงาน</span><b>${fmtInt(l.workDays)} วัน</b></div><div><span>ชั่วโมงปกติ</span><b>${hrs(l.regularMinutes)}</b></div><div><span>ล่วงเวลา (OT)</span><b>${Number(l.otMinutes||0)?hrs(l.otMinutes):"—"}</b></div></div>
       <table><thead><tr><th>รายการ</th><th class="num">จำนวน</th><th class="num">เงิน (บาท)</th></tr></thead>
@@ -5131,7 +5141,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
         ${other?`<div class="ded"><span>รายการหักอื่น</span><span>-${money(other)}</span></div>`:""}
         <div class="grand"><span>เงินได้สุทธิ</span><span>฿${money(net)}</span></div>
       </div>
-      ${ytd?`<div class="paysum" style="margin-top:20px;grid-template-columns:repeat(2,1fr)"><div><span>รายได้สะสมทั้งปี ${esc(payYear)} (${fmtInt(ytd.periods)} งวด)</span><b>฿${money(ytd.gross)}</b></div><div><span>เงินสมทบประกันสังคมสะสม ${esc(payYear)}</span><b>฿${money(ytd.sso)}</b></div></div>`:""}
+      ${ytd?`<div class="paysum" style="margin-top:20px;grid-template-columns:repeat(2,1fr)"><div><span>รายได้สะสมทั้งปี ${esc(String(Number(payYear)+543))} (${fmtInt(ytd.periods)} งวด)</span><b>฿${money(ytd.gross)}</b></div><div><span>เงินสมทบประกันสังคมสะสม ${esc(String(Number(payYear)+543))}</span><b>฿${money(ytd.sso)}</b></div></div>`:""}
       <div class="note">${isInternal?"เอกสารแสดงรายละเอียดค่าจ้างตามข้อมูลที่บันทึกในระบบ ณ วันที่จัดทำ":`อ้างอิงการจ่ายเงิน: ${esc(period.paymentReference||"—")} · เอกสารฉบับนี้แสดงรายละเอียดรายได้ รายการหัก และยอดเงินสุทธิประจำงวด`}</div>
       <div class="foot">
         <div class="recipient">ลงชื่อผู้รับเงิน</div>
@@ -5159,7 +5169,7 @@ async function issueAllPayslips(data){
     for(const l of lines){
       try{
         const r=await api("admin_issue_payslip",{payrollId:data.payrollId,startDate:data.startDate,endDate:data.endDate,employeeId:l.employeeId});
-        await printPayslip(r.line,{start:r.startDate,end:r.endDate,lockedAt:r.lockedAt,paidAt:r.paidAt,paymentReference:r.paymentReference},false,r.issuerSettings||{});
+        await printPayslip(r.line,{start:r.startDate,end:r.endDate,payrollId:r.payrollId,lockedAt:r.lockedAt,paidAt:r.paidAt,paymentReference:r.paymentReference},false,r.issuerSettings||{});
       }catch(err){ failed.push(empName(l.employeeId)+": "+err.message); }
     }
   }finally{ payslipCapture=null; }
