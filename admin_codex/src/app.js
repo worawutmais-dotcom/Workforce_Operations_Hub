@@ -3513,7 +3513,7 @@ async function issuePayslip(source, employeeId){
     }
     const result=await api("admin_issue_payslip",{payrollId:source.payrollId||"",startDate:source.startDate||"",endDate:source.endDate||"",employeeId});
     await printPayslip(result.line,{start:result.startDate,end:result.endDate,payrollId:result.payrollId,lockedAt:result.lockedAt,paidAt:result.paidAt,paymentReference:result.paymentReference},false,result.issuerSettings||{});
-    toast("ออกสลิปเงินเดือนแล้ว","good");
+    toast(result.line?.employmentType==="outsource"||state.empById[employeeId]?.employmentType==="outsource"?"ออกบิลค่าจ้างแล้ว":"ออกสลิปเงินเดือนแล้ว","good");
   }catch(err){ toast(err.message||"ออกสลิปไม่สำเร็จ","bad"); }
   finally{ issuingSlips.delete(key); }
 }
@@ -5141,7 +5141,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
         ${other?`<div class="ded"><span>รายการหักอื่น</span><span>-${money(other)}</span></div>`:""}
         <div class="grand"><span>เงินได้สุทธิ</span><span>฿${money(net)}</span></div>
       </div>
-      ${ytd?`<div class="paysum" style="margin-top:20px;grid-template-columns:repeat(2,1fr)"><div><span>รายได้สะสมทั้งปี ${esc(String(Number(payYear)+543))} (${fmtInt(ytd.periods)} งวด)</span><b>฿${money(ytd.gross)}</b></div><div><span>เงินสมทบประกันสังคมสะสม ${esc(String(Number(payYear)+543))}</span><b>฿${money(ytd.sso)}</b></div></div>`:""}
+      ${ytd?`<div class="paysum" style="margin-top:20px;grid-template-columns:repeat(2,1fr)"><div><span>รายได้สะสมทั้งปี ${esc(String(Number(payYear)+543))} (${fmtInt(ytd.periods)} งวด)</span><b>฿${money(ytd.gross)}</b></div>${outsourceDoc?"":`<div><span>เงินสมทบประกันสังคมสะสม ${esc(String(Number(payYear)+543))}</span><b>฿${money(ytd.sso)}</b></div>`}</div>`:""}
       <div class="note">${isInternal?"เอกสารแสดงรายละเอียดค่าจ้างตามข้อมูลที่บันทึกในระบบ ณ วันที่จัดทำ":`อ้างอิงการจ่ายเงิน: ${esc(period.paymentReference||"—")} · เอกสารฉบับนี้แสดงรายละเอียดรายได้ รายการหัก และยอดเงินสุทธิประจำงวด`}</div>
       <div class="foot">
         <div class="recipient">ลงชื่อผู้รับเงิน</div>
