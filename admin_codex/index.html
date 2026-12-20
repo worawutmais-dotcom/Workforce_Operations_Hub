@@ -5122,6 +5122,20 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 :root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero-bar .is-out{background:#3a4d63}
 /* Hero meta line: keep date and time pieces from breaking mid-phrase on phones. */
 #page-dashboard .dash-bento .bento-hero .cc-eyebrow{line-height:1.6}
+/* Weekly pay for daily staff (2026-12-20) */
+.pay-group-bar:empty{display:none}
+.pay-group-bar{display:grid;gap:10px;margin:0 0 14px}
+.pay-group-tabs{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--card);width:max-content;max-width:100%;flex-wrap:wrap}
+.pay-group-tabs button{border:0;background:transparent;font:inherit;font-weight:600;padding:8px 14px;border-radius:9px;color:var(--muted);cursor:pointer}
+.pay-group-tabs button[aria-selected="true"]{background:#0d8577;color:#fff}
+.pay-week-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.pay-week-bar b{flex:1;min-width:220px;text-align:center}
+.adv-skip-toggle{display:flex;justify-content:flex-end;align-items:center;gap:5px;margin-top:4px;font-size:12px;color:var(--muted);white-space:nowrap;cursor:pointer}
+.adv-skip-toggle.on{color:#0d8577}
+.adv-skip-toggle input{accent-color:#0d8577}
+:root[data-theme="dark"] .pay-group-tabs,:root[data-theme="dark"] .pay-week-bar{background:var(--dark-surface);border-color:var(--dark-line)}
+:root[data-theme="dark"] .pay-group-tabs button{color:var(--dark-muted)}
+:root[data-theme="dark"] .pay-group-tabs button[aria-selected="true"]{color:#fff}
 </style>
 </head>
 <body>
@@ -7590,6 +7604,52 @@ async function reviewTime(btn, requestId, decision){
    PAYROLL
    ================================================================= */
 let lastPreview=null;
+// Weekly pay for daily staff (owner 2026-12-20). When it is on, payroll runs
+// one pay group at a time: monthly staff by month, daily staff by week.
+let _payWeeklyOn=false, _payWeekday="1", _payWeekOffset=0;
+let _payGroup=(()=>{ try{ return sessionStorage.getItem("ppp_pay_group")||"monthly"; }catch(_){ return "monthly"; } })();
+const payGroupArg=()=>_payWeeklyOn?{payGroup:_payGroup}:{};
+const PAY_WEEKDAY_TH=["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"];
+// The 7 days ending the day before the latest payday on or before today
+// (offset 1 = the week before that).
+function weeklyPayRange(offset=0, weekday=_payWeekday, reference=todayISO()){
+  const ref=Date.parse(reference+"T00:00:00Z"), wd=Number(weekday)||0;
+  const back=(new Date(ref).getUTCDay()-wd+7)%7;
+  const pay=ref-back*864e5-offset*7*864e5;
+  const iso=t=>new Date(t).toISOString().slice(0,10);
+  const start=iso(pay-7*864e5), end=iso(pay-864e5), payday=iso(pay);
+  return {start,end,payday,label:`สัปดาห์ ${fmtDate(start)} – ${fmtDate(end)} · จ่าย${PAY_WEEKDAY_TH[wd]} ${fmtDate(payday)}`};
+}
+function payGroupBarHtml(){
+  if(!_payWeeklyOn) return "";
+  const w=weeklyPayRange(_payWeekOffset);
+  return `<div class="pay-group-tabs" role="tablist" aria-label="กลุ่มการจ่าย">
+      <button type="button" role="tab" data-pay-group="monthly" aria-selected="${_payGroup!=="daily"}">พนักงานรายเดือน</button>
+      <button type="button" role="tab" data-pay-group="daily" aria-selected="${_payGroup==="daily"}">พนักงานรายวัน · จ่ายรายสัปดาห์</button>
+    </div>
+    ${_payGroup==="daily"?`<div class="pay-week-bar"><button type="button" class="btn sub sm" data-pay-week="1">‹ สัปดาห์ก่อน</button><b>${esc(w.label)}</b><button type="button" class="btn sub sm" data-pay-week="-1" ${_payWeekOffset<=0?"disabled":""}>สัปดาห์ถัดไป ›</button></div>`:""}`;
+}
+function bindPayGroupBar(){
+  const host=$("#payGroupBar"); if(!host) return;
+  host.innerHTML=payGroupBarHtml();
+  host.querySelectorAll("[data-pay-group]").forEach(b=>b.onclick=()=>{
+    _payGroup=b.dataset.payGroup; try{ sessionStorage.setItem("ppp_pay_group",_payGroup); }catch(_){}
+    if(_payGroup==="daily"){ _payWeekOffset=0; const w=weeklyPayRange(0); syncPayrollPeriod(w,"week"); }
+    else { const r=payrollRange("previous"); syncPayrollPeriod(r,"previous"); }
+    bindPayGroupBar(); void doPreview($("#previewBtn"));
+  });
+  host.querySelectorAll("[data-pay-week]").forEach(b=>b.onclick=()=>{
+    _payWeekOffset=Math.max(0,_payWeekOffset+Number(b.dataset.payWeek));
+    const w=weeklyPayRange(_payWeekOffset); syncPayrollPeriod(w,"week");
+    bindPayGroupBar(); void doPreview($("#previewBtn"));
+  });
+}
+async function loadPayWeeklySetting(){
+  try{ const pol=(await api("admin_get_ot_policy")).policy||{}; _payWeeklyOn=pol.daily_weekly_pay==="true"; _payWeekday=String(pol.daily_pay_weekday||"1"); }
+  catch(_){ _payWeeklyOn=false; }
+  if(!_payWeeklyOn) _payGroup="monthly";
+  return _payWeeklyOn;
+}
 function payrollRange(kind="current", reference=todayISO()){
   const y=Number(reference.slice(0,4)), m=Number(reference.slice(5,7));
   const iso=(yy,mm,dd)=>`${yy}-${String(mm).padStart(2,"0")}-${String(dd).padStart(2,"0")}`;
@@ -7711,6 +7771,7 @@ async function renderPayroll(){
   node.innerHTML=`
     ${groupTabsHtml("payroll")}
     <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">ศูนย์เงินเดือน</div><h2>ออกสลิปเงินเดือน</h2><p>เลือกงวด → ตรวจ Timesheet รายคน → ออกสลิป</p></div><div class="directory-count pay-period-head">งวดที่คิด<br><b id="payPeriodHeadLabel">${fmtDate(first)} – ${fmtDate(t)}</b><button type="button" class="btn sm" id="changePayPeriod">เปลี่ยนงวด</button></div></div>
+    <div id="payGroupBar" class="pay-group-bar"></div>
     <div class="payroll-control-desk">
     <section class="payroll-workbench finance-workbench compact" aria-label="กำหนดงวดเงินเดือน">
       <div><div class="payroll-kicker"><i></i>งวดเงินเดือน</div><p style="margin:3px 0 0;font-size:12px;color:var(--muted)">${periodHint}</p></div>
@@ -7758,6 +7819,11 @@ async function renderPayroll(){
     const range={start:$("#pStart").value,end:$("#pEnd").value,label:"กำหนดช่วงเอง"};
     if(range.start&&range.end&&range.start<=range.end){ syncPayrollPeriod(range); void doPreview($("#previewBtn")); } else { lastPreview=null; $("#flowIssue").disabled=true; $("#previewResult").replaceChildren(); $("#payrollSummary").textContent="ตรวจสอบวันเริ่มและสิ้นสุด"; }
   });
+  // Weekly pay: daily staff open on last week's run; switching tabs swaps the period.
+  if(await loadPayWeeklySetting()){
+    if(_payGroup==="daily"){ const w=weeklyPayRange(_payWeekOffset); _payrollLastRange={...w,kind:"week"}; syncPayrollPeriod(w,"week"); }
+    bindPayGroupBar();
+  }
   // Nothing is calculated until a period is set: first visit opens the dialog.
   if(_payrollLastRange) void doPreview($("#previewBtn"));
   else { $("#payrollSummary").innerHTML='<div class="payroll-loading">ตั้งงวดคิดเงินเดือนก่อน · <button type="button" class="btn sm" id="setPayPeriodNow">ตั้งงวด</button></div>'; $("#setPayPeriodNow").onclick=()=>choosePayPeriod(); void choosePayPeriod(); }
@@ -7830,7 +7896,7 @@ async function doPreview(btn){
   await withBtn(null, async ()=>{
     try{
       const [data, rulesData, timeData, periodsData]=await Promise.all([
-        api("admin_preview_payroll",{startDate, endDate}),
+        api("admin_preview_payroll",{startDate, endDate, ...payGroupArg()}),
         api("admin_list_pay_rules").catch(()=>({rules:[]})),
         api("admin_list_time_requests").catch(()=>({requests:[]})),
         api("admin_list_payrolls").catch(()=>({periods:[]})),
@@ -7838,7 +7904,8 @@ async function doPreview(btn){
       if(stale())return;
       // A range overlapping an already-locked period would pay those days twice
       // in the preview and is rejected at lock time — say so up front.
-      const lockedOverlap=(periodsData.periods||[]).filter(p=>String(p.startDate)<=endDate&&String(p.endDate)>=startDate).sort((a,b)=>String(b.endDate).localeCompare(String(a.endDate)));
+      const grpNow=_payWeeklyOn?_payGroup:"all";
+      const lockedOverlap=(periodsData.periods||[]).filter(p=>String(p.startDate)<=endDate&&String(p.endDate)>=startDate&&(grpNow==="all"||(p.payGroup||"all")==="all"||p.payGroup===grpNow)).sort((a,b)=>String(b.endDate).localeCompare(String(a.endDate)));
       const nextFree=lockedOverlap.length?(()=>{ const d=new Date(String(lockedOverlap[0].endDate).slice(0,10)+"T00:00:00Z"); d.setUTCDate(d.getUTCDate()+1); return d.toISOString().slice(0,10); })():"";
       lastPreview={startDate:data.startDate, endDate:data.endDate, lines:data.lines, totalGross:data.totalGross, totalAdvance:data.totalAdvance, totalNet:data.totalNet, period:{start:data.startDate, end:data.endDate, label:""}};
       const box=$("#previewResult");
@@ -7860,7 +7927,8 @@ async function doPreview(btn){
       const absLines=(data.lines||[]).filter(l=>l.absentDays>0);
       const absWarn=absLines.length?`<div class="notice blue">หักขาดงาน (พนักงานรายเดือน · เงินเดือน ÷ วัน/เดือน × วันขาด): ${absLines.map(l=>`<b>${esc(empName(l.employeeId))}</b> ขาด ${fmtInt(l.absentDays)} วัน จาก ${fmtInt(l.scheduledDays||0)} วันทำงาน = −${fmtBaht(l.absenceDeduction||0)}`).join(" · ")}</div>`:"";
       const rateWarn=changes.length?'<div class="notice blue">อัตราที่เริ่มใช้ระหว่างงวด · '+changes.join(" / ")+'</div>':"";
-      const activeEmployees=(state.employees||[]).filter(e=>String(e.status||"active").toLowerCase()==="active");
+      const groupBasis=id=>{ const r=ruleByEmp[id]; const b=r&&(r.payBasis||r.history?.[0]?.payBasis); return b==="daily"?"daily":"monthly"; };
+      const activeEmployees=(state.employees||[]).filter(e=>String(e.status||"active").toLowerCase()==="active"&&(!_payWeeklyOn||groupBasis(e.id)===(_payGroup==="daily"?"daily":"monthly")));
       const lineByEmp={}; (data.lines||[]).forEach(l=>lineByEmp[l.employeeId]=l);
       const payrollRows=(activeEmployees.length?activeEmployees:(data.lines||[]).map(l=>({id:l.employeeId,name:empName(l.employeeId)}))).map(emp=>{
         const line=lineByEmp[emp.id];
@@ -7921,7 +7989,7 @@ async function doPreview(btn){
             <td><span class="badge ${badge}">${esc(row.label)}</span></td><td class="num">${l.workDays!=null?fmtInt(l.workDays):"—"}</td><td class="num">${l.regularMinutes!=null?fmtHours(l.regularMinutes):"—"}</td>
             <td class="num">${l.otMinutes!=null?fmtHours(l.otMinutes):"—"}</td>
             <td class="num">${l.grossPay!=null?fmtBaht(l.grossPay):"—"}${l.attendanceBonus?`<span class="sub">รวมเบี้ยขยัน ${fmtBaht(l.attendanceBonus)}</span>`:""}</td>
-            <td class="num" title="เบิก ${fmtBaht(l.advanceDeduction||0)} · ปกส. ${fmtBaht(l.sso||0)} · ภาษี ${fmtBaht(l.wht||0)} · อื่นๆ ${fmtBaht(l.otherDeduction||0)}">${((l.advanceDeduction||0)+(l.sso||0)+(l.wht||0)+(l.otherDeduction||0))?'-'+fmtBaht((l.advanceDeduction||0)+(l.sso||0)+(l.wht||0)+(l.otherDeduction||0)):"—"}</td>
+            <td class="num" title="เบิก ${fmtBaht(l.advanceDeduction||0)} · ปกส. ${fmtBaht(l.sso||0)} · ภาษี ${fmtBaht(l.wht||0)} · อื่นๆ ${fmtBaht(l.otherDeduction||0)}">${((l.advanceDeduction||0)+(l.sso||0)+(l.wht||0)+(l.otherDeduction||0))?'-'+fmtBaht((l.advanceDeduction||0)+(l.sso||0)+(l.wht||0)+(l.otherDeduction||0)):"—"}${l.advanceOwed>0?`<label class="adv-skip-toggle${l.advanceSkipped?"":" on"}" title="เงินเบิกค้างคืน ${fmtBaht(l.advanceOwed)}"><input type="checkbox" data-adv-skip="${esc(row.emp.id)}" ${l.advanceSkipped?"":"checked"}> ${l.advanceSkipped?"ไม่หักเบิกงวดนี้":"หักเบิก "+fmtBaht(l.advanceDeduction||0)}</label>`:""}</td>
             <td class="num net-col"><b>${l.grossPay!=null?fmtBaht(l.netPay!=null?l.netPay:l.grossPay):"—"}</b></td>
             <td class="num">${row.target==="slip"?`<button class="btn sub sm" data-timesheet="${idx}">ตรวจเวลารายคน</button>`:`<button class="btn sub sm" data-payroll-nav="${esc(row.target)}">${esc(row.action)}</button>`}</td></tr>`; }).join("")}
         </tbody>
@@ -7940,8 +8008,11 @@ async function doPreview(btn){
         </div>`;
       const fixOv=box.querySelector("#pFixOverlap"); if(fixOv) fixOv.onclick=()=>{ $("#pStart").value=nextFree; doPreview($("#previewBtn")); };
       box.querySelectorAll("[data-timesheet]").forEach(b=>b.onclick=()=>payrollTimesheetDialog(payrollRows[+b.dataset.timesheet].line, {...lastPreview.period,periodBlocked}));
+      box.querySelectorAll("[data-adv-skip]").forEach(cb=>{ cb.onclick=e=>e.stopPropagation(); cb.onchange=()=>{ const per=lastPreview?.period; if(!per) return; cb.disabled=true; void setAdvanceSkip(per,cb.dataset.advSkip,!cb.checked); }; });
       attachButtonMenu(box,"tr[data-emp]",row=>{ const emp=row.dataset.emp, per=lastPreview?.period; if(!per) return [];
-        return [{label:"ตรวจ OT รออนุมัติ",fn:()=>otReviewDialog(emp,per.start,per.end,()=>refreshPayrollPreviewInPlace())},
+        const ln=(lastPreview?.lines||[]).find(x=>x.employeeId===emp);
+        const advItem=ln&&ln.advanceOwed>0?[{label:ln.advanceSkipped?`หักเงินเบิกงวดนี้ (${fmtBaht(ln.advanceDue)})`:`ไม่หักเงินเบิกงวดนี้ · เลื่อนไปงวดหน้า`,fn:()=>setAdvanceSkip(per,emp,!ln.advanceSkipped)}]:[];
+        return [...advItem,{label:"ตรวจ OT รออนุมัติ",fn:()=>otReviewDialog(emp,per.start,per.end,()=>refreshPayrollPreviewInPlace())},
           {label:"ดูตัวอย่างสลิป (ร่าง)",fn:()=>draftPayslip(per,emp)},
           {label:"เปิดปฏิทินการทำงาน",fn:()=>openAttendanceCalendar(emp)}]; });
       summary?.querySelectorAll("[data-payroll-desk-action]").forEach(button=>button.onclick=()=>{ if(button.dataset.payrollDeskAction==="issue") readyPayslipReviewDialog(readyPayrollRows,lastPreview.period); else box.scrollIntoView({behavior:"smooth",block:"start"}); });
@@ -8031,6 +8102,14 @@ async function payrollNetDiffDialog(preview){
   }catch(err){ toast(err.message||"เทียบงวดก่อนไม่สำเร็จ","bad"); }
 }
 
+// Skip or restore this run's advance installment, then recalculate in place.
+async function setAdvanceSkip(period, employeeId, skip){
+  try{
+    const r=await api("admin_set_advance_skip",{startDate:period.start,endDate:period.end,employeeId,skip});
+    toast(r.message||"บันทึกแล้ว","good");
+    await refreshPayrollPreviewInPlace();
+  }catch(err){ toast(err.message||"เปลี่ยนการหักเบิกไม่สำเร็จ","bad"); }
+}
 async function refreshPayrollPreviewInPlace(){
   // Recalculate only the existing preview panel.  Inputs, selected period and
   // scroll position stay in place so editing feels like a desktop app.
@@ -8264,7 +8343,7 @@ async function doLock(btn){
     {danger:true, okText:"ยืนยันล็อก"})) return;
   await withBtn(btn, async ()=>{
     try{
-      const data=await api("admin_lock_payroll",{startDate:lastPreview.startDate, endDate:lastPreview.endDate, lockedBy:state.reviewer||"Admin"});
+      const data=await api("admin_lock_payroll",{startDate:lastPreview.startDate, endDate:lastPreview.endDate, lockedBy:state.reviewer||"Admin", ...payGroupArg()});
       toast("ล็อกงวด "+data.payrollId+" แล้ว","good"); loadPayrollHistory();
     }catch(err){ toast(err.message,"bad"); }
   });
@@ -8375,7 +8454,7 @@ const issuingSlips=new Set();
 // true once nothing is left, false if the admin closes the list.
 async function prelockIssues(period){
   clearApiReadCache();
-  const [pv,ot]=await Promise.all([api("admin_preview_payroll",{startDate:period.start,endDate:period.end}),api("admin_list_time_requests")]);
+  const [pv,ot]=await Promise.all([api("admin_preview_payroll",{startDate:period.start,endDate:period.end,...payGroupArg()}),api("admin_list_time_requests")]);
   const days=(pv.incompleteDays||[]).filter(d=>d.payrollTreatment!=="included").map(d=>({kind:"time",employeeId:d.employeeId,date:d.date,field:d.issue==="no_checkin"?"check_in":"check_out"}));
   const ots=(ot.requests||[]).filter(r=>r.requestType==="overtime"&&r.status==="pending"&&r.workDate>=period.start&&r.workDate<=period.end).map(r=>({kind:"ot",employeeId:r.employeeId,date:r.workDate,id:r.requestId,minutes:r.requestedMinutes,reason:r.reason}));
   return [...days,...ots].sort((a,b)=>String(a.date).localeCompare(b.date));
@@ -8420,7 +8499,7 @@ async function lockThenIssue(period, employeeId){
     if(!payrollId){
       if(!await prelockChecklist(period)) return false;
       if(!confirm(`งวด ${fmtDate(period.start)} – ${fmtDate(period.end)} ยังไม่ล็อก\n\nระบบจะล็อกยอดทั้งงวด (ทุกคน) แล้วออกสลิปนี้\nหลังล็อกแก้ยอดไม่ได้ ถ้าต้องแก้ต้องให้เจ้าของปลดล็อก\n\nล็อกงวดและออกสลิป?`)) return false;
-      const d=await api("admin_lock_payroll",{startDate:period.start,endDate:period.end,lockedBy:state.reviewer||"Admin"});
+      const d=await api("admin_lock_payroll",{startDate:period.start,endDate:period.end,lockedBy:state.reviewer||"Admin",...payGroupArg()});
       payrollId=d.payrollId; toast("ล็อกงวด "+payrollId+" แล้ว","good");
       try{ loadPayrollHistory(); }catch(_){}
     }
@@ -8510,7 +8589,7 @@ async function loadPmRequests(host,employeeId,range){
 async function draftPayslip(period, employeeId){
   try{
     clearApiReadCache();
-    const data=await api("admin_preview_payroll",{startDate:period.start,endDate:period.end});
+    const data=await api("admin_preview_payroll",{startDate:period.start,endDate:period.end,...payGroupArg()});
     const line=(data.lines||[]).find(l=>l.employeeId===employeeId);
     if(!line) return toast("ไม่พบยอดของพนักงานในงวดนี้","bad");
     await printPayslip(line,{start:period.start,end:period.end,draft:true},true);
@@ -9602,6 +9681,12 @@ function settingsDialog(s){
     field("วันจ่ายรอบ 2 (เฉพาะเดือนละ 2 ครั้ง)", `<select id="sPay2">${payDayOpts(s.pay_day_2||"15")}</select>`),
   );
   body.append(g);
+  const weekly=el(`<div class="field" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px">
+    <label class="check" style="margin:0"><input type="checkbox" id="sDailyWeekly" ${s.daily_weekly_pay==="true"?"checked":""}> พนักงานรายวัน: จ่ายเงินทุกสัปดาห์ (แยกจากรอบรายเดือน)</label>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span class="sub">จ่ายทุกวัน</span>
+      <select id="sDailyWeekday" style="padding:7px 10px;border:1px solid #d7dce5;border-radius:8px;font:inherit">${[["1","จันทร์"],["2","อังคาร"],["3","พุธ"],["4","พฤหัสบดี"],["5","ศุกร์"],["6","เสาร์"],["0","อาทิตย์"]].map(([v,n])=>`<option value="${v}"${String(s.daily_pay_weekday||"1")===v?" selected":""}>${n}</option>`).join("")}</select>
+      <span class="sub">· จ่ายค่าแรง 7 วันก่อนวันจ่าย</span></div></div>`);
+  body.append(weekly);
   const wd=el(`<div class="field"><label>วันทำงาน (เลือกวันที่พนักงานต้องมาทำงาน)</label><div id="sWd" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px"></div></div>`);
   const set=new Set((s.workdays||"").split(",").filter(x=>x!==""));
   [["1","จันทร์"],["2","อังคาร"],["3","พุธ"],["4","พฤหัส"],["5","ศุกร์"],["6","เสาร์"],["0","อาทิตย์"]].forEach(([v,n])=>{
@@ -9666,6 +9751,7 @@ function settingsDialog(s){
   save.onclick=()=>withBtn(save, async ()=>{
     const workdays=[...body.querySelectorAll('#sWd input:checked')].map(c=>c.value).join(",");
     try{ await api("admin_save_settings",{settings:{pay_frequency:$("#sFreq").value, pay_day_1:$("#sPay1").value.trim(), pay_day_2:$("#sPay2").value.trim(), workdays,
+        daily_weekly_pay:String($("#sDailyWeekly").checked), daily_pay_weekday:$("#sDailyWeekday").value,
         sso_enabled:$("#sSso").checked, sso_daily_enabled:$("#sSsoDaily").checked, sso_rate:$("#sSsoRate").value, sso_cap:$("#sSsoCap").value, min_wage_daily:$("#sMinWage").value.trim(),
         quota_sick:$("#sQSick").value, quota_personal:$("#sQPer").value,
         shift_start:$("#sShift").value, shift_end:$("#sShiftEnd").value, shift_grace_min:$("#sGrace").value, lunch_break_min:$("#sLunch").value, ot_threshold_hours:$("#sOtTh").value, ot_cutoff_day:$("#sOtCut").value, holiday_ot_enabled:$("#sHolOt").checked, payroll_shortfall_policy:$("#sShort").value,
@@ -9884,6 +9970,7 @@ async function renderAdvances(){
     node.innerHTML=`
       ${groupTabsHtml("advances")}
       <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">รายการหักเงินเดือน</div><h2>เงินล่วงหน้าพนักงาน</h2><p>อนุมัติ จ่าย และตรวจผลกระทบก่อนออกสลิปจากตารางเดียว</p></div><div class="directory-count"><b>${fmtInt(pending.length+approved.length)}</b> รายการต้องดำเนินการ</div></div>
+      <div class="notice amber">กติกา: พนักงานต้อง<b>หักเงินเบิกเดิมครบ</b>และไม่มีคำขอค้าง จึงขอเบิกใหม่ได้ · เจ้าของข้ามได้โดยระบุเหตุผล</div>
       <div class="notice blue">ขั้นตอน: <b>อนุมัติ</b> → <b>บันทึกจ่ายแล้ว</b> → <b>ตรวจยอดหักใน Payroll</b> → ออกสลิป · แบ่งคืนได้ 1–10 งวด ระบบหักงวดละเท่ากันทุกครั้งที่ล็อกงวดเงินเดือน และเปลี่ยนเป็น “คืนครบ” เมื่อหักครบ</div>
       <div class="cards">
         <div class="card"><div class="label">รออนุมัติ</div><div class="value">${fmtInt(pending.length)}</div><div class="note ${pending.length?"bad":""}">${fmtBaht(sum(pending))}</div></div>
@@ -9897,6 +9984,11 @@ async function renderAdvances(){
           <thead><tr><th>พนักงาน</th><th class="num">จำนวน</th><th>เหตุผล</th><th>วันที่ขอ</th><th>ผลกระทบเงินเดือน</th><th>สถานะ</th><th></th></tr></thead>
           <tbody id="advRows"></tbody></table></div>
       </div>`;
+    // Rule (2026-12-20): a new advance waits until the old one is cleared.
+    const lockBy={}, owedBy={};
+    for(const a of adv) if(a.status==="paid"&&Number(a.remaining||0)>0) owedBy[a.employeeId]=(owedBy[a.employeeId]||0)+Number(a.remaining||0);
+    for(const a of adv) if(a.status==="pending"||a.status==="approved") lockBy[a.employeeId]="ล็อกเบิกใหม่ · มีคำขอค้าง";
+    for(const [id,owed] of Object.entries(owedBy)) lockBy[id]=`ล็อกเบิกใหม่ · ค้าง ${fmtBaht(owed)}`;
     const tb=$("#advRows");
     const drawAdv=(filter=state.advFilter||"action")=>{ state.advFilter=filter;
       $("#advFilters").querySelectorAll("[data-adv-filter]").forEach(b=>b.classList.toggle("active",b.dataset.advFilter===filter));
@@ -9906,7 +9998,8 @@ async function renderAdvances(){
       if(a.status==="pending"){ acts.push(`<button class="btn ok sm" data-ap="${esc(a.advanceId)}">อนุมัติ</button>`); acts.push(`<button class="btn danger sm" data-rj="${esc(a.advanceId)}">ปฏิเสธ</button>`); }
       if(a.status==="approved"){ acts.push(`<button class="btn sm" data-paid="${esc(a.advanceId)}">บันทึกจ่ายแล้ว</button>`); }
       const payrollImpact=a.status==="paid"?"แสดงเป็นยอดหักเมื่อคำนวณ Payroll ก่อนออกสลิป":a.status==="settled"?"หักจากเงินเดือนแล้ว":a.status==="approved"?"ยังไม่กระทบจนกว่าจะบันทึกจ่าย":"ยังไม่กระทบเงินเดือน";
-      return `<tr data-adv="${esc(a.advanceId)}"><td class="person">${esc(a.name)}<span class="sub">${esc(a.employeeId)}</span></td>
+      const lock=lockBy[a.employeeId];
+      return `<tr data-adv="${esc(a.advanceId)}"><td class="person">${esc(a.name)}<span class="sub">${esc(a.employeeId)}</span>${lock?`<span class="badge red" style="margin-top:3px" title="กติกา: เคลียร์ของเดิมก่อนจึงเบิกใหม่ได้">${esc(lock)}</span>`:""}</td>
         <td class="num"><b>${fmtBaht(a.amount)}</b></td><td>${esc(a.reason||"—")}</td><td>${fmtDate(a.requestDate)}</td>
         <td><b>${a.paidCount||0}/${a.installments||1} งวด</b> ${a.status==="paid"?`· คงเหลือ ${fmtBaht(a.remaining)} · งวดถัดไป ${fmtBaht(a.nextAmount)}`:""}<span class="sub">${payrollImpact}</span></td>
         <td><span class="badge ${ADV_BADGE[a.status]||"grey"}">${ADV_LABEL[a.status]||a.status}</span></td>
@@ -9930,9 +10023,17 @@ async function renderAdvances(){
         save.onclick=()=>withBtn(save,async()=>{
           for(const input of body.querySelectorAll("select,input,textarea")) if(!input.reportValidity()) return;
           try{
-            await api("admin_submit_advance",{employeeId:body.querySelector("select").value,amount:Number(body.querySelector("#advAmount").value),installments:Number(body.querySelector("#advTerms").value),reason:body.querySelector("textarea").value.trim()});
+            const ovr=body.querySelector("#advOverrideReason");
+            await api("admin_submit_advance",{employeeId:body.querySelector("select").value,amount:Number(body.querySelector("#advAmount").value),installments:Number(body.querySelector("#advTerms").value),reason:body.querySelector("textarea").value.trim(),...(ovr&&ovr.value.trim()?{override:true,overrideReason:ovr.value.trim()}:{})});
             closeModal();toast("ส่งคำขอแล้ว","good");await renderAdvances();
-          }catch(e){toast(e.message,"bad");}
+          }catch(e){
+            // Rule: clear the old advance first. The owner may override with a reason.
+            if(/เจ้าของข้ามได้/.test(e.message||"")&&!body.querySelector("#advOverrideReason")){
+              body.append(el('<div class="field"><label for="advOverrideReason">เหตุผลที่ให้เบิกทั้งที่ยังค้าง (บันทึกในประวัติการแก้ไข)</label><textarea id="advOverrideReason" rows="2" required></textarea></div>'));
+              body.querySelector("#advOverrideReason").focus();
+            }
+            toast(e.message,"bad");
+          }
         });
         openModal("เบิกเงินล่วงหน้า",body,[cancel,save]);
       }catch(e){toast(e.message,"bad");}

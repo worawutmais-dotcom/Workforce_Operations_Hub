@@ -5108,3 +5108,17 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 :root[data-theme="dark"] #page-dashboard .dash-bento .bento-hero-bar .is-out{background:#3a4d63}
 /* Hero meta line: keep date and time pieces from breaking mid-phrase on phones. */
 #page-dashboard .dash-bento .bento-hero .cc-eyebrow{line-height:1.6}
+/* Weekly pay for daily staff (2026-12-20) */
+.pay-group-bar:empty{display:none}
+.pay-group-bar{display:grid;gap:10px;margin:0 0 14px}
+.pay-group-tabs{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--card);width:max-content;max-width:100%;flex-wrap:wrap}
+.pay-group-tabs button{border:0;background:transparent;font:inherit;font-weight:600;padding:8px 14px;border-radius:9px;color:var(--muted);cursor:pointer}
+.pay-group-tabs button[aria-selected="true"]{background:#0d8577;color:#fff}
+.pay-week-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.pay-week-bar b{flex:1;min-width:220px;text-align:center}
+.adv-skip-toggle{display:flex;justify-content:flex-end;align-items:center;gap:5px;margin-top:4px;font-size:12px;color:var(--muted);white-space:nowrap;cursor:pointer}
+.adv-skip-toggle.on{color:#0d8577}
+.adv-skip-toggle input{accent-color:#0d8577}
+:root[data-theme="dark"] .pay-group-tabs,:root[data-theme="dark"] .pay-week-bar{background:var(--dark-surface);border-color:var(--dark-line)}
+:root[data-theme="dark"] .pay-group-tabs button{color:var(--dark-muted)}
+:root[data-theme="dark"] .pay-group-tabs button[aria-selected="true"]{color:#fff}

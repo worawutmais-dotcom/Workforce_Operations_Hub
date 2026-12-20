@@ -3226,10 +3226,31 @@ class _RequestsPageState extends State<RequestsPage> {
             ],
           ),
           const SizedBox(height: 12),
+          if (BvnApi.advanceRule[widget.token]?['canRequest'] == false) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF1EA),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                BvnApi.advanceRule[widget.token]!['blockReason'].toString(),
+                style: const TextStyle(fontSize: 13, color: Color(0xFF7C2D12)),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           FilledButton.icon(
             icon: const Icon(Icons.account_balance_wallet_outlined),
-            label: const Text('เบิกเงินล่วงหน้า'),
-            onPressed: () async {
+            label: Text(
+              BvnApi.advanceRule[widget.token]?['canRequest'] == false
+                  ? 'เบิกใหม่ได้เมื่อเคลียร์ยอดเดิมแล้ว'
+                  : 'เบิกเงินล่วงหน้า',
+            ),
+            onPressed: BvnApi.advanceRule[widget.token]?['canRequest'] == false
+                ? null
+                : () async {
               final sent = await showDialog<bool>(
                 context: context,
                 barrierDismissible: false,

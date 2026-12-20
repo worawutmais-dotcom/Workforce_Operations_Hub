@@ -429,6 +429,8 @@ class BvnApi {
     _invalidate('advances:$token');
   }
 
+  static final Map<String, Map<String, dynamic>> advanceRule = {};
+
   Future<List<Map<String, dynamic>>> advances(String token) =>
       _cached('advances:$token', const Duration(seconds: 30), () async {
         final data =
@@ -437,6 +439,11 @@ class BvnApi {
                   'mobileToken': token,
                 }))['data']
                 as Map<String, dynamic>?;
+        // Rule: a new advance waits until the old one is repaid.
+        advanceRule[token] = {
+          'canRequest': data?['canRequest'] != false,
+          'blockReason': (data?['blockReason'] ?? '').toString(),
+        };
         final rows = data?['advances'];
         return rows is List
             ? rows.whereType<Map<String, dynamic>>().toList()
