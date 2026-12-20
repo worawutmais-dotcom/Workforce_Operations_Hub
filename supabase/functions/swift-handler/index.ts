@@ -1916,6 +1916,18 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const overlap = (periods || []).find((x: any) => String(x.start_date) <= data.endDate && String(x.end_date) >= data.startDate
       && (group === "all" || (x.pay_group || "all") === "all" || x.pay_group === group));
     if (overlap) return reply(false, "ช่วงงวดทับกับ " + overlap.payroll_id + " กรุณาเลือกช่วงที่ไม่ซ้ำกัน");
+    // Per-person guard (QA 2026-12-20): groups can change (weekly pay switched
+    // off, outsource ↔ employee), so a person may already be paid for some of
+    // these days in another group's locked run. Never pay the same day twice.
+    const otherIds = (periods || []).filter((x: any) => String(x.start_date) <= data.endDate && String(x.end_date) >= data.startDate).map((x: any) => x.payroll_id);
+    if (otherIds.length && data.lines.length) {
+      const { data: paidLines } = await db.from("payroll_lines").select("payroll_id,employee_id").in("payroll_id", otherIds).in("employee_id", data.lines.map((l: any) => l.employeeId));
+      if ((paidLines || []).length) {
+        const names = await nameMap();
+        const list = [...new Set((paidLines || []).map((x: any) => `${names[x.employee_id]?.name || x.employee_id} (${x.payroll_id})`))].slice(0, 5).join(", ");
+        return reply(false, `มีพนักงานที่ได้รับเงินช่วงวันเดียวกันในงวดที่ล็อกแล้ว: ${list} · เลือกช่วงวันใหม่หรือปลดล็อกงวดนั้นก่อน (กันจ่ายซ้ำ)`);
+      }
+    }
     // Commit period + lines + settlement ATOMICALLY (one Postgres transaction);
     // the PERIOD_EXISTS guard inside rolls back a duplicate/concurrent lock.
     const { error } = await db.rpc("lock_payroll_commit", {
@@ -1932,7 +1944,12 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       if (/PERIOD_OVERLAP/.test(error.message || "")) return reply(false, "ช่วงงวดนี้ทับกับงวดที่ล็อกแล้ว");
       return reply(false, error.message || "ล็อกงวดไม่สำเร็จ");
     }
-    const { error: adjustmentError } = await db.from("payroll_adjustments").update({ status: "applied", applied_payroll_id: payrollId }).eq("target_start", data.startDate).eq("target_end", data.endDate).eq("status", "pending");
+    // Mark applied only the items actually paid in THIS run (QA 2026-12-20):
+    // another pay group with the same dates must still pick up its own items.
+    const appliedIds = data.lines.flatMap((l: any) => (l.adjustmentItems || []).map((i: any) => i.id)).filter(Boolean);
+    const { error: adjustmentError } = appliedIds.length
+      ? await db.from("payroll_adjustments").update({ status: "applied", applied_payroll_id: payrollId }).in("adjustment_id", appliedIds).eq("status", "pending")
+      : { error: null };
     if (adjustmentError) console.error("payroll adjustment settlement failed", adjustmentError.message);
     audit(a.display_name, "payroll_locked", payrollId, "net " + data.totalNet + " · settled " + settleIds.length);
     // Final pay is locked: deactivate whoever's last working day is in it.
