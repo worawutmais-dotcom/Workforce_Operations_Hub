@@ -5062,7 +5062,7 @@ async function payslipYtd(employeeId, year){
 function weeklyPayday(period,l){
   if(!period?.end) return "";
   const id=String(period.payrollId||""), days=Math.round((Date.parse(period.end)-Date.parse(period.start))/864e5)+1;
-  if(!(/^PAYW-/.test(id)||(!id&&l?.payBasis==="daily"&&days===7&&_payWeeklyOn))) return "";
+  if(!(/^PAYW-/.test(id)||(/^PAYO-/.test(id)&&days===7)||(!id&&l?.payBasis==="daily"&&days===7&&_payWeeklyOn))) return "";
   const wd=Number(_payWeekday)||0; let t=Date.parse(period.end+"T00:00:00Z")+864e5;
   while(new Date(t).getUTCDay()!==wd) t+=864e5;
   return new Date(t).toISOString().slice(0,10);
