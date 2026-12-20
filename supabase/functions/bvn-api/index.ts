@@ -102,7 +102,7 @@ const REALTIME_MUTATIONS = new Set([
   "admin_confirm_factory_reset", "admin_save_holiday", "admin_delete_holiday",
   "admin_record_attendance", "admin_record_attendance_correction", "admin_void_attendance_day", "admin_set_attendance_time",
   "admin_review_leave", "admin_review_time_request", "admin_add_overtime", "admin_upsert_pay_rule",
-  "admin_save_payroll_draft", "admin_delete_payroll_adjustment", "admin_lock_payroll", "admin_unlock_payroll", "admin_mark_payroll_paid", "admin_create_invoice",
+  "admin_save_payroll_draft", "admin_delete_payroll_adjustment", "admin_save_outsource_bill", "admin_delete_outsource_draft", "admin_mark_outsource_bill_paid", "admin_void_outsource_bill", "admin_lock_payroll", "admin_unlock_payroll", "admin_mark_payroll_paid", "admin_create_invoice",
   "admin_update_invoice_status", "admin_submit_advance", "admin_decide_advance", "admin_mark_advance_paid", "admin_save_site",
   "admin_upsert_admin_user", "admin_delete_admin_user", "employee_submit_identity", "attendance",
   "leave_request", "time_request", "employee_submit_advance", "employee_request_password_reset",
@@ -172,7 +172,14 @@ const FINANCIAL_AUDIT_ACTIONS = new Set(["employee_resignation_set", "employee_r
   // Added 2026-12-20: these were written by code but dropped by this filter.
   "advance_rule_override", "advance_skip_set", "advance_skip_cleared",
   "payroll_adjustment_created", "payroll_adjustment_deleted",
+  "outsource_bill_issued", "outsource_bill_paid", "outsource_bill_void",
 ]);
+function outsourceBillOut(r: any) {
+  return { billId: r.bill_id, billNo: r.bill_no || "", status: r.status, payeeId: r.payee_id, payeeName: r.payee_name, taxId: r.payee_tax_id || "", address: r.payee_address || "",
+    billDate: r.bill_date, payDate: r.pay_date || "", items: Array.isArray(r.items) ? r.items : [], subtotal: num(r.subtotal), whtRate: num(r.wht_rate), wht: num(r.wht), net: num(r.net),
+    note: r.note || "", paidAt: r.paid_at || "", paidRef: r.paid_ref || "", paidBy: r.paid_by || "", voidReason: r.void_reason || "", voidedAt: r.voided_at || "", voidedBy: r.voided_by || "",
+    issuedAt: r.issued_at || "", issuedBy: r.issued_by || "", createdAt: r.created_at, createdBy: r.created_by || "" };
+}
 async function audit(actor: string, action: string, target: string, detail = "") {
   if (!FINANCIAL_AUDIT_ACTIONS.has(action)) return;
   // Evidence must never turn an otherwise complete financial transaction into a failure.
@@ -1636,6 +1643,108 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (/^\d{4}-\d{2}-\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(end)) q = q.eq("target_start", start).eq("target_end", end);
     const [{ data }, names] = await Promise.all([q, nameMap()]);
     return reply(true, "ok", { adjustments: (data || []).map((r: any) => ({ adjustmentId:r.adjustment_id, employeeId:r.employee_id, name:names[r.employee_id]?.name||r.employee_id, targetStart:r.target_start,targetEnd:r.target_end,type:r.adjustment_type,amount:num(r.amount),reason:r.reason,status:r.status,createdAt:r.created_at,createdBy:r.created_by,appliedPayrollId:r.applied_payroll_id||"" })) });
+  },
+  // ---------- Direct outsource bills (owner 2026-12-20) ----------
+  // Pay an outside person/company without an employee record. Drafts can be
+  // edited or deleted; an issued bill (OSB-<พ.ศ.>-NNNN) is final and can only be
+  // marked paid or voided with a reason.
+  async admin_list_outsource_bills(p) {
+    await verify(p.adminToken, FIN);
+    const month = String(p.month || "");
+    let q = db.from("outsource_bills").select("*").order("bill_date", { ascending: false }).order("created_at", { ascending: false }).limit(500);
+    if (/^\d{4}-\d{2}$/.test(month)) { const [y, m] = month.split("-").map(Number); const last = new Date(Date.UTC(y, m, 0)).getUTCDate(); q = q.gte("bill_date", `${month}-01`).lte("bill_date", `${month}-${String(last).padStart(2, "0")}`); }
+    const [{ data, error }, { data: payees }] = await Promise.all([q, db.from("outsource_payees").select("*").order("name")]);
+    if (error) return reply(false, error.message);
+    return reply(true, "ok", {
+      bills: (data || []).map(outsourceBillOut),
+      payees: (payees || []).map((r: any) => ({ payeeId: r.payee_id, name: r.name, taxId: r.tax_id || "", address: r.address || "", whtRate: num(r.wht_rate) })),
+    });
+  },
+  async admin_save_outsource_bill(p) {
+    const a = await verify(p.adminToken, FIN);
+    const name = String(p.payeeName || "").trim().slice(0, 160);
+    const taxId = String(p.taxId || "").replace(/\D/g, "");
+    const address = String(p.address || "").trim().slice(0, 500);
+    const rate = num(p.whtRate);
+    const billDate = String(p.billDate || ""), payDate = String(p.payDate || "");
+    const note = String(p.note || "").trim().slice(0, 500);
+    const items = (Array.isArray(p.items) ? p.items : []).map((i: any) => {
+      const qty = round(num(i.qty) || 0), unit = round(num(i.unitPrice) || 0);
+      return { label: String(i.label || "").trim().slice(0, 160), qty, unitPrice: unit, amount: round(qty * unit) };
+    }).filter((i: any) => i.label || i.amount);
+    if (!name) return reply(false, "กรอกชื่อผู้รับเงิน");
+    if (taxId && taxId.length !== 13) return reply(false, "เลขผู้เสียภาษีต้องมี 13 หลัก");
+    if (![0, 1, 2, 3, 5].includes(rate)) return reply(false, "อัตราหัก ณ ที่จ่ายต้องเป็น 0, 1, 2, 3 หรือ 5%");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(billDate)) return reply(false, "เลือกวันที่บิล");
+    if (payDate && !/^\d{4}-\d{2}-\d{2}$/.test(payDate)) return reply(false, "วันที่จ่ายไม่ถูกต้อง");
+    if (!items.length || items.length > 50) return reply(false, "เพิ่มรายการงานอย่างน้อย 1 รายการ (ไม่เกิน 50)");
+    if (items.some((i: any) => !i.label || !(i.qty > 0) || !(i.unitPrice > 0))) return reply(false, "ทุกรายการต้องมีชื่องาน จำนวน และราคามากกว่า 0");
+    const subtotal = round(items.reduce((t: number, i: any) => t + i.amount, 0));
+    const wht = round(subtotal * rate / 100), net = round(subtotal - wht);
+    // Remember the payee for next time (same name + tax id = same payee).
+    const { data: found } = await db.from("outsource_payees").select("payee_id").ilike("name", name.replace(/[%_\\]/g, (m) => "\\" + m)).eq("tax_id", taxId || "").maybeSingle();
+    let payeeId = found?.payee_id;
+    if (!payeeId && !taxId) { const { data: f2 } = await db.from("outsource_payees").select("payee_id").ilike("name", name.replace(/[%_\\]/g, (m) => "\\" + m)).is("tax_id", null).maybeSingle(); payeeId = f2?.payee_id; }
+    if (payeeId) await db.from("outsource_payees").update({ address: address || null, wht_rate: rate, updated_at: nowISO() }).eq("payee_id", payeeId);
+    else { const { data: ins, error: pe } = await db.from("outsource_payees").insert({ name, tax_id: taxId || null, address: address || null, wht_rate: rate }).select("payee_id").single(); if (pe) return reply(false, pe.message); payeeId = ins.payee_id; }
+    const row = { payee_id: payeeId, payee_name: name, payee_tax_id: taxId || null, payee_address: address || null, bill_date: billDate, pay_date: payDate || null, items, subtotal, wht_rate: rate, wht, net, note: note || null, updated_at: nowISO() };
+    let billId = String(p.billId || "");
+    if (billId) {
+      const { data: cur } = await db.from("outsource_bills").select("status").eq("bill_id", billId).maybeSingle();
+      if (!cur) return reply(false, "ไม่พบร่างบิล");
+      if (cur.status !== "draft") return reply(false, "บิลที่ออกแล้วแก้ไม่ได้ · ยกเลิกแล้วออกใหม่");
+      const { error } = await db.from("outsource_bills").update(row).eq("bill_id", billId).eq("status", "draft");
+      if (error) return reply(false, error.message);
+    } else {
+      const { data: ins, error } = await db.from("outsource_bills").insert({ ...row, status: "draft", created_at: nowISO(), created_by: a.display_name }).select("bill_id").single();
+      if (error) return reply(false, error.message);
+      billId = ins.bill_id;
+    }
+    if (!p.issue) return reply(true, "บันทึกร่างแล้ว", { billId });
+    const { data: billNo, error: ie } = await db.rpc("issue_outsource_bill", { p_bill_id: billId, p_issued_by: a.display_name });
+    if (ie) return reply(false, ie.message.includes("BILL_NOT_DRAFT") ? "บิลนี้ออกไปแล้ว" : ie.message, { billId });
+    await audit(a.display_name, "outsource_bill_issued", String(billNo), `${name} · ${subtotal} − WHT ${wht} = ${net}`);
+    const { data: bill } = await db.from("outsource_bills").select("*").eq("bill_id", billId).single();
+    return reply(true, "ออกบิลแล้ว", { billId, billNo, bill: outsourceBillOut(bill) });
+  },
+  async admin_get_outsource_bill(p) {
+    await verify(p.adminToken, FIN);
+    const { data } = await db.from("outsource_bills").select("*").eq("bill_id", String(p.billId || "")).maybeSingle();
+    if (!data) return reply(false, "ไม่พบบิล");
+    return reply(true, "ok", { bill: outsourceBillOut(data) });
+  },
+  async admin_delete_outsource_draft(p) {
+    await verify(p.adminToken, FIN);
+    const id = String(p.billId || "");
+    const { data: cur } = await db.from("outsource_bills").select("status").eq("bill_id", id).maybeSingle();
+    if (!cur) return reply(false, "ไม่พบร่างบิล");
+    if (cur.status !== "draft") return reply(false, "ลบได้เฉพาะร่าง · บิลที่ออกแล้วให้ยกเลิกแทน");
+    const { error } = await db.from("outsource_bills").delete().eq("bill_id", id).eq("status", "draft");
+    if (error) return reply(false, error.message);
+    return reply(true, "ลบร่างแล้ว");
+  },
+  async admin_mark_outsource_bill_paid(p) {
+    const a = await verify(p.adminToken, FIN);
+    const id = String(p.billId || ""), ref = String(p.ref || "").trim().slice(0, 120);
+    const { data: cur } = await db.from("outsource_bills").select("status,bill_no,net").eq("bill_id", id).maybeSingle();
+    if (!cur) return reply(false, "ไม่พบบิล");
+    if (cur.status !== "unpaid") return reply(false, cur.status === "paid" ? "บิลนี้จ่ายแล้ว" : "บิลนี้ยังไม่ได้ออกหรือถูกยกเลิก");
+    const { error } = await db.from("outsource_bills").update({ status: "paid", paid_at: nowISO(), paid_ref: ref || null, paid_by: a.display_name, updated_at: nowISO() }).eq("bill_id", id).eq("status", "unpaid");
+    if (error) return reply(false, error.message);
+    await audit(a.display_name, "outsource_bill_paid", cur.bill_no, `${cur.net}${ref ? " · " + ref : ""}`);
+    return reply(true, "บันทึกว่าจ่ายแล้ว");
+  },
+  async admin_void_outsource_bill(p) {
+    const a = await verify(p.adminToken, FIN);
+    const id = String(p.billId || ""), reason = String(p.reason || "").trim().slice(0, 500);
+    if (!reason) return reply(false, "ระบุเหตุผลที่ยกเลิก");
+    const { data: cur } = await db.from("outsource_bills").select("status,bill_no,net").eq("bill_id", id).maybeSingle();
+    if (!cur) return reply(false, "ไม่พบบิล");
+    if (!["unpaid", "paid"].includes(cur.status)) return reply(false, "ยกเลิกได้เฉพาะบิลที่ออกแล้ว");
+    const { error } = await db.from("outsource_bills").update({ status: "void", void_reason: reason, voided_at: nowISO(), voided_by: a.display_name, updated_at: nowISO() }).eq("bill_id", id).in("status", ["unpaid", "paid"]);
+    if (error) return reply(false, error.message);
+    await audit(a.display_name, "outsource_bill_void", cur.bill_no, `${cur.status} ${cur.net} · ${reason}`);
+    return reply(true, "ยกเลิกบิลแล้ว");
   },
   // Remove a pending (not yet locked) extra item. Applied items belong to a
   // locked run and can only change through unlock.

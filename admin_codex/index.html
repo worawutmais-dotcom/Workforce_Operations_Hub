@@ -5145,6 +5145,19 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 :root[data-theme="dark"] .preissue-steps span{background:var(--dark-surface);color:var(--dark-muted)}
 :root[data-theme="dark"] .preissue-steps .on{background:#0d8577;color:#fff}
 .run-items{display:grid;gap:6px}.run-item{display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line);border-radius:9px}.run-item span{flex:1;min-width:0}.run-item b{font-variant-numeric:tabular-nums}
+/* Direct outsource bills (2026-12-20) */
+.obill-head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.obill-table tr[data-bill]{cursor:pointer}.obill-table tr[data-bill]:hover{background:var(--surface-2,#f6f8fa)}.obill-table tr[data-bill]:focus-visible{outline:2px solid var(--brand,#259b24);outline-offset:-2px}
+.obill-table .obill-void td{color:var(--muted,#6b7a8c);text-decoration:line-through}.obill-table .obill-void td:last-child{text-decoration:none}
+.obill-tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:600;background:#eef2f6;color:#55657a}.obill-tag.amb{background:#fff4dc;color:#94600f}.obill-tag.ok{background:#e6f5e6;color:#1d7a1c}
+#modal.obill-modal{width:min(1080px,96vw);max-width:none}
+.obill-form{display:grid;grid-template-columns:1.1fr .9fr;gap:18px;align-items:start}@media(max-width:900px){.obill-form{grid-template-columns:1fr}}
+.obill-items{width:100%;border-collapse:collapse}.obill-items th{font-size:11.5px;font-weight:500;color:var(--muted,#6b7a8c);text-align:left;padding:4px}.obill-items td{padding:3px 4px}.obill-items input{width:100%}.obill-items .num{text-align:right;font-variant-numeric:tabular-nums}
+.obill-preview{position:sticky;top:0;border:1px solid var(--line,#dfe6ee);border-radius:12px;padding:16px;background:#fff;font-size:12.5px}
+.obp-top{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid #173a63;padding-bottom:8px}.obp-top b{color:#173a63;font-size:15px}.obp-top span{color:var(--muted,#6b7a8c);font-size:11.5px;text-align:right}
+.obp-meta{display:flex;justify-content:space-between;gap:10px;margin:10px 0}.obp-meta span{color:var(--muted,#6b7a8c)}
+.obill-preview table{width:100%;border-collapse:collapse}.obill-preview th{background:#173a63;color:#fff;font-weight:500;text-align:left;padding:6px 8px}.obill-preview td{padding:6px 8px;border-bottom:1px solid var(--line,#dfe6ee)}.obill-preview .num{text-align:right;font-variant-numeric:tabular-nums}
+.obp-sum{margin:10px 0 0 auto;width:100%;max-width:280px}.obp-sum div{display:flex;justify-content:space-between;padding:3px 0}.obp-sum .t{border-top:2px solid #173a63;margin-top:4px;padding-top:6px;font-weight:700;font-size:15px}
 </style>
 </head>
 <body>
@@ -5192,6 +5205,7 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
       <div class="nav-section">เงินเดือน</div>
       <button data-page="advances"><span class="ico" aria-hidden="true">฿</span> เบิกเงินล่วงหน้า</button>
       <button data-page="payroll"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h18v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M16 15h2"/><path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/></svg></span> จ่ายเงินเดือน <span class="pill" id="navAdvances" style="display:none">0</span></button>
+      <button data-page="obills"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4"/></svg></span> บิล Outsource</button>
       <button data-page="payrules" data-grp-child style="display:none"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/></svg></span> ค่าจ้างและ OT</button>
       <div class="nav-section">ระบบ</div>
       <button data-page="settings"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.12 2.12-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.04 1.56V20.3h-3v-.08A1.7 1.7 0 0 0 10.66 18.7a1.7 1.7 0 0 0-1.88.34l-.06.06-2.12-2.12.06-.06A1.7 1.7 0 0 0 7 15.04 1.7 1.7 0 0 0 5.44 14H5.3v-3h.14A1.7 1.7 0 0 0 7 9.96a1.7 1.7 0 0 0-.34-1.88l-.06-.06L8.72 5.9l.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 11.7 4.74V4.7h3v.04a1.7 1.7 0 0 0 1.04 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.12 2.12-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.96 11h.04v3h-.04A1.7 1.7 0 0 0 19.4 15z"/></svg></span> ตั้งค่า</button>
@@ -5230,6 +5244,7 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
       <section class="page" id="page-payroll"></section>
       <section class="page" id="page-advances"></section>
       <section class="page" id="page-payrules"></section>
+      <section class="page" id="page-obills"></section>
       <section class="page" id="page-settings"></section>
       <section class="page" id="page-audit"></section>
     </main>
@@ -5342,6 +5357,8 @@ let fieldSequence=0;
 // Whole baht stays short (฿5,000); any satang shows both digits (฿47,820.80, never ฿47,820.8).
 const fmtBaht = (n) => { const v=Math.round(Number(n||0)*100)/100, frac=Number.isInteger(v)?0:2; return "฿" + v.toLocaleString("th-TH",{minimumFractionDigits:frac,maximumFractionDigits:2}); };
 const fmtInt = (n) => Number(n||0).toLocaleString("th-TH");
+const fmtMoney = (n) => Number(n||0).toLocaleString("th-TH",{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtNum = (n) => Number(n||0).toLocaleString("th-TH",{maximumFractionDigits:2});
 const fmtHours = (minutes) => { const n=Math.round(Number(minutes||0)); return n>0&&n<60 ? `${n} นาที` : (n/60).toLocaleString("th-TH",{maximumFractionDigits:1}) + " ชม."; };
 const todayISO = () => new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Bangkok"});
 function normaliseTime(value, fallback="09:00"){
@@ -5486,7 +5503,7 @@ function openModal(title, bodyNode, footNodes){
   { const prevHook=modalCloseHook; modalCloseHook=null; if(prevHook) try{ prevHook(); }catch(_){} }
   lastModalFocus=document.activeElement;
   const m=$("#modal");
-  m.classList.remove("employee-review-modal");
+  m.classList.remove("employee-review-modal","obill-modal");
   m.innerHTML="";
   const titleId=`modalTitle${++modalSequence}`;
   const head=el(`<div class="m-head"><h3 id="${titleId}">${esc(title)}</h3><button class="x" aria-label="ปิดหน้าต่าง">×</button></div>`);
@@ -5691,16 +5708,17 @@ const PAGES = {
   approvals:{title:"งานรออนุมัติ", sub:"คำขอลา OT และรายการที่ต้องตัดสินใจ", load:()=>renderApprovals()},
   payroll:{title:"จ่ายเงินเดือน", sub:"ตรวจเวลา ปรับรายการ และออกสลิป", load:()=>renderPayroll()},
   advances:{title:"เงินล่วงหน้า", sub:"รายการค้างอนุมัติ จ่าย และหักคืน", load:()=>renderAdvances()},
+  obills:{title:"บิล Outsource", sub:"ออกบิลจ่ายผู้รับจ้างภายนอกโดยไม่ต้องเพิ่มเป็นพนักงาน", load:()=>renderOutsourceBills()},
   payrules:{title:"ค่าจ้างและ OT", sub:"นโยบายบริษัทและอัตราค่าจ้างรายบุคคล", load:()=>renderPayrules()},
   settings:{title:"ตั้งค่าระบบ", sub:"บริษัท เอกสาร นโยบาย ความปลอดภัย และข้อมูล", load:()=>renderSettings()},
   audit:{title:"บันทึกการใช้งาน", sub:"ใครทำอะไรเมื่อไหร่ (audit trail)", load:()=>renderAudit()},
 };
 const ROLE_LABEL={owner:"เจ้าของระบบ",manager:"ผู้จัดการ",operations:"ฝ่ายปฏิบัติการ",finance:"ฝ่ายการเงิน"};
 const ROLE_PAGES={
-  owner:["dashboard","owner","people","advances","payroll","payrules","settings","audit"],
-  manager:["dashboard","owner","people","advances","payroll","payrules"],
+  owner:["dashboard","owner","people","advances","payroll","obills","payrules","settings","audit"],
+  manager:["dashboard","owner","people","advances","payroll","obills","payrules"],
   operations:["dashboard","people"],
-  finance:["dashboard","payroll","payrules"],
+  finance:["dashboard","payroll","obills","payrules"],
 };
 function allowedPages(){ return ROLE_PAGES[state.role]||ROLE_PAGES.owner; }
 function applyRoleNavigation(){
@@ -10468,6 +10486,175 @@ async function issueAllPayslips(data){
   const doc=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>สลิปเงินเดือน ${esc(data.payrollId)} (${pages.length} ใบ)</title>${style}<style>.slip-page{break-after:page;page-break-after:always}.slip-page:last-child{break-after:auto;page-break-after:auto}@media screen{.slip-page{margin-bottom:28px}}</style></head><body><div class="tb"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ทั้งหมด / บันทึก PDF (${pages.length} ใบ)</button></div>${pages.map(h=>'<section class="slip-page">'+bodyOf(h)+'</section>').join("")}</body></html>`;
   w.document.open(); w.document.write(doc); w.document.close();
   toast(`ออกสลิปแล้ว ${pages.length} ใบ${failed.length?" · ไม่สำเร็จ "+failed.length+": "+failed.join(" · "):""}`,failed.length?"bad":"good");
+}
+
+// ---------- Direct outsource bills (owner 2026-12-20) ----------
+// Bills for outside people/companies with no employee record: payee + work
+// items, withholding 0/1/2/3/5%, numbered OSB-<พ.ศ.>-NNNN when issued.
+const OBILL_STATUS={draft:["ร่าง","grey"],unpaid:["ยังไม่จ่าย","amb"],paid:["จ่ายแล้ว","ok"],void:["ยกเลิก","grey"]};
+let _obillMonth="";
+function obillCalc(items, rate){
+  const rows=items.map(i=>({...i,amount:round2(Number(i.qty||0)*Number(i.unitPrice||0))}));
+  const subtotal=round2(rows.reduce((t,i)=>t+i.amount,0)), wht=round2(subtotal*Number(rate||0)/100);
+  return {rows,subtotal,wht,net:round2(subtotal-wht)};
+}
+async function renderOutsourceBills(){
+  const node=$("#page-obills"); skeleton(node); setRouteShell(node,"obills");
+  if(!_obillMonth) _obillMonth=todayISO().slice(0,7);
+  try{
+    const data=await api("admin_list_outsource_bills",{month:_obillMonth});
+    const bills=data.bills||[], payees=data.payees||[];
+    const live=bills.filter(b=>b.status==="unpaid"||b.status==="paid");
+    const sumNet=arr=>arr.reduce((t,b)=>t+Number(b.net||0),0);
+    const unpaid=bills.filter(b=>b.status==="unpaid"), drafts=bills.filter(b=>b.status==="draft");
+    const monthLabel=new Date(_obillMonth+"-01T00:00:00+07:00").toLocaleDateString("th-TH",{month:"long",year:"numeric"});
+    node.innerHTML=`
+      <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">เงินเดือน</div><h2>บิล Outsource</h2><p>จ่ายผู้รับจ้างภายนอกโดยไม่ต้องเพิ่มเป็นพนักงาน · ไม่ลงเวลา ไม่มีเงินเบิก แยกจากงวดเงินเดือน</p></div>
+        <div class="obill-head-actions"><input id="obMonth" type="month" aria-label="เดือน" value="${esc(_obillMonth)}"><button class="btn ok" id="obNew">+ ออกบิลใหม่</button></div></div>
+      <div class="cards">
+        <div class="card"><div class="label">บิลที่ออก · ${esc(monthLabel)}</div><div class="value">${fmtInt(live.length)}</div><div class="note">ยอดจ่ายสุทธิ ${fmtBaht(sumNet(live))}</div></div>
+        <div class="card"><div class="label">ยังไม่จ่าย</div><div class="value">${fmtBaht(sumNet(unpaid))}</div><div class="note ${unpaid.length?"bad":""}">${fmtInt(unpaid.length)} ใบ</div></div>
+        <div class="card"><div class="label">หัก ณ ที่จ่ายรวม (ภ.ง.ด.3)</div><div class="value">${fmtBaht(live.reduce((t,b)=>t+Number(b.wht||0),0))}</div><div class="note">เฉพาะบิลที่ไม่ยกเลิก</div></div>
+        <div class="card"><div class="label">ร่างที่ยังไม่ออก</div><div class="value">${fmtInt(drafts.length)}</div><div class="note">แก้ไขหรือลบได้</div></div>
+      </div>
+      <div class="panel"><div class="head"><div><h2>บิลของเดือน</h2><span class="sub">กดที่แถวเพื่อพิมพ์ บันทึกจ่าย หรือยกเลิก</span></div></div>
+        <div class="body flush">${bills.length?`<table class="obill-table"><thead><tr><th>เลขที่</th><th>วันที่</th><th>ผู้รับเงิน</th><th>รายการ</th><th class="num">ยอดรวม</th><th class="num">หัก ณ ที่จ่าย</th><th class="num">จ่ายสุทธิ</th><th>สถานะ</th></tr></thead><tbody>
+          ${bills.map(b=>{const st=OBILL_STATUS[b.status]||[b.status,"grey"];const first=b.items[0]?.label||"—";return `<tr data-bill="${esc(b.billId)}" tabindex="0" class="${b.status==="void"?"obill-void":""}">
+            <td>${b.billNo?esc(b.billNo):'<span class="sub">ร่าง</span>'}</td><td>${fmtDate(b.billDate)}</td>
+            <td><b>${esc(b.payeeName)}</b>${b.taxId?`<div class="sub">${esc(b.taxId)}</div>`:""}</td>
+            <td>${esc(first)}${b.items.length>1?` <span class="sub">+${b.items.length-1} รายการ</span>`:""}</td>
+            <td class="num">${fmtBaht(b.subtotal)}</td><td class="num">${b.wht?"−"+fmtBaht(b.wht):"—"} <span class="sub">${b.whtRate}%</span></td><td class="num"><b>${fmtBaht(b.net)}</b></td>
+            <td><span class="obill-tag ${st[1]}">${st[0]}</span>${b.status==="paid"&&b.paidRef?`<div class="sub">${esc(b.paidRef)}</div>`:""}${b.status==="void"&&b.voidReason?`<div class="sub">${esc(b.voidReason)}</div>`:""}</td></tr>`;}).join("")}
+          </tbody></table>`:`<div class="empty" style="padding:28px;text-align:center">ยังไม่มีบิลในเดือนนี้ · กด <b>+ ออกบิลใหม่</b></div>`}</div></div>`;
+    $("#obMonth",node).onchange=e=>{ _obillMonth=e.target.value||todayISO().slice(0,7); renderOutsourceBills(); };
+    $("#obNew",node).onclick=()=>outsourceBillDialog(null,payees);
+    node.querySelectorAll("tr[data-bill]").forEach(tr=>{
+      const open=(x,y)=>{ const b=bills.find(v=>v.billId===tr.dataset.bill); if(!b) return;
+        const items=[];
+        if(b.status==="draft"){ items.push({label:"แก้ไขร่าง / ออกบิล",fn:()=>outsourceBillDialog(b,payees)}); items.push({label:"ลบร่าง",danger:true,fn:()=>deleteOutsourceDraft(b)}); }
+        else{
+          items.push({label:"พิมพ์ / PDF",fn:()=>printOutsourceBill(b)});
+          if(b.status==="unpaid") items.push({label:"บันทึกว่าจ่ายแล้ว",fn:()=>markOutsourceBillPaid(b)});
+          items.push({label:"ทำซ้ำเป็นบิลใหม่",fn:()=>outsourceBillDialog({...b,billId:"",billNo:"",status:"draft",billDate:todayISO(),payDate:""},payees)});
+          if(b.status!=="void") items.push({label:"ยกเลิกบิล",danger:true,fn:()=>voidOutsourceBill(b)});
+        }
+        openRowMenu(x,y,items); };
+      tr.onclick=e=>open(e.clientX,e.clientY);
+      tr.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); const r=tr.getBoundingClientRect(); open(r.left+24,r.bottom); } };
+    });
+  }catch(err){ node.innerHTML=`<div class="notice red">โหลดบิลไม่สำเร็จ · ${esc(err.message)}</div>`; }
+}
+function outsourceBillDialog(bill, payees=[]){
+  const b=bill||{payeeName:"",taxId:"",address:"",whtRate:3,billDate:todayISO(),payDate:"",items:[{label:"",qty:1,unitPrice:""}],note:""};
+  const rates=[0,1,2,3,5];
+  const body=el(`<div class="obill-form"><div class="obill-left">
+    <div class="field"><label for="obName">ผู้รับเงิน (ชื่อบุคคลหรือบริษัท)</label><input id="obName" list="obPayees" maxlength="160" value="${esc(b.payeeName)}" placeholder="พิมพ์ชื่อใหม่ หรือเลือกคนเดิม" autocomplete="off"><datalist id="obPayees">${payees.map(p=>`<option value="${esc(p.name)}">${esc(p.taxId||"")}</option>`).join("")}</datalist></div>
+    <div class="grid2"><div class="field"><label for="obTax">เลขผู้เสียภาษี 13 หลัก</label><input id="obTax" inputmode="numeric" maxlength="17" value="${esc(b.taxId)}" placeholder="ไม่บังคับ"></div>
+      <div class="field"><label for="obRate">หัก ณ ที่จ่าย</label><select id="obRate">${rates.map(x=>`<option value="${x}"${Number(b.whtRate)===x?" selected":""}>${x}%${x===3?" (ค่าบริการ)":x===0?" (ไม่หัก)":""}</option>`).join("")}</select></div></div>
+    <div class="field"><label for="obAddr">ที่อยู่ (ถ้ามี)</label><input id="obAddr" maxlength="500" value="${esc(b.address)}"></div>
+    <div class="grid2"><div class="field"><label for="obDate">วันที่บิล</label><input id="obDate" type="date" value="${esc(b.billDate)}"></div><div class="field"><label for="obPay">วันที่จ่าย</label><input id="obPay" type="date" value="${esc(b.payDate)}"></div></div>
+    <div class="field"><label>รายการงาน</label><table class="obill-items"><thead><tr><th>รายการ</th><th style="width:70px">จำนวน</th><th style="width:110px">ราคา/หน่วย</th><th class="num" style="width:96px">รวม</th><th style="width:34px"></th></tr></thead><tbody id="obItems"></tbody></table>
+      <button type="button" class="btn sub sm" id="obAdd" style="margin-top:6px">+ เพิ่มรายการ</button></div>
+    <div class="field"><label for="obNote">หมายเหตุ</label><input id="obNote" maxlength="500" value="${esc(b.note)}"></div>
+  </div><div class="obill-right"><div class="obill-preview" id="obPreview"></div></div></div>`);
+  const tbody=$("#obItems",body);
+  const addRow=(it={label:"",qty:1,unitPrice:""})=>{
+    const tr=el(`<tr><td><input class="ob-l" maxlength="160" placeholder="เช่น งาน Event 24 ธ.ค." aria-label="ชื่อรายการ"></td><td><input class="ob-q" type="number" min="0.01" step="0.01" aria-label="จำนวน"></td><td><input class="ob-u" type="number" min="0.01" step="0.01" aria-label="ราคาต่อหน่วย"></td><td class="num ob-a">—</td><td><button type="button" class="btn sub sm ob-x" aria-label="ลบรายการ">✕</button></td></tr>`);
+    $(".ob-l",tr).value=it.label||""; $(".ob-q",tr).value=it.qty??1; $(".ob-u",tr).value=it.unitPrice??"";
+    $(".ob-x",tr).onclick=()=>{ if(tbody.children.length>1){ tr.remove(); refresh(); } };
+    tr.querySelectorAll("input").forEach(i=>i.oninput=refresh); tbody.append(tr);
+  };
+  const read=()=>({payeeName:$("#obName",body).value.trim(),taxId:$("#obTax",body).value.replace(/\D/g,""),address:$("#obAddr",body).value.trim(),whtRate:Number($("#obRate",body).value),
+    billDate:$("#obDate",body).value,payDate:$("#obPay",body).value,note:$("#obNote",body).value.trim(),
+    items:[...tbody.children].map(tr=>({label:$(".ob-l",tr).value.trim(),qty:Number($(".ob-q",tr).value),unitPrice:Number($(".ob-u",tr).value)})).filter(i=>i.label||i.unitPrice)});
+  const refresh=()=>{
+    const v=read(), c=obillCalc(v.items,v.whtRate);
+    [...tbody.children].forEach(tr=>{ const a=round2(Number($(".ob-q",tr).value||0)*Number($(".ob-u",tr).value||0)); $(".ob-a",tr).textContent=a?fmtMoney(a):"—"; });
+    $("#obPreview",body).innerHTML=`<div class="obp-top"><b>บิลค่าจ้าง Outsource</b><span>${b.billNo?esc(b.billNo):"เลขที่ออกให้ตอนกดออกบิล"}</span></div>
+      <div class="obp-meta"><div><span>ผู้รับเงิน</span> <b>${esc(v.payeeName||"—")}</b>${v.taxId?`<div class="sub">เลขผู้เสียภาษี ${esc(v.taxId)}</div>`:""}</div><div style="text-align:right"><span>วันที่</span> ${v.billDate?fmtDate(v.billDate):"—"}${v.payDate?`<div><span>วันที่จ่าย</span> ${fmtDate(v.payDate)}</div>`:""}</div></div>
+      <table><tr><th>รายการ</th><th class="num">จำนวน</th><th class="num">เงิน (บาท)</th></tr>${c.rows.filter(i=>i.label).map(i=>`<tr><td>${esc(i.label)}</td><td class="num">${fmtNum(i.qty)}</td><td class="num">${fmtMoney(i.amount)}</td></tr>`).join("")||'<tr><td colspan="3" class="sub">ยังไม่มีรายการ</td></tr>'}</table>
+      <div class="obp-sum"><div><span>รวม</span><span>${fmtMoney(c.subtotal)}</span></div>${v.whtRate?`<div><span>หัก ณ ที่จ่าย ${v.whtRate}% (ภ.ง.ด.3)</span><span>−${fmtMoney(c.wht)}</span></div>`:""}<div class="t"><span>จ่ายสุทธิ</span><span>฿${fmtMoney(c.net)}</span></div></div>`;
+  };
+  (b.items?.length?b.items:[{label:"",qty:1,unitPrice:""}]).forEach(addRow);
+  $("#obAdd",body).onclick=()=>{ addRow(); refresh(); $(".ob-l",tbody.lastElementChild).focus(); };
+  body.querySelectorAll("#obName,#obTax,#obAddr,#obRate,#obDate,#obPay,#obNote").forEach(i=>{ i.oninput=refresh; i.onchange=refresh; });
+  $("#obName",body).addEventListener("change",()=>{ const p=payees.find(x=>x.name===$("#obName",body).value.trim()); if(p){ if(!$("#obTax",body).value) $("#obTax",body).value=p.taxId; if(!$("#obAddr",body).value) $("#obAddr",body).value=p.address; $("#obRate",body).value=String(p.whtRate); refresh(); } });
+  refresh();
+  let billId=b.billId||"";
+  const send=async(issue,btn)=>withBtn(btn,async()=>{
+    const v=read();
+    if(!v.payeeName) return toast("กรอกชื่อผู้รับเงิน","bad");
+    if(!v.items.length||v.items.some(i=>!i.label||!(i.qty>0)||!(i.unitPrice>0))) return toast("ทุกรายการต้องมีชื่องาน จำนวน และราคา","bad");
+    if(v.taxId&&v.taxId.length!==13) return toast("เลขผู้เสียภาษีต้องมี 13 หลัก","bad");
+    if(issue){ const c=obillCalc(v.items,v.whtRate); if(!confirm(`ออกบิลให้ ${v.payeeName}\nจ่ายสุทธิ ฿${fmtMoney(c.net)}\n\nออกแล้วแก้ไม่ได้ ต้องยกเลิกแล้วออกใหม่`)) return; }
+    try{
+      const r=await api("admin_save_outsource_bill",{...v,billId,issue});
+      billId=r.billId||billId; closeModal(); toast(issue?`ออกบิล ${r.billNo} แล้ว`:"บันทึกร่างแล้ว","good");
+      await renderOutsourceBills();
+      if(issue&&r.bill) printOutsourceBill(r.bill);
+    }catch(err){ toast(err.message,"bad"); }
+  });
+  const cancel=el('<button class="btn sub">ยกเลิก</button>'); cancel.onclick=closeModal;
+  const draft=el('<button class="btn sub">บันทึกร่าง</button>'); draft.onclick=()=>send(false,draft);
+  const issue=el('<button class="btn ok">ออกบิล</button>'); issue.onclick=()=>send(true,issue);
+  openModal(b.billId?"แก้ไขร่างบิล Outsource":"ออกบิล Outsource ใหม่",body,[cancel,draft,issue]);
+  $("#modal").classList.add("obill-modal");
+}
+async function deleteOutsourceDraft(b){
+  if(!confirm(`ลบร่างบิลของ ${b.payeeName} (${fmtBaht(b.net)})?`)) return;
+  try{ await api("admin_delete_outsource_draft",{billId:b.billId}); toast("ลบร่างแล้ว","good"); renderOutsourceBills(); }catch(err){ toast(err.message,"bad"); }
+}
+function markOutsourceBillPaid(b){
+  const body=el(`<div><div class="notice blue">${esc(b.billNo)} · ${esc(b.payeeName)} · จ่ายสุทธิ <b>${fmtBaht(b.net)}</b></div><div class="field"><label for="obRef">เลขอ้างอิงการโอน (ถ้ามี)</label><input id="obRef" maxlength="120" placeholder="เช่น เลขที่รายการธนาคาร"></div></div>`);
+  const cancel=el('<button class="btn sub">ยกเลิก</button>'); cancel.onclick=closeModal;
+  const ok=el('<button class="btn ok">บันทึกว่าจ่ายแล้ว</button>');
+  ok.onclick=()=>withBtn(ok,async()=>{ try{ await api("admin_mark_outsource_bill_paid",{billId:b.billId,ref:$("#obRef",body).value.trim()}); closeModal(); toast("บันทึกว่าจ่ายแล้ว","good"); renderOutsourceBills(); }catch(err){ toast(err.message,"bad"); } });
+  openModal("บันทึกการจ่ายบิล",body,[cancel,ok]);
+}
+function voidOutsourceBill(b){
+  const body=el(`<div><div class="notice amber">ยกเลิก <b>${esc(b.billNo)}</b> · ${esc(b.payeeName)} · ${fmtBaht(b.net)}${b.status==="paid"?" · <b>บิลนี้บันทึกว่าจ่ายแล้ว</b>":""}<br>เลขที่บิลนี้จะไม่ถูกนำกลับมาใช้ ถ้าต้องการแก้ยอด ให้ใช้ “ทำซ้ำเป็นบิลใหม่”</div><div class="field"><label for="obWhy">เหตุผลที่ยกเลิก</label><input id="obWhy" maxlength="500" required></div></div>`);
+  const cancel=el('<button class="btn sub">ไม่ยกเลิก</button>'); cancel.onclick=closeModal;
+  const ok=el('<button class="btn danger">ยกเลิกบิล</button>');
+  ok.onclick=()=>withBtn(ok,async()=>{ const reason=$("#obWhy",body).value.trim(); if(!reason) return toast("ระบุเหตุผล","bad"); try{ await api("admin_void_outsource_bill",{billId:b.billId,reason}); closeModal(); toast("ยกเลิกบิลแล้ว","good"); renderOutsourceBills(); }catch(err){ toast(err.message,"bad"); } });
+  openModal("ยกเลิกบิล Outsource",body,[cancel,ok]);
+}
+async function printOutsourceBill(b){
+  const w=window.open("","_blank");
+  if(!w) return toast("เบราว์เซอร์บล็อก popup — อนุญาตแล้วลองใหม่","bad");
+  let settings={}; try{ settings=(await api("admin_get_invoice_settings")).settings||{}; }catch(_){}
+  const issuer=invoiceIssuer(settings);
+  const money=n=>Number(n||0).toLocaleString("th-TH",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const dateTh=iso=>{ if(!iso) return "—"; const d=new Date(iso+"T00:00:00+07:00"); return isNaN(d)?esc(iso):d.toLocaleDateString("th-TH",{dateStyle:"long"}); };
+  const isVoid=b.status==="void";
+  const html=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>บิลค่าจ้าง Outsource ${esc(b.billNo)}</title>
+    <style>${PRINT_FONTS}
+      *{box-sizing:border-box} body{font-family:"Sarabun","TH Sarabun New","Tahoma",sans-serif;color:#152235;margin:0;padding:24px;background:#eef1f5}
+      .sheet{position:relative;max-width:720px;min-height:960px;margin:0 auto;background:#fff;padding:44px 48px;box-shadow:0 3px 14px rgba(21,44,71,.12)}
+      .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:2px solid #173a63;padding-bottom:20px}.issuer-brand{display:flex;align-items:flex-start;gap:16px;min-width:0}.issuer-logo{width:84px;height:84px;object-fit:contain}
+      .co-name{font-size:20px;font-weight:700;line-height:1.25;color:#173a63;margin:0}.co-en{font-size:12px;color:#42546a;margin:2px 0 8px}.co-line{font-size:12px;color:#42546a;line-height:1.55}
+      .doc-title{flex:0 0 220px;text-align:right}.doc-title h1{font-size:25px;line-height:1.4;margin:0;color:#14263d}.doc-title .sub{font-size:11px;letter-spacing:.7px;color:#5c7088}.doc-title .no{font-size:12px;color:#42546a;margin-top:6px}
+      .meta{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px;padding:14px 0;border-bottom:1px solid #dbe3ec;font-size:13px;line-height:1.7}.meta .k{color:#6a7c91}
+      table{width:100%;border-collapse:collapse;margin-top:24px;font-size:14px}th{background:#173a63;color:#fff;text-align:left;padding:10px 12px;font-weight:600}th.num,td.num{text-align:right}td{padding:10px 12px;border-bottom:1px solid #dbe3ec}
+      .totals{margin-top:18px;margin-left:auto;width:330px;font-size:14px}.totals div{display:flex;justify-content:space-between;gap:20px;padding:7px 4px}.totals .ded{color:#42546a}.totals .grand{border-top:2px solid #173a63;margin-top:5px;padding-top:10px;font-size:19px;font-weight:700;color:#14263d}
+      .note{margin-top:22px;padding:10px 12px;border-left:3px solid #173a63;background:#f4f7fa;font-size:12px;line-height:1.55;color:#51657b}
+      .foot{margin-top:64px;display:flex;justify-content:space-between;font-size:13px;color:#42546a}.foot div{width:44%;border-top:1px solid #8a9bb0;padding-top:8px;text-align:center}
+      .void{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:120px;font-weight:700;color:rgba(190,30,30,.14);transform:rotate(-24deg)}
+      .toolbar{max-width:720px;margin:0 auto 14px;text-align:right}.pbtn{font:inherit;font-size:14px;padding:9px 18px;border:0;border-radius:8px;background:#173a63;color:#fff;cursor:pointer}
+      @page{size:A4;margin:12mm}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;min-height:0;padding:0}.toolbar{display:none}}
+    </style></head><body>
+    <div class="toolbar"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ / บันทึก PDF</button></div>
+    <div class="sheet">${isVoid?'<div class="void">ยกเลิก</div>':""}
+      <div class="top"><div class="issuer-brand">${printLogoMarkup(issuer)}<div><p class="co-name">${esc(issuer.name)}</p>${issuer.nameEn?`<p class="co-en">${esc(issuer.nameEn)}</p>`:""}<div class="co-line">${esc(issuer.address)}</div><div class="co-line">เลขประจำตัวผู้เสียภาษี ${esc(issuer.taxId)}</div></div></div>
+        <div class="doc-title"><h1>บิลค่าจ้าง Outsource</h1><div class="sub">OUTSOURCE PAYMENT VOUCHER</div><div class="no">เลขที่ ${esc(b.billNo)}</div></div></div>
+      <div class="meta"><div><div><span class="k">ผู้รับเงิน</span> <strong>${esc(b.payeeName)}</strong></div>${b.taxId?`<div><span class="k">เลขผู้เสียภาษี</span> ${esc(b.taxId)}</div>`:""}${b.address?`<div><span class="k">ที่อยู่</span> ${esc(b.address)}</div>`:""}</div>
+        <div style="text-align:right"><div><span class="k">วันที่</span> <strong>${dateTh(b.billDate)}</strong></div>${b.payDate?`<div><span class="k">วันที่จ่าย</span> ${dateTh(b.payDate)}</div>`:""}${b.status==="paid"?`<div><span class="k">สถานะ</span> จ่ายแล้ว${b.paidRef?" · "+esc(b.paidRef):""}</div>`:""}</div></div>
+      <table><thead><tr><th>รายการ</th><th class="num">จำนวน</th><th class="num">ราคา/หน่วย</th><th class="num">เงิน (บาท)</th></tr></thead><tbody>
+        ${b.items.map(i=>`<tr><td>${esc(i.label)}</td><td class="num">${fmtNum(i.qty)}</td><td class="num">${money(i.unitPrice)}</td><td class="num">${money(i.amount)}</td></tr>`).join("")}</tbody></table>
+      <div class="totals"><div><span>รวม</span><span>${money(b.subtotal)}</span></div>${b.whtRate?`<div class="ded"><span>หัก ณ ที่จ่าย ${b.whtRate}% (ภ.ง.ด.3)</span><span>-${money(b.wht)}</span></div>`:""}<div class="grand"><span>จ่ายสุทธิ</span><span>฿${money(b.net)}</span></div></div>
+      ${b.note||isVoid?`<div class="note">${b.note?esc(b.note):""}${isVoid?`${b.note?"<br>":""}<b>ยกเลิกแล้ว</b> · ${esc(b.voidReason)}`:""}</div>`:""}
+      <div class="foot"><div>ลงชื่อผู้รับเงิน<br>${esc(b.payeeName)}</div><div>ผู้จ่ายเงิน<br>${esc(issuer.name)}</div></div>
+    </div></body></html>`;
+  w.document.open(); w.document.write(html); w.document.close();
 }
 
 function compressInvoiceLogo(file){

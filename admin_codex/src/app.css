@@ -5131,3 +5131,16 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 :root[data-theme="dark"] .preissue-steps span{background:var(--dark-surface);color:var(--dark-muted)}
 :root[data-theme="dark"] .preissue-steps .on{background:#0d8577;color:#fff}
 .run-items{display:grid;gap:6px}.run-item{display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line);border-radius:9px}.run-item span{flex:1;min-width:0}.run-item b{font-variant-numeric:tabular-nums}
+/* Direct outsource bills (2026-12-20) */
+.obill-head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.obill-table tr[data-bill]{cursor:pointer}.obill-table tr[data-bill]:hover{background:var(--surface-2,#f6f8fa)}.obill-table tr[data-bill]:focus-visible{outline:2px solid var(--brand,#259b24);outline-offset:-2px}
+.obill-table .obill-void td{color:var(--muted,#6b7a8c);text-decoration:line-through}.obill-table .obill-void td:last-child{text-decoration:none}
+.obill-tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:600;background:#eef2f6;color:#55657a}.obill-tag.amb{background:#fff4dc;color:#94600f}.obill-tag.ok{background:#e6f5e6;color:#1d7a1c}
+#modal.obill-modal{width:min(1080px,96vw);max-width:none}
+.obill-form{display:grid;grid-template-columns:1.1fr .9fr;gap:18px;align-items:start}@media(max-width:900px){.obill-form{grid-template-columns:1fr}}
+.obill-items{width:100%;border-collapse:collapse}.obill-items th{font-size:11.5px;font-weight:500;color:var(--muted,#6b7a8c);text-align:left;padding:4px}.obill-items td{padding:3px 4px}.obill-items input{width:100%}.obill-items .num{text-align:right;font-variant-numeric:tabular-nums}
+.obill-preview{position:sticky;top:0;border:1px solid var(--line,#dfe6ee);border-radius:12px;padding:16px;background:#fff;font-size:12.5px}
+.obp-top{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid #173a63;padding-bottom:8px}.obp-top b{color:#173a63;font-size:15px}.obp-top span{color:var(--muted,#6b7a8c);font-size:11.5px;text-align:right}
+.obp-meta{display:flex;justify-content:space-between;gap:10px;margin:10px 0}.obp-meta span{color:var(--muted,#6b7a8c)}
+.obill-preview table{width:100%;border-collapse:collapse}.obill-preview th{background:#173a63;color:#fff;font-weight:500;text-align:left;padding:6px 8px}.obill-preview td{padding:6px 8px;border-bottom:1px solid var(--line,#dfe6ee)}.obill-preview .num{text-align:right;font-variant-numeric:tabular-nums}
+.obp-sum{margin:10px 0 0 auto;width:100%;max-width:280px}.obp-sum div{display:flex;justify-content:space-between;padding:3px 0}.obp-sum .t{border-top:2px solid #173a63;margin-top:4px;padding-top:6px;font-weight:700;font-size:15px}
