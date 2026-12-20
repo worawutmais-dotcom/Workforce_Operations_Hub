@@ -169,6 +169,9 @@ const FINANCIAL_AUDIT_ACTIONS = new Set(["employee_resignation_set", "employee_r
   "invoice_created", "invoice_issued", "invoice_paid", "invoice_void",
   "settings_saved",
   "attendance_set", "attendance_clear", "attendance_voided", "attendance_admin",
+  // Added 2026-12-20: these were written by code but dropped by this filter.
+  "advance_rule_override", "advance_skip_set", "advance_skip_cleared",
+  "payroll_adjustment_created", "payroll_adjustment_deleted",
 ]);
 async function audit(actor: string, action: string, target: string, detail = "") {
   if (!FINANCIAL_AUDIT_ACTIONS.has(action)) return;
