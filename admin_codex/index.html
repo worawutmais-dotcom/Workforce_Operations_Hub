@@ -10287,13 +10287,14 @@ async function payslipYtd(employeeId, year){
     const list=await api("admin_list_payrolls");
     const periods=(list.periods||[]).filter(p=>String(p.status)==="locked"&&String(p.startDate||"").slice(0,4)===String(year));
     if(!periods.length) return null;
-    let gross=0, sso=0;
+    let gross=0, sso=0, count=0;
     for(const p of periods){
       const det=await api("admin_get_payroll",{payrollId:p.payrollId}).catch(()=>null);
       const ln=det&&(det.lines||[]).find(x=>x.employeeId===employeeId);
-      if(ln){ gross+=Number(ln.grossPay||0); sso+=Number(ln.sso||0); }
+      // Count only the runs this person was paid in (monthly, weekly, outsource runs share the list).
+      if(ln){ gross+=Number(ln.grossPay||0); sso+=Number(ln.sso||0); count++; }
     }
-    return gross>0?{gross,sso,periods:periods.length}:null;
+    return gross>0?{gross,sso,periods:count}:null;
   }catch(_){ return null; }
 }
 async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
