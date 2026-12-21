@@ -338,11 +338,14 @@ async function autoOvertime(employeeId: string, checkoutMs: number) {
 // salary; any other range pays salary ÷ daysPerMonth per calendar day, capped
 // at one month's salary.
 function monthlyBaseForRange(salary: number, daysPerMonth: number, start: string, end: string): number {
-  const s = new Date(start + "T00:00:00Z"), e = new Date(end + "T00:00:00Z");
-  const lastOfMonth = new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + 1, 0));
-  if (s.getUTCDate() === 1 && e.getTime() === lastOfMonth.getTime()) return salary;
-  const days = Math.round((e.getTime() - s.getTime()) / 86400000) + 1;
-  return round(Math.min(salary, (salary / (daysPerMonth || 30)) * Math.max(0, days)));
+  // QA 2026-12-21: prorate by each calendar month's own length, so the runs of
+  // one month always add up to exactly one salary (1–15 + 16–31 Dec used to
+  // pay 31/30 of it; February halves paid less). daysPerMonth stays the
+  // divisor for per-day deductions (absence, lateness) via monthlyDaily().
+  const s = Date.parse(start + "T00:00:00Z"), e = Date.parse(end + "T00:00:00Z");
+  let share = 0;
+  for (let t = s; t <= e; t += 86400000) { const d = new Date(t); share += 1 / new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); }
+  return round(salary * Math.round(share * 1e6) / 1e6);
 }
 function otHourly(rule: any): number {
   // A fixed OT rate is the normal-day OT pay per hour. Holiday multipliers
@@ -965,7 +968,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   monthShare = Math.round(monthShare * 1e6) / 1e6;
   const runSsoCap = ssoCap * monthShare;
   const isWholeMonths = fullMonths > 0 && Math.abs(monthShare - fullMonths) < 1e-6;
-  const whtPeriodsPerYear = num(settings.wht_periods_per_year) || (isWholeMonths ? 12 / fullMonths : 12 * 30 / Math.max(1, runDays));
+  const whtPeriodsPerYear = num(settings.wht_periods_per_year) || (isWholeMonths ? 12 / fullMonths : 12 / Math.max(monthShare, 1e-6));
   const draftByEmployee: Record<string, any> = {};
   (draftRes.data || []).forEach((r: any) => (draftByEmployee[r.employee_id] = r));
   // Incomplete pairs are evidence for Timesheet, never paid work. Keep every
@@ -1037,7 +1040,9 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   return {
     startDate: start, endDate: end, status: "preview", payGroup: group,
     disclaimer: "สุทธิ = รายได้รวม − เบิกล่วงหน้า − ประกันสังคม − ภาษีหัก ณ ที่จ่าย − หักอื่นๆ",
-    lines, incompleteDays: autoExcludedIncompleteDays, autoExcludedIncompleteDays, lastWorkDays: lastDay,
+    // Only this run's people (QA 2026-12-21): a monthly person's missing
+    // check-out must not block the daily or outsource lock.
+    lines, incompleteDays: autoExcludedIncompleteDays.filter((d: any) => inGroup(d.employeeId)), autoExcludedIncompleteDays: autoExcludedIncompleteDays.filter((d: any) => inGroup(d.employeeId)), lastWorkDays: lastDay,
     incompletePolicy: "exclude_from_payroll",
     shortfallPolicy,
     lateAbsenceThreshold,
@@ -1908,9 +1913,11 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const incompleteCount = (data.autoExcludedIncompleteDays || []).length;
     if (incompleteCount) return reply(false, `มีวันเวลาเข้า–ออกไม่ครบ ${incompleteCount} รายการในงวดนี้ — ตรวจและแก้ให้ครบก่อนล็อกงวด (กันพนักงานไม่ได้ค่าจ้างวันที่ทำงานจริง)`);
     // Pending OT would silently drop out of a locked period. Decide it first.
-    const { data: pendingOt } = await db.from("time_requests").select("request_id").eq("request_type", "overtime").eq("status", "pending")
+    const { data: pendingOt } = await db.from("time_requests").select("request_id,employee_id").eq("request_type", "overtime").eq("status", "pending")
       .gte("work_date", data.startDate).lte("work_date", data.endDate);
-    if ((pendingOt || []).length) return reply(false, `มี OT รออนุมัติ ${pendingOt!.length} รายการในงวดนี้ — อนุมัติหรือปฏิเสธใน Timesheet ก่อนล็อกงวด`);
+    const runIds = new Set(data.lines.map((l: any) => l.employeeId));
+    const pendingInRun = (pendingOt || []).filter((x: any) => !x.employee_id || runIds.has(x.employee_id));
+    if (pendingInRun.length) return reply(false, `มี OT รออนุมัติ ${pendingInRun.length} รายการในงวดนี้ — อนุมัติหรือปฏิเสธใน Timesheet ก่อนล็อกงวด`);
     const payrollId = (group === "daily" ? "PAYW-" : group === "outsource" ? "PAYO-" : "PAY-") + data.startDate.replace(/-/g, "") + "-" + data.endDate.replace(/-/g, "");
     const { data: periods } = await db.from("payroll_periods").select("payroll_id,start_date,end_date,pay_group");
     const overlap = (periods || []).find((x: any) => String(x.start_date) <= data.endDate && String(x.end_date) >= data.startDate
