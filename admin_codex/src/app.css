@@ -5159,3 +5159,4 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 .ot-queue td small{font-size:11.5px}
 #modal .m-foot .ts-nav{display:flex;align-items:center;gap:6px;margin-inline-end:auto;white-space:nowrap}
 #modal .m-foot .ts-nav .btn{white-space:nowrap}
+.ts-tick-bar{display:flex;align-items:center;gap:10px;margin-bottom:8px}.ts-tick-bar .spacer{flex:1}
