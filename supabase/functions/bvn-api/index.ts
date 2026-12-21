@@ -170,7 +170,7 @@ const FINANCIAL_AUDIT_ACTIONS = new Set(["employee_resignation_set", "employee_r
   "settings_saved",
   "attendance_set", "attendance_clear", "attendance_voided", "attendance_admin",
   // Added 2026-12-20: these were written by code but dropped by this filter.
-  "advance_rule_override", "advance_skip_set", "advance_skip_cleared",
+  "advance_rule_override", "advance_skip_set", "advance_skip_cleared", "advance_cash_repaid",
   "payroll_adjustment_created", "payroll_adjustment_deleted",
   "outsource_bill_issued", "outsource_bill_paid", "outsource_bill_void",
 ]);
@@ -2274,6 +2274,28 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (error) return reply(false, error.message);
     audit(a.display_name, "leave_deleted", id, `${row.employee_id} ${row.leave_type} ${row.start_date}–${row.end_date} ${row.status}`);
     return reply(true, "ลบคำขอลาแล้ว");
+  },
+  // Cash payoff (owner 2026-12-21): the employee repays the whole remaining
+  // balance in cash before the plan ends. Full balance only, so the
+  // installment arithmetic used by payroll lock stays valid; the advance is
+  // settled outside any payroll run (settled_payroll CASH-<date>).
+  async admin_record_advance_cash(p) {
+    const a = await verify(p.adminToken, FIN);
+    const id = String(p.advanceId || ""), note = String(p.note || "").trim().slice(0, 200);
+    const { data: row } = await db.from("advances").select("*").eq("advance_id", id).maybeSingle();
+    if (!row) return reply(false, "ไม่พบรายการเบิกเงิน");
+    if (row.status !== "paid") return reply(false, "บันทึกคืนเงินสดได้เฉพาะรายการที่จ่ายแล้วและยังผ่อนไม่ครบ");
+    const plan = advanceProgress(row);
+    if (!(plan.remaining > 0)) return reply(false, "รายการนี้ไม่มียอดคงเหลือ");
+    if (Math.abs(num(p.amount) - plan.remaining) > 0.005) return reply(false, `ยอดคืนต้องเท่ากับยอดคงเหลือ ฿${plan.remaining.toLocaleString("th-TH", { minimumFractionDigits: 2 })}`);
+    const today = todayISO();
+    const entry = { payrollId: "CASH-" + today, end: today, amount: plan.remaining, cash: true, note, by: a.display_name };
+    const { data, error } = await db.from("advances").update({ repayments: [...(row.repayments || []), entry], status: "settled", settled_payroll: "CASH-" + today })
+      .eq("advance_id", id).eq("status", "paid").select("advance_id");
+    if (error) return reply(false, error.message);
+    if (!data || !data.length) return reply(false, "รายการถูกเปลี่ยนระหว่างบันทึก ลองใหม่");
+    await audit(a.display_name, "advance_cash_repaid", id, `${row.employee_id} · ฿${plan.remaining}${note ? " · " + note : ""}`);
+    return reply(true, "บันทึกคืนเงินสดแล้ว", { amount: plan.remaining });
   },
   async admin_mark_advance_paid(p) {
     const a = await verify(p.adminToken, OPS);

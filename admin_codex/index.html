@@ -10152,6 +10152,7 @@ async function renderAdvances(){
       const acts=[];
       if(a.status==="pending"){ acts.push(`<button class="btn ok sm" data-ap="${esc(a.advanceId)}">อนุมัติ</button>`); acts.push(`<button class="btn danger sm" data-rj="${esc(a.advanceId)}">ปฏิเสธ</button>`); }
       if(a.status==="approved"){ acts.push(`<button class="btn sm" data-paid="${esc(a.advanceId)}">บันทึกจ่ายแล้ว</button>`); }
+      if(a.status==="paid"&&Number(a.remaining||0)>0){ acts.push(`<button class="btn sm" data-cash="${esc(a.advanceId)}">คืนเงินสด</button>`); }
       const payrollImpact=a.status==="paid"?"แสดงเป็นยอดหักเมื่อคำนวณ Payroll ก่อนออกสลิป":a.status==="settled"?"หักจากเงินเดือนแล้ว":a.status==="approved"?"ยังไม่กระทบจนกว่าจะบันทึกจ่าย":"ยังไม่กระทบเงินเดือน";
       const lock=lockBy[a.employeeId];
       return `<tr data-adv="${esc(a.advanceId)}"><td class="person">${esc(a.name)}<span class="sub">${esc(a.employeeId)}</span>${lock?`<span class="badge red" style="margin-top:3px" title="กติกา: เคลียร์ของเดิมก่อนจึงเบิกใหม่ได้">${esc(lock)}</span>`:""}</td>
@@ -10163,6 +10164,7 @@ async function renderAdvances(){
       tb.querySelectorAll("[data-ap]").forEach(b=>b.onclick=()=>decideAdvance(b.dataset.ap,"approved"));
       tb.querySelectorAll("[data-rj]").forEach(b=>b.onclick=()=>decideAdvance(b.dataset.rj,"rejected"));
       tb.querySelectorAll("[data-paid]").forEach(b=>b.onclick=()=>markAdvancePaid(b.dataset.paid));
+      tb.querySelectorAll("[data-cash]").forEach(b=>b.onclick=()=>recordAdvanceCash(adv.find(x=>x.advanceId===b.dataset.cash)));
       attachButtonMenu(tb,"tr[data-adv]",row=>recordMenu("advance",row.dataset.adv,()=>softReload()));
     };
     $("#advFilters").querySelectorAll("[data-adv-filter]").forEach(b=>b.onclick=()=>drawAdv(b.dataset.advFilter));
@@ -10202,6 +10204,17 @@ async function decideAdvance(id, decision){
   if(!await confirmDialog(t+"คำขอเบิกเงิน", `${t}คำขอเบิกเงินรายการนี้?`, {okText:t})) return;
   try{ await api("admin_decide_advance",{advanceId:id, decision, reviewer:state.reviewer||"Admin"}); toast("บันทึกแล้ว","good"); softReload(); }
   catch(err){ toast(err.message,"bad"); }
+}
+// Cash payoff of the whole remaining balance before the plan ends.
+function recordAdvanceCash(a){
+  if(!a) return;
+  const body=el(`<div><div class="notice blue"><b>${esc(a.name)} (${esc(a.employeeId)})</b> คืนเงินสดยอดคงเหลือทั้งหมด<br><span class="sub">เบิก ${fmtBaht(a.amount)} · หักจากเงินเดือนแล้ว ${a.paidCount||0}/${a.installments||1} งวด · ปิดรายการทันที งวดเงินเดือนถัดไปจะไม่หักอีก</span></div>
+    <div class="field"><label>ยอดรับคืน (บาท)</label><input value="${fmtBaht(a.remaining)}" disabled></div>
+    <div class="field"><label>หมายเหตุ (ไม่บังคับ)</label><input id="cashNote" maxlength="200" placeholder="เช่น รับเงินสด / โอนเข้าบัญชีบริษัท"></div></div>`);
+  const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
+  const ok=el(`<button class="btn ok">บันทึกรับคืน ${fmtBaht(a.remaining)}</button>`);
+  ok.onclick=()=>withBtn(ok,async()=>{ try{ await api("admin_record_advance_cash",{advanceId:a.advanceId,amount:Number(a.remaining),note:$("#cashNote",body).value}); clearApiReadCache(); closeModal(); toast("บันทึกคืนเงินสดแล้ว · ปิดรายการเบิก","good"); softReload(); }catch(err){ toast(err.message,"bad"); } });
+  openModal("คืนเงินเบิกเป็นเงินสด", body, [cancel, ok]);
 }
 async function markAdvancePaid(id){
   if(!await confirmDialog("บันทึกการจ่ายเงิน", "ยืนยันว่าได้จ่ายเงินเบิกล่วงหน้ารายการนี้ให้พนักงานแล้ว?", {okText:"จ่ายแล้ว"})) return;
