@@ -2281,8 +2281,10 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const installments = Number(p.installments ?? 1);
     if (!validPlan(amount, installments) || !reason || reason.length > 500)
       return reply(false, "เลือกยอด 1,000–5,000 บาท จำนวน 1–10 งวด และระบุเหตุผล");
-    const { data: emp } = await db.from("employees").select("status").eq("employee_id", employeeId).maybeSingle();
+    const { data: emp } = await db.from("employees").select("status, employment_type").eq("employee_id", employeeId).maybeSingle();
     if (!emp || lc(emp.status) !== "active") return reply(false, "เลือกพนักงานที่ใช้งานอยู่");
+    // Advances are for daily and monthly staff only (owner 2026-12-21).
+    if (lc(emp.employment_type) === "outsource") return reply(false, "Outsource เบิกเงินล่วงหน้าไม่ได้ · เบิกได้เฉพาะพนักงานรายวันและรายเดือน");
     const unaffordable = await advanceAffordable(employeeId, amount, installments);
     if (unaffordable) return reply(false, unaffordable);
     const block = await advanceBlock(employeeId);
@@ -2694,6 +2696,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   },
   async employee_submit_advance(p) {
     const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");
+    if (lc(e.employment_type) === "outsource") return reply(false, "Outsource เบิกเงินล่วงหน้าไม่ได้ · เบิกได้เฉพาะพนักงานรายวันและรายเดือน");
     const amount = num(p.amount), reason = String(p.reason || "").trim();
     const installments = Number(p.installments ?? 1);
     if (!validPlan(amount, installments) || !reason || reason.length > 500)

@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-YXdt+BQDbIUNNRKPbGboY3Log+fwaqYbZ2f9Gis/uio=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-raK59NnyliVasEw6Z77UrsxKakazYOCttiqFCTT4gfo=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5178,6 +5178,8 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 .ot-warn{margin-top:3px;font-size:11.5px;line-height:1.35;color:#9a4a00;background:#fff3dd;border-radius:6px;padding:2px 6px;white-space:normal;text-align:left}
 :root[data-theme="dark"] .ot-warn{background:#4a3210;color:#ffd79a}
 .ts-ot-cell{min-width:150px}.ts-ot-pick{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.ts-ot-pick input[type=checkbox]{width:18px;height:18px}.ts-ot-pick input[type=number]{width:64px;padding:3px 6px}.ts-ot-cell small{display:block}
+.ts-adv-tick{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 10px;border:1px solid #c9dcf7;background:#eef5ff;border-radius:10px}
+:root[data-theme="dark"] .ts-adv-tick{background:#142f52;border-color:#24466f}
 </style>
 </head>
 <body>
@@ -8411,6 +8413,7 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
       const items=(line.adjustmentItems||[]).filter(i=>!i.recurring);
       extras.innerHTML=`<div class="panel" style="margin:12px 0 0"><div class="head"><b>OT ในงวดนี้</b><span class="sub" style="margin-left:8px">ติ๊กช่อง "ให้ OT" ในตารางด้านบนทีละวัน · คิดเงินเฉพาะที่บันทึกแล้ว</span></div><div class="body">
         <div class="ts-tick-bar"><span id="tsOtSum"></span><span class="spacer"></span><button class="btn ok sm" id="tsOtSave" disabled>บันทึก OT</button></div>
+        ${Number(line.advanceOwed||0)>0?`<label class="check ts-adv-tick"><input type="checkbox" id="tsAdvDeduct" ${line.advanceSkipped?"":"checked"}> หักเงินเบิกล่วงหน้างวดนี้ <b>${fmtBaht(line.advanceSkipped?line.advanceDue:line.advanceDeduction)}</b> <span class="sub">· ค้างอยู่ ${fmtBaht(line.advanceOwed)}${!line.advanceSkipped&&Number(line.advanceDeduction||0)<Number(line.advanceDue||0)?" · ค่าจ้างไม่พอ หักได้เท่านี้":""}</span></label>`:""}
       </div></div>
       <div class="panel" style="margin:12px 0 0"><div class="head"><b>รายการเพิ่ม / หักในสลิป</b><span class="sub" style="margin-left:8px">แสดงเป็นแถวแยกในสลิป</span></div><div class="body">
         ${items.length?`<div class="run-items">${items.map(i=>`<div class="run-item"><span>${esc(i.label)}</span><b>${i.type==="earning"?"+":"−"}${fmtBaht(i.amount)}</b>${i.id?`<button class="btn sub sm" data-item-edit="${esc(i.id)}">แก้ไข</button><button class="btn sub sm" data-item-del="${esc(i.id)}">ลบ</button>`:""}</div>`).join("")}</div>`:(recs.length?"":'<p class="sub">ยังไม่มีรายการ</p>')}
@@ -8430,18 +8433,19 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
       const cells=[...body.querySelectorAll('[data-ot-cell]')];
       cells.forEach(td=>{ const d=reviewDays.find(x=>x.date===td.dataset.otCell)||{}; const req=reqs.find(x=>x.workDate===d.date); const raw=d.checkOut?Math.max(0,hm(d.checkOut)-endMin):0;
         const give=req?(req.status==='approved'?req.requestedMinutes:otRoundMin(req.requestedMinutes,rmode)):otRoundMin(raw,rmode);
-        if(!req&&give<=0){ td.innerHTML=raw>=15?`<small class="sub">เกิน ${fmtHours(raw)}</small>`:''; return; }
+        if(give<=0){ if(req&&req.status==='pending'){ td.dataset.req=req.requestId; td.dataset.st='short'; td.innerHTML=`<small class="sub">ขอ ${fmtHours(req.requestedMinutes)} · ไม่ถึง 1 ชม. ไม่ให้ OT</small>`; return; } if(!req){ td.innerHTML=raw>=15?`<small class="sub">เกิน ${fmtHours(raw)} · ไม่ถึง 1 ชม.</small>`:''; return; } }
         td.dataset.req=req?req.requestId:''; td.dataset.st=req?req.status:''; td.dataset.orig=req?req.requestedMinutes:'';
         td.innerHTML=`<label class="ts-ot-pick"><input type="checkbox" data-otc ${req?'checked':''}><input type="number" min="0" max="720" step="1" value="${give}" data-otm> นาที</label>${req?`<small class="sub">${req.status==='approved'?'อนุมัติแล้ว':'พนักงานขอ '+fmtHours(req.requestedMinutes)}</small>`:''}<span data-otw>${otActualNote(give,d.checkOut,st.shift_end)}</span>`;
         const m=td.querySelector('[data-otm]'); m.oninput=()=>{ td.querySelector('[data-otw]').innerHTML=otActualNote(Number(m.value),d.checkOut,st.shift_end); otSum(); }; td.querySelector('[data-otc]').onchange=otSum; });
-      const plan=()=>cells.filter(td=>td.querySelector('[data-otc]')).map(td=>{ const on=td.querySelector('[data-otc]').checked, m=Math.round(Number(td.querySelector('[data-otm]').value)||0), st0=td.dataset.st;
+      const plan=()=>[...cells.filter(td=>td.dataset.st==='short').map(td=>({td,op:'reject'})),...cells.filter(td=>td.querySelector('[data-otc]')).map(td=>{ const on=td.querySelector('[data-otc]').checked, m=Math.round(Number(td.querySelector('[data-otm]').value)||0), st0=td.dataset.st;
         if(on&&m>0){ if(st0==='approved') return m!==Number(td.dataset.orig)?{td,op:'edit',m}:null; return {td,op:st0==='pending'?'approve':'add',m}; }
-        if(st0==='pending') return {td,op:'reject'}; if(st0==='approved') return {td,op:'remove'}; return null; }).filter(Boolean);
+        if(st0==='pending') return {td,op:'reject'}; if(st0==='approved') return {td,op:'remove'}; return null; })].filter(Boolean);
       function otSum(){ const on=cells.filter(td=>td.querySelector('[data-otc]')?.checked), mins=on.reduce((t,td)=>t+Math.round(Number(td.querySelector('[data-otm]').value)||0),0), ch=plan().length; const s=$('#tsOtSum',extras); if(s) s.innerHTML=`ให้ OT <b>${fmtInt(on.length)} วัน · ${fmtHours(mins)}</b>`; const b=$('#tsOtSave',extras); if(b){ b.disabled=!ch; b.textContent=ch?`บันทึก OT (เปลี่ยน ${ch} วัน)`:'บันทึก OT'; } }
       otSum();
+      const advT=$('#tsAdvDeduct',extras); if(advT) advT.onchange=()=>run(advT,()=>api('admin_set_advance_skip',{startDate:period.start,endDate:period.end,employeeId:line.employeeId,skip:!advT.checked}),advT.checked?'หักเงินเบิกงวดนี้':'ไม่หักเงินเบิกงวดนี้');
       const otSave=$('#tsOtSave',extras); if(otSave) otSave.onclick=()=>run(otSave,async()=>{ const who=state.reviewer||'Admin';
         for(const p of plan()){ const id=p.td.dataset.req, date=p.td.dataset.otCell, x=reqs.find(r=>r.requestId===id);
-          if(p.op==='reject') await api('admin_review_time_request',{requestId:id,decision:'rejected',reviewer:who,reviewerNote:'ไม่ให้ OT'});
+          if(p.op==='reject') await api('admin_review_time_request',{requestId:id,decision:'rejected',reviewer:who,reviewerNote:p.td.dataset.st==='short'?'ไม่ถึง 1 ชม.':'ไม่ให้ OT'});
           else if(p.op==='remove') await api('admin_delete_time_request',{requestId:id});
           else if(p.op==='edit') await api('admin_update_time_request',{requestId:id,workDate:date,minutes:p.m,reason:x.reason});
           else if(p.op==='approve'){ if(p.m!==x.requestedMinutes) await api('admin_update_time_request',{requestId:id,workDate:date,minutes:p.m,reason:x.reason}); await api('admin_review_time_request',{requestId:id,decision:'approved',reviewer:who,reviewerNote:p.m!==x.requestedMinutes?`ปัดเหลือ ${p.m} นาที`:''}); }
@@ -10409,7 +10413,7 @@ async function renderAdvances(){
     $("#advFilters").querySelectorAll("[data-adv-filter]").forEach(b=>b.onclick=()=>drawAdv(b.dataset.advFilter));
     $("#newAdvance").onclick=async()=>{
       try{
-        const staff=(await loadEmployees(true)).filter(e=>String(e.status||"active").toLowerCase()==="active");
+        const staff=(await loadEmployees(true)).filter(e=>String(e.status||"active").toLowerCase()==="active"&&e.employmentType!=="outsource"); // advances: daily + monthly staff only (owner 2026-12-21)
         const body=el(`<div><div class="field"><label>พนักงาน</label><select required><option value="">เลือกพนักงาน</option>${staff.map(e=>`<option value="${esc(e.id)}">${esc(e.name)} · ${esc(e.id)}</option>`).join("")}</select></div>
           <div class="field"><label>จำนวนเงิน (บาท)</label><select id="advAmount">${[1000,2000,3000,4000,5000].map(n=>`<option value="${n}">${fmtBaht(n)}</option>`).join("")}</select></div><div class="field"><label>หักจากเงินเดือน</label><select id="advTerms">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<option value="${n}">${n} งวด</option>`).join("")}</select></div>
           <div class="field"><label>เหตุผล</label><textarea required maxlength="500"></textarea></div>
