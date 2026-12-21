@@ -195,7 +195,9 @@ function reportClientError(message, stack, where){
     const msg=String(message||"").slice(0,500); if(!msg||_errSeen.has(msg)) return; _errSeen.add(msg);
     const now=Date.now(); _errWindow=_errWindow.filter(t=>now-t<60000); if(_errWindow.length>=5) return; _errWindow.push(now);
     if(!state.endpoint) return;
-    fetch(state.endpoint,{method:"POST",headers:{"Content-Type":"application/json",...(state.apikey?{apikey:state.apikey,Authorization:"Bearer "+state.apikey}:{})},
+    // Same simple CORS request as api(): text/plain, apikey in the query string.
+    let url=state.endpoint; if(/\.supabase\.co\/functions\//.test(url)&&state.apikey) url+=(url.indexOf("?")<0?"?":"&")+"apikey="+encodeURIComponent(state.apikey);
+    fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
       body:JSON.stringify({action:"client_error",source:"admin",adminToken:state.token||"",message:msg,stack:String(stack||"").slice(0,4000),where:where||location.hash,url:location.origin+location.pathname+location.hash,userAgent:navigator.userAgent})}).catch(()=>{});
   }catch(_){ /* never throw from the reporter */ }
 }

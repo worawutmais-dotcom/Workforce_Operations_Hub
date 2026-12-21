@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-+Mpy2NBi1CqEoBQebEt5D1E5L9YuKD1CSdlBLSjVq1M=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-tY74PlUuYviiGWxPih+Wd1jH7VehIhaK0zlnSmLlvaA=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5453,7 +5453,9 @@ function reportClientError(message, stack, where){
     const msg=String(message||"").slice(0,500); if(!msg||_errSeen.has(msg)) return; _errSeen.add(msg);
     const now=Date.now(); _errWindow=_errWindow.filter(t=>now-t<60000); if(_errWindow.length>=5) return; _errWindow.push(now);
     if(!state.endpoint) return;
-    fetch(state.endpoint,{method:"POST",headers:{"Content-Type":"application/json",...(state.apikey?{apikey:state.apikey,Authorization:"Bearer "+state.apikey}:{})},
+    // Same simple CORS request as api(): text/plain, apikey in the query string.
+    let url=state.endpoint; if(/\.supabase\.co\/functions\//.test(url)&&state.apikey) url+=(url.indexOf("?")<0?"?":"&")+"apikey="+encodeURIComponent(state.apikey);
+    fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
       body:JSON.stringify({action:"client_error",source:"admin",adminToken:state.token||"",message:msg,stack:String(stack||"").slice(0,4000),where:where||location.hash,url:location.origin+location.pathname+location.hash,userAgent:navigator.userAgent})}).catch(()=>{});
   }catch(_){ /* never throw from the reporter */ }
 }
