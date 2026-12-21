@@ -3046,6 +3046,41 @@ async function payrollTimesheetDialog(line, period, snapshot=null){
       return;
     }
     const refreshPayrollReview=()=>{ closeModal(); void refreshPayrollPreviewInPlace(); };
+    // Per-person OT and slip items (owner 2026-12-21): decide OT day by day
+    // and add named earnings/deductions without leaving this review.
+    const reopen=async()=>{ closeModal(); await refreshPayrollPreviewInPlace(); const nl=(lastPreview?.lines||[]).find(x=>x.employeeId===line.employeeId); if(nl) payrollTimesheetDialog(nl,period); };
+    const extras=el('<div class="ts-extras"></div>');
+    body.querySelector(".panel")?.before(extras);
+    (async()=>{
+      let reqs=[], st={};
+      try{ clearApiReadCache(); const [tr,se]=await Promise.all([api("admin_list_time_requests"),api("admin_get_settings")]); reqs=(tr.requests||[]).filter(x=>x.requestType==="overtime"&&x.employeeId===line.employeeId&&x.workDate>=period.start&&x.workDate<=period.end&&x.status!=="rejected").sort((a,b)=>a.workDate.localeCompare(b.workDate)); st=se.settings||{}; }catch(err){ extras.innerHTML=`<div class="notice amber">โหลด OT ไม่สำเร็จ: ${esc(err.message)}</div>`; return; }
+      const hm=t=>{ const [h,m]=String(t||"").split(":").map(Number); return (h||0)*60+(m||0); };
+      const endMin=hm(st.shift_end||"17:00"), has=new Set(reqs.map(x=>x.workDate));
+      const over=reviewDays.filter(d=>d.checkOut&&!has.has(d.date)&&hm(d.checkOut)-endMin>=15).map(d=>({date:d.date,out:d.checkOut,minutes:hm(d.checkOut)-endMin}));
+      const items=line.adjustmentItems||[];
+      const otRow=x=>`<tr><td>${fmtDate(x.workDate)}</td><td class="num"><input type="number" min="1" max="720" step="1" value="${x.requestedMinutes}" data-ot-min="${esc(x.requestId)}" style="width:80px"> นาที</td><td>${x.status==="approved"?'<span class="badge good">อนุมัติแล้ว</span>':'<span class="badge amb">รออนุมัติ</span>'}</td>
+        <td class="row-actions">${x.status==="pending"?`<button class="btn ok sm" data-ot-ok="${esc(x.requestId)}">อนุมัติ</button>`:`<button class="btn sub sm" data-ot-save="${esc(x.requestId)}">บันทึกนาที</button>`}<button class="btn danger sm" data-ot-cut="${esc(x.requestId)}" data-st="${x.status}">ตัดทิ้ง</button></td></tr>`;
+      extras.innerHTML=`<div class="panel" style="margin:12px 0 0"><div class="head"><b>OT ในงวดนี้</b><span class="sub" style="margin-left:8px">แก้จำนวนนาทีเพื่อตัด OT บางส่วน · คิดเงินเฉพาะที่อนุมัติแล้ว</span></div><div class="body">
+        ${reqs.length?`<div class="table-wrap"><table><thead><tr><th>วันที่</th><th class="num">OT</th><th>สถานะ</th><th></th></tr></thead><tbody>${reqs.map(otRow).join("")}</tbody></table></div>`:'<p class="sub">ยังไม่มีรายการ OT</p>'}
+        ${over.length?`<p style="margin:10px 0 4px"><b>ออกงานเกินกะแต่ยังไม่มี OT</b> <span class="sub">(เลิกงาน ${esc(st.shift_end||"17:00")})</span></p>${over.map(o=>`<div class="run-item"><span>${fmtDate(o.date)} · ออก ${esc(o.out)}</span><b>${fmtHours(o.minutes)}</b><button class="btn ok sm" data-ot-add="${o.date}" data-min="${o.minutes}">ให้ OT</button></div>`).join("")}`:""}
+      </div></div>
+      <div class="panel" style="margin:12px 0 0"><div class="head"><b>รายการเพิ่ม / หักในสลิป</b><span class="sub" style="margin-left:8px">แสดงเป็นแถวแยกในสลิป</span></div><div class="body">
+        ${items.length?`<div class="run-items">${items.map(i=>`<div class="run-item"><span>${esc(i.label)}</span><b>${i.type==="earning"?"+":"−"}${fmtBaht(i.amount)}</b>${i.id?`<button class="btn sub sm" data-item-del="${esc(i.id)}">ลบ</button>`:""}</div>`).join("")}</div>`:'<p class="sub">ยังไม่มีรายการ</p>'}
+        <div class="grid2" style="margin-top:8px;grid-template-columns:2fr 1fr 1fr auto;align-items:end">
+          <div class="field"><label>ชื่อรายการ</label><input id="tsItemLabel" maxlength="120" placeholder="เช่น ค่าเดินทาง / หักค่าเสียหาย"></div>
+          <div class="field"><label>ประเภท</label><select id="tsItemType"><option value="earning">เพิ่มเงิน</option><option value="deduction">หักเงิน</option></select></div>
+          <div class="field"><label>บาท</label><input id="tsItemAmt" type="number" min="0.01" step="0.01"></div>
+          <button class="btn sm" id="tsItemAdd" style="margin-bottom:12px">เพิ่มรายการ</button>
+        </div></div></div>`;
+      const run=(b,fn,msg)=>withBtn(b,async()=>{ try{ await fn(); toast(msg,"good"); await reopen(); }catch(err){ toast(err.message,"bad"); } });
+      const minOf=id=>Math.round(Number(extras.querySelector(`[data-ot-min="${id}"]`)?.value)||0);
+      extras.querySelectorAll("[data-ot-ok]").forEach(b=>b.onclick=()=>run(b,async()=>{ const id=b.dataset.otOk, x=reqs.find(q=>q.requestId===id), m=minOf(id); if(m!==x.requestedMinutes) await api("admin_update_time_request",{requestId:id,workDate:x.workDate,minutes:m,reason:x.reason}); await api("admin_review_time_request",{requestId:id,decision:"approved",reviewer:state.reviewer||"Admin",reviewerNote:m!==x.requestedMinutes?`ตัดเหลือ ${m} นาที`:""}); },"อนุมัติ OT แล้ว"));
+      extras.querySelectorAll("[data-ot-save]").forEach(b=>b.onclick=()=>run(b,async()=>{ const id=b.dataset.otSave, x=reqs.find(q=>q.requestId===id); await api("admin_update_time_request",{requestId:id,workDate:x.workDate,minutes:minOf(id),reason:x.reason}); },"บันทึกนาที OT แล้ว"));
+      extras.querySelectorAll("[data-ot-cut]").forEach(b=>b.onclick=()=>run(b,async()=>{ const id=b.dataset.otCut; if(b.dataset.st==="pending") await api("admin_review_time_request",{requestId:id,decision:"rejected",reviewer:state.reviewer||"Admin",reviewerNote:"ตัด OT"}); else await api("admin_delete_time_request",{requestId:id}); },"ตัด OT แล้ว"));
+      extras.querySelectorAll("[data-ot-add]").forEach(b=>b.onclick=()=>run(b,async()=>{ await api("admin_add_overtime",{employeeId:line.employeeId,workDate:b.dataset.otAdd,requestedMinutes:Number(b.dataset.min),reason:"เกินกะ · ผู้ดูแลให้ OT",reviewer:state.reviewer||"Admin"}); const q=(await pendingOtFor(line.employeeId,b.dataset.otAdd,b.dataset.otAdd))[0]; if(q) await api("admin_review_time_request",{requestId:q.requestId,decision:"approved",reviewer:state.reviewer||"Admin",reviewerNote:""}); },"ให้ OT แล้ว"));
+      extras.querySelectorAll("[data-item-del]").forEach(b=>b.onclick=()=>run(b,()=>api("admin_delete_payroll_adjustment",{adjustmentId:b.dataset.itemDel}),"ลบรายการแล้ว"));
+      const add=$("#tsItemAdd",extras); add.onclick=()=>{ const label=$("#tsItemLabel",extras).value.trim(), amount=Number($("#tsItemAmt",extras).value); if(!label) return toast("ใส่ชื่อรายการ","bad"); if(!(amount>0)) return toast("ใส่จำนวนเงิน","bad"); run(add,()=>api("admin_create_payroll_adjustment",{employeeId:line.employeeId,targetStart:period.start,targetEnd:period.end,type:$("#tsItemType",extras).value,amount,reason:label}),"เพิ่มรายการแล้ว"); };
+    })();
     body.querySelectorAll("[data-ts-edit]").forEach(button=>button.onclick=()=>{
       const day=reviewDays.find(d=>d.date===button.dataset.tsEdit); if(!day) return;
       openAttendanceRecordDialog({...day,employeeId:line.employeeId,name:empName(line.employeeId)},refreshPayrollReview);
