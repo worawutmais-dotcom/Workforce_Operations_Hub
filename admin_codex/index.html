@@ -10404,18 +10404,16 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
   const otherRest=round2(other-dedSum);
   const subRow=(label,amt)=>`<tr><td style="padding-left:26px;color:#7a2e1a">${label}</td><td class="num">—</td><td class="num" style="color:#7a2e1a">-${money(amt)}</td></tr>`;
   const isMonthlyLine=(l.payBasis||state.empById[l.employeeId]?.payBasis)!=="daily";
-  // Paid leave (owner 2026-12-21): its own row so "ทำงาน N วัน" matches the
-  // money. Daily/hourly: leave pay split out of base pay; monthly: salary
-  // already covers it, so the row is informational.
+  // Paid leave (owner 2026-12-21): kept inside the base row; the label and
+  // day count include it so the days match the money.
   const paidLeave=Number(l.paidLeaveDays||l.breakdown?.paidLeaveDays||0), workD=Number(l.workDays||0);
-  const leavePay=(!isMonthlyLine&&paidLeave>0&&workD+paidLeave>0)?round2(pureBase*paidLeave/(workD+paidLeave)):0;
-  const leaveRowHtml=paidLeave>0?`<tr><td>ลาได้รับค่าจ้าง (ลาป่วย/ลากิจ/พักร้อน) ${fmtInt(paidLeave)} วัน</td><td class="num">${fmtInt(paidLeave)} วัน</td><td class="num">${isMonthlyLine?"รวมในเงินเดือน":money(leavePay)}</td></tr>`:"";
+  const leaveTxt=paidLeave>0?` + ลาได้รับค่าจ้าง ${fmtInt(paidLeave)} วัน`:"", dayCount=fmtInt(workD+paidLeave);
   const baseRowsHtml=(attendDed>0
-    ? `<tr><td>${isMonthlyLine?"เงินเดือน (เต็มงวด)":"ค่าแรงฐาน"} · ทำงาน ${fmtInt(l.workDays)} วัน (${hrs(l.regularMinutes)})</td><td class="num">${fmtInt(l.workDays)} วัน</td><td class="num">${money(fullBase)}</td></tr>`
+    ? `<tr><td>${isMonthlyLine?"เงินเดือน (เต็มงวด)":"ค่าแรงฐาน"} · ทำงาน ${fmtInt(l.workDays)} วัน (${hrs(l.regularMinutes)})${leaveTxt}</td><td class="num">${dayCount} วัน</td><td class="num">${money(fullBase)}</td></tr>`
       +(absenceDed?subRow(`หักขาดงาน${l.absentDays?` ${fmtInt(l.absentDays)} วัน`:""}`,absenceDed):"")
       +(lateAbsenceDeduction?subRow(`หักมาสาย ${fmtInt(l.lateMinutes||0)} นาที`,lateAbsenceDeduction):"")
       +(shortDed?subRow(`หักชั่วโมงไม่ครบ${l.shortfallMinutes?` ${hrs(l.shortfallMinutes)}`:""}`,shortDed):"")
-    : (pureBase>0||!earnItems.length?`<tr><td>ค่าแรงฐาน · ${fmtInt(l.workDays)} วัน (${hrs(l.regularMinutes)})</td><td class="num">${fmtInt(l.workDays)} วัน</td><td class="num">${money(pureBase-leavePay)}</td></tr>`:""))+leaveRowHtml;
+    : (pureBase>0||!earnItems.length?`<tr><td>ค่าแรงฐาน · ทำงาน ${fmtInt(l.workDays)} วัน (${hrs(l.regularMinutes)})${leaveTxt}</td><td class="num">${dayCount} วัน</td><td class="num">${money(pureBase)}</td></tr>`:""));
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8">
     <title>${documentTitle} ${esc(employeeName)}</title>
     <style>${PRINT_FONTS}
