@@ -1,0 +1,4 @@
+admin_codex/src/*.js text eol=lf
+admin_codex/src/*.css text eol=lf
+admin_codex/src/*.html text eol=lf
+admin_codex/index.html text eol=lf
