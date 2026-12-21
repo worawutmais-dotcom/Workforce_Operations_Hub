@@ -8526,7 +8526,7 @@ async function viewSnapshot(payrollId){
       <table><thead><tr><th>พนักงาน</th><th class="num">ปกติ</th><th class="num">OT</th><th class="num">รวม</th><th>เอกสาร</th></tr></thead>
       <tbody>${(data.lines||[]).map(l=>{const issue=issueByEmployee[l.employeeId]; return `<tr><td class="person">${esc(empName(l.employeeId))}<span class="sub">${esc(l.employeeId)}</span></td>
         <td class="num">${fmtHours(l.regularMinutes)}</td><td class="num">${fmtHours(l.otMinutes)}</td>
-        <td class="num"><b>${fmtBaht(l.grossPay)}</b></td><td>${issue?`<span class="badge good">ออกสลิปแล้ว · ${fmtDateTime(issue.issuedAt)} · #${issue.issueCount||1}</span> ${issue.viewedAt?`<span class="badge good" title="เปิด ${issue.viewCount||1} ครั้ง">พนักงานเปิดอ่านแล้ว ${fmtDateTime(issue.viewedAt)}</span>`:'<span class="badge grey">ยังไม่เปิดในแอป</span>'}`:"<span class=\"sub\">ยังไม่ออกสลิป</span>"}<br><button class="btn sub sm" data-payslip="${esc(l.employeeId)}">${issue?"ตรวจเวลา / พิมพ์ซ้ำ":"ตรวจ Timesheet"}</button></td></tr>`;}).join("")}</tbody></table></div>`);
+        <td class="num"><b>${fmtBaht(l.grossPay)}</b></td><td>${issue?`<span class="badge good">ออกสลิปแล้ว · ${fmtDateTime(issue.issuedAt)} · #${issue.issueCount||1}</span>`:"<span class=\"sub\">ยังไม่ออกสลิป</span>"}<br><button class="btn sub sm" data-payslip="${esc(l.employeeId)}">${issue?"ตรวจเวลา / พิมพ์ซ้ำ":"ตรวจ Timesheet"}</button></td></tr>`;}).join("")}</tbody></table></div>`);
     body.append(tbl);
     const exp=el(`<button class="btn sub">ส่งออก CSV</button>`); exp.onclick=()=>exportCSV(data,"locked");
     const register=el(`<button class="btn sub">เปิดทะเบียนสลิป</button>`); register.onclick=()=>viewPayslipRegister(payrollId);

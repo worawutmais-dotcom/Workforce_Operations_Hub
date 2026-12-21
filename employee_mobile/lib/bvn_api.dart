@@ -441,13 +441,6 @@ class BvnApi {
             : <Map<String, dynamic>>[];
       });
 
-  Future<void> markPayslipViewed(String token, String payrollId) async {
-    try {
-      await post({'action': 'employee_payslip_viewed', 'mobileToken': token, 'payrollId': payrollId});
-    } catch (_) {}
-    _invalidate('payslips:$token');
-  }
-
   static final Map<String, Map<String, dynamic>> advanceRule = {};
 
   Future<List<Map<String, dynamic>>> advances(String token) =>

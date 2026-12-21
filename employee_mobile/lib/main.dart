@@ -4556,7 +4556,6 @@ class _PayslipsScreenState extends State<PayslipsScreen> {
           separatorBuilder: (_, _) => const SizedBox(height: 8),
           itemBuilder: (context, i) {
             final r = rows[i];
-            final isNew = '${r['viewedAt'] ?? ''}'.isEmpty;
             return Card(
               child: ListTile(
                 title: Text(
@@ -4564,26 +4563,15 @@ class _PayslipsScreenState extends State<PayslipsScreen> {
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 subtitle: Text(r['paid'] == true ? 'จ่ายแล้ว' : 'รอโอน'),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '฿${thaiBaht(_n(r['netPay']))}',
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                    ),
-                    if (isNew)
-                      const Text('ใหม่', style: TextStyle(color: Colors.red, fontSize: 11)),
-                  ],
+                trailing: Text(
+                  '฿${thaiBaht(_n(r['netPay']))}',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                 ),
-                onTap: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PayslipDetailScreen(token: widget.token, slip: r),
-                    ),
-                  );
-                  if (mounted) setState(() => _future = BvnApi().payslips(widget.token));
-                },
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PayslipDetailScreen(token: widget.token, slip: r),
+                  ),
+                ),
               ),
             );
           },
@@ -4593,20 +4581,10 @@ class _PayslipsScreenState extends State<PayslipsScreen> {
   );
 }
 
-class PayslipDetailScreen extends StatefulWidget {
+class PayslipDetailScreen extends StatelessWidget {
   const PayslipDetailScreen({super.key, required this.token, required this.slip});
   final String token;
   final Map<String, dynamic> slip;
-  @override
-  State<PayslipDetailScreen> createState() => _PayslipDetailScreenState();
-}
-
-class _PayslipDetailScreenState extends State<PayslipDetailScreen> {
-  @override
-  void initState() {
-    super.initState();
-    BvnApi().markPayslipViewed(widget.token, '${widget.slip['payrollId']}');
-  }
 
   Widget _row(String label, num amount, {bool minus = false, bool bold = false}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 6),
@@ -4626,7 +4604,7 @@ class _PayslipDetailScreenState extends State<PayslipDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.slip;
+    final s = slip;
     final items = (s['items'] is List ? s['items'] as List : const []).whereType<Map>().toList();
     final leave = _n(s['paidLeaveDays']);
     final outsource = s['outsource'] == true;

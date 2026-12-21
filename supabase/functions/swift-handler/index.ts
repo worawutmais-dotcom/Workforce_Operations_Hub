@@ -2060,12 +2060,12 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!period) return reply(false, "ไม่พบงวดนี้");
     const [{ data: lineRows }, { data: issueRows }, names] = await Promise.all([
       db.from("payroll_lines").select("*").eq("payroll_id", id),
-      db.from("payslip_issues").select("employee_id,issued_at,issued_by,issue_count,viewed_at,view_count").eq("payroll_id", id),
+      db.from("payslip_issues").select("employee_id,issued_at,issued_by,issue_count").eq("payroll_id", id),
       nameMap(),
     ]);
     const lines = (lineRows || []).map((r: any) => ({ employeeId: r.employee_id, name: names[r.employee_id]?.name || r.employee_id, role: names[r.employee_id]?.role || "", regularMinutes: r.regular_minutes, otMinutes: r.ot_minutes, baseGross: num(r.base_gross), advanceDetails: r.advance_details || [], workDays: num(r.work_days), wht: num(r.wht), attendanceBonus: r.attendance_bonus != null ? num(r.attendance_bonus) : period.issuer_snapshot?.attendance_bonus_version === "1" ? round(num(r.gross_pay) - num(r.base_gross) - num(r.ot_gross)) : 0, otGross: num(r.ot_gross), grossPay: num(r.gross_pay), advanceDeduction: num(r.advance_deduction), sso: num(r.sso), otherDeduction: num(r.other_deduction), netPay: num(r.net_pay) }));
     const sum = (k: string) => round(lines.reduce((s: number, l: any) => s + (l[k] || 0), 0));
-    const payslipIssues = (issueRows || []).map((r: any) => ({ employeeId: r.employee_id, issuedAt: r.issued_at || "", issuedBy: r.issued_by || "", issueCount: num(r.issue_count) || 1, viewedAt: r.viewed_at || "", viewCount: num(r.view_count) }));
+    const payslipIssues = (issueRows || []).map((r: any) => ({ employeeId: r.employee_id, issuedAt: r.issued_at || "", issuedBy: r.issued_by || "", issueCount: num(r.issue_count) || 1 }));
     return reply(true, "ok", { payrollId: id, payGroup: period.pay_group || "all", startDate: period.start_date, endDate: period.end_date, status: period.status, lockedAt: period.locked_at, lockedBy: period.locked_by, paymentStatus: period.payment_status || "unpaid", paidAt: period.paid_at || "", paymentReference: period.payment_reference || "", issuerSettings: period.issuer_snapshot || {}, lines, payslipIssues, totalGross: sum("grossPay"), totalAdvance: sum("advanceDeduction"), totalSso: sum("sso"), totalOther: sum("otherDeduction"), totalNet: sum("netPay") });
   },
   async admin_issue_payslip(p) {
@@ -2100,10 +2100,10 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   async admin_list_payslip_issues(p) {
     await verify(p.adminToken, FIN);
     const payrollId = String(p.payrollId || "").trim();
-    let q = db.from("payslip_issues").select("payroll_id,employee_id,issued_at,issued_by,issue_count,viewed_at,view_count").order("issued_at", { ascending: false });
+    let q = db.from("payslip_issues").select("payroll_id,employee_id,issued_at,issued_by,issue_count").order("issued_at", { ascending: false });
     if (payrollId) q = q.eq("payroll_id", payrollId);
     const [{ data }, names] = await Promise.all([q, nameMap()]);
-    return reply(true, "ok", { issues: (data || []).map((r: any) => ({ payrollId: r.payroll_id, employeeId: r.employee_id, name: names[r.employee_id]?.name || r.employee_id, issuedAt: r.issued_at || "", issuedBy: r.issued_by || "", issueCount: num(r.issue_count) || 1, viewedAt: r.viewed_at || "", viewCount: num(r.view_count) })) });
+    return reply(true, "ok", { issues: (data || []).map((r: any) => ({ payrollId: r.payroll_id, employeeId: r.employee_id, name: names[r.employee_id]?.name || r.employee_id, issuedAt: r.issued_at || "", issuedBy: r.issued_by || "", issueCount: num(r.issue_count) || 1 })) });
   },
   // Unlock a locked (unpaid) payroll period so it can be corrected and locked
   // again. Owner only, reason required. dryRun returns the impact first.
@@ -2615,7 +2615,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   // slips the admin issued from a locked run are shown.
   async employee_payslips(p) {
     const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");
-    const { data: issues, error } = await db.from("payslip_issues").select("payroll_id,issued_at,viewed_at").eq("employee_id", e.employee_id).order("issued_at", { ascending: false }).limit(36);
+    const { data: issues, error } = await db.from("payslip_issues").select("payroll_id,issued_at").eq("employee_id", e.employee_id).order("issued_at", { ascending: false }).limit(36);
     if (error) return reply(false, error.message);
     const ids = (issues || []).map((x: any) => x.payroll_id);
     if (!ids.length) return reply(true, "ok", { payslips: [] });
@@ -2626,21 +2626,13 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const ln = Object.fromEntries((lines || []).map((x: any) => [x.payroll_id, x]));
     const payslips = (issues || []).filter((x: any) => per[x.payroll_id]?.status === "locked" && ln[x.payroll_id]).map((x: any) => {
       const P = per[x.payroll_id], L = ln[x.payroll_id], b = L.breakdown || {};
-      return { payrollId: x.payroll_id, startDate: P.start_date, endDate: P.end_date, paid: P.payment_status === "paid", paidAt: P.paid_at || "", issuedAt: x.issued_at, viewedAt: x.viewed_at || "",
+      return { payrollId: x.payroll_id, startDate: P.start_date, endDate: P.end_date, paid: P.payment_status === "paid", paidAt: P.paid_at || "", issuedAt: x.issued_at,
         workDays: L.work_days || 0, regularMinutes: L.regular_minutes || 0, otMinutes: L.ot_minutes || 0, baseGross: num(L.base_gross), otGross: num(L.ot_gross), attendanceBonus: num(L.attendance_bonus),
         grossPay: num(L.gross_pay), sso: num(L.sso), wht: num(L.wht), advanceDeduction: num(L.advance_deduction), otherDeduction: num(L.other_deduction), netPay: num(L.net_pay),
         absentDays: b.absentDays || 0, absenceDeduction: num(b.absenceDeduction), lateMinutes: b.lateMinutes || 0, lateDeduction: num(b.lateAbsenceDeduction), paidLeaveDays: b.paidLeaveDays || 0,
         items: (b.adjustmentItems || []).map((i: any) => ({ type: i.type, label: i.label, amount: num(i.amount) })), outsource: b.employmentType === "outsource", whtRate: b.whtRate ?? null };
     });
     return reply(true, "ok", { payslips });
-  },
-  async employee_payslip_viewed(p) {
-    const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");
-    const id = String(p.payrollId || "");
-    const { data: row } = await db.from("payslip_issues").select("viewed_at,view_count").eq("employee_id", e.employee_id).eq("payroll_id", id).maybeSingle();
-    if (!row) return reply(false, "ไม่พบสลิป");
-    await db.from("payslip_issues").update({ viewed_at: row.viewed_at || nowISO(), view_count: (row.view_count || 0) + 1 }).eq("employee_id", e.employee_id).eq("payroll_id", id);
-    return reply(true, "ok");
   },
   async employee_advances(p) {
     const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");
