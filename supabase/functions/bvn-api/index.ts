@@ -1756,8 +1756,11 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!reason) return reply(false, "ระบุเหตุผลที่ยกเลิก");
     const { data: cur } = await db.from("outsource_bills").select("status,bill_no,net").eq("bill_id", id).maybeSingle();
     if (!cur) return reply(false, "ไม่พบบิล");
-    if (!["unpaid", "paid"].includes(cur.status)) return reply(false, "ยกเลิกได้เฉพาะบิลที่ออกแล้ว");
-    const { error } = await db.from("outsource_bills").update({ status: "void", void_reason: reason, voided_at: nowISO(), voided_by: a.display_name, updated_at: nowISO() }).eq("bill_id", id).in("status", ["unpaid", "paid"]);
+    // Owner 2026-12-21: a paid bill is final (money left, WHT owed); only an
+    // unpaid bill can be voided.
+    if (cur.status === "paid") return reply(false, "บิลนี้จ่ายแล้ว ยกเลิกไม่ได้");
+    if (cur.status !== "unpaid") return reply(false, "ยกเลิกได้เฉพาะบิลที่ยังไม่จ่าย");
+    const { error } = await db.from("outsource_bills").update({ status: "void", void_reason: reason, voided_at: nowISO(), voided_by: a.display_name, updated_at: nowISO() }).eq("bill_id", id).eq("status", "unpaid");
     if (error) return reply(false, error.message);
     await audit(a.display_name, "outsource_bill_void", cur.bill_no, `${cur.status} ${cur.net} · ${reason}`);
     return reply(true, "ยกเลิกบิลแล้ว");

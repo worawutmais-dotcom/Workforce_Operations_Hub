@@ -5281,7 +5281,7 @@ async function renderOutsourceBills(){
           items.push({label:"พิมพ์ / PDF",fn:()=>printOutsourceBill(b)});
           if(b.status==="unpaid") items.push({label:"บันทึกว่าจ่ายแล้ว",fn:()=>markOutsourceBillPaid(b)});
           items.push({label:"ทำซ้ำเป็นบิลใหม่",fn:()=>outsourceBillDialog({...b,billId:"",billNo:"",status:"draft",billDate:todayISO(),payDate:""},payees)});
-          if(b.status!=="void") items.push({label:"ยกเลิกบิล",danger:true,fn:()=>voidOutsourceBill(b)});
+          if(b.status==="unpaid") items.push({label:"ยกเลิกบิล",danger:true,fn:()=>voidOutsourceBill(b)});
         }
         openRowMenu(x,y,items); };
       tr.onclick=e=>open(e.clientX,e.clientY);
@@ -5361,7 +5361,7 @@ function markOutsourceBillPaid(b){
   openModal("บันทึกการจ่ายบิล",body,[cancel,ok]);
 }
 function voidOutsourceBill(b){
-  const body=el(`<div><div class="notice amber">ยกเลิก <b>${esc(b.billNo)}</b> · ${esc(b.payeeName)} · ${fmtBaht(b.net)}${b.status==="paid"?" · <b>บิลนี้บันทึกว่าจ่ายแล้ว</b>":""}<br>เลขที่บิลนี้จะไม่ถูกนำกลับมาใช้ ถ้าต้องการแก้ยอด ให้ใช้ “ทำซ้ำเป็นบิลใหม่”</div><div class="field"><label for="obWhy">เหตุผลที่ยกเลิก</label><input id="obWhy" maxlength="500" required></div></div>`);
+  const body=el(`<div><div class="notice amber">ยกเลิก <b>${esc(b.billNo)}</b> · ${esc(b.payeeName)} · ${fmtBaht(b.net)}<br>เลขที่บิลนี้จะไม่ถูกนำกลับมาใช้ ถ้าต้องการแก้ยอด ให้ใช้ “ทำซ้ำเป็นบิลใหม่”</div><div class="field"><label for="obWhy">เหตุผลที่ยกเลิก</label><input id="obWhy" maxlength="500" required></div></div>`);
   const cancel=el('<button class="btn sub">ไม่ยกเลิก</button>'); cancel.onclick=closeModal;
   const ok=el('<button class="btn danger">ยกเลิกบิล</button>');
   ok.onclick=()=>withBtn(ok,async()=>{ const reason=$("#obWhy",body).value.trim(); if(!reason) return toast("ระบุเหตุผล","bad"); try{ await api("admin_void_outsource_bill",{billId:b.billId,reason}); closeModal(); toast("ยกเลิกบิลแล้ว","good"); renderOutsourceBills(); }catch(err){ toast(err.message,"bad"); } });
