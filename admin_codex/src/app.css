@@ -4892,9 +4892,15 @@ html:root #page-owner .pm-ts-row input.pm-pick{width:16px!important;height:16px!
 :root[data-theme="dark"] .bonus-stats>div:nth-child(2) i{background:#315078;color:#fff}
 .bonus-stats>div:nth-child(3) i{background:#fff1d3;color:#844500}
 .bonus-stats>div:nth-child(4) i{background:#ffe5eb;color:#af1535}
-.bonus-list{overflow:auto;max-height:355px}
-.bonus-list table{min-width:590px;width:100%}
-.bonus-track{display:flex;gap:4px;max-width:170px}
+.bonus-list{overflow-y:auto;overflow-x:hidden;max-height:240px;overscroll-behavior:contain}
+.bonus-list table{width:100%;table-layout:fixed}
+.bonus-list th,.bonus-list td{padding:7px 8px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bonus-list thead th{position:sticky;top:0;z-index:1;background:var(--panel,#fff)}
+.bonus-list th:nth-child(2),.bonus-list td:nth-child(2){width:46px}
+.bonus-list th:nth-child(3),.bonus-list td:nth-child(3){width:22%}
+.bonus-list th:nth-child(4),.bonus-list td:nth-child(4){width:82px}
+.bonus-list th:nth-child(5),.bonus-list td:nth-child(5){width:78px}
+.bonus-track{display:flex;gap:3px;max-width:110px}
 .bonus-track i{height:7px;flex:1;background:#94a3b849;border-radius:4px}
 .bonus-track i.hit{background:#0bb48a}
 @media(max-width:1040px){.bonus-stats{grid-template-columns:1fr 1fr}.bonus-stats i{display:none}}

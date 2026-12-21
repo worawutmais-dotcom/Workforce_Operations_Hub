@@ -944,17 +944,18 @@ async function renderDashboard(data, preloaded={}){
   try{
     skeleton(node);
     // Pull the headline stats plus richer context in parallel (frontend-only).
-    const dash = data ? data : await api("dashboard");
-    data=dash;
-    const caps=data.capabilities||{attendance:true,approvals:true,financial:true};
-    const canOperations=!!caps.attendance;
-    const canFinance=!!caps.financial;
+    // Speed: fire every request in one parallel wave. Role decides what to ask
+    // for up front; server capabilities still decide what is shown.
+    const roleOps=["owner","manager","operations"].includes(state.role), roleFin=["owner","manager","finance"].includes(state.role);
+    const dashP = data ? Promise.resolve(data) : api("dashboard");
+    const canOperations=roleOps, canFinance=roleFin;
     // Do not request hidden data and then silently turn a 403/error into zero.
     // A role-specific dashboard must be honest about what this account can see.
     const optional=(allowed, action, empty)=>allowed ? api(action).catch(error=>({...empty,_loadError:error.message})) : Promise.resolve({...empty,_restricted:true});
     const calendarMonth=_dashCalendarMonth||new Date();
     const calendarStart=`${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth()+1).padStart(2,"0")}-01`;
     const calendarEnd=`${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth()+1).padStart(2,"0")}-${String(new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,0).getDate()).padStart(2,"0")}`;
+    const finP=canFinance ? Promise.all([optional(true,"admin_owner_overview",{}), optional(true,"admin_list_payrolls",{periods:[]}), optional(true,"admin_list_advances",{advances:[]})]) : null;
     const [leaveD, timeD, attendanceD, setD, calendarD, holidayD] = await Promise.all([
       preloaded.leaveD || optional(canOperations,"admin_list_leave_requests",{requests:[]}),
       preloaded.timeD || optional(canOperations,"admin_list_time_requests",{requests:[]}),
@@ -963,13 +964,14 @@ async function renderDashboard(data, preloaded={}){
       canOperations ? api("admin_attendance_days",{startDate:calendarStart,endDate:calendarEnd}).catch(error=>({days:[],_loadError:error.message})) : Promise.resolve({days:[],_restricted:true}),
       optional(canOperations,"admin_list_holidays",{holidays:[]}),
     ]);
+    data=await dashP;
     const dashSettings=setD.settings||{};
     const dashShiftStart=dashSettings.shift_start||"09:00", dashGrace=Number(dashSettings.shift_grace_min||5);
     const dashShiftMin=pmHM(dashShiftStart)+dashGrace;
     // HR needs to know whether attendance is ready for payroll before leaving
     // the dashboard. This is a summary read only; the payroll page remains the
     // sole place that can calculate, lock, pay, or issue a statement.
-    const [owner, payrollList, dashAdvD]=canFinance ? await Promise.all([optional(true,"admin_owner_overview",{}), optional(true,"admin_list_payrolls",{periods:[]}), optional(true,"admin_list_advances",{advances:[]})]) : [{}, {periods:[]}, {advances:[]}];
+    const [owner, payrollList, dashAdvD]=canFinance ? await finP : [{}, {periods:[]}, {advances:[]}];
     const dashAdvs=dashAdvD.advances||[];
     const advOwed=dashAdvs.filter(a=>a.status==="paid").reduce((t,a)=>t+Number(a.remaining||0),0);
     const advOwedPeople=new Set(dashAdvs.filter(a=>a.status==="paid"&&Number(a.remaining||0)>0).map(a=>a.employeeId)).size;

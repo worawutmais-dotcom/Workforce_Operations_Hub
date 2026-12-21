@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-tY74PlUuYviiGWxPih+Wd1jH7VehIhaK0zlnSmLlvaA=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-psYaY/848sR8eAQVdtoWSwixO3vuXV6azEerSR5Hzak=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -4907,9 +4907,15 @@ html:root #page-owner .pm-ts-row input.pm-pick{width:16px!important;height:16px!
 :root[data-theme="dark"] .bonus-stats>div:nth-child(2) i{background:#315078;color:#fff}
 .bonus-stats>div:nth-child(3) i{background:#fff1d3;color:#844500}
 .bonus-stats>div:nth-child(4) i{background:#ffe5eb;color:#af1535}
-.bonus-list{overflow:auto;max-height:355px}
-.bonus-list table{min-width:590px;width:100%}
-.bonus-track{display:flex;gap:4px;max-width:170px}
+.bonus-list{overflow-y:auto;overflow-x:hidden;max-height:240px;overscroll-behavior:contain}
+.bonus-list table{width:100%;table-layout:fixed}
+.bonus-list th,.bonus-list td{padding:7px 8px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bonus-list thead th{position:sticky;top:0;z-index:1;background:var(--panel,#fff)}
+.bonus-list th:nth-child(2),.bonus-list td:nth-child(2){width:46px}
+.bonus-list th:nth-child(3),.bonus-list td:nth-child(3){width:22%}
+.bonus-list th:nth-child(4),.bonus-list td:nth-child(4){width:82px}
+.bonus-list th:nth-child(5),.bonus-list td:nth-child(5){width:78px}
+.bonus-track{display:flex;gap:3px;max-width:110px}
 .bonus-track i{height:7px;flex:1;background:#94a3b849;border-radius:4px}
 .bonus-track i.hit{background:#0bb48a}
 @media(max-width:1040px){.bonus-stats{grid-template-columns:1fr 1fr}.bonus-stats i{display:none}}
@@ -6202,17 +6208,18 @@ async function renderDashboard(data, preloaded={}){
   try{
     skeleton(node);
     // Pull the headline stats plus richer context in parallel (frontend-only).
-    const dash = data ? data : await api("dashboard");
-    data=dash;
-    const caps=data.capabilities||{attendance:true,approvals:true,financial:true};
-    const canOperations=!!caps.attendance;
-    const canFinance=!!caps.financial;
+    // Speed: fire every request in one parallel wave. Role decides what to ask
+    // for up front; server capabilities still decide what is shown.
+    const roleOps=["owner","manager","operations"].includes(state.role), roleFin=["owner","manager","finance"].includes(state.role);
+    const dashP = data ? Promise.resolve(data) : api("dashboard");
+    const canOperations=roleOps, canFinance=roleFin;
     // Do not request hidden data and then silently turn a 403/error into zero.
     // A role-specific dashboard must be honest about what this account can see.
     const optional=(allowed, action, empty)=>allowed ? api(action).catch(error=>({...empty,_loadError:error.message})) : Promise.resolve({...empty,_restricted:true});
     const calendarMonth=_dashCalendarMonth||new Date();
     const calendarStart=`${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth()+1).padStart(2,"0")}-01`;
     const calendarEnd=`${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth()+1).padStart(2,"0")}-${String(new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,0).getDate()).padStart(2,"0")}`;
+    const finP=canFinance ? Promise.all([optional(true,"admin_owner_overview",{}), optional(true,"admin_list_payrolls",{periods:[]}), optional(true,"admin_list_advances",{advances:[]})]) : null;
     const [leaveD, timeD, attendanceD, setD, calendarD, holidayD] = await Promise.all([
       preloaded.leaveD || optional(canOperations,"admin_list_leave_requests",{requests:[]}),
       preloaded.timeD || optional(canOperations,"admin_list_time_requests",{requests:[]}),
@@ -6221,13 +6228,14 @@ async function renderDashboard(data, preloaded={}){
       canOperations ? api("admin_attendance_days",{startDate:calendarStart,endDate:calendarEnd}).catch(error=>({days:[],_loadError:error.message})) : Promise.resolve({days:[],_restricted:true}),
       optional(canOperations,"admin_list_holidays",{holidays:[]}),
     ]);
+    data=await dashP;
     const dashSettings=setD.settings||{};
     const dashShiftStart=dashSettings.shift_start||"09:00", dashGrace=Number(dashSettings.shift_grace_min||5);
     const dashShiftMin=pmHM(dashShiftStart)+dashGrace;
     // HR needs to know whether attendance is ready for payroll before leaving
     // the dashboard. This is a summary read only; the payroll page remains the
     // sole place that can calculate, lock, pay, or issue a statement.
-    const [owner, payrollList, dashAdvD]=canFinance ? await Promise.all([optional(true,"admin_owner_overview",{}), optional(true,"admin_list_payrolls",{periods:[]}), optional(true,"admin_list_advances",{advances:[]})]) : [{}, {periods:[]}, {advances:[]}];
+    const [owner, payrollList, dashAdvD]=canFinance ? await finP : [{}, {periods:[]}, {advances:[]}];
     const dashAdvs=dashAdvD.advances||[];
     const advOwed=dashAdvs.filter(a=>a.status==="paid").reduce((t,a)=>t+Number(a.remaining||0),0);
     const advOwedPeople=new Set(dashAdvs.filter(a=>a.status==="paid"&&Number(a.remaining||0)>0).map(a=>a.employeeId)).size;
