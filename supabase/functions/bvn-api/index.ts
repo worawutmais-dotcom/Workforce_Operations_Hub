@@ -378,6 +378,26 @@ function advanceProgress(row: any) {
 function validPlan(amount: number, count: number) {
   return [1000,2000,3000,4000,5000].includes(amount) && Number.isInteger(count) && count >= 1 && count <= 10;
 }
+// QA 2026-12-21: an installment larger than one run's pay is never deducted
+// (the whole installment waits for a run that covers it), so a weekly-paid
+// ฿380/day worker with a ฿5,000 × 1 plan would never repay. Cap each
+// installment at half of one normal run's pay and suggest the installments.
+async function advanceAffordable(employeeId: string, amount: number, installments: number) {
+  const [{ data: rule }, { data: emp }, s] = await Promise.all([
+    db.from("payroll_rules").select("pay_basis,base_rate,standard_hours").eq("employee_id", employeeId).maybeSingle(),
+    db.from("employees").select("employment_type").eq("employee_id", employeeId).maybeSingle(),
+    settingsMap()]);
+  if (!rule || !(num(rule.base_rate) > 0)) return "";
+  const basis = lc(rule.pay_basis), rate = num(rule.base_rate), perWeek = String(s.workdays || "1,2,3,4,5,6").split(",").filter(Boolean).length || 6;
+  const perDay = basis === "hourly" ? rate * (num(rule.standard_hours) || 8) : rate;
+  const weekly = basis !== "monthly" && lc(emp?.employment_type) !== "outsource" && s.daily_weekly_pay === "true";
+  const runPay = basis === "monthly" ? rate : weekly ? perDay * perWeek : perDay * perWeek * 52 / 12;
+  const cap = Math.floor(runPay / 2);
+  const each = amount / installments;
+  if (each <= cap) return "";
+  const need = Math.ceil(amount / Math.max(cap, 1));
+  return `ยอดต่องวด ฿${each.toLocaleString("th-TH", { maximumFractionDigits: 2 })} เกินครึ่งหนึ่งของค่าจ้างต่องวด (${weekly ? "รายสัปดาห์" : "รายเดือน"} ประมาณ ฿${Math.round(runPay).toLocaleString("th-TH")}) · ${need <= 10 ? `แบ่งอย่างน้อย ${need} งวด` : "ลดยอดเบิก"}`;
+}
 // Owner rule (2026-12-20): a new advance is allowed only after the previous
 // one is fully repaid, and while no other request is pending or awaiting pay.
 async function advanceBlock(employeeId: string) {
@@ -2147,6 +2167,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       return reply(false, "เลือกยอด 1,000–5,000 บาท จำนวน 1–10 งวด และระบุเหตุผล");
     const { data: emp } = await db.from("employees").select("status").eq("employee_id", employeeId).maybeSingle();
     if (!emp || lc(emp.status) !== "active") return reply(false, "เลือกพนักงานที่ใช้งานอยู่");
+    const unaffordable = await advanceAffordable(employeeId, amount, installments);
+    if (unaffordable) return reply(false, unaffordable);
     const block = await advanceBlock(employeeId);
     const overrideReason = String(p.overrideReason || "").trim().slice(0, 300);
     if (block.blocked) {
@@ -2185,6 +2207,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!row) return reply(false, "ไม่พบรายการเบิกเงิน");
     if (row.status === "settled" || (row.repayments || []).length) return reply(false, "หักคืนจากเงินเดือนไปแล้ว " + (row.repayments || []).length + " งวด จึงแก้ไขไม่ได้");
     if (!validPlan(amount, installments)) return reply(false, "เลือกยอด 1,000–5,000 บาท จำนวน 1–10 งวด");
+    const unaffordable = await advanceAffordable(row.employee_id, amount, installments);
+    if (unaffordable) return reply(false, unaffordable);
     const { error } = await db.from("advances").update({ amount, installments, reason: reason || row.reason }).eq("advance_id", id);
     if (error) return reply(false, error.message);
     audit(a.display_name, "advance_edited", id, `${row.amount}/${row.installments} → ${amount}/${installments}`);
@@ -2536,6 +2560,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const installments = Number(p.installments ?? 1);
     if (!validPlan(amount, installments) || !reason || reason.length > 500)
       return reply(false, "เลือกยอด 1,000–5,000 บาท จำนวน 1–10 งวด และระบุเหตุผล");
+    const unaffordable = await advanceAffordable(e.employee_id, amount, installments);
+    if (unaffordable) return reply(false, unaffordable);
     const block = await advanceBlock(e.employee_id);
     if (block.blocked) return reply(false, block.reason);
     const id = "ADV-" + crypto.randomUUID();
