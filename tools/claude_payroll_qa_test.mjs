@@ -83,10 +83,18 @@ records={payroll_rules:[rule(30000,"2026-01-01")],employees:[{employee_id:"A",st
   attendance_log:shifts("A",weekdays(2027,1))};
 const h1=line(await previewPayroll("2027-01-01","2027-01-15")), h2=line(await previewPayroll("2027-01-16","2027-01-31"));
 const full=line(await previewPayroll("2027-01-01","2027-01-31"));
-check("semimonthly: SSO for the month ≤ 750",()=>assert.ok(h1.sso+h2.sso<=750,`got ${h1.sso} + ${h2.sso} = ${h1.sso+h2.sso}`));
+check("semimonthly: SSO for the month ≤ 875 (2570 statutory cap)",()=>assert.ok(h1.sso+h2.sso<=875,`got ${h1.sso} + ${h2.sso} = ${h1.sso+h2.sso}`));
 check("semimonthly: WHT halves both taxed, within 5% of monthly",()=>assert.ok(h1.wht>0&&h2.wht>0&&Math.abs((h1.wht+h2.wht)-full.wht)<=full.wht*0.05,`halves ${h1.wht} + ${h2.wht} = ${(h1.wht+h2.wht).toFixed(2)} vs month ${full.wht}`));
 
-check("full month SSO still 750",()=>assert.equal(full.sso,750));
+check("full month SSO = 875 in 2570 (auto cap)",()=>assert.equal(full.sso,875));
+// Auto cap by year: 2568 → 750, 2572 → 1,000, 2575 → 1,150; manual setting still honoured.
+for (const [y, want] of [[2025, 750], [2029, 1000], [2032, 1150]]) {
+  records.attendance_log = shifts("A", weekdays(y, 1)); records.payroll_rules = [rule(30000, `${y-1}-01-01`)];
+  const l = line(await previewPayroll(`${y}-01-01`, `${y}-01-31`));
+  check(`auto SSO cap ${y + 543} = ${want}`, () => assert.equal(l.sso, want));
+}
+records.settings = [...records.settings, { key: "sso_cap_auto", value: "false" }, { key: "sso_cap", value: "750" }];
+{ records.attendance_log = shifts("A", weekdays(2029, 1)); records.payroll_rules = [rule(30000, "2028-01-01")]; const l = line(await previewPayroll("2029-01-01", "2029-01-31")); check("manual cap 750 overrides auto", () => assert.equal(l.sso, 750)); }
 check("advance 5,000 / 10 installments = 9×500 + 500, 1,000 / 10 = 9×100 + 100",()=>{ for(const [amt,each] of [[5000,500],[1000,100],[3000,300]]){ const loan={amount:amt,installments:10,repayments:[]}; let sum=0; for(let i=0;i<10;i++){ const p=advanceProgress(loan); assert.equal(p.nextAmount,each); sum+=p.nextAmount; loan.repayments.push({amount:p.nextAmount}); } assert.equal(Math.round(sum*100)/100,amt); assert.equal(advanceProgress(loan).remaining,0); } });
 check("advance 2,000 / 7 installments sums to 2,000",()=>{ const loan={amount:2000,installments:7,repayments:[]}; let c=0; for(let i=0;i<7;i++){ const p=advanceProgress(loan); c+=Math.round(p.nextAmount*100); loan.repayments.push({}); } assert.equal(c,200000); });
 // ---- 8. Fixed OT rate per employee (customer: 100 baht per hour on a normal day).

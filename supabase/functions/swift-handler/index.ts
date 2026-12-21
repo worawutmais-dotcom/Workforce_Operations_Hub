@@ -337,6 +337,13 @@ async function autoOvertime(employeeId: string, checkoutMs: number) {
 // Monthly salary for a payroll range: a whole calendar month pays the full
 // salary; any other range pays salary ÷ daysPerMonth per calendar day, capped
 // at one month's salary.
+// Statutory SSO ceiling (owner 2026-12-21, ประกาศเพดานค่าจ้าง): wage cap
+// 15,000 → 17,500 (2569–2571) → 20,000 (2572–2574) → 23,000 (2575+), i.e. the
+// monthly contribution cap 750 / 875 / 1,000 / 1,150 at 5%.
+function ssoStatutoryCap(iso: string): number {
+  const y = Number(String(iso).slice(0, 4));
+  return y < 2026 ? 750 : y <= 2028 ? 875 : y <= 2031 ? 1000 : 1150;
+}
 function monthlyBaseForRange(salary: number, daysPerMonth: number, start: string, end: string): number {
   // QA 2026-12-21: prorate by each calendar month's own length, so the runs of
   // one month always add up to exactly one salary (1–15 + 16–31 Dec used to
@@ -966,7 +973,18 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     if (d.getUTCDate() === dim && t - (dim - 1) * 86400000 >= Date.parse(start)) fullMonths += 1;
   }
   monthShare = Math.round(monthShare * 1e6) / 1e6;
-  const runSsoCap = ssoCap * monthShare;
+  // Auto (default): each day carries its own month's statutory cap, so a run
+  // across a year boundary uses both. Manual: the fixed setting, pro-rated.
+  const ssoAuto = settings.sso_cap_auto !== "false";
+  let runSsoCap = ssoCap * monthShare;
+  if (ssoAuto) {
+    runSsoCap = 0;
+    for (let t = Date.parse(start); t <= Date.parse(end); t += 86400000) {
+      const d = new Date(t), dim = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+      runSsoCap += ssoStatutoryCap(d.toISOString().slice(0, 10)) / dim;
+    }
+    runSsoCap = Math.round(runSsoCap * 1e6) / 1e6;
+  }
   const isWholeMonths = fullMonths > 0 && Math.abs(monthShare - fullMonths) < 1e-6;
   const whtPeriodsPerYear = num(settings.wht_periods_per_year) || (isWholeMonths ? 12 / fullMonths : 12 / Math.max(monthShare, 1e-6));
   const draftByEmployee: Record<string, any> = {};

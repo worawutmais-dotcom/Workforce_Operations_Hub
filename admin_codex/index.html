@@ -5357,6 +5357,11 @@ let fieldSequence=0;
 // Whole baht stays short (฿5,000); any satang shows both digits (฿47,820.80, never ฿47,820.8).
 const fmtBaht = (n) => { const v=Math.round(Number(n||0)*100)/100, frac=Number.isInteger(v)?0:2; return "฿" + v.toLocaleString("th-TH",{minimumFractionDigits:frac,maximumFractionDigits:2}); };
 const fmtInt = (n) => Number(n||0).toLocaleString("th-TH");
+// Same schedule as the server's ssoStatutoryCap (AD year of the pay date).
+const ssoStatutoryCap = (iso) => { const y=Number(String(iso||todayISO()).slice(0,4)); return y<2026?750:y<=2028?875:y<=2031?1000:1150; };
+document.addEventListener("change",e=>{ const m={sSsoCapAuto:"sSsoCap",policySsoCapAuto:"policySsoCap"}[e.target?.id]; if(m){ const i=document.getElementById(m); if(i) i.disabled=e.target.checked; } });
+const ssoCapAuto = (s) => String(s?.sso_cap_auto??"true")!=="false";
+const ssoCapText = (s) => ssoCapAuto(s) ? `${fmtBaht(ssoStatutoryCap(todayISO()))} (อัตโนมัติตามปี)` : fmtBaht(Number(s?.sso_cap||750));
 const fmtMoney = (n) => Number(n||0).toLocaleString("th-TH",{minimumFractionDigits:2,maximumFractionDigits:2});
 const fmtNum = (n) => Number(n||0).toLocaleString("th-TH",{maximumFractionDigits:2});
 const fmtHours = (minutes) => { const n=Math.round(Number(minutes||0)); return n>0&&n<60 ? `${n} นาที` : (n/60).toLocaleString("th-TH",{maximumFractionDigits:1}) + " ชม."; };
@@ -9843,7 +9848,7 @@ function settingsDialog(s){
   const sg=el(`<div class="grid2" style="margin-top:8px"></div>`);
   sg.append(
     field("อัตราประกันสังคม (%)", `<input id="sSsoRate" type="number" min="0" max="100" step="0.5" value="${esc(s.sso_rate||"5")}">`),
-    field("เพดานต่อเดือน (บาท)", `<input id="sSsoCap" type="number" min="0" step="1" value="${esc(s.sso_cap||"750")}">`),
+    field("เพดานต่อเดือน (บาท)", `<label class="check" style="margin:0 0 6px"><input type="checkbox" id="sSsoCapAuto" ${ssoCapAuto(s)?"checked":""}> อัตโนมัติตามปี (750 → 875 ปี 2569 → 1,000 ปี 2572 → 1,150 ปี 2575)</label><input id="sSsoCap" type="number" min="0" step="1" value="${esc(s.sso_cap||"750")}" ${ssoCapAuto(s)?"disabled":""}>`),
     field("ค่าจ้างขั้นต่ำ/วัน (บาท)", `<input id="sMinWage" type="number" min="0" step="1" value="${esc(s.min_wage_daily||"")}" placeholder="เช่น 370">`, "ใช้เตือนเมื่อตั้งเรตต่ำกว่าขั้นต่ำของจังหวัด · เว้นว่าง = ปิด"),
   );
   body.append(sg);
@@ -9896,7 +9901,7 @@ function settingsDialog(s){
     const workdays=[...body.querySelectorAll('#sWd input:checked')].map(c=>c.value).join(",");
     try{ await api("admin_save_settings",{settings:{pay_frequency:$("#sFreq").value, pay_day_1:$("#sPay1").value.trim(), pay_day_2:$("#sPay2").value.trim(), workdays,
         daily_weekly_pay:String($("#sDailyWeekly").checked), daily_pay_weekday:$("#sDailyWeekday").value,
-        sso_enabled:$("#sSso").checked, sso_daily_enabled:$("#sSsoDaily").checked, sso_rate:$("#sSsoRate").value, sso_cap:$("#sSsoCap").value, min_wage_daily:$("#sMinWage").value.trim(),
+        sso_enabled:$("#sSso").checked, sso_daily_enabled:$("#sSsoDaily").checked, sso_rate:$("#sSsoRate").value, sso_cap:$("#sSsoCap").value, sso_cap_auto:$("#sSsoCapAuto").checked, min_wage_daily:$("#sMinWage").value.trim(),
         quota_sick:$("#sQSick").value, quota_personal:$("#sQPer").value,
         shift_start:$("#sShift").value, shift_end:$("#sShiftEnd").value, shift_grace_min:$("#sGrace").value, lunch_break_min:$("#sLunch").value, ot_threshold_hours:$("#sOtTh").value, ot_cutoff_day:$("#sOtCut").value, holiday_ot_enabled:$("#sHolOt").checked, payroll_shortfall_policy:$("#sShort").value,
         remind_before_min:$("#sRemBef").value, remind_checkout_after_min:$("#sRemOut").value}});
@@ -11007,7 +11012,7 @@ async function loadSettingsCommandSummary(){
   try{
     const s=(await api("admin_get_settings")).settings||{};
     const ssoEnabled=String(s.sso_enabled).toLowerCase()==="true";
-    if(sso) sso.textContent=ssoEnabled?`หัก ${s.sso_rate||"5"}% · สูงสุด ${fmtBaht(Number(s.sso_cap||750))}`:"ยังไม่เปิดหักประกันสังคม";
+    if(sso) sso.textContent=ssoEnabled?`หัก ${s.sso_rate||"5"}% · สูงสุด ${ssoCapText(s)}`:"ยังไม่เปิดหักประกันสังคม";
     if(work) work.textContent=`${normaliseTime(s.shift_start,"09:00")}–${normaliseTime(s.shift_end,"18:00")} · ผ่อนผัน ${s.shift_grace_min||"5"} นาที`;
   }catch(_){
     if(sso) sso.textContent="เปิดการตั้งค่าเพื่อดูรายละเอียด";
@@ -11017,17 +11022,17 @@ async function loadSettingsCommandSummary(){
 
 function socialSecurityDialog(s){
   const enabled=String(s.sso_enabled).toLowerCase()==="true";
-  const body=el(`<div><div class="notice blue"><div><b>ใช้กับสลิปทุกคนในทุกงวด</b><br><span class="sub">ระบบคำนวณจากรายได้ก่อนหักตามอัตราและเพดานที่กำหนด ไม่สามารถเปลี่ยนแยกรายสลิปได้</span></div></div><label class="check" style="margin:14px 0"><input type="checkbox" id="policySso" ${enabled?"checked":""}> หักเงินสมทบกองทุนประกันสังคม</label><label class="check" style="margin:0 0 10px"><input type="checkbox" id="policySsoDaily" ${String(s.sso_daily_enabled).toLowerCase()==="true"?"checked":""}> หักประกันสังคมพนักงานรายวันด้วย <span class="sub">(ปิด = พนักงานรายวันไม่ถูกหัก)</span></label><div class="grid2"><div class="field"><label>อัตราเงินสมทบ (%)</label><input id="policySsoRate" type="number" min="0" max="100" step="0.5" value="${esc(s.sso_rate||"5")}"></div><div class="field"><label>เพดานเงินสมทบต่อเดือน (บาท)</label><input id="policySsoCap" type="number" min="0" step="1" value="${esc(s.sso_cap||"750")}"></div></div></div>`);
+  const body=el(`<div><div class="notice blue"><div><b>ใช้กับสลิปทุกคนในทุกงวด</b><br><span class="sub">ระบบคำนวณจากรายได้ก่อนหักตามอัตราและเพดานที่กำหนด ไม่สามารถเปลี่ยนแยกรายสลิปได้</span></div></div><label class="check" style="margin:14px 0"><input type="checkbox" id="policySso" ${enabled?"checked":""}> หักเงินสมทบกองทุนประกันสังคม</label><label class="check" style="margin:0 0 10px"><input type="checkbox" id="policySsoDaily" ${String(s.sso_daily_enabled).toLowerCase()==="true"?"checked":""}> หักประกันสังคมพนักงานรายวันด้วย <span class="sub">(ปิด = พนักงานรายวันไม่ถูกหัก)</span></label><div class="grid2"><div class="field"><label>อัตราเงินสมทบ (%)</label><input id="policySsoRate" type="number" min="0" max="100" step="0.5" value="${esc(s.sso_rate||"5")}"></div><div class="field"><label>เพดานเงินสมทบต่อเดือน (บาท)</label><label class="check" style="margin:0 0 6px"><input type="checkbox" id="policySsoCapAuto" ${ssoCapAuto(s)?"checked":""}> อัตโนมัติตามปี · ตอนนี้ ${fmtBaht(ssoStatutoryCap(todayISO()))}</label><input id="policySsoCap" type="number" min="0" step="1" value="${esc(s.sso_cap||"750")}" ${ssoCapAuto(s)?"disabled":""}></div></div></div>`);
   const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
   const save=el(`<button class="btn">บันทึกประกันสังคม</button>`);
-  save.onclick=()=>withBtn(save,async()=>{try{await api("admin_save_settings",{settings:{sso_enabled:$("#policySso").checked,sso_daily_enabled:$("#policySsoDaily").checked,sso_rate:$("#policySsoRate").value,sso_cap:$("#policySsoCap").value}}); clearApiReadCache(); closeModal(); toast("บันทึกนโยบายประกันสังคมแล้ว","good"); loadSettingsCommandSummary(); loadSocialSecuritySummary();}catch(err){toast(err.message,"bad");}});
+  save.onclick=()=>withBtn(save,async()=>{try{await api("admin_save_settings",{settings:{sso_enabled:$("#policySso").checked,sso_daily_enabled:$("#policySsoDaily").checked,sso_rate:$("#policySsoRate").value,sso_cap:$("#policySsoCap").value,sso_cap_auto:$("#policySsoCapAuto").checked}}); clearApiReadCache(); closeModal(); toast("บันทึกนโยบายประกันสังคมแล้ว","good"); loadSettingsCommandSummary(); loadSocialSecuritySummary();}catch(err){toast(err.message,"bad");}});
   openModal("ตั้งค่าประกันสังคม",body,[cancel,save]);
 }
 
 async function loadSocialSecuritySummary(){
   const box=$("#socialSecuritySummary"); if(!box) return;
   try{const s=(await api("admin_get_settings")).settings||{}, enabled=String(s.sso_enabled).toLowerCase()==="true";
-    box.innerHTML=`<div class="policy-brief"><div class="policy-brief-main"><span class="badge ${enabled?"good":"grey"}">${enabled?"เปิดใช้งาน":"ไม่หัก"}</span><b>${enabled?`${esc(s.sso_rate||"5")}%`:"—"}</b><small>อัตราเงินสมทบ</small></div><div class="policy-brief-list"><span>เพดานต่อคน <b>${fmtBaht(Number(s.sso_cap||750))}</b></span><span>ขอบเขต <b>สลิปทุกคน</b></span></div></div>`;
+    box.innerHTML=`<div class="policy-brief"><div class="policy-brief-main"><span class="badge ${enabled?"good":"grey"}">${enabled?"เปิดใช้งาน":"ไม่หัก"}</span><b>${enabled?`${esc(s.sso_rate||"5")}%`:"—"}</b><small>อัตราเงินสมทบ</small></div><div class="policy-brief-list"><span>เพดานต่อคน <b>${ssoCapText(s)}</b></span><span>ขอบเขต <b>สลิปทุกคน</b></span></div></div>`;
   }catch(err){box.innerHTML=`<div class="empty">${esc(err.message)}</div>`;}
 }
 
