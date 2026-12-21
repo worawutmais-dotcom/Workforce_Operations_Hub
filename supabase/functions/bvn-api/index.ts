@@ -1000,12 +1000,27 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     const daily = lc(ruleBy[id]?.pay_basis) === "daily";
     return group === "daily" ? daily : (!daily || !weeklyOn);
   };
+  // Pay type changed inside this range (QA 2026-12-21): the run's group is
+  // chosen by the type on the end date, so the other part could be paid twice
+  // or never. Lock refuses; the admin splits the run at the change date.
+  const basisChanges: any[] = [];
+  Object.keys(ruleBy).forEach((id) => {
+    if (!inGroup(id)) return;
+    let prev = "";
+    for (let t = Date.parse(start + "T00:00:00Z"); t <= Date.parse(end + "T00:00:00Z"); t += 86400000) {
+      const iso = new Date(t).toISOString().slice(0, 10), b = lc(rate(id, iso)?.pay_basis);
+      if (prev && b && b !== prev) { basisChanges.push({ employeeId: id, date: iso, from: prev, to: b }); break; }
+      if (b) prev = b;
+    }
+  });
   const lines = Object.values(result).filter((line: any) => inGroup(line.employeeId)).map((line: any) => {
     const rule = ruleBy[line.employeeId] || {};
     const draft = draftByEmployee[line.employeeId] || {};
     const adjustmentEarnings = round(num(line.adjustment_earnings));
     const adjustmentDeductions = round(num(line.adjustment_deductions));
-    const baseGross = draft.base_gross_override != null ? round(num(draft.base_gross_override)) : round(line.baseGross + adjustmentEarnings);
+    // A manual base override replaces base pay only (QA 2026-12-21); listed
+    // extra items stay on top so the slip rows always add up to the gross.
+    const baseGross = round((draft.base_gross_override != null ? num(draft.base_gross_override) : line.baseGross) + adjustmentEarnings);
     const otGross = draft.ot_gross_override != null ? round(num(draft.ot_gross_override)) : round(line.otGross);
     const attendanceBonus = bonuses.get(line.employeeId) || 0;
     const gross = round(baseGross + otGross + attendanceBonus);
@@ -1042,7 +1057,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     disclaimer: "สุทธิ = รายได้รวม − เบิกล่วงหน้า − ประกันสังคม − ภาษีหัก ณ ที่จ่าย − หักอื่นๆ",
     // Only this run's people (QA 2026-12-21): a monthly person's missing
     // check-out must not block the daily or outsource lock.
-    lines, incompleteDays: autoExcludedIncompleteDays.filter((d: any) => inGroup(d.employeeId)), autoExcludedIncompleteDays: autoExcludedIncompleteDays.filter((d: any) => inGroup(d.employeeId)), lastWorkDays: lastDay,
+    basisChanges, lines, incompleteDays: autoExcludedIncompleteDays.filter((d: any) => inGroup(d.employeeId)), autoExcludedIncompleteDays: autoExcludedIncompleteDays.filter((d: any) => inGroup(d.employeeId)), lastWorkDays: lastDay,
     incompletePolicy: "exclude_from_payroll",
     shortfallPolicy,
     lateAbsenceThreshold,
@@ -1913,6 +1928,11 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (group !== "all" && !data.lines.length) return reply(false, group === "daily" ? "ไม่มีพนักงานรายวันในงวดนี้" : "ไม่มีพนักงานรายเดือนในงวดนี้");
     // Never lock a period while any day has incomplete check-in/out: those days
     // are excluded from pay, so locking would underpay a day actually worked.
+    if ((data.basisChanges || []).length) {
+      const names = await nameMap(), th: Record<string, string> = { monthly: "รายเดือน", daily: "รายวัน", hourly: "รายชั่วโมง" };
+      const c = data.basisChanges[0];
+      return reply(false, `${names[c.employeeId]?.name || c.employeeId} เปลี่ยนจาก${th[c.from] || c.from}เป็น${th[c.to] || c.to}ในวันที่ ${c.date} ซึ่งอยู่กลางงวดนี้ · แยกงวดให้จบก่อนวันเปลี่ยน แล้วเริ่มงวดใหม่ตั้งแต่วันที่ ${c.date} (กันจ่ายซ้ำหรือไม่ได้จ่าย)`);
+    }
     const incompleteCount = (data.autoExcludedIncompleteDays || []).length;
     if (incompleteCount) return reply(false, `มีวันเวลาเข้า–ออกไม่ครบ ${incompleteCount} รายการในงวดนี้ — ตรวจและแก้ให้ครบก่อนล็อกงวด (กันพนักงานไม่ได้ค่าจ้างวันที่ทำงานจริง)`);
     // Pending OT would silently drop out of a locked period. Decide it first.
