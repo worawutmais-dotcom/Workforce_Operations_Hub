@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-psYaY/848sR8eAQVdtoWSwixO3vuXV6azEerSR5Hzak=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-2QS1wLbfP5eCKGCNEVUygFxQPli8TfFCwLeJrpNYOmU=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5166,6 +5166,14 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 .obill-preview table{width:100%;border-collapse:collapse}.obill-preview th{background:#173a63;color:#fff;font-weight:500;text-align:left;padding:6px 8px}.obill-preview td{padding:6px 8px;border-bottom:1px solid var(--line,#dfe6ee)}.obill-preview .num{text-align:right;font-variant-numeric:tabular-nums}
 .obp-sum{margin:10px 0 0 auto;width:100%;max-width:280px}.obp-sum div{display:flex;justify-content:space-between;padding:3px 0}.obp-sum .t{border-top:2px solid #173a63;margin-top:4px;padding-top:6px;font-weight:700;font-size:15px}
 .pay-week-open{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+
+/* OT queue + timesheet walk-through (2026-12-21) */
+.ot-queue-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.ot-queue-bar .spacer{flex:1}
+.ot-queue tr.otq-done td{opacity:.6}
+.ot-queue td small{font-size:11.5px}
+#modal .m-foot .ts-nav{display:flex;align-items:center;gap:6px;margin-inline-end:auto;white-space:nowrap}
+#modal .m-foot .ts-nav .btn{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -8073,7 +8081,9 @@ async function doPreview(btn){
       const incompleteCount=(data.incompleteDays||[]).length;
       const eligibleCount=(data.lines||[]).length;
       const incompleteByEmp=(data.incompleteDays||[]).reduce((map,d)=>{ map[d.employeeId]=(map[d.employeeId]||0)+1; return map; },{});
-      const pendingOtByEmp=new Set((timeData.requests||[]).filter(r=>r.requestType==="overtime"&&r.status==="pending"&&r.workDate>=startDate&&r.workDate<=endDate).map(r=>r.employeeId));
+      const pendingOtList=(timeData.requests||[]).filter(r=>r.requestType==="overtime"&&r.status==="pending"&&r.workDate>=startDate&&r.workDate<=endDate);
+      const pendingOtByEmp=new Set(pendingOtList.map(r=>r.employeeId)), pendingOtDays={}, pendingOtMin={};
+      pendingOtList.forEach(r=>{ pendingOtDays[r.employeeId]=(pendingOtDays[r.employeeId]||0)+1; pendingOtMin[r.employeeId]=(pendingOtMin[r.employeeId]||0)+Number(r.requestedMinutes||0); });
       const ruleByEmp={};
       for(const r of rulesData.rules||[]){
         ruleByEmp[r.employeeId]=r.history ? { ...r, hasRule:r.history.some(v=>!v.effectiveFrom||v.effectiveFrom<=endDate) } : r;
@@ -8098,7 +8108,7 @@ async function doPreview(btn){
       const payrollRows=(activeEmployees.length?activeEmployees:(data.lines||[]).map(l=>({id:l.employeeId,name:empName(l.employeeId)}))).map(emp=>{
         const line=lineByEmp[emp.id];
         let state="ready", label="พร้อมออกสลิป", action="ออกสลิป", target="slip";
-        if(pendingOtByEmp.has(emp.id)){ state="waiting"; label="OT รออนุมัติ"; action="อนุมัติ OT"; target="approvals"; }
+        if(pendingOtByEmp.has(emp.id)){ state="waiting"; label=`OT รอ ${fmtInt(pendingOtDays[emp.id])} วัน · ${fmtHours(pendingOtMin[emp.id])}`; action="อนุมัติ OT"; target="otq:"+emp.id; }
         else if(!ruleByEmp[emp.id]?.hasRule){ state="blocked"; label="ยังไม่ตั้งเรต"; action="ตั้งเรต"; target="payrules"; }
         else if(incompleteByEmp[emp.id]&&line){ state="blocked"; label=`แก้เวลาไม่ครบ ${fmtInt(incompleteByEmp[emp.id])} วัน`; action="ดู Timesheet"; target="slip"; }
         else if(Number(line?.lateAbsenceDeduction||0)>0){ label=`มาสาย ${fmtInt(line.lateMinutes||0)} นาที · หัก ${fmtBaht(line.lateAbsenceDeduction)}`; }
@@ -8147,7 +8157,7 @@ async function doPreview(btn){
         <div class="payroll-metric"><span>ยอดหักรวม</span><b>${fmtBaht((data.totalAdvance||0)+(data.totalSso||0)+(data.totalWht||0)+(data.totalOther||0))}</b><em>เบิก / ปกส. / ภาษี / อื่นๆ</em></div>`;
       const thB={monthly:"รายเดือน",daily:"รายวัน",hourly:"รายชั่วโมง"};
       const basisWarn=(data.basisChanges||[]).length?`<div class="notice amber"><b>ล็อกงวดนี้ไม่ได้: มีคนเปลี่ยนประเภทค่าจ้างกลางงวด</b> · ${data.basisChanges.map(c=>`${esc(empName(c.employeeId))} เปลี่ยนจาก${thB[c.from]||esc(c.from)}เป็น${thB[c.to]||esc(c.to)} วันที่ ${fmtDate(c.date)}`).join(" · ")}<br>ให้แยกงวด: งวดแรกจบก่อนวันเปลี่ยน แล้วเริ่มงวดใหม่ตั้งแต่วันเปลี่ยน</div>`:"";
-      box.innerHTML=basisWarn+overlapWarn+rateWarn+absWarn+`<div class="payroll-readiness ${readyCount?"":"is-blocked"}"><div><span class="ready-dot"></span><b>${periodBlocked?"รอแก้เวลาและตรวจ OT ก่อนออกสลิป":payrollReady?"พร้อมออกสลิปทั้งงวด":readyCount?`ออกสลิปได้ ${fmtInt(readyCount)} คนที่พร้อม`:"ยังไม่มีคนพร้อมออกสลิป"}</b><span class="sub"> · ${incompleteCount?`เวลาไม่ครบ ${fmtInt(incompleteCount)} วัน`:pendingOtCount?`OT รออนุมัติ ${fmtInt(pendingOtCount)} คน`:"ตรวจสถานะรายบุคคลด้านล่าง"}</span></div>${payrollReady?"":`<div class="toolbar"><button class="btn ghost sm" data-nav="owner">ดู Timesheet</button><button class="btn ghost sm" data-nav="payrules">ตั้งเรต</button></div>`}</div><section class="payroll-action-queue" aria-label="งานที่ต้องจัดการก่อนออกสลิป"><div class="payroll-action-queue-head"><div><b>งานที่ต้องจัดการ</b><small>แก้เฉพาะรายการที่ทำให้งวดหยุดหรือรออนุมัติ</small></div><span>${fmtInt(Math.max(0,payrollRows.length-readyCount))} รายการ</span></div><div class="payroll-status-rail"><div class="payroll-state ready"><span>พร้อมออกสลิป</span><b>${fmtInt(readyCount)}</b><small>คำนวณจากเวลาเข้าครบ</small></div><button class="payroll-state review" data-payroll-nav="owner"><span>ตัดออกอัตโนมัติ</span><b>${fmtInt(incompleteCount)}</b><small>ยังแสดงใน Timesheet</small></button><button class="payroll-state waiting" data-payroll-nav="approvals"><span>OT รออนุมัติ</span><b>${fmtInt(pendingOtCount)}</b><small>ยังไม่นำไปคิดเงิน</small></button><button class="payroll-state blocked" data-payroll-nav="payrules"><span>ต้องตั้งเรต</span><b>${fmtInt(missingRateCount)}</b><small>แก้ก่อนออกสลิป</small></button></div></section>`+lateAbsenceNotice+((data.shortfallPolicy&&data.shortfallPolicy!=="none"&&(data.shortDaysCount||0)>0)?`<div class="notice" style="margin:0 0 12px;border-color:#f0d49a;background:#fff7ea"><div><b>นโยบายไม่ครบกะ:</b> ${data.shortfallPolicy==="deduct_wage"?"ตัดค่าแรงตามสัดส่วน":"หัก OT เท่าชั่วโมงที่ขาด"} · มี ${fmtInt(data.shortDaysCount)} วันที่ไม่ครบกะในงวดนี้${(data.totalShortfallDeduction||0)>0?` · ตัดค่าแรงรวม −${fmtBaht(data.totalShortfallDeduction)}`:""}</div></div>`:"")+incWarn+`
+      box.innerHTML=basisWarn+overlapWarn+rateWarn+absWarn+`<div class="payroll-readiness ${readyCount?"":"is-blocked"}"><div><span class="ready-dot"></span><b>${periodBlocked?"รอแก้เวลาและตรวจ OT ก่อนออกสลิป":payrollReady?"พร้อมออกสลิปทั้งงวด":readyCount?`ออกสลิปได้ ${fmtInt(readyCount)} คนที่พร้อม`:"ยังไม่มีคนพร้อมออกสลิป"}</b><span class="sub"> · ${incompleteCount?`เวลาไม่ครบ ${fmtInt(incompleteCount)} วัน`:pendingOtCount?`OT รออนุมัติ ${fmtInt(pendingOtCount)} คน`:"ตรวจสถานะรายบุคคลด้านล่าง"}</span></div>${payrollReady?"":`<div class="toolbar"><button class="btn ghost sm" data-nav="owner">ดู Timesheet</button><button class="btn ghost sm" data-nav="payrules">ตั้งเรต</button></div>`}</div><section class="payroll-action-queue" aria-label="งานที่ต้องจัดการก่อนออกสลิป"><div class="payroll-action-queue-head"><div><b>งานที่ต้องจัดการ</b><small>แก้เฉพาะรายการที่ทำให้งวดหยุดหรือรออนุมัติ</small></div><span>${fmtInt(Math.max(0,payrollRows.length-readyCount))} รายการ</span></div><div class="payroll-status-rail"><div class="payroll-state ready"><span>พร้อมออกสลิป</span><b>${fmtInt(readyCount)}</b><small>คำนวณจากเวลาเข้าครบ</small></div><button class="payroll-state review" data-payroll-nav="owner"><span>ตัดออกอัตโนมัติ</span><b>${fmtInt(incompleteCount)}</b><small>ยังแสดงใน Timesheet</small></button><button class="payroll-state waiting" data-payroll-nav="otq:"><span>OT รออนุมัติ</span><b>${fmtInt(pendingOtList.length)} วัน</b><small>${fmtInt(pendingOtCount)} คน · กดเพื่ออนุมัติรายวัน</small></button><button class="payroll-state blocked" data-payroll-nav="payrules"><span>ต้องตั้งเรต</span><b>${fmtInt(missingRateCount)}</b><small>แก้ก่อนออกสลิป</small></button></div></section>`+lateAbsenceNotice+((data.shortfallPolicy&&data.shortfallPolicy!=="none"&&(data.shortDaysCount||0)>0)?`<div class="notice" style="margin:0 0 12px;border-color:#f0d49a;background:#fff7ea"><div><b>นโยบายไม่ครบกะ:</b> ${data.shortfallPolicy==="deduct_wage"?"ตัดค่าแรงตามสัดส่วน":"หัก OT เท่าชั่วโมงที่ขาด"} · มี ${fmtInt(data.shortDaysCount)} วันที่ไม่ครบกะในงวดนี้${(data.totalShortfallDeduction||0)>0?` · ตัดค่าแรงรวม −${fmtBaht(data.totalShortfallDeduction)}`:""}</div></div>`:"")+incWarn+`
         <div class="payroll-table-tools"><span class="table-caption">${fmtDate(startDate)} – ${fmtDate(endDate)} · รายการในงวด <b>${fmtInt(payrollRows.length)}</b> คน · เรียงตามผู้ที่ต้องดำเนินการ</span><div class="payroll-filter-set" role="group" aria-label="กรองรายการเงินเดือน"><button class="active" data-payroll-filter="all">ทั้งหมด ${fmtInt(payrollRows.length)}</button><button data-payroll-filter="action">ต้องจัดการ ${fmtInt(Math.max(0,payrollRows.length-readyCount))}</button><button data-payroll-filter="ready">พร้อมออกสลิป ${fmtInt(readyCount)}</button></div></div>
         <div class="payroll-pay-scroll"><table class="payroll-pay-table"><thead><tr><th>พนักงาน</th><th>ความพร้อม</th><th class="num">วันทำงาน</th><th class="num">ชม.ปกติ</th><th class="num">OT</th>
           <th class="num">รวม gross</th><th class="num">หักรวม</th><th class="num net-col">สุทธิที่ต้องจ่าย</th><th data-nosort></th></tr></thead>
@@ -8193,6 +8203,7 @@ async function doPreview(btn){
         $("#payrollTableEmpty",box).classList.toggle("show",shown===0);
       });
       box.querySelectorAll("[data-payroll-nav]").forEach(b=>b.onclick=()=>{
+        if(b.dataset.payrollNav.startsWith("otq:")) return otReviewDialog(b.dataset.payrollNav.slice(4),startDate,endDate,()=>refreshPayrollPreviewInPlace());
         if(b.dataset.payrollNav==="owner") reviewPayrollRange(startDate,endDate);
         go(b.dataset.payrollNav);
       });
@@ -8290,11 +8301,19 @@ async function refreshPayrollPreviewInPlace(){
 // the evidence behind a payroll line visible before the irreversible lock;
 // corrections still flow through attendance/OT rules so the preview can be
 // recalculated from one source of truth.
-async function payrollTimesheetDialog(line, period, snapshot=null){
+async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
   if(!line||!period?.start||!period?.end){ toast("ไม่พบข้อมูลงวดสำหรับ Timesheet","bad"); return; }
-  const body=el(`<div><div class="empty">กำลังโหลด Timesheet…</div></div>`);
+  // In-place refresh: keep the old content and scroll position on screen while
+  // the new numbers load, so approving OT does not flash or jump to the top.
+  const oldBody=$("#modal .m-body"), keepTop=opts.inPlace&&oldBody?oldBody.scrollTop:0;
+  const body=el(`<div>${opts.inPlace&&oldBody?oldBody.firstElementChild?.innerHTML||"":'<div class="empty">กำลังโหลด Timesheet…</div>'}</div>`);
   const close=el(`<button class="btn sub">ปิด</button>`); close.onclick=closeModal;
   openModal(`ตรวจ Timesheet · ${empName(line.employeeId)}`,body,[close]);
+  const restoreTop=()=>{ if(keepTop){ const mb=$("#modal .m-body"); if(mb) mb.scrollTop=keepTop; } };
+  restoreTop(); setTimeout(restoreTop,0);
+  // Walk through the run person by person (owner 2026-12-21).
+  const navLines=snapshot?[]:(lastPreview?.lines||[]).filter(l=>l&&l.employeeId);
+  const navIdx=navLines.findIndex(l=>l.employeeId===line.employeeId);
   try{
     const [attendance, holidays, policyData]=await Promise.all([
       api("admin_attendance_days",{employeeId:line.employeeId,startDate:period.start,endDate:period.end}),
@@ -8376,17 +8395,17 @@ async function payrollTimesheetDialog(line, period, snapshot=null){
     const refreshPayrollReview=()=>{ closeModal(); void refreshPayrollPreviewInPlace(); };
     // Per-person OT and slip items (owner 2026-12-21): decide OT day by day
     // and add named earnings/deductions without leaving this review.
-    const reopen=async()=>{ closeModal(); await refreshPayrollPreviewInPlace(); const nl=(lastPreview?.lines||[]).find(x=>x.employeeId===line.employeeId); if(nl) payrollTimesheetDialog(nl,period); };
+    const reopen=async()=>{ await refreshPayrollPreviewInPlace(); const nl=(lastPreview?.lines||[]).find(x=>x.employeeId===line.employeeId); if(nl) await payrollTimesheetDialog(nl,period,null,{inPlace:true}); };
     const extras=el('<div class="ts-extras"></div>');
     body.querySelector(".panel")?.before(extras);
     (async()=>{
-      let reqs=[], st={}, recs=[];
-      try{ clearApiReadCache(); const [tr,se,rc]=await Promise.all([api("admin_list_time_requests"),api("admin_get_settings"),api("admin_list_recurring_items").catch(()=>({items:[]}))]); recs=(rc.items||[]).filter(x=>x.employeeId===line.employeeId); reqs=(tr.requests||[]).filter(x=>x.requestType==="overtime"&&x.employeeId===line.employeeId&&x.workDate>=period.start&&x.workDate<=period.end&&x.status!=="rejected").sort((a,b)=>a.workDate.localeCompare(b.workDate)); st=se.settings||{}; }catch(err){ extras.innerHTML=`<div class="notice amber">โหลด OT ไม่สำเร็จ: ${esc(err.message)}</div>`; return; }
+      let reqs=[], st={}, recs=[], rmode="hour";
+      try{ clearApiReadCache(); const [tr,se,rc]=await Promise.all([api("admin_list_time_requests"),api("admin_get_settings"),api("admin_list_recurring_items").catch(()=>({items:[]}))]); recs=(rc.items||[]).filter(x=>x.employeeId===line.employeeId); reqs=(tr.requests||[]).filter(x=>x.requestType==="overtime"&&x.employeeId===line.employeeId&&x.workDate>=period.start&&x.workDate<=period.end&&x.status!=="rejected").sort((a,b)=>a.workDate.localeCompare(b.workDate)); st=se.settings||{}; rmode=st.ot_rounding||"hour"; }catch(err){ extras.innerHTML=`<div class="notice amber">โหลด OT ไม่สำเร็จ: ${esc(err.message)}</div>`; return; }
       const hm=t=>{ const [h,m]=String(t||"").split(":").map(Number); return (h||0)*60+(m||0); };
       const endMin=hm(st.shift_end||"17:00"), has=new Set(reqs.map(x=>x.workDate));
-      const over=reviewDays.filter(d=>d.checkOut&&!has.has(d.date)&&hm(d.checkOut)-endMin>=15).map(d=>({date:d.date,out:d.checkOut,minutes:hm(d.checkOut)-endMin}));
+      const over=reviewDays.filter(d=>d.checkOut&&!has.has(d.date)&&hm(d.checkOut)-endMin>=15).map(d=>({date:d.date,out:d.checkOut,minutes:otRoundMin(hm(d.checkOut)-endMin,rmode)})).filter(o=>o.minutes>0);
       const items=(line.adjustmentItems||[]).filter(i=>!i.recurring);
-      const otRow=x=>`<tr><td>${fmtDate(x.workDate)}</td><td class="num"><input type="number" min="1" max="720" step="1" value="${x.requestedMinutes}" data-ot-min="${esc(x.requestId)}" style="width:80px"> นาที</td><td>${x.status==="approved"?'<span class="badge good">อนุมัติแล้ว</span>':'<span class="badge amb">รออนุมัติ</span>'}</td>
+      const otRow=x=>`<tr><td>${fmtDate(x.workDate)}</td><td class="num"><input type="number" min="1" max="720" step="1" value="${x.status==="pending"?otRoundMin(x.requestedMinutes,rmode):x.requestedMinutes}" data-ot-min="${esc(x.requestId)}" style="width:80px"> นาที${x.status==="pending"&&otRoundMin(x.requestedMinutes,rmode)!==x.requestedMinutes?`<br><small class="sub">ขอ ${fmtHours(x.requestedMinutes)} · ปัดตามกฎ</small>`:""}</td><td>${x.status==="approved"?'<span class="badge good">อนุมัติแล้ว</span>':'<span class="badge amb">รออนุมัติ</span>'}</td>
         <td class="row-actions">${x.status==="pending"?`<button class="btn ok sm" data-ot-ok="${esc(x.requestId)}">อนุมัติ</button>`:`<button class="btn sub sm" data-ot-save="${esc(x.requestId)}">บันทึกนาที</button>`}<button class="btn danger sm" data-ot-cut="${esc(x.requestId)}" data-st="${x.status}">ตัดทิ้ง</button></td></tr>`;
       extras.innerHTML=`<div class="panel" style="margin:12px 0 0"><div class="head"><b>OT ในงวดนี้</b><span class="sub" style="margin-left:8px">แก้จำนวนนาทีเพื่อตัด OT บางส่วน · คิดเงินเฉพาะที่อนุมัติแล้ว</span></div><div class="body">
         ${reqs.length?`<div class="table-wrap"><table><thead><tr><th>วันที่</th><th class="num">OT</th><th>สถานะ</th><th></th></tr></thead><tbody>${reqs.map(otRow).join("")}</tbody></table></div>`:'<p class="sub">ยังไม่มีรายการ OT</p>'}
@@ -8401,9 +8420,10 @@ async function payrollTimesheetDialog(line, period, snapshot=null){
           <div class="field"><label>บาท</label><input id="tsItemAmt" type="number" min="0.01" step="0.01"></div>
           <button class="btn sm" id="tsItemAdd" style="margin-bottom:12px">เพิ่มรายการ</button>
         </div><label class="check"><input type="checkbox" id="tsItemRec"> ทำเป็นรายการประจำ ใส่ให้อัตโนมัติทุกงวด (เช่น ค่าตำแหน่ง ค่าโทรศัพท์)</label></div></div>`;
+      restoreTop();
       const run=(b,fn,msg)=>withBtn(b,async()=>{ try{ await fn(); toast(msg,"good"); await reopen(); }catch(err){ toast(err.message,"bad"); } });
       const minOf=id=>Math.round(Number(extras.querySelector(`[data-ot-min="${id}"]`)?.value)||0);
-      extras.querySelectorAll("[data-ot-ok]").forEach(b=>b.onclick=()=>run(b,async()=>{ const id=b.dataset.otOk, x=reqs.find(q=>q.requestId===id), m=minOf(id); if(m!==x.requestedMinutes) await api("admin_update_time_request",{requestId:id,workDate:x.workDate,minutes:m,reason:x.reason}); await api("admin_review_time_request",{requestId:id,decision:"approved",reviewer:state.reviewer||"Admin",reviewerNote:m!==x.requestedMinutes?`ตัดเหลือ ${m} นาที`:""}); },"อนุมัติ OT แล้ว"));
+      extras.querySelectorAll("[data-ot-ok]").forEach(b=>b.onclick=()=>run(b,async()=>{ const id=b.dataset.otOk, x=reqs.find(q=>q.requestId===id), m=minOf(id); if(m<=0){ await api("admin_review_time_request",{requestId:id,decision:"rejected",reviewer:state.reviewer||"Admin",reviewerNote:"ไม่ถึงชั่วโมงเต็ม"}); return; } if(m!==x.requestedMinutes) await api("admin_update_time_request",{requestId:id,workDate:x.workDate,minutes:m,reason:x.reason}); await api("admin_review_time_request",{requestId:id,decision:"approved",reviewer:state.reviewer||"Admin",reviewerNote:m!==x.requestedMinutes?`ตัดเหลือ ${m} นาที`:""}); },"อนุมัติ OT แล้ว"));
       extras.querySelectorAll("[data-ot-save]").forEach(b=>b.onclick=()=>run(b,async()=>{ const id=b.dataset.otSave, x=reqs.find(q=>q.requestId===id); await api("admin_update_time_request",{requestId:id,workDate:x.workDate,minutes:minOf(id),reason:x.reason}); },"บันทึกนาที OT แล้ว"));
       extras.querySelectorAll("[data-ot-cut]").forEach(b=>b.onclick=()=>run(b,async()=>{ const id=b.dataset.otCut; if(b.dataset.st==="pending") await api("admin_review_time_request",{requestId:id,decision:"rejected",reviewer:state.reviewer||"Admin",reviewerNote:"ตัด OT"}); else await api("admin_delete_time_request",{requestId:id}); },"ตัด OT แล้ว"));
       extras.querySelectorAll("[data-ot-add]").forEach(b=>b.onclick=()=>run(b,async()=>{ await api("admin_add_overtime",{employeeId:line.employeeId,workDate:b.dataset.otAdd,requestedMinutes:Number(b.dataset.min),reason:"เกินกะ · ผู้ดูแลให้ OT",reviewer:state.reviewer||"Admin"}); const q=(await pendingOtFor(line.employeeId,b.dataset.otAdd,b.dataset.otAdd))[0]; if(q) await api("admin_review_time_request",{requestId:q.requestId,decision:"approved",reviewer:state.reviewer||"Admin",reviewerNote:""}); },"ให้ OT แล้ว"));
@@ -8453,7 +8473,10 @@ async function payrollTimesheetDialog(line, period, snapshot=null){
         }
       }finally{delete issue.dataset.busy;issue.disabled=false;saveBtn.disabled=false;}
     };
-    const modalFooter=$("#modal .m-foot"); if(body.isConnected && modalFooter){ modalFooter.prepend(calendar,printTimesheetBtn,saveBtn,issue); }
+    const modalFooter=$("#modal .m-foot"); if(body.isConnected && modalFooter){ modalFooter.prepend(calendar,printTimesheetBtn,saveBtn,issue);
+      if(navLines.length>1&&navIdx>=0){ const nav=el(`<div class="ts-nav"><button class="btn sub sm" data-tsn="-1" ${navIdx>0?"":"disabled"}>‹ ก่อนหน้า</button><span class="sub">คนที่ ${navIdx+1} / ${navLines.length}</span><button class="btn sub sm" data-tsn="1" ${navIdx<navLines.length-1?"":"disabled"}>ถัดไป ›</button></div>`);
+        nav.querySelectorAll("[data-tsn]").forEach(b=>b.onclick=()=>{ const nl=navLines[navIdx+Number(b.dataset.tsn)]; if(nl) payrollTimesheetDialog(nl,period); });
+        modalFooter.prepend(nav); } }
   }catch(err){ body.innerHTML=`<div class="empty">${esc(err.message||"โหลด Timesheet ไม่สำเร็จ")}</div>`; }
 }
 
@@ -8907,29 +8930,54 @@ async function pendingOtFor(employeeId,start,end){
 }
 // Decide pending OT without leaving Timesheet or Payroll. Locking refuses a
 // period that still has pending OT, so this is the step before the lock.
+function otRoundMin(min,mode){ min=Math.max(0,Math.round(Number(min)||0)); return mode==="none"?min:mode==="half"?Math.floor(min/30)*30:Math.floor(min/60)*60; }
+// OT queue (owner 2026-12-21): decide OT day by day, across everyone or one
+// person, without leaving the page. Rows update in place; the payroll preview
+// refreshes in the background so totals follow each decision.
 async function otReviewDialog(employeeId,start,end,onDone){
-  let list; try{ list=await pendingOtFor(employeeId,start,end); }catch(err){ return toast(err.message,"bad"); }
-  let changed=false;
-  const body=el('<div class="stack ot-review"></div>');
+  let list, mode="hour", outBy={};
+  try{
+    clearApiReadCache();
+    const [tr,se,att]=await Promise.all([api("admin_list_time_requests"),api("admin_get_settings").catch(()=>({settings:{}})),start?api("admin_attendance_days",{startDate:start,endDate:end}).catch(()=>({days:[]})):Promise.resolve({days:[]})]);
+    list=(tr.requests||[]).filter(r=>r.requestType==="overtime"&&r.status==="pending"&&(!start||r.workDate>=start)&&(!end||r.workDate<=end)).sort((x,y)=>String(x.workDate).localeCompare(String(y.workDate))||String(empName(x.employeeId)).localeCompare(String(empName(y.employeeId)),"th"));
+    mode=(se.settings||{}).ot_rounding||"hour";
+    (att.days||[]).forEach(d=>{ outBy[d.employeeId+"|"+d.date]=d.checkOut||""; });
+  }catch(err){ return toast(err.message,"bad"); }
+  list.forEach(r=>{ r._give=otRoundMin(r.requestedMinutes,mode); r._done=""; });
+  let who=employeeId||"", timer=null;
+  const changed=()=>{ clearTimeout(timer); timer=setTimeout(()=>{ try{ refreshApprovalBadge(); }catch(_){} if(onDone) onDone(); },700); };
+  const modeTxt=mode==="hour"?"นับเฉพาะชั่วโมงเต็ม":mode==="half"?"ปัดลงทีละ 30 นาที":"ไม่ปัด";
+  const body=el('<div class="stack ot-review ot-queue"></div>');
+  const people=[...new Set(list.map(r=>r.employeeId))];
   const draw=()=>{
-    body.innerHTML=list.length?`<div class="notice blue">OT รออนุมัติ <b>${fmtInt(list.length)}</b> รายการ${start?` · ${fmtDate(start)} – ${fmtDate(end)}`:""} · ตัดสินใจให้ครบก่อนล็อกงวด</div>
-      <div class="table-wrap"><table><thead><tr><th>พนักงาน</th><th>วันที่</th><th class="num">ชั่วโมง</th><th>เหตุผล</th><th></th></tr></thead><tbody>${list.map(r=>`<tr data-req="${esc(r.requestId)}"><td>${esc(empName(r.employeeId)||r.employeeId)}</td><td>${fmtDate(r.workDate)}</td><td class="num">${fmtHours(r.requestedMinutes)}</td><td>${esc(r.reason||"—")}</td><td><div class="row-actions"><button type="button" class="btn ok sm" data-ot-dec="approved">อนุมัติ</button><button type="button" class="btn danger sm" data-ot-dec="rejected">ปฏิเสธ</button></div></td></tr>`).join("")}</tbody></table></div>`
-      :`<div class="empty">ไม่มี OT รออนุมัติ${start?"ในช่วงนี้":""}</div>`;
-    body.querySelectorAll("[data-ot-dec]").forEach(b=>b.onclick=async()=>{
-      const requestId=b.closest("tr").dataset.req, decision=b.dataset.otDec;
-      if(decision==="rejected"&&!confirm("ยืนยันการปฏิเสธคำขอ OT นี้?")) return;
-      await withBtn(b,async()=>{ try{
-        await api("admin_review_time_request",{requestId,decision,reviewer:state.reviewer||"Admin",reviewerNote:""});
-        list=list.filter(x=>x.requestId!==requestId); changed=true;
-        toast("บันทึกการ"+(decision==="approved"?"อนุมัติ":"ปฏิเสธ")+"แล้ว","good"); try{ refreshApprovalBadge(); }catch(_){}
-        draw();
-      }catch(err){ toast(err.message,"bad"); } });
+    const rows=list.filter(r=>!who||r.employeeId===who), open=rows.filter(r=>!r._done);
+    const sel=open.filter(r=>r._sel!==false&&r._give>0);
+    body.innerHTML=`<div class="ot-queue-bar"><b>OT รออนุมัติ ${fmtInt(open.length)} วัน</b><span class="sub">${start?fmtDate(start)+" – "+fmtDate(end)+" · ":""}กฎ: ${modeTxt}</span><span class="spacer"></span>
+      ${people.length>1?`<select id="otqWho"><option value="">ทุกคน (${fmtInt(people.length)})</option>${people.map(id=>`<option value="${esc(id)}"${id===who?" selected":""}>${esc(empName(id)||id)}</option>`).join("")}</select>`:""}
+      <button class="btn ok sm" id="otqAll" ${sel.length?"":"disabled"}>อนุมัติที่เลือก (${fmtInt(sel.length)})</button></div>
+      ${rows.length?`<div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="otqChk" ${open.length&&open.every(r=>r._sel!==false)?"checked":""} aria-label="เลือกทั้งหมด"></th><th>วันที่</th><th>พนักงาน</th><th class="num">เลิกงาน</th><th class="num">ขอ</th><th class="num">ให้ (นาที)</th><th></th></tr></thead><tbody>${rows.map(r=>{ const i=list.indexOf(r), out=outBy[r.employeeId+"|"+r.workDate];
+        return r._done?`<tr class="otq-done"><td></td><td>${fmtDate(r.workDate)}</td><td>${esc(empName(r.employeeId)||r.employeeId)}</td><td class="num">${esc(out||"—")}</td><td class="num">${fmtHours(r.requestedMinutes)}</td><td class="num">${r._done==="approved"?fmtHours(r._give):"—"}</td><td><span class="badge ${r._done==="approved"?"good":"bad"}">${r._done==="approved"?"อนุมัติแล้ว":"ตัดแล้ว"}</span></td></tr>`
+        :`<tr data-i="${i}"><td><input type="checkbox" data-otq-sel ${r._sel!==false?"checked":""}></td><td>${fmtDate(r.workDate)}</td><td>${esc(empName(r.employeeId)||r.employeeId)}</td><td class="num">${esc(out||"—")}</td><td class="num">${fmtHours(r.requestedMinutes)}</td><td class="num"><input type="number" min="0" max="720" step="1" value="${r._give}" data-otq-min style="width:72px">${r._give!==r.requestedMinutes?`<br><small class="sub">${r._give?"ปัดเป็น "+fmtHours(r._give):"ไม่ถึง 1 ชม."}</small>`:""}</td><td><div class="row-actions"><button type="button" class="btn ok sm" data-otq="approved" ${r._give>0?"":"disabled"}>อนุมัติ</button><button type="button" class="btn danger sm" data-otq="rejected">ตัด</button></div></td></tr>`; }).join("")}</tbody></table></div>`
+      :`<div class="empty">ไม่มี OT รออนุมัติ${start?"ในงวดนี้":""}</div>`}`;
+    const w=$("#otqWho",body); if(w) w.onchange=()=>{ who=w.value; draw(); };
+    const ca=$("#otqChk",body); if(ca) ca.onchange=()=>{ open.forEach(r=>r._sel=ca.checked); draw(); };
+    body.querySelectorAll("tr[data-i]").forEach(tr=>{ const r=list[+tr.dataset.i];
+      tr.querySelector("[data-otq-sel]").onchange=e=>{ r._sel=e.target.checked; draw(); };
+      tr.querySelector("[data-otq-min]").onchange=e=>{ r._give=Math.max(0,Math.min(720,Math.round(Number(e.target.value)||0))); draw(); };
+      tr.querySelectorAll("[data-otq]").forEach(b=>b.onclick=()=>withBtn(b,async()=>{ try{ await decide(r,b.dataset.otq); toast(b.dataset.otq==="approved"?"อนุมัติ OT แล้ว":"ตัด OT แล้ว","good"); changed(); draw(); }catch(err){ toast(err.message,"bad"); } }));
     });
+    const all=$("#otqAll",body); if(all) all.onclick=()=>withBtn(all,async()=>{ let n=0; try{ for(const r of sel){ await decide(r,"approved"); n++; } toast(`อนุมัติ OT ${fmtInt(n)} วันแล้ว`,"good"); }catch(err){ toast(err.message,"bad"); } if(n) changed(); draw(); });
+  };
+  const decide=async(r,decision)=>{
+    if(decision==="approved"&&r._give!==r.requestedMinutes) await api("admin_update_time_request",{requestId:r.requestId,workDate:r.workDate,minutes:r._give,reason:r.reason});
+    await api("admin_review_time_request",{requestId:r.requestId,decision,reviewer:state.reviewer||"Admin",reviewerNote:decision==="approved"?(r._give!==r.requestedMinutes?`ปัดเหลือ ${r._give} นาที`:""):"ตัด OT"});
+    r._done=decision;
   };
   draw();
   const done=el('<button class="btn">เสร็จ</button>');
-  done.onclick=()=>{ closeModal(); if(changed&&onDone) onDone(); };
-  openModal("ตรวจ OT รออนุมัติ",body,[done]);
+  done.onclick=closeModal;
+  openModal("OT รออนุมัติ",body,[done]);
+  $("#modal").classList.add("employee-review-modal");
 }
 // Right-click on a row offers the same buttons the row already shows, plus
 // optional extras. The visible buttons stay the primary way in.
@@ -10036,6 +10084,7 @@ function settingsDialog(s){
     field("การมาสาย", `<div style="padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel,#f7f9fc);font-size:12px;color:#51657b">หักตามนาทีที่สายจริง</div>`, "มาสายเกินเวลาผ่อนผันข้างต้น จะหักค่าจ้างเฉพาะนาทีที่สายจริง (เทียบสัดส่วนค่าจ้างต่อวัน) ไม่ใช่เต็มวัน — สอดคล้อง ม.76 · ถ้าตั้ง “ไม่ครบกะ = ตัดค่าแรงตามสัดส่วน” ด้านล่าง ระบบจะคิดจากเวลาทำงานจริงแทน ไม่หักซ้ำ"),
     field("พักเที่ยง (นาที)", `<input id="sLunch" type="number" min="0" step="5" value="${esc(s.lunch_break_min||"60")}">`),
     field("เริ่มคิด OT เมื่อเกิน (ชม.)", `<input id="sOtTh" type="number" min="1" max="24" step="0.5" value="${esc(s.ot_threshold_hours||"8")}">`),
+    field("ปัดเศษ OT ตอนอนุมัติ", `<select id="sOtRound"><option value="hour"${(s.ot_rounding||"hour")==="hour"?" selected":""}>นับเฉพาะชั่วโมงเต็ม (1:40 → 1:00)</option><option value="half"${s.ot_rounding==="half"?" selected":""}>ปัดลงทีละ 30 นาที (1:40 → 1:30)</option><option value="none"${s.ot_rounding==="none"?" selected":""}>ไม่ปัด (ตามนาทีจริง)</option></select>`, "ระบบเสนอจำนวนนาทีหลังปัด · แก้เองได้ก่อนอนุมัติ"),
     field("วันตัดรอบ OT (เดือนถัดไป)", `<input id="sOtCut" type="number" min="0" max="31" step="1" value="${esc(s.ot_cutoff_day||"0")}">`, "0 = ไม่ตัดรอบ · เช่น 3 = OT ของเดือนก่อนต้องอนุมัติภายในวันที่ 3"),
     field("เตือนก่อนเข้างาน (นาที)", `<input id="sRemBef" type="number" min="0" step="1" value="${esc(s.remind_before_min||"15")}">`),
     field("เตือนเช็กเอาต์หลังเลิก (นาที)", `<input id="sRemOut" type="number" min="0" step="1" value="${esc(s.remind_checkout_after_min||"10")}">`),
@@ -10070,7 +10119,7 @@ function settingsDialog(s){
         daily_weekly_pay:String($("#sDailyWeekly").checked), daily_pay_weekday:$("#sDailyWeekday").value,
         sso_enabled:$("#sSso").checked, sso_daily_enabled:$("#sSsoDaily").checked, sso_rate:$("#sSsoRate").value, sso_cap:$("#sSsoCap").value, sso_cap_auto:$("#sSsoCapAuto").checked, min_wage_daily:$("#sMinWage").value.trim(),
         quota_sick:$("#sQSick").value, quota_personal:$("#sQPer").value,
-        shift_start:$("#sShift").value, shift_end:$("#sShiftEnd").value, shift_grace_min:$("#sGrace").value, lunch_break_min:$("#sLunch").value, ot_threshold_hours:$("#sOtTh").value, ot_cutoff_day:$("#sOtCut").value, holiday_ot_enabled:$("#sHolOt").checked, payroll_shortfall_policy:$("#sShort").value,
+        shift_start:$("#sShift").value, shift_end:$("#sShiftEnd").value, shift_grace_min:$("#sGrace").value, lunch_break_min:$("#sLunch").value, ot_threshold_hours:$("#sOtTh").value, ot_rounding:$("#sOtRound").value, ot_cutoff_day:$("#sOtCut").value, holiday_ot_enabled:$("#sHolOt").checked, payroll_shortfall_policy:$("#sShort").value,
         remind_before_min:$("#sRemBef").value, remind_checkout_after_min:$("#sRemOut").value}});
       closeModal(); toast("บันทึกการตั้งค่าแล้ว","good"); renderOwner();
     }catch(err){ toast(err.message,"bad"); }
