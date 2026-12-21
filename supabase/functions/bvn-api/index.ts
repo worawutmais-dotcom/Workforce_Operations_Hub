@@ -102,7 +102,7 @@ const REALTIME_MUTATIONS = new Set([
   "admin_confirm_factory_reset", "admin_save_holiday", "admin_delete_holiday",
   "admin_record_attendance", "admin_record_attendance_correction", "admin_void_attendance_day", "admin_set_attendance_time",
   "admin_review_leave", "admin_review_time_request", "admin_add_overtime", "admin_upsert_pay_rule",
-  "admin_save_payroll_draft", "admin_delete_payroll_adjustment", "admin_save_outsource_bill", "admin_delete_outsource_draft", "admin_mark_outsource_bill_paid", "admin_void_outsource_bill", "admin_lock_payroll", "admin_unlock_payroll", "admin_mark_payroll_paid", "admin_create_invoice",
+  "admin_save_payroll_draft", "admin_delete_payroll_adjustment", "admin_update_payroll_adjustment", "admin_create_payroll_adjustment", "admin_save_recurring_item", "admin_delete_recurring_item", "admin_save_outsource_bill", "admin_delete_outsource_draft", "admin_mark_outsource_bill_paid", "admin_void_outsource_bill", "admin_lock_payroll", "admin_unlock_payroll", "admin_mark_payroll_paid", "admin_create_invoice",
   "admin_update_invoice_status", "admin_submit_advance", "admin_decide_advance", "admin_mark_advance_paid", "admin_save_site",
   "admin_upsert_admin_user", "admin_delete_admin_user", "employee_submit_identity", "attendance",
   "leave_request", "time_request", "employee_submit_advance", "employee_request_password_reset",
@@ -138,6 +138,13 @@ async function settingsMap(): Promise<Record<string, string>> {
   (data || []).forEach((r: any) => (m[r.key] = r.value ?? ""));
   return m;
 }
+function recurringItems(s: Record<string, string>): any[] {
+  try {
+    const list = JSON.parse(s.recurring_items || "[]");
+    return Array.isArray(list) ? list.filter((x: any) => x && x.id && x.employeeId && num(x.amount) > 0)
+      .map((x: any) => ({ id: String(x.id), employeeId: String(x.employeeId), label: String(x.label || "").slice(0, 120), type: x.type === "deduction" ? "deduction" : "earning", amount: round(num(x.amount)), active: x.active !== false, startDate: String(x.startDate || ""), endDate: String(x.endDate || "") })) : [];
+  } catch { return []; }
+}
 async function nameMap(): Promise<Record<string, { name: string; role: string; status: string }>> {
   const { data } = await db.from("employees").select("employee_id,name,role,status");
   const m: Record<string, any> = {};
@@ -171,7 +178,7 @@ const FINANCIAL_AUDIT_ACTIONS = new Set(["employee_resignation_set", "employee_r
   "attendance_set", "attendance_clear", "attendance_voided", "attendance_admin",
   // Added 2026-12-20: these were written by code but dropped by this filter.
   "advance_rule_override", "advance_skip_set", "advance_skip_cleared", "advance_cash_repaid",
-  "payroll_adjustment_created", "payroll_adjustment_deleted",
+  "payroll_adjustment_created", "payroll_adjustment_deleted", "payroll_adjustment_edited", "recurring_item_saved", "recurring_item_deleted",
   "outsource_bill_issued", "outsource_bill_paid", "outsource_bill_void",
   "leave_added",
 ]);
@@ -954,6 +961,17 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     (line.adjustmentItems = line.adjustmentItems || []).push({ type: r.adjustment_type === "earning" ? "earning" : "deduction", amount: round(num(r.amount)), label: String(r.reason || "").slice(0, 120), id: r.adjustment_id });
     result[r.employee_id] = line;
   });
+  // Recurring items (owner 2026-12-21): e.g. position allowance or phone
+  // allowance added to every run of that employee automatically. Stored as a
+  // JSON list in settings.recurring_items; only employees already in the run.
+  for (const it of recurringItems(settings)) {
+    const line = result[it.employeeId]; if (!line || !it.active) continue;
+    if (it.startDate && end < it.startDate) continue;
+    if (it.endDate && start > it.endDate) continue;
+    if (it.type === "earning") line.adjustment_earnings = (line.adjustment_earnings || 0) + it.amount;
+    else line.adjustment_deductions = (line.adjustment_deductions || 0) + it.amount;
+    (line.adjustmentItems = line.adjustmentItems || []).push({ type: it.type, amount: it.amount, label: it.label, id: "", recurring: it.id });
+  }
   // trim_ot: cancel OT up to each employee's total shortfall for the period.
   if (shortfallPolicy === "trim_ot") {
     Object.values(result).forEach((line: any) => {
@@ -1851,6 +1869,46 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (error) return reply(false, error.message);
     await audit(a.display_name, "payroll_adjustment_deleted", `${row.employee_id}:${row.target_start}:${row.target_end}`, `${row.adjustment_type} ${row.amount} · ${row.reason}`);
     return reply(true, "ลบรายการแล้ว");
+  },
+  async admin_update_payroll_adjustment(p) {
+    const a = await verify(p.adminToken, FIN);
+    const id = String(p.adjustmentId || "").trim(), type = lc(p.type), amount = round(num(p.amount)), reason = String(p.reason || "").trim().slice(0, 500);
+    if (!["earning", "deduction"].includes(type) || amount <= 0 || !reason) return reply(false, "ระบุชื่อรายการ ประเภท และจำนวนเงิน");
+    const { data: row } = await db.from("payroll_adjustments").select("*").eq("adjustment_id", id).maybeSingle();
+    if (!row) return reply(false, "ไม่พบรายการ อาจถูกลบไปแล้ว");
+    if (row.status !== "pending") return reply(false, "รายการนี้อยู่ในงวดที่ล็อกแล้ว · ปลดล็อกงวดก่อน");
+    const { error } = await db.from("payroll_adjustments").update({ adjustment_type: type, amount, reason }).eq("adjustment_id", id).eq("status", "pending");
+    if (error) return reply(false, error.message);
+    await audit(a.display_name, "payroll_adjustment_edited", `${row.employee_id}:${row.target_start}:${row.target_end}`, `${row.adjustment_type} ${row.amount} · ${row.reason} → ${type} ${amount} · ${reason}`);
+    return reply(true, "แก้ไขรายการแล้ว");
+  },
+  async admin_list_recurring_items(p) {
+    await verify(p.adminToken, FIN);
+    return reply(true, "ok", { items: recurringItems(await settingsMap()) });
+  },
+  async admin_save_recurring_item(p) {
+    const a = await verify(p.adminToken, FIN);
+    const employeeId = String(p.employeeId || "").trim().toUpperCase(), label = String(p.label || "").trim().slice(0, 120), type = lc(p.type), amount = round(num(p.amount));
+    const startDate = String(p.startDate || ""), endDate = String(p.endDate || "");
+    if (!employeeId || !label || !["earning", "deduction"].includes(type) || amount <= 0) return reply(false, "ระบุพนักงาน ชื่อรายการ ประเภท และจำนวนเงิน");
+    if ((startDate && !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) || (endDate && !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) || (startDate && endDate && endDate < startDate)) return reply(false, "วันที่เริ่ม/สิ้นสุดไม่ถูกต้อง");
+    const list = recurringItems(await settingsMap());
+    const id = String(p.id || "") || ("REC-" + crypto.randomUUID().slice(0, 8));
+    const item = { id, employeeId, label, type, amount, active: p.active !== false, startDate, endDate };
+    const i = list.findIndex((x) => x.id === id); if (i >= 0) list[i] = item; else list.push(item);
+    const { error } = await db.from("settings").upsert([{ key: "recurring_items", value: JSON.stringify(list) }], { onConflict: "key" });
+    if (error) return reply(false, error.message);
+    await audit(a.display_name, "recurring_item_saved", employeeId, `${type} ${amount} · ${label}${item.active ? "" : " (หยุด)"}`);
+    return reply(true, "บันทึกรายการประจำแล้ว", { item });
+  },
+  async admin_delete_recurring_item(p) {
+    const a = await verify(p.adminToken, FIN);
+    const list = recurringItems(await settingsMap()), id = String(p.id || "");
+    const it = list.find((x) => x.id === id); if (!it) return reply(false, "ไม่พบรายการ");
+    const { error } = await db.from("settings").upsert([{ key: "recurring_items", value: JSON.stringify(list.filter((x) => x.id !== id)) }], { onConflict: "key" });
+    if (error) return reply(false, error.message);
+    await audit(a.display_name, "recurring_item_deleted", it.employeeId, `${it.type} ${it.amount} · ${it.label}`);
+    return reply(true, "ลบรายการประจำแล้ว");
   },
   async admin_create_payroll_adjustment(p) {
     const a = await verify(p.adminToken, FIN);
