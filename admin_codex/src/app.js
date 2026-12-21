@@ -3561,7 +3561,7 @@ async function runAfterLock(payrollId){
   }catch(err){ toast(err.message,"bad"); }
   try{ loadPayrollHistory(); }catch(_){}
 }
-function preIssueReview(period){
+function preIssueReview(period,individualId=null){
   return new Promise(async resolve=>{
     let done=false; const finish=v=>{ if(done) return; done=true; resolve(v); };
     let pv;
@@ -3611,7 +3611,9 @@ function preIssueReview(period){
           ${t("otherDeduction")?`<tr><td>หักอื่นๆ</td><td class="num">-${fmtBaht(t("otherDeduction"))}</td></tr>`:""}
           <tr class="tot"><td><b>ยอดโอนรวม</b></td><td class="num"><b>${fmtBaht(t("netPay"))}</b></td></tr></tbody></table>
           <div class="notice amber" style="margin-top:10px">กดแล้ว: ล็อกงวด ${fmtDate(period.start)} – ${fmtDate(period.end)} · บันทึกการหักเงินเบิกจริง · แก้ยอดไม่ได้จนกว่าเจ้าของปลดล็อก</div>`;
-        html+=`<div class="preissue-after" style="margin-top:12px;display:grid;gap:8px"><label class="check"><input type="checkbox" id="piIssueAll" checked> เปิดหน้าออก${docName}ทุกคนต่อทันทีหลังล็อก</label>
+        html+=`<div class="preissue-after" style="margin-top:12px;display:grid;gap:8px">${individualId
+          ? `<strong>ล็อกทั้งงวด ${fmtInt(L.length)} คน · ออก${docName}เฉพาะ ${esc(empName(individualId))} (${esc(individualId)})</strong>`
+          : `<label class="check"><input type="checkbox" id="piIssueAll" checked> เปิดหน้าออก${docName}ทุกคนต่อทันทีหลังล็อก</label>`}
           <span>ยังไม่มีการบันทึกจ่ายเงิน · บันทึกการจ่ายแยกในงวดที่ล็อกแล้ว</span></div>`;
         back.textContent="‹ ย้อนกลับ"; next.textContent=`ยืนยัน ล็อกงวด และออก${docName}`;
       }
@@ -3641,9 +3643,9 @@ async function lockThenIssue(period, employeeId){
     let payrollId=(list.periods||[]).find(x=>x.startDate===period.start&&x.endDate===period.end&&(grp==="all"||(x.payGroup||"all")===grp||(x.payGroup||"all")==="all"))?.payrollId;
     if(!payrollId){
       if(!await prelockChecklist(period)) return false;
-      if(!await preIssueReview(period)) return false;
+      if(!await preIssueReview(period,employeeId)) return false;
       const d=await api("admin_lock_payroll",{startDate:period.start,endDate:period.end,lockedBy:state.reviewer||"Admin",...payGroupArg()});
-      payrollId=d.payrollId; toast("ล็อกงวด "+payrollId+" แล้ว","good"); if(_afterLock) _afterLock.issueAll=false; await runAfterLock(payrollId);
+      payrollId=d.payrollId; toast("ล็อกงวด "+payrollId+" แล้ว","good"); await runAfterLock(payrollId);
       try{ loadPayrollHistory(); }catch(_){}
     }
     const ok=await issuePayslip({payrollId,startDate:period.start,endDate:period.end},employeeId);
