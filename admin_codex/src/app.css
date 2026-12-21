@@ -5165,3 +5165,49 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 .ts-ot-cell{min-width:150px}.ts-ot-pick{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.ts-ot-pick input[type=checkbox]{width:18px;height:18px}.ts-ot-pick input[type=number]{width:64px;padding:3px 6px}.ts-ot-cell small{display:block}
 .ts-adv-tick{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 10px;border:1px solid #c9dcf7;background:#eef5ff;border-radius:10px}
 :root[data-theme="dark"] .ts-adv-tick{background:#142f52;border-color:#24466f}
+
+/* Editable attendance register and payroll document review */
+#pmDetail,#modal:has(.ts-review-table-wrap){
+  --paper:#fff;--ink:#102137;--rule:#d4e0ec;--stripe:#f5f8fc;
+  --highlight:#e1f0ff;--attention:#fff1d0;--attention-ink:#853800;
+}
+html[data-theme=dark] :is(#pmDetail,#modal:has(.ts-review-table-wrap)){
+  --paper:#112033;--ink:#f4f8ff;--rule:#35506b;--stripe:#192d43;
+  --highlight:#1a4265;--attention:#473119;--attention-ink:#ffd493;
+}
+#pmDetail .paper-pay,#modal .sheet-totals{
+  display:flex;align-items:center;gap:8px 22px;flex-wrap:wrap;padding:12px 16px;
+  background:var(--stripe)!important;border:1px solid var(--rule)!important;
+  color:var(--ink)!important;border-radius:10px;font-size:14px;font-variant-numeric:tabular-nums
+}
+#pmDetail .paper-pay b,#modal .sheet-totals b{color:var(--ink)!important;margin-left:6px}
+#pmDetail #markSheet{margin-left:auto}
+#pmDetail [hidden]{display:none!important}
+html:root #page-owner #pmDetail .pm-ts-table-wrap,#modal .ts-review-table-wrap{
+  max-height:clamp(360px,55vh,790px);border:1px solid var(--rule);border-radius:10px;overflow:auto
+}
+html:root #page-owner #pmDetail .pm-ts-table{width:100%;min-width:690px;table-layout:auto;border-collapse:separate;border-spacing:0}
+html:root #page-owner #pmDetail .pm-ts-table th,#modal .ts-review-table-wrap th{
+  background:#163c61!important;color:#fff!important;font-weight:600;position:sticky;top:0;z-index:2;padding:10px 8px;font-size:14px
+}
+html:root #page-owner #pmDetail .pm-ts-table td{
+  color:var(--ink)!important;background:var(--paper);height:44px;padding:4px 8px;border-bottom:1px solid var(--rule);font-size:14px;font-variant-numeric:tabular-nums
+}
+html:root #page-owner #pmDetail .pm-ts-table tr:nth-child(even) td{background:var(--stripe)}
+html:root #page-owner #pmDetail .pm-ts-table tr:is(:focus-within,.edited,:hover) td{background:var(--highlight)!important}
+html:root #page-owner #pmDetail .pm-ts-table :is(.pm-ts-in,.pm-ts-out){
+  width:80px;max-width:100%;font:600 15px/1.45 ui-monospace,monospace;text-align:center;color:var(--ink)!important;
+  background:var(--paper)!important;border:1px solid var(--rule)!important;border-radius:6px
+}
+#pmDetail .pm-ts-table input:focus-visible{outline:2px solid #2682dd;outline-offset:1px}
+#pmDetail .pm-ts-act .btn.danger{background:transparent!important;color:#b21d34!important;border:1px solid currentColor!important}
+html[data-theme=dark] #pmDetail .pm-ts-act .btn.danger{color:#ffadb9!important}
+html:root #page-owner #pmDetail .pm-ts-table .ot .paper-ot,#modal .ot-candidate .ts-ot-cell{
+  background:var(--attention)!important;color:var(--attention-ink)!important;font-weight:700
+}
+#modal:has(.ts-review-table-wrap){width:min(1150px,96vw);max-width:96vw}
+#modal .ts-review-table-note{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px;color:var(--ink);background:var(--stripe)}
+#modal:has(.ts-review-table-wrap) .m-foot{flex-wrap:wrap;gap:8px}
+#modal .ts-review-table-wrap table{min-width:700px}
+#modal .ts-review-table-wrap td{font-size:14px;font-variant-numeric:tabular-nums}
+#modal .ts-review-table-wrap [hidden]{display:none!important}

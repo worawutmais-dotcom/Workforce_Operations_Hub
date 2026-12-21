@@ -1569,11 +1569,9 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   async admin_attendance_days(p) {
     await verify(p.adminToken);
     const start = String(p.startDate || todayISO()), end = String(p.endDate || todayISO());
-    let q = db.from("attendance_log").select("employee_id,event_type,event_time").eq("validity", "accepted")
-      .gte("event_time", start + "T00:00:00+07:00").lte("event_time", end + "T23:59:59+07:00");
-    if (p.employeeId) q = q.eq("employee_id", String(p.employeeId).toUpperCase());
-    const [{ data: logs, error: logError }, names] = await Promise.all([q, nameMap()]);
-    if (logError) throw logError;
+    const [{ data: logs }, names] = await Promise.all([
+      payrollLogs(start, end, p.employeeId ? String(p.employeeId).toUpperCase() : undefined), nameMap()
+    ]);
     const byKey: Record<string, any> = {};
     (logs || []).forEach((r: any) => {
       const day = dayOf(r.event_time), key = r.employee_id + "|" + day, t = new Date(r.event_time).getTime();
@@ -1685,7 +1683,15 @@ const H: Record<string, (p: any) => Promise<Response>> = {
 
   async admin_list_time_requests(p) {
     await verify(p.adminToken, OPS);
-    const { data } = await db.from("time_requests").select("*").eq("request_type", "overtime").order("submitted_at", { ascending: false });
+    const data: any[] = [];
+    for (;;) {
+      let q = db.from("time_requests").select("*").eq("request_type","overtime");
+      if (p.startDate && p.endDate) q = q.gte("work_date",p.startDate).lte("work_date",p.endDate);
+      const page = await q.order("submitted_at",{ascending:false}).order("request_id").range(data.length,data.length+499);
+      if (page.error) throw page.error;
+      data.push(...(page.data || []));
+      if (!page.data || page.data.length < 500) break;
+    }
     return reply(true, "ok", { requests: (data || []).map((r: any) => ({ requestId: r.request_id, employeeId: r.employee_id, requestType: r.request_type, workDate: r.work_date, requestedMinutes: r.requested_minutes, reason: r.reason, status: r.status, submittedAt: r.submitted_at, reviewedBy: r.reviewed_by, reviewedAt: r.reviewed_at, reviewerNote: r.reviewer_note })) });
   },
   async admin_review_time_request(p) {
@@ -2159,7 +2165,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       db.from("payslip_issues").select("employee_id,issued_at,issued_by,issue_count").eq("payroll_id", id),
       nameMap(),
     ]);
-    const lines = (lineRows || []).map((r: any) => ({ employeeId: r.employee_id, name: names[r.employee_id]?.name || r.employee_id, role: names[r.employee_id]?.role || "", regularMinutes: r.regular_minutes, otMinutes: r.ot_minutes, baseGross: num(r.base_gross), advanceDetails: r.advance_details || [], workDays: num(r.work_days), wht: num(r.wht), attendanceBonus: r.attendance_bonus != null ? num(r.attendance_bonus) : period.issuer_snapshot?.attendance_bonus_version === "1" ? round(num(r.gross_pay) - num(r.base_gross) - num(r.ot_gross)) : 0, otGross: num(r.ot_gross), grossPay: num(r.gross_pay), advanceDeduction: num(r.advance_deduction), sso: num(r.sso), otherDeduction: num(r.other_deduction), netPay: num(r.net_pay) }));
+    const lines = (lineRows || []).map((r: any) => ({ ...(r.breakdown || {}), employeeId: r.employee_id, name: names[r.employee_id]?.name || r.employee_id, role: names[r.employee_id]?.role || "", regularMinutes: r.regular_minutes, otMinutes: r.ot_minutes, baseGross: num(r.base_gross), advanceDetails: r.advance_details || [], workDays: num(r.work_days), wht: num(r.wht), attendanceBonus: r.attendance_bonus != null ? num(r.attendance_bonus) : period.issuer_snapshot?.attendance_bonus_version === "1" ? round(num(r.gross_pay) - num(r.base_gross) - num(r.ot_gross)) : 0, otGross: num(r.ot_gross), grossPay: num(r.gross_pay), advanceDeduction: num(r.advance_deduction), sso: num(r.sso), otherDeduction: num(r.other_deduction), netPay: num(r.net_pay) }));
     const sum = (k: string) => round(lines.reduce((s: number, l: any) => s + (l[k] || 0), 0));
     const payslipIssues = (issueRows || []).map((r: any) => ({ employeeId: r.employee_id, issuedAt: r.issued_at || "", issuedBy: r.issued_by || "", issueCount: num(r.issue_count) || 1 }));
     return reply(true, "ok", { payrollId: id, payGroup: period.pay_group || "all", startDate: period.start_date, endDate: period.end_date, status: period.status, lockedAt: period.locked_at, lockedBy: period.locked_by, paymentStatus: period.payment_status || "unpaid", paidAt: period.paid_at || "", paymentReference: period.payment_reference || "", issuerSettings: period.issuer_snapshot || {}, lines, payslipIssues, totalGross: sum("grossPay"), totalAdvance: sum("advanceDeduction"), totalSso: sum("sso"), totalOther: sum("otherDeduction"), totalNet: sum("netPay") });

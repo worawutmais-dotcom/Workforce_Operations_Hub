@@ -46,9 +46,9 @@ const checks = [
   ['payroll uses a control desk with a distinct readiness and action queue', app.includes('payroll-control-desk') && app.includes('payroll-readiness-desk') && app.includes('payroll-action-queue') && css.includes('payroll-control-desk')],
   ['approved leave suppresses dashboard clock actions', app.includes('tc-leave') && app.includes('ลางานอนุมัติ') && app.includes('leaveApproved')],
   ['team daily dialog uses the selected compact audit table treatment', app.includes('team-day-audit-table') && app.includes('team-day-summary') && css.includes('team-day-audit-table')],
-  ['Timesheet and Payroll edits refresh their data surface in place instead of rebuilding the page', app.includes('refreshOwnerTimesheetInPlace') && app.includes('refreshPayrollPreviewInPlace') && app.includes('refreshPayrollReview=()=>{ closeModal(); void refreshPayrollPreviewInPlace(); }')],
+  ['Timesheet and Payroll edits refresh their data surface in place instead of rebuilding the page', app.includes('refreshOwnerTimesheetInPlace') && app.includes('refreshPayrollPreviewInPlace') && app.includes('refreshPayrollReview=()=>{ closeModal(); void reopen(); }') && app.includes('await refreshPayrollPreviewInPlace();') && app.includes('return refreshSheetPayroll(period,line.employeeId)')],
   ['Timesheet roster exposes an explicit actionable status for each employee', app.includes('pm-row-state') && app.includes('พร้อมตรวจ') && css.includes('.pm-row-state.urgent')],
-  ['Timesheet detail has a readiness brief before the calendar or editable table', app.includes('pm-detail-readiness') && app.includes('พร้อมส่ง Payroll') && css.includes('.pm-detail-readiness')],
+  ['Timesheet detail has a readiness brief before the calendar or editable table', app.includes('pm-detail-readiness') && app.includes('ไม่พบข้อยกเว้นด้านเวลา') && app.includes('markSheet') && css.includes('.pm-detail-readiness')],
   ['Timesheet uses a right-side employee status rail without a duplicate review queue', app.includes('ts-detail-main') && app.includes('ts-status-rail') && !app.includes('ts-review-rail') && !app.includes('pmRenderReviewQueue') && css.includes('.ts-status-rail')],
   ['Admin contrast hierarchy covers every operational route in both themes', css.includes('admin-contrast-pass-v1') && css.includes('--admin-text-primary') && css.includes('--admin-text-secondary') && css.includes('--admin-text-support') && css.includes('--admin-text-quiet') && ['#page-dashboard','#page-owner','#page-people','#page-payroll','#page-settings'].every((route) => css.includes(`${route} :is(`)) && css.includes(':root[data-theme="dark"] #page-dashboard :is(')],
   ['Admin decision text uses a true near-black light-mode primary', css.includes('--admin-text-primary:#08131f') && css.includes('--admin-text-secondary:#24394d')],
@@ -62,3 +62,27 @@ for (const [name, ok] of checks) {
 }
 if (failed) process.exit(1);
 console.log('CLIENT_PREVIEW_SEED=PASS');
+
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const ctx = { state:{reviewer:'tester'}, fmtHours:String };
+const oneLine = name => app.split('\n').find(line=>line.startsWith('function '+name+'('));
+vm.runInNewContext([oneLine('pmHM'),oneLine('otRoundMin'),
+  app.slice(app.indexOf('function reviewStamp('),app.indexOf('async function overtimeWarnings('))].join('\n'),ctx);
+const day={status:'complete',checkIn:'09:00',checkOut:'18:15'};
+const policy={shift_end:'17:30',ot_rounding:'half'};
+assert.equal(ctx.reviewOvertime(day,policy).check,true);
+assert.equal(ctx.reviewOvertime(day,{...policy,ot_rounding:'hour'}).check,false);
+for(const status of ['pending','approved','rejected']){
+  assert.equal(ctx.reviewOvertime(day,policy,{status,requestedMinutes:30}).check,status==='pending');
+}
+const model={e:{id:'a'},cells:[{d:day}],pl:{netPay:1234,advanceDeduction:0}};
+const stamp=()=>ctx.reviewStamp(model,{start:'2026-11-01',end:'2026-11-30'}).value;
+const beforeEdit=stamp();
+day.checkOut='18:16';
+assert.notEqual(stamp(),beforeEdit);
+const beforeAdvance=stamp();
+model.pl.advanceDeduction=500;
+assert.notEqual(stamp(),beforeAdvance);
+assert.ok(!app.includes('piPayRef'));
+console.log('TIMESHEET_REVIEW=PASS');
