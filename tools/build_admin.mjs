@@ -9,6 +9,7 @@
 // `node tools/build_admin.mjs`. Never hand-edit index.html — the freshness
 // guard (tools/admin_build_fresh_test.mjs) fails if it drifts from src.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const root = new URL('../admin_codex/', import.meta.url);
@@ -31,7 +32,34 @@ export function buildAdminHtml() {
     throw new Error('template is missing a CSS/JS marker');
   }
   // Function replacers so `$` sequences in css/js are inserted literally.
-  return template.replace(CSS_MARKER, () => css).replace(JS_MARKER, () => js);
+  const html = template.replace(CSS_MARKER, () => css).replace(JS_MARKER, () => js);
+  return withCsp(html);
+}
+
+// Content-Security-Policy (audit 2026-12-21). GitHub Pages cannot send
+// headers, so the policy is a <meta> tag. Every inline <script> is allowed by
+// its SHA-256 hash only; inline event handlers and injected scripts are
+// blocked. Styles stay 'unsafe-inline' (style attributes are used widely and
+// cannot run code).
+const CSP_MARKER = '<!--__BVN_CSP__-->';
+export function withCsp(html) {
+  if (!html.includes(CSP_MARKER)) throw new Error('template is missing the CSP marker');
+  const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map(m => `'sha256-${crypto.createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+  const policy = [
+    "default-src 'self'",
+    `script-src ${hashes.join(' ')} https://cdn.jsdelivr.net https://unpkg.com`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-src 'none'",
+    "worker-src 'self' blob:",
+  ].join('; ');
+  return html.replace(CSP_MARKER, () => `<meta http-equiv="Content-Security-Policy" content="${policy}">`);
 }
 
 // Run directly (not when imported by the freshness test).

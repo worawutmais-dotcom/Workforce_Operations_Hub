@@ -247,6 +247,16 @@ ThemeData _theme(Brightness brightness) => bvnTheme(brightness);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Error reporting (2026-12-21): uncaught errors go to the server error log.
+  final previous = FlutterError.onError;
+  FlutterError.onError = (details) {
+    previous?.call(details);
+    BvnApi().reportError(details.exceptionAsString(), details.stack?.toString() ?? '', 'flutter');
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    BvnApi().reportError(error.toString(), stack.toString(), 'async');
+    return true;
+  };
   runApp(const BvnEmployeeApp());
 }
 

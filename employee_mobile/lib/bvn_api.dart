@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -68,6 +69,27 @@ class BvnApi {
   void _invalidate(String key) {
     _cacheGeneration++;
     _readCache.remove(key);
+  }
+
+  // At most 5 reports a minute, each distinct message once per app session.
+  static final Set<String> _errSeen = <String>{};
+  static final List<DateTime> _errWindow = <DateTime>[];
+  void reportError(String message, String stack, String where) {
+    final msg = message.length > 500 ? message.substring(0, 500) : message;
+    if (msg.isEmpty || _errSeen.contains(msg)) return;
+    _errSeen.add(msg);
+    final now = DateTime.now();
+    _errWindow.removeWhere((t) => now.difference(t).inSeconds >= 60);
+    if (_errWindow.length >= 5) return;
+    _errWindow.add(now);
+    unawaited(post({
+      'action': 'client_error',
+      'source': 'employee',
+      'message': msg,
+      'stack': stack.length > 4000 ? stack.substring(0, 4000) : stack,
+      'where': where,
+      'url': 'pwa',
+    }).then((_) {}, onError: (_) {}));
   }
 
   Future<Map<String, dynamic>> post(Map<String, dynamic> body) async {

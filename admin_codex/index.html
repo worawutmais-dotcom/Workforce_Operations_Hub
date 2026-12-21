@@ -2,6 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-+Mpy2NBi1CqEoBQebEt5D1E5L9YuKD1CSdlBLSjVq1M=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5308,10 +5309,19 @@ function invoiceIssuer(settings={}){
 // printable document therefore gets the configured company logo first and a
 // self-contained, print-safe company mark only if that image fails.  This
 // avoids the broken-image glyph that previously appeared in PDFs.
+// Print windows inherit the console's Content-Security-Policy, which blocks
+// inline onclick/onerror. Wire the print button and logo fallback here.
+function wirePrintDoc(w){
+  try{
+    const d=w.document;
+    d.querySelectorAll(".pbtn").forEach(b=>b.addEventListener("click",()=>d.fonts.ready.then(()=>w.print())));
+    d.querySelectorAll("img[data-fallback]").forEach(img=>{ const swap=()=>{ img.onerror=null; img.src=img.dataset.fallback; img.removeAttribute("data-fallback"); }; if(img.complete&&!img.naturalWidth) swap(); else img.addEventListener("error",swap,{once:true}); });
+  }catch(_){ /* window closed */ }
+}
 function printLogoMarkup(issuer, className="issuer-logo"){
   const src=String(issuer?.logoUrl||BUILTIN_PPP_LOGO);
   const fallback=esc(BUILTIN_PPP_LOGO);
-  return `<img class="${esc(className)}" src="${esc(src)}" alt="โลโก้บริษัท" onerror="this.onerror=null;this.src='${fallback}'">`;
+  return `<img class="${esc(className)}" src="${esc(src)}" alt="โลโก้บริษัท" data-fallback="${fallback}">`;
 }
 
 const state = {
@@ -5434,6 +5444,22 @@ function stableRequestFields(fields){
 }
 function clearApiReadCache(){ apiReadCache.clear(); }
 
+// ---------- error reporting (2026-12-21) ----------
+// Uncaught errors go to the server error log (Settings → บันทึกการใช้งาน).
+// At most 5 reports per minute and each distinct message once per page load.
+const _errSeen=new Set(); let _errWindow=[];
+function reportClientError(message, stack, where){
+  try{
+    const msg=String(message||"").slice(0,500); if(!msg||_errSeen.has(msg)) return; _errSeen.add(msg);
+    const now=Date.now(); _errWindow=_errWindow.filter(t=>now-t<60000); if(_errWindow.length>=5) return; _errWindow.push(now);
+    if(!state.endpoint) return;
+    fetch(state.endpoint,{method:"POST",headers:{"Content-Type":"application/json",...(state.apikey?{apikey:state.apikey,Authorization:"Bearer "+state.apikey}:{})},
+      body:JSON.stringify({action:"client_error",source:"admin",adminToken:state.token||"",message:msg,stack:String(stack||"").slice(0,4000),where:where||location.hash,url:location.origin+location.pathname+location.hash,userAgent:navigator.userAgent})}).catch(()=>{});
+  }catch(_){ /* never throw from the reporter */ }
+}
+window.addEventListener("error",e=>{ if(e.target&&e.target!==window) return; reportClientError(e.message,e.error?.stack||(e.filename+":"+e.lineno+":"+e.colno)); });
+window.addEventListener("unhandledrejection",e=>{ const r=e.reason; reportClientError(r?.message||String(r),r?.stack||""); });
+document.addEventListener("securitypolicyviolation",e=>reportClientError("CSP blocked "+e.violatedDirective+" "+(e.blockedURI||"inline"),e.sourceFile+":"+e.lineNumber,"csp"));
 async function api(action, fields={}, timeoutMs=15000){
   const ttl=READ_CACHE_TTL[action]||0;
   const cacheKey=ttl ? [state.endpoint,state.token,action,stableRequestFields(fields)].join("|") : "";
@@ -7971,7 +7997,7 @@ async function printMonthlySummary(data){
     td{padding:8px 10px;border-bottom:1px solid #e5e7eb}tfoot td{border-top:2px solid #152c47;font-weight:700}
     .pbtn{font:inherit;padding:8px 18px;border:0;border-radius:8px;background:#152c47;color:#fff;cursor:pointer}
     .tb{max-width:900px;margin:0 auto 12px;text-align:right}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none}.tb{display:none}}</style></head><body>
-    <div class="tb"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ / บันทึก PDF</button></div>
+    <div class="tb"><button class="pbtn">พิมพ์ / บันทึก PDF</button></div>
     <div class="sheet">
       <div class="top"><div class="issuer-brand">${printLogoMarkup(issuer)}<div><p class="co">${esc(issuer.name)}</p><div class="co-l">เลขประจำตัวผู้เสียภาษี ${esc(issuer.taxId)}</div></div></div>
         <div style="text-align:right"><h1>สรุปเงินเดือน</h1><div class="sub">งวด ${dateTh(data.startDate)} – ${dateTh(data.endDate)}</div></div></div>
@@ -7981,7 +8007,7 @@ async function printMonthlySummary(data){
       <div class="sub" style="margin-top:16px">* ยอดสุทธิรวมภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1) แบบขั้นบันไดแล้ว · ออกเมื่อ ${new Date().toLocaleDateString("th-TH",{dateStyle:"long"})}</div>
     </div></body></html>`;
   const w=window.open("","_blank"); if(!w){ toast("เบราว์เซอร์บล็อก popup","bad"); return; }
-  w.document.open(); w.document.write(html); w.document.close();
+  w.document.open(); w.document.write(html); w.document.close(); wirePrintDoc(w);
 }
 
 // Build a "forgot to check out" warning from preview/overview incompleteDays.
@@ -8493,7 +8519,7 @@ async function printTimesheet(line,period,days,specialByDate={}){
     .tb{max-width:760px;margin:0 auto 10px;text-align:right}.pbtn{font:inherit;font-size:13px;padding:8px 16px;border:0;border-radius:8px;background:#173a63;color:#fff;cursor:pointer}
     @page{size:A4;margin:10mm}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;padding:0}.tb{display:none}}
   </style></head><body>
-    <div class="tb"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ / บันทึก PDF</button></div>
+    <div class="tb"><button class="pbtn">พิมพ์ / บันทึก PDF</button></div>
     <main class="sheet">
       <div class="top"><div class="brand">${printLogoMarkup(issuer,"logo")}<div><p class="co">${esc(issuer.name)}</p><div class="muted">${esc(issuer.address)}<br>เลขประจำตัวผู้เสียภาษี ${esc(issuer.taxId)}</div></div></div>
         <div class="doc"><h1>ใบลงเวลาทำงาน</h1><div class="en">TIMESHEET</div><div class="no">เลขที่ ${docNo}</div></div></div>
@@ -8510,7 +8536,7 @@ async function printTimesheet(line,period,days,specialByDate={}){
       <div class="note">เอกสารแสดงเวลาเข้า–ออกตามข้อมูลที่บันทึกในระบบ ณ วันที่จัดทำ · ตัวคูณอัตราพิเศษ (×N) อ้างอิงปฏิทินวันหยุด/นโยบายที่ตั้งไว้หลังบ้าน</div>
       <div class="sign"><div><div class="l">ผู้จัดทำ</div></div><div><div class="l">ผู้ตรวจสอบ</div></div><div><div class="l">พนักงาน</div></div></div>
     </main></body></html>`;
-  const w=window.open("","_blank"); if(!w){toast("เบราว์เซอร์บล็อก popup","bad");return;} w.document.open();w.document.write(html);w.document.close();
+  const w=window.open("","_blank"); if(!w){toast("เบราว์เซอร์บล็อก popup","bad");return;} w.document.open();w.document.write(html);wirePrintDoc(w);w.document.close();
 }
 
 async function doLock(btn){
@@ -10437,7 +10463,7 @@ function printInvoice(i){
       .pbtn{font:inherit;font-size:14px;padding:8px 18px;border:0;border-radius:8px;background:#152c47;color:#fff;cursor:pointer}
       @media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;padding:24px}.toolbar{display:none}}
     </style></head><body>
-    <div class="toolbar"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ / บันทึก PDF</button></div>
+    <div class="toolbar"><button class="pbtn">พิมพ์ / บันทึก PDF</button></div>
     <div class="sheet">
       <div class="top">
         <div class="issuer-brand">${printLogoMarkup(issuer)}<div>
@@ -10472,7 +10498,7 @@ function printInvoice(i){
     </div></body></html>`;
   const w=window.open("","_blank");
   if(!w){ toast("เบราว์เซอร์บล็อก popup — อนุญาตแล้วลองใหม่","bad"); return; }
-  w.document.open(); w.document.write(html); w.document.close();
+  w.document.open(); w.document.write(html); w.document.close(); wirePrintDoc(w);
 }
 
 
@@ -10574,7 +10600,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
       .toolbar{max-width:720px;margin:0 auto 14px;text-align:right}.pbtn{font:inherit;font-size:14px;padding:9px 18px;border:0;border-radius:8px;background:#173a63;color:#fff;cursor:pointer}
       @page{size:A4;margin:12mm}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;min-height:0;padding:0}.toolbar{display:none}}
     </style></head><body>
-    <div class="toolbar"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ / บันทึก PDF</button></div>
+    <div class="toolbar"><button class="pbtn">พิมพ์ / บันทึก PDF</button></div>
     <div class="sheet"${isDraft?' style="position:relative"':""}>${isDraft?'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:120px;font-weight:700;color:rgba(190,30,30,.12);transform:rotate(-28deg)">ร่าง</div><div style="margin-bottom:14px;padding:8px 12px;border:1px solid #e6a4a4;background:#fdeeee;color:#8a1f1f;font-size:13px;border-radius:6px">ตัวอย่างก่อนล็อกงวด · ยอดอาจเปลี่ยน · ห้ามใช้เป็นหลักฐานการจ่ายเงิน</div>':""}
       <div class="top">
         <div class="issuer-brand">${printLogoMarkup(issuer)}<div>
@@ -10615,7 +10641,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null){
   if(payslipCapture){ payslipCapture.push(html); return; }
   const w=window.open("","_blank");
   if(!w){ toast("เบราว์เซอร์บล็อก popup — อนุญาตแล้วลองใหม่","bad"); return; }
-  w.document.open(); w.document.write(html); w.document.close();
+  w.document.open(); w.document.write(html); w.document.close(); wirePrintDoc(w);
 }
 // Issue every slip of a locked period at once and print them in ONE document
 // (one page per employee). The window is opened on the click itself so the
@@ -10640,8 +10666,8 @@ async function issueAllPayslips(data){
   if(!pages.length){ w.close(); return toast("ออกสลิปไม่สำเร็จ · "+failed.join(" · "),"bad"); }
   const style=(pages[0].match(/<style[\s\S]*?<\/style>/)||[""])[0];
   const bodyOf=h=>(h.match(/<body[^>]*>([\s\S]*)<\/body>/)||[,h])[1].replace(/<div class="tb">[\s\S]*?<\/div>/,"");
-  const doc=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>สลิปเงินเดือน ${esc(data.payrollId)} (${pages.length} ใบ)</title>${style}<style>.slip-page{break-after:page;page-break-after:always}.slip-page:last-child{break-after:auto;page-break-after:auto}@media screen{.slip-page{margin-bottom:28px}}</style></head><body><div class="tb"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ทั้งหมด / บันทึก PDF (${pages.length} ใบ)</button></div>${pages.map(h=>'<section class="slip-page">'+bodyOf(h)+'</section>').join("")}</body></html>`;
-  w.document.open(); w.document.write(doc); w.document.close();
+  const doc=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>สลิปเงินเดือน ${esc(data.payrollId)} (${pages.length} ใบ)</title>${style}<style>.slip-page{break-after:page;page-break-after:always}.slip-page:last-child{break-after:auto;page-break-after:auto}@media screen{.slip-page{margin-bottom:28px}}</style></head><body><div class="tb"><button class="pbtn">พิมพ์ทั้งหมด / บันทึก PDF (${pages.length} ใบ)</button></div>${pages.map(h=>'<section class="slip-page">'+bodyOf(h)+'</section>').join("")}</body></html>`;
+  w.document.open(); w.document.write(doc); w.document.close(); wirePrintDoc(w);
   toast(`ออกสลิปแล้ว ${pages.length} ใบ${failed.length?" · ไม่สำเร็จ "+failed.length+": "+failed.join(" · "):""}`,failed.length?"bad":"good");
 }
 
@@ -10811,7 +10837,7 @@ async function printOutsourceBill(b){
       .toolbar{max-width:720px;margin:0 auto 14px;text-align:right}.pbtn{font:inherit;font-size:14px;padding:9px 18px;border:0;border-radius:8px;background:#173a63;color:#fff;cursor:pointer}
       @page{size:A4;margin:12mm}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;min-height:0;padding:0}.toolbar{display:none}}
     </style></head><body>
-    <div class="toolbar"><button class="pbtn" onclick="document.fonts.ready.then(()=>window.print())">พิมพ์ / บันทึก PDF</button></div>
+    <div class="toolbar"><button class="pbtn">พิมพ์ / บันทึก PDF</button></div>
     <div class="sheet">${isVoid?'<div class="void">ยกเลิก</div>':""}
       <div class="top"><div class="issuer-brand">${printLogoMarkup(issuer)}<div><p class="co-name">${esc(issuer.name)}</p>${issuer.nameEn?`<p class="co-en">${esc(issuer.nameEn)}</p>`:""}<div class="co-line">${esc(issuer.address)}</div><div class="co-line">เลขประจำตัวผู้เสียภาษี ${esc(issuer.taxId)}</div></div></div>
         <div class="doc-title"><h1>บิลค่าจ้าง Outsource</h1><div class="sub">OUTSOURCE PAYMENT VOUCHER</div><div class="no">เลขที่ ${esc(b.billNo)}</div></div></div>
@@ -10823,7 +10849,7 @@ async function printOutsourceBill(b){
       ${b.note||isVoid?`<div class="note">${b.note?esc(b.note):""}${isVoid?`${b.note?"<br>":""}<b>ยกเลิกแล้ว</b> · ${esc(b.voidReason)}`:""}</div>`:""}
       <div class="foot"><div>ลงชื่อผู้รับเงิน<br>${esc(b.payeeName)}</div><div>ผู้จ่ายเงิน<br>${esc(issuer.name)}</div></div>
     </div></body></html>`;
-  w.document.open(); w.document.write(html); w.document.close();
+  w.document.open(); w.document.write(html); w.document.close(); wirePrintDoc(w);
 }
 
 function compressInvoiceLogo(file){
@@ -10972,6 +10998,15 @@ const AUDIT_LABEL={
   invoice_created:"สร้างใบแจ้งหนี้",invoice_issued:"ออกใบแจ้งหนี้",invoice_paid:"ชำระใบแจ้งหนี้",invoice_void:"ยกเลิกใบแจ้งหนี้",
   leave_deleted:"ลบคำขอลา",leave_edited:"แก้ไขคำขอลา",payroll_paid:"จ่ายงวดเงินเดือน",payroll_unlocked:"ปลดล็อกงวดเงินเดือน",payslip_issued:"ออกสลิปเงินเดือน",
   time_request_deleted:"ลบคำขอ OT/เวลา",time_request_edited:"แก้ไขคำขอ OT/เวลา",employee_deleted:"ลบพนักงาน",employee_deactivated:"ปิดใช้งานพนักงาน"};
+async function renderErrorPanel(node){
+  let data; try{ data=await api("admin_list_errors"); }catch(_){ return; }
+  const list=data.errors||[], src={edge:"ระบบหลังบ้าน",admin:"หน้าแอดมิน",employee:"แอปพนักงาน"};
+  const day=Date.now()-86400000, recent=list.filter(e=>new Date(e.lastAt).getTime()>day).length;
+  const panel=el(`<div class="panel" id="errorPanel"><div class="head"><h2>ข้อผิดพลาดของระบบ</h2><span class="sub" style="margin-left:8px">${list.length?`${fmtInt(list.length)} รายการ · 24 ชม.ล่าสุด ${fmtInt(recent)}`:"ไม่มีข้อผิดพลาด"}</span><div class="spacer"></div>${list.length?'<button class="btn sub sm" id="errClear">ล้างทั้งหมด</button>':""}</div>
+    ${list.length?`<div class="body flush"><table><thead><tr><th>ล่าสุด</th><th>ที่มา</th><th>ข้อความ</th><th class="num">ครั้ง</th><th>ผู้ใช้ / หน้า</th></tr></thead><tbody>${list.map(e=>`<tr><td>${fmtDateTime(e.lastAt)}</td><td>${esc(src[e.source]||e.source)}${e.action?`<br><span class="sub">${esc(e.action)}</span>`:""}</td><td><details><summary>${esc(e.message)}</summary><pre style="white-space:pre-wrap;font-size:12px;margin:6px 0 0">${esc(e.detail||"—")}${e.userAgent?"\n\n"+esc(e.userAgent):""}</pre></details></td><td class="num">${fmtInt(e.count)}</td><td>${esc(e.actor||"—")}<br><span class="sub">${esc(e.url||"")}</span></td></tr>`).join("")}</tbody></table></div>`:'<div class="body"><p class="sub">ระบบจะบันทึกข้อผิดพลาดที่ไม่คาดคิดจากหลังบ้าน หน้าแอดมิน และแอปพนักงานไว้ที่นี่</p></div>'}</div>`);
+  node.querySelector("#errorPanel")?.remove(); node.append(panel);
+  const c=panel.querySelector("#errClear"); if(c) c.onclick=()=>withBtn(c,async()=>{ try{ await api("admin_clear_errors"); toast("ล้างแล้ว","good"); renderErrorPanel(node); }catch(err){ toast(err.message,"bad"); } });
+}
 async function renderAudit(){
   const node=$("#page-audit"); skeleton(node);
   try{
@@ -10994,6 +11029,7 @@ async function renderAudit(){
           <thead><tr><th>เวลา</th><th>ผู้ทำ</th><th>การกระทำ</th><th>เป้าหมาย</th><th>รายละเอียด</th></tr></thead>
           <tbody id="auditRows"></tbody></table></div>
       </div>`;
+    void renderErrorPanel(node);
     const actionCounts={};
     entries.forEach(e=>{ actionCounts[e.action]=(actionCounts[e.action]||0)+1; });
     const actions=Object.keys(actionCounts).sort((a,b)=>actionCounts[b]-actionCounts[a]);
@@ -11224,7 +11260,7 @@ async function loadAdminUsers(){
   try{
     const data=await api("admin_list_admin_users");
     const users=data.users||[];
-    tb.innerHTML = users.length? users.map(u=>`<tr oncontextmenu="return false" data-user="${esc(u.username)}">
+    tb.innerHTML = users.length? users.map(u=>`<tr data-user="${esc(u.username)}">
         <td class="person">${esc(u.username)}</td><td><code style="font-size:11px">${esc(u.password||"ต้องตั้งใหม่")}</code></td><td>${esc(u.displayName)}</td>
         <td><span class="badge grey">${esc(ROLE_LABEL[u.role]||u.role||"เจ้าของระบบ")}</span></td>
         <td>${u.active?'<span class="badge">ใช้งาน</span>':'<span class="badge red">ปิด</span>'}</td>

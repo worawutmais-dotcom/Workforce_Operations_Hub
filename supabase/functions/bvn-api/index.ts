@@ -145,6 +145,22 @@ function recurringItems(s: Record<string, string>): any[] {
       .map((x: any) => ({ id: String(x.id), employeeId: String(x.employeeId), label: String(x.label || "").slice(0, 120), type: x.type === "deduction" ? "deduction" : "earning", amount: round(num(x.amount)), active: x.active !== false, startDate: String(x.startDate || ""), endDate: String(x.endDate || "") })) : [];
   } catch { return []; }
 }
+// ---------- error log (2026-12-21) ----------
+// Unexpected failures only: messages in Thai are deliberate user-facing
+// refusals (locked period, no permission…) and are not recorded. The same
+// message from the same source within 1 hour bumps a counter instead of
+// adding a row, so a loop cannot flood the table.
+async function logError(source: string, action: string, message: string, detail = "", extra: { actor?: string; url?: string; userAgent?: string } = {}) {
+  try {
+    const msg = String(message || "").slice(0, 500) || "unknown";
+    const since = new Date(Date.now() - 3600_000).toISOString();
+    const { data: dup } = await db.from("error_log").select("id,count").eq("source", source).eq("message", msg).eq("action", action).gte("last_at", since).limit(1).maybeSingle();
+    if (dup) { await db.from("error_log").update({ count: (dup.count || 1) + 1, last_at: nowISO() }).eq("id", dup.id); return; }
+    await db.from("error_log").insert({ source, action: action.slice(0, 80), message: msg, detail: String(detail || "").slice(0, 4000), actor: String(extra.actor || "").slice(0, 80), url: String(extra.url || "").slice(0, 300), user_agent: String(extra.userAgent || "").slice(0, 300) });
+    if (Math.random() < 0.05) await db.from("error_log").delete().lt("last_at", new Date(Date.now() - 90 * 86400_000).toISOString());
+  } catch (_) { /* never let logging break a request */ }
+}
+const isUserFacing = (m: string) => /[\u0E00-\u0E7F]/.test(m);
 async function nameMap(): Promise<Record<string, { name: string; role: string; status: string }>> {
   const { data } = await db.from("employees").select("employee_id,name,role,status");
   const m: Record<string, any> = {};
@@ -178,7 +194,7 @@ const FINANCIAL_AUDIT_ACTIONS = new Set(["employee_resignation_set", "employee_r
   "attendance_set", "attendance_clear", "attendance_voided", "attendance_admin",
   // Added 2026-12-20: these were written by code but dropped by this filter.
   "advance_rule_override", "advance_skip_set", "advance_skip_cleared", "advance_cash_repaid",
-  "payroll_adjustment_created", "payroll_adjustment_deleted", "payroll_adjustment_edited", "recurring_item_saved", "recurring_item_deleted",
+  "payroll_adjustment_created", "payroll_adjustment_deleted", "payroll_adjustment_edited", "error_log_cleared", "recurring_item_saved", "recurring_item_deleted",
   "outsource_bill_issued", "outsource_bill_paid", "outsource_bill_void",
   "leave_added",
 ]);
@@ -1910,6 +1926,28 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     await audit(a.display_name, "recurring_item_deleted", it.employeeId, `${it.type} ${it.amount} · ${it.label}`);
     return reply(true, "ลบรายการประจำแล้ว");
   },
+  async client_error(p) {
+    // Public on purpose: the employee app may fail before login. Size-capped,
+    // de-duplicated in logError and covered by the per-IP rate limit.
+    const source = p.source === "employee" ? "employee" : "admin";
+    let actor = "";
+    try { if (p.adminToken) actor = (await verify(p.adminToken)).display_name; } catch (_) { /* expired session still reports */ }
+    await logError(source, String(p.where || "").slice(0, 80), String(p.message || ""), String(p.stack || ""), { actor, url: String(p.url || ""), userAgent: String(p.userAgent || "") });
+    return reply(true, "ok");
+  },
+  async admin_list_errors(p) {
+    await verify(p.adminToken, ["owner"]);
+    const { data, error } = await db.from("error_log").select("*").order("last_at", { ascending: false }).limit(200);
+    if (error) return reply(false, error.message);
+    return reply(true, "ok", { errors: (data || []).map((e: any) => ({ id: e.id, at: e.at, lastAt: e.last_at, source: e.source, action: e.action, message: e.message, detail: e.detail, actor: e.actor, url: e.url, userAgent: e.user_agent, count: e.count })) });
+  },
+  async admin_clear_errors(p) {
+    const a = await verify(p.adminToken, ["owner"]);
+    const { error } = await db.from("error_log").delete().gte("id", 0);
+    if (error) return reply(false, error.message);
+    await audit(a.display_name, "error_log_cleared", "error_log", "");
+    return reply(true, "ล้างรายการข้อผิดพลาดแล้ว");
+  },
   async admin_create_payroll_adjustment(p) {
     const a = await verify(p.adminToken, FIN);
     const employeeId=String(p.employeeId||"").trim().toUpperCase(), start=String(p.targetStart||""), end=String(p.targetEnd||"");
@@ -2743,6 +2781,8 @@ Deno.serve(async (req) => {
     }
     return withCors(reply(false, "ยังไม่รองรับ action นี้บน Supabase: " + action), origin);
   } catch (e) {
-    return withCors(reply(false, (e as Error).message || "เกิดข้อผิดพลาด"), origin);
+    const err = e as Error, msg = err?.message || String(e);
+    if (!isUserFacing(msg)) await logError("edge", action, msg, err?.stack || "");
+    return withCors(reply(false, isUserFacing(msg) ? msg : "เกิดข้อผิดพลาดในระบบ ทีมงานได้รับรายงานแล้ว (" + msg.slice(0, 120) + ")"), origin);
   }
 });
