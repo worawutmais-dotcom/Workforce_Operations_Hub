@@ -3837,6 +3837,18 @@ class AccountScreen extends StatelessWidget {
                       children: [
                         _accountTile(
                           context,
+                          Icons.receipt_long_outlined,
+                          'สลิปเงินเดือน',
+                          'ดูสลิปที่บริษัทออกให้ย้อนหลัง',
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => PayslipsScreen(token: token),
+                            ),
+                          ),
+                        ),
+                        const Divider(height: 1, indent: 52),
+                        _accountTile(
+                          context,
                           Icons.badge_outlined,
                           'ข้อมูลส่วนตัว',
                           status.requiresAction
@@ -4491,6 +4503,184 @@ class _EmployeeIdentityDialogState extends State<EmployeeIdentityDialog> {
           FilledButton(
             onPressed: state.canSubmit && !saving ? submit : null,
             child: Text(saving ? 'กำลังส่ง…' : 'ส่งให้ตรวจสอบ'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------- Payslips (owner 2026-12-21) ----------
+String _slipDate(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return iso;
+  return '${d.day} ${_thMonths[d.month - 1]} ${d.year + 543}';
+}
+
+num _n(Object? v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
+
+class PayslipsScreen extends StatefulWidget {
+  const PayslipsScreen({super.key, required this.token});
+  final String token;
+  @override
+  State<PayslipsScreen> createState() => _PayslipsScreenState();
+}
+
+class _PayslipsScreenState extends State<PayslipsScreen> {
+  late Future<List<Map<String, dynamic>>> _future;
+  @override
+  void initState() {
+    super.initState();
+    _future = BvnApi().payslips(widget.token);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('สลิปเงินเดือน')),
+    body: FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snap.hasError) {
+          return Center(child: Text('โหลดสลิปไม่สำเร็จ: ${snap.error}'));
+        }
+        final rows = snap.data ?? const [];
+        if (rows.isEmpty) {
+          return const Center(child: Text('ยังไม่มีสลิปที่ออกให้'));
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(12),
+          itemCount: rows.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 8),
+          itemBuilder: (context, i) {
+            final r = rows[i];
+            final isNew = '${r['viewedAt'] ?? ''}'.isEmpty;
+            return Card(
+              child: ListTile(
+                title: Text(
+                  '${_slipDate('${r['startDate']}')} – ${_slipDate('${r['endDate']}')}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(r['paid'] == true ? 'จ่ายแล้ว' : 'รอโอน'),
+                trailing: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '฿${thaiBaht(_n(r['netPay']))}',
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                    ),
+                    if (isNew)
+                      const Text('ใหม่', style: TextStyle(color: Colors.red, fontSize: 11)),
+                  ],
+                ),
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PayslipDetailScreen(token: widget.token, slip: r),
+                    ),
+                  );
+                  if (mounted) setState(() => _future = BvnApi().payslips(widget.token));
+                },
+              ),
+            );
+          },
+        );
+      },
+    ),
+  );
+}
+
+class PayslipDetailScreen extends StatefulWidget {
+  const PayslipDetailScreen({super.key, required this.token, required this.slip});
+  final String token;
+  final Map<String, dynamic> slip;
+  @override
+  State<PayslipDetailScreen> createState() => _PayslipDetailScreenState();
+}
+
+class _PayslipDetailScreenState extends State<PayslipDetailScreen> {
+  @override
+  void initState() {
+    super.initState();
+    BvnApi().markPayslipViewed(widget.token, '${widget.slip['payrollId']}');
+  }
+
+  Widget _row(String label, num amount, {bool minus = false, bool bold = false}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(
+      children: [
+        Expanded(child: Text(label, style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w400))),
+        Text(
+          '${minus && amount > 0 ? '-' : ''}${thaiBaht(amount)}',
+          style: TextStyle(
+            fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+            color: minus && amount > 0 ? Colors.red.shade700 : null,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.slip;
+    final items = (s['items'] is List ? s['items'] as List : const []).whereType<Map>().toList();
+    final leave = _n(s['paidLeaveDays']);
+    final outsource = s['outsource'] == true;
+    final itemEarn = items.where((i) => i['type'] == 'earning').fold<num>(0, (t, i) => t + _n(i['amount']));
+    final itemDed = items.where((i) => i['type'] != 'earning').fold<num>(0, (t, i) => t + _n(i['amount']));
+    final base = _n(s['baseGross']) - itemEarn + _n(s['absenceDeduction']) + _n(s['lateDeduction']);
+    return Scaffold(
+      appBar: AppBar(title: Text(outsource ? 'บิลค่าจ้าง' : 'สลิปเงินเดือน')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            '${_slipDate('${s['startDate']}')} – ${_slipDate('${s['endDate']}')}',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          Text(
+            s['paid'] == true ? 'จ่ายแล้ว ${_slipDate('${s['paidAt']}'.split('T').first)}' : 'รอโอน',
+            style: const TextStyle(color: Colors.black54),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                children: [
+                  _row('ค่าแรงฐาน · ทำงาน ${_n(s['workDays'])} วัน${leave > 0 ? ' + ลาได้รับค่าจ้าง $leave วัน' : ''}', base),
+                  if (_n(s['absenceDeduction']) > 0)
+                    _row('   หักขาดงาน ${_n(s['absentDays'])} วัน', _n(s['absenceDeduction']), minus: true),
+                  if (_n(s['lateDeduction']) > 0)
+                    _row('   หักมาสาย ${_n(s['lateMinutes'])} นาที', _n(s['lateDeduction']), minus: true),
+                  if (_n(s['otGross']) > 0) _row('ค่าล่วงเวลา (OT)', _n(s['otGross'])),
+                  for (final i in items.where((i) => i['type'] == 'earning'))
+                    _row('${i['label'] ?? 'รายได้อื่น'}', _n(i['amount'])),
+                  _row('เบี้ยขยัน', _n(s['attendanceBonus'])),
+                  const Divider(),
+                  _row('รวมรายได้', _n(s['grossPay']), bold: true),
+                  _row('หักเงินเบิกล่วงหน้า', _n(s['advanceDeduction']), minus: true),
+                  if (_n(s['sso']) > 0) _row('ประกันสังคม', _n(s['sso']), minus: true),
+                  if (_n(s['wht']) > 0)
+                    _row(outsource ? 'หัก ณ ที่จ่าย ${s['whtRate'] ?? ''}%' : 'ภาษีหัก ณ ที่จ่าย', _n(s['wht']), minus: true),
+                  for (final i in items.where((i) => i['type'] != 'earning'))
+                    _row('${i['label'] ?? 'หักอื่น'}', _n(i['amount']), minus: true),
+                  if (_n(s['otherDeduction']) - itemDed > 0.004)
+                    _row('หักอื่นๆ', _n(s['otherDeduction']) - itemDed, minus: true),
+                  const Divider(),
+                  _row('เงินได้สุทธิ', _n(s['netPay']), bold: true),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'ฉบับเต็มสำหรับพิมพ์ ขอได้จากฝ่ายบุคคล',
+            style: TextStyle(color: Colors.black54, fontSize: 12),
           ),
         ],
       ),

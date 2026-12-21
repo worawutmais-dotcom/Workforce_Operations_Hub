@@ -2441,7 +2441,7 @@ function payGroupBarHtml(){
       ${_payWeeklyOn?`<button type="button" role="tab" data-pay-group="daily" aria-selected="${_payGroup==="daily"}">พนักงานรายวัน · จ่ายรายสัปดาห์</button>`:""}
       ${_payHasOutsource?`<button type="button" role="tab" data-pay-group="outsource" aria-selected="${_payGroup==="outsource"}">Outsource</button>`:""}
     </div>
-    ${payWeekly()?`<div class="pay-week-bar"><button type="button" class="btn sub sm" data-pay-week="1">‹ สัปดาห์ก่อน</button><b>${esc(w.label)}</b><button type="button" class="btn sub sm" data-pay-week="-1" ${_payWeekOffset<=0?"disabled":""}>สัปดาห์ถัดไป ›</button></div>`:""}`;
+    ${payWeekly()?`<div class="pay-week-bar"><button type="button" class="btn sub sm" data-pay-week="1">‹ สัปดาห์ก่อน</button><b>${esc(w.label)}</b><button type="button" class="btn sub sm" data-pay-week="-1" ${_payWeekOffset<=0?"disabled":""}>สัปดาห์ถัดไป ›</button></div><div class="pay-week-open" id="payWeekOpen"></div>`:""}`;
 }
 function bindPayGroupBar(){
   const host=$("#payGroupBar"); if(!host) return;
@@ -2452,6 +2452,16 @@ function bindPayGroupBar(){
     else { const r=payrollRange("previous"); syncPayrollPeriod(r,"previous"); }
     bindPayGroupBar(); void doPreview($("#previewBtn"));
   });
+  // Weeks not yet locked (owner 2026-12-21): up to 12 back, from the first
+  // weekly run on; click one to open it.
+  const openBox=$("#payWeekOpen",host);
+  if(openBox) api("admin_list_payrolls").then(d=>{
+    const runs=(d.periods||[]).filter(x=>(x.payGroup||"all")==="daily"||(x.payGroup||"all")==="all");
+    const first=runs.map(x=>x.startDate).sort()[0]; if(!first) return;
+    const open=[]; for(let o=0;o<=12;o++){ const w=weeklyPayRange(o); if(w.start<first) break; if(!runs.some(x=>x.startDate<=w.end&&x.endDate>=w.start)) open.push({o,w}); }
+    openBox.innerHTML=open.length?`<span class="sub">ยังไม่ปิด ${open.length} สัปดาห์:</span> ${open.map(x=>`<button type="button" class="btn ${x.o===_payWeekOffset?"":"sub "}sm" data-open-week="${x.o}">${fmtDate(x.w.start)} – ${fmtDate(x.w.end)}</button>`).join(" ")}`:'<span class="badge good">ปิดครบทุกสัปดาห์แล้ว</span>';
+    openBox.querySelectorAll("[data-open-week]").forEach(b=>b.onclick=()=>{ _payWeekOffset=Number(b.dataset.openWeek); syncPayrollPeriod(weeklyPayRange(_payWeekOffset),"week"); bindPayGroupBar(); void doPreview($("#previewBtn")); });
+  }).catch(()=>{});
   host.querySelectorAll("[data-pay-week]").forEach(b=>b.onclick=()=>{
     _payWeekOffset=Math.max(0,_payWeekOffset+Number(b.dataset.payWeek));
     const w=weeklyPayRange(_payWeekOffset); syncPayrollPeriod(w,"week");
@@ -2725,7 +2735,12 @@ async function doPreview(btn){
       const nextFree=lockedOverlap.length?(()=>{ const d=new Date(String(lockedOverlap[0].endDate).slice(0,10)+"T00:00:00Z"); d.setUTCDate(d.getUTCDate()+1); return d.toISOString().slice(0,10); })():"";
       lastPreview={startDate:data.startDate, endDate:data.endDate, lines:data.lines, totalGross:data.totalGross, totalAdvance:data.totalAdvance, totalNet:data.totalNet, period:{start:data.startDate, end:data.endDate, label:""}};
       const box=$("#previewResult");
-      const incWarn=incompleteWarningHtml(data.incompleteDays);
+      // Today's check-in without check-out is a shift still running, not a
+      // problem to fix (owner 2026-12-21): keep it out of the action counts.
+      const todayIso=todayISO(), openToday=(data.incompleteDays||[]).filter(d=>d.date===todayIso&&d.issue==="no_checkout");
+      if(openToday.length) data.incompleteDays=(data.incompleteDays||[]).filter(d=>!openToday.includes(d));
+      const openTodayNote=openToday.length?`<div class="notice blue">วันนี้ยังไม่เลิกงาน <b>${fmtInt(openToday.length)} คน</b> · ไม่นับเป็นรายการต้องแก้ และยังไม่นำวันนี้ไปคิดเงิน</div>`:"";
+      const incWarn=openTodayNote+incompleteWarningHtml(data.incompleteDays);
       const lineByEmpIds=new Set((data.lines||[]).map(l=>l.employeeId));
       const incompleteCount=(data.incompleteDays||[]).length;
       const eligibleCount=(data.lines||[]).length;
@@ -3173,7 +3188,7 @@ async function doLock(btn){
   await withBtn(btn, async ()=>{
     try{
       const data=await api("admin_lock_payroll",{startDate:lastPreview.startDate, endDate:lastPreview.endDate, lockedBy:state.reviewer||"Admin", ...payGroupArg()});
-      toast("ล็อกงวด "+data.payrollId+" แล้ว","good"); loadPayrollHistory();
+      toast("ล็อกงวด "+data.payrollId+" แล้ว","good"); loadPayrollHistory(); await runAfterLock(data.payrollId);
     }catch(err){ toast(err.message,"bad"); }
   });
 }
@@ -3254,7 +3269,7 @@ async function viewSnapshot(payrollId){
       <table><thead><tr><th>พนักงาน</th><th class="num">ปกติ</th><th class="num">OT</th><th class="num">รวม</th><th>เอกสาร</th></tr></thead>
       <tbody>${(data.lines||[]).map(l=>{const issue=issueByEmployee[l.employeeId]; return `<tr><td class="person">${esc(empName(l.employeeId))}<span class="sub">${esc(l.employeeId)}</span></td>
         <td class="num">${fmtHours(l.regularMinutes)}</td><td class="num">${fmtHours(l.otMinutes)}</td>
-        <td class="num"><b>${fmtBaht(l.grossPay)}</b></td><td>${issue?`<span class="badge good">ออกสลิปแล้ว · ${fmtDateTime(issue.issuedAt)} · #${issue.issueCount||1}</span>`:"<span class=\"sub\">ยังไม่ออกสลิป</span>"}<br><button class="btn sub sm" data-payslip="${esc(l.employeeId)}">${issue?"ตรวจเวลา / พิมพ์ซ้ำ":"ตรวจ Timesheet"}</button></td></tr>`;}).join("")}</tbody></table></div>`);
+        <td class="num"><b>${fmtBaht(l.grossPay)}</b></td><td>${issue?`<span class="badge good">ออกสลิปแล้ว · ${fmtDateTime(issue.issuedAt)} · #${issue.issueCount||1}</span> ${issue.viewedAt?`<span class="badge good" title="เปิด ${issue.viewCount||1} ครั้ง">พนักงานเปิดอ่านแล้ว ${fmtDateTime(issue.viewedAt)}</span>`:'<span class="badge grey">ยังไม่เปิดในแอป</span>'}`:"<span class=\"sub\">ยังไม่ออกสลิป</span>"}<br><button class="btn sub sm" data-payslip="${esc(l.employeeId)}">${issue?"ตรวจเวลา / พิมพ์ซ้ำ":"ตรวจ Timesheet"}</button></td></tr>`;}).join("")}</tbody></table></div>`);
     body.append(tbl);
     const exp=el(`<button class="btn sub">ส่งออก CSV</button>`); exp.onclick=()=>exportCSV(data,"locked");
     const register=el(`<button class="btn sub">เปิดทะเบียนสลิป</button>`); register.onclick=()=>viewPayslipRegister(payrollId);
@@ -3295,6 +3310,16 @@ function prelockChecklist(period){
     let done=false; const finish=v=>{ if(done) return; done=true; resolve(v); };
     const body=el(`<div class="prelock"><div class="notice amber">ต้องแก้ ${items.length} รายการก่อนล็อกงวด ${fmtDate(period.start)} – ${fmtDate(period.end)} · การล็อกรวมพนักงานทุกคน แก้ได้ในรายการนี้เลย</div><div class="prelock-list"></div></div>`);
     const list=body.querySelector(".prelock-list");
+    // Bulk fill (owner 2026-12-21): forgotten check-outs/ins get the shift
+    // time in one click; each save goes through the normal audited edit.
+    let shiftIn="09:00", shiftOut="17:00";
+    try{ const st=(await api("admin_get_settings")).settings||{}; shiftIn=st.shift_start||shiftIn; shiftOut=st.shift_end||shiftOut; }catch(_){}
+    const timeCount=items.filter(i=>i.kind==="time").length;
+    if(timeCount>1){
+      const bulk=el(`<button class="btn ok sm" style="margin:8px 0">ใส่เวลาตามกะทุกรายการ (${timeCount}) · เข้า ${shiftIn} / ออก ${shiftOut}</button>`);
+      bulk.onclick=()=>withBtn(bulk,async()=>{ for(const b of [...list.querySelectorAll(".prelock-row:not(.done) [data-time-save]")]){ b.click(); await new Promise(r=>setTimeout(r,50)); while(b.disabled) await new Promise(r=>setTimeout(r,100)); } });
+      list.before(bulk);
+    }
     const next=el('<button class="btn" disabled>ไปขั้นล็อกงวด</button>'), cancel=el('<button class="btn sub">ปิด</button>');
     const refresh=()=>{ const left=list.querySelectorAll(".prelock-row:not(.done)").length; next.disabled=left>0; next.textContent=left?`เหลือ ${left} รายการ`:"ไปขั้นล็อกงวด"; };
     const markDone=(row,text)=>{ row.classList.add("done"); row.querySelector(".prelock-act").innerHTML=`<span class="badge good">${esc(text)}</span>`; refresh(); };
@@ -3303,7 +3328,7 @@ function prelockChecklist(period){
       const row=el(`<div class="prelock-row"><div class="prelock-what"><b>${who}</b><small>${fmtDate(it.date)} · ${it.kind==="ot"?`OT รออนุมัติ ${fmtHours(it.minutes)}${it.reason?" · "+esc(it.reason):""}`:it.field==="check_out"?"ไม่มีเวลาออกงาน":"ไม่มีเวลาเข้างาน"}</small></div><div class="prelock-act"></div></div>`);
       const act=row.querySelector(".prelock-act");
       if(it.kind==="time"){
-        const inp=el(`<input type="time" aria-label="เวลา${it.field==="check_out"?"ออก":"เข้า"}งาน" value="${it.field==="check_out"?"17:00":"09:00"}">`), save=el('<button class="btn sm">บันทึกเวลา</button>');
+        const inp=el(`<input type="time" aria-label="เวลา${it.field==="check_out"?"ออก":"เข้า"}งาน" value="${it.field==="check_out"?shiftOut:shiftIn}">`), save=el('<button class="btn sm" data-time-save>บันทึกเวลา</button>');
         save.onclick=()=>withBtn(save,async()=>{ try{ await api("admin_set_attendance_time",{employeeId:it.employeeId,date:it.date,eventType:it.field,expectedTime:"",time:inp.value}); markDone(row,"บันทึก "+inp.value); }catch(err){ toast(err.message,"bad"); } });
         act.append(inp,save);
       }else{
@@ -3323,6 +3348,17 @@ function prelockChecklist(period){
 // Before a run is locked (owner 2026-12-20): 1) review advance installments
 // due this run and choose who is deducted, 2) preview slips/bills, 3) confirm
 // totals. Nothing is locked until step 3 is confirmed.
+// One-step close (owner 2026-12-21): what to do right after the lock.
+let _afterLock=null;
+async function runAfterLock(payrollId){
+  const opt=_afterLock; _afterLock=null; if(!opt||!payrollId) return;
+  try{
+    if(opt.payRef){ await api("admin_mark_payroll_paid",{payrollId,paymentReference:opt.payRef}); toast("บันทึกจ่ายแล้ว · "+opt.payRef,"good"); }
+    // Popups need a click, so open the issue screen; its button prints all.
+    if(opt.issueAll) await viewSnapshot(payrollId);
+  }catch(err){ toast(err.message,"bad"); }
+  try{ loadPayrollHistory(); }catch(_){}
+}
 function preIssueReview(period){
   return new Promise(async resolve=>{
     let done=false; const finish=v=>{ if(done) return; done=true; resolve(v); };
@@ -3365,6 +3401,8 @@ function preIssueReview(period){
           ${t("otherDeduction")?`<tr><td>หักอื่นๆ</td><td class="num">-${fmtBaht(t("otherDeduction"))}</td></tr>`:""}
           <tr class="tot"><td><b>ยอดโอนรวม</b></td><td class="num"><b>${fmtBaht(t("netPay"))}</b></td></tr></tbody></table>
           <div class="notice amber" style="margin-top:10px">กดแล้ว: ล็อกงวด ${fmtDate(period.start)} – ${fmtDate(period.end)} · บันทึกการหักเงินเบิกจริง · แก้ยอดไม่ได้จนกว่าเจ้าของปลดล็อก</div>`;
+        html+=`<div class="preissue-after" style="margin-top:12px;display:grid;gap:8px"><label class="check"><input type="checkbox" id="piIssueAll" checked> เปิดหน้าออก${docName}ทุกคนต่อทันทีหลังล็อก</label>
+          <div class="field" style="margin:0"><label>เลขอ้างอิงการโอน (ไม่บังคับ · ใส่แล้วบันทึกว่าจ่ายแล้วทันที)</label><input id="piPayRef" maxlength="160" placeholder="เช่น โอน KBank 21/12"></div></div>`;
         back.textContent="‹ ย้อนกลับ"; next.textContent=`ยืนยัน ล็อกงวด และออก${docName}`;
       }
       body.innerHTML=html;
@@ -3377,7 +3415,7 @@ function preIssueReview(period){
       body.querySelectorAll("[data-pi-slip]").forEach(b=>b.onclick=()=>draftPayslip(period,b.dataset.piSlip));
     };
     back.onclick=()=>{ if(step===1){ closeModal(); finish(false); } else { step--; draw(); } };
-    next.onclick=()=>{ if(step<3){ step++; draw(); } else { finish(true); closeModal(); } };
+    next.onclick=()=>{ if(step<3){ step++; draw(); } else { _afterLock={issueAll:!!$("#piIssueAll",body)?.checked, payRef:($("#piPayRef",body)?.value||"").trim()}; finish(true); closeModal(); } };
     draw();
     openModal(`ตรวจก่อนออก${docName} · ${fmtDate(period.start)} – ${fmtDate(period.end)}`,body,[back,next]);
     modalCloseHook=()=>finish(false);
@@ -3393,7 +3431,7 @@ async function lockThenIssue(period, employeeId){
       if(!await prelockChecklist(period)) return false;
       if(!await preIssueReview(period)) return false;
       const d=await api("admin_lock_payroll",{startDate:period.start,endDate:period.end,lockedBy:state.reviewer||"Admin",...payGroupArg()});
-      payrollId=d.payrollId; toast("ล็อกงวด "+payrollId+" แล้ว","good");
+      payrollId=d.payrollId; toast("ล็อกงวด "+payrollId+" แล้ว","good"); if(_afterLock) _afterLock.issueAll=false; await runAfterLock(payrollId);
       try{ loadPayrollHistory(); }catch(_){}
     }
     await issuePayslip({payrollId,startDate:period.start,endDate:period.end},employeeId);
@@ -4080,6 +4118,18 @@ async function renderOwner(){
   }catch(err){ errorBox(node, err, renderOwner); }
 }
 
+// Record approved leave for a missed day (owner 2026-12-21).
+function addLeaveDialog(pre, refresh){
+  const body=el(`<div><div class="notice blue"><b>${esc(pre.name||empName(pre.employeeId))} (${esc(pre.employeeId)})</b> · บันทึกเป็นวันลาที่อนุมัติแล้ว วันนี้จะไม่ถูกนับเป็นขาดงาน</div>
+    <div class="grid2"><div class="field"><label>ประเภท</label><select id="lvType"><option>ลาป่วย</option><option>ลากิจ</option><option>ลาพักร้อน</option></select></div>
+    <div class="field"><label>ถึงวันที่</label><input id="lvEnd" type="date" value="${esc(pre.date)}" min="${esc(pre.date)}"></div></div>
+    <div class="field"><label>เหตุผล (ไม่บังคับ)</label><input id="lvReason" maxlength="300" placeholder="เช่น แจ้งทางโทรศัพท์"></div>
+    <p class="sub">เริ่มวันที่ ${fmtDate(pre.date)} · ระบบนับสิทธิลาตามโควตาเหมือนใบลาปกติ</p></div>`);
+  const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
+  const ok=el(`<button class="btn ok">บันทึกวันลา</button>`);
+  ok.onclick=()=>withBtn(ok,async()=>{ try{ await api("admin_add_leave",{employeeId:pre.employeeId,startDate:pre.date,endDate:$("#lvEnd",body).value||pre.date,leaveType:$("#lvType",body).value,reason:$("#lvReason",body).value}); clearApiReadCache(); closeModal(); toast("บันทึกวันลาแล้ว","good"); if(typeof refresh==="function") refresh(); }catch(err){ toast(err.message,"bad"); } });
+  openModal("บันทึกเป็นวันลา",body,[cancel,ok]);
+}
 function openAttendanceRecordDialog(day, refresh){
   if(!day) return;
   const today=todayISO(), isToday=day.date===today;
@@ -4107,7 +4157,8 @@ function openAttendanceRecordDialog(day, refresh){
       if(nIn&&nOut&&pmHM(nOut)<=pmHM(nIn)){ toast("เวลาออกต้องหลังเวลาเข้า","bad"); return; }
       try{ for(const [field,time] of jobs){ await api("admin_set_attendance_time",{employeeId:empId,date:day.date,eventType:field,expectedTime:field==="check_in"?curIn:curOut,time}); } toast("บันทึกการแก้ไขเวลาแล้ว","good"); closeModal(); refreshAfter(); }catch(e){ toast(e.message,"bad"); }
     });
-    openModal("แก้ไขเวลา · "+fmtDate(day.date),body,[close,save]); return;
+    const asLeave=el(`<button class="btn sub">บันทึกเป็นวันลา</button>`); asLeave.onclick=()=>addLeaveDialog({employeeId:empId,name,date:day.date},refreshAfter);
+    openModal("แก้ไขเวลา · "+fmtDate(day.date),body,[close,...(!curIn&&!curOut&&day.date<=today?[asLeave]:[]),save]); return;
   }
   const actions=[close];
   if(isToday&&!curIn){ const checkIn=el(`<button class="btn ok">ลงเวลาเข้า</button>`); checkIn.onclick=()=>adminClock("check_in",empId,()=>{closeModal(); refreshAfter();},checkIn); actions.push(checkIn); }

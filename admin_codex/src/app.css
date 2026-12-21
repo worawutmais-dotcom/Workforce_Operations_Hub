@@ -5144,3 +5144,4 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 .obp-meta{display:flex;justify-content:space-between;gap:10px;margin:10px 0}.obp-meta span{color:var(--muted,#6b7a8c)}
 .obill-preview table{width:100%;border-collapse:collapse}.obill-preview th{background:#173a63;color:#fff;font-weight:500;text-align:left;padding:6px 8px}.obill-preview td{padding:6px 8px;border-bottom:1px solid var(--line,#dfe6ee)}.obill-preview .num{text-align:right;font-variant-numeric:tabular-nums}
 .obp-sum{margin:10px 0 0 auto;width:100%;max-width:280px}.obp-sum div{display:flex;justify-content:space-between;padding:3px 0}.obp-sum .t{border-top:2px solid #173a63;margin-top:4px;padding-top:6px;font-weight:700;font-size:15px}
+.pay-week-open{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}

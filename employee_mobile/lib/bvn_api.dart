@@ -429,6 +429,25 @@ class BvnApi {
     _invalidate('advances:$token');
   }
 
+  // Issued payslips (owner 2026-12-21).
+  Future<List<Map<String, dynamic>>> payslips(String token) =>
+      _cached('payslips:$token', const Duration(seconds: 30), () async {
+        final data =
+            (await post({'action': 'employee_payslips', 'mobileToken': token}))['data']
+                as Map<String, dynamic>?;
+        final rows = data?['payslips'];
+        return rows is List
+            ? rows.whereType<Map<String, dynamic>>().toList()
+            : <Map<String, dynamic>>[];
+      });
+
+  Future<void> markPayslipViewed(String token, String payrollId) async {
+    try {
+      await post({'action': 'employee_payslip_viewed', 'mobileToken': token, 'payrollId': payrollId});
+    } catch (_) {}
+    _invalidate('payslips:$token');
+  }
+
   static final Map<String, Map<String, dynamic>> advanceRule = {};
 
   Future<List<Map<String, dynamic>>> advances(String token) =>
