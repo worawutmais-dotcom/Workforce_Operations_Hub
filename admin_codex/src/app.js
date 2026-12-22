@@ -7075,9 +7075,13 @@ async function autoCheckRunDialog(){
       if(!ruleBy[id]?.hasRule&&!isOutsourceEmp(id)) must.push("ยังไม่ตั้งเรต");
       (l.reviewIssues||[]).forEach(x=>must.push(String(x)));
       const appr={}; reqs.filter(r=>r.employeeId===id&&r.status==="approved").forEach(r=>appr[r.workDate]=(appr[r.workDate]||0)+Number(r.requestedMinutes||0));
-      let overNoOt=0, otTooMuch=0, unpaidOver=0;
+      let overNoOt=0, otTooMuch=0, unpaidOver=0; const otCand=[];
       (ds||[]).forEach(d=>{ if(!d.checkOut) return; const extra=Math.max(0,pmHM(d.checkOut)-pmHM(shiftEnd)), full=otRoundMin(extra,mode);
         if(extra>0) unpaidOver+=Math.max(0,extra-(appr[d.date]||0));
+        // OT suggestions for the tick list (owner 2026-12-22)
+        const pr=pend.find(r=>r.workDate===d.date);
+        if(pr){ const give=Math.min(otRoundMin(Number(pr.requestedMinutes||0),mode),full); otCand.push({kind:"pending",date:d.date,out:d.checkOut,extra,give,asked:Number(pr.requestedMinutes||0),requestId:pr.requestId,reason:pr.reason||""}); }
+        else if(full>=60&&!appr[d.date]) otCand.push({kind:"new",date:d.date,out:d.checkOut,extra,give:full});
         if(full>=60&&!appr[d.date]&&!pend.some(r=>r.workDate===d.date)) overNoOt++;
         if(appr[d.date]&&appr[d.date]>extra) otTooMuch++; });
       if(otTooMuch) warn.push("OT ที่ให้เกินเวลาจริง "+otTooMuch+" วัน");
@@ -7090,7 +7094,7 @@ async function autoCheckRunDialog(){
       const pl=prevBy[id]; let diff=null;
       if(pl&&Number(pl.netPay||0)>0){ diff=(Number(l.netPay||0)-Number(pl.netPay))/Number(pl.netPay); if(Math.abs(diff)>=0.2) warn.push("สุทธิ"+(diff>0?"เพิ่ม":"ลด")+" "+Math.round(Math.abs(diff)*100)+"% จากงวดก่อน ("+fmtBaht(pl.netPay)+")"); }
       const level=must.length?"must":warn.length?"warn":"ok";
-      return {l,must,warn,level,reviewed:!!l.reviewedAt,unpaidOver,prevNet:pl?Number(pl.netPay||0):null};
+      return {l,must,warn,level,reviewed:!!l.reviewedAt,unpaidOver,prevNet:pl?Number(pl.netPay||0):null,otCand};
     });
     // People with only incomplete days have no pay line yet; list them too.
     const incBy={}; (pv.incompleteDays||[]).forEach(d=>{ if(!lines.some(l=>l.employeeId===d.employeeId)) incBy[d.employeeId]=(incBy[d.employeeId]||0)+1; });
@@ -7104,7 +7108,7 @@ async function autoCheckRunDialog(){
       +acSummaryHtml(rows.filter(r=>!r.noLine),comparable?prior:null,prior&&!comparable)
       +'<p class="sub" style="margin:8px 0">ตรวจให้แล้ว: เวลาไม่ครบ · OT รออนุมัติ · OT เกินเวลาจริง · อยู่เกินกะไม่มี OT · สาย/ขาด · ไม่มีเรต · เงินเบิกหักไม่ครบ · สุทธิ ฿0</p>'
       +'<div class="table-wrap"><table class="ac-table"><thead><tr><th>พนักงาน</th><th>ผลตรวจ</th><th>สุทธิ</th><th></th></tr></thead><tbody>'
-      +rows.map(r=>'<tr class="ac-'+r.level+'"><td><b>'+esc(empName(r.l.employeeId))+'</b><br><span class="sub">'+esc(r.l.employeeId)+(r.reviewed?' · ✓ ยืนยันแล้ว':'')+'</span></td><td>'+(r.must.map(t=>chip(t,"must")).join("")+r.warn.map(t=>chip(t,"warn")).join("")||chip("ไม่พบปัญหา","ok"))+'</td><td class="num">'+fmtBaht(r.l.netPay||0)+'</td><td><button class="btn sub sm" data-ac-open="'+esc(r.l.employeeId)+'">เปิด Timesheet</button></td></tr>').join("")
+      +rows.map(r=>'<tr class="ac-'+r.level+'"><td><b>'+esc(empName(r.l.employeeId))+'</b><br><span class="sub">'+esc(r.l.employeeId)+(r.reviewed?' · ✓ ยืนยันแล้ว':'')+'</span></td><td>'+(r.must.map(t=>chip(t,"must")).join("")+r.warn.map(t=>chip(t,"warn")).join("")||chip("ไม่พบปัญหา","ok"))+acOtListHtml(r)+'</td><td class="num">'+fmtBaht(r.l.netPay||0)+'</td><td><button class="btn sub sm" data-ac-open="'+esc(r.l.employeeId)+'">เปิด Timesheet</button></td></tr>').join("")
       +'</tbody></table></div>';
     body.querySelectorAll("[data-ac-open]").forEach(b=>b.onclick=()=>{ const ln=lines.find(x=>x.employeeId===b.dataset.acOpen); if(!ln){ closeModal(); ownerState.emp=b.dataset.acOpen; ownerState.pmSel=b.dataset.acOpen; return go("owner"); } payrollTimesheetDialog(ln,{...period,periodBlocked:true}); });
     const bulk=async(list,btn)=>withBtn(btn,async()=>{ let ok=0; const fail=[];
@@ -7112,6 +7116,28 @@ async function autoCheckRunDialog(){
       clearApiReadCache(); toast("ยืนยันผลตรวจ "+ok+" คน"+(fail.length?" · ไม่สำเร็จ "+fail.length:""),fail.length?"bad":"good"); if(fail.length) console.warn(fail);
       await refreshPayrollPreviewInPlace(); autoCheckRunDialog(); });
     const foot=[close];
+    const otBoxes=[...body.querySelectorAll("[data-ac-ot]")];
+    if(otBoxes.length){
+      const allT=el('<label class="check ac-ot-all"><input type="checkbox" checked> ติ๊กทั้งหมด</label>');
+      const otBtn=el('<button class="btn">ให้ OT ที่ติ๊ก</button>');
+      const otSum=()=>{ const on=otBoxes.filter(b=>b.checked), give=on.filter(b=>b.dataset.mode!=="reject"), rej=on.length-give.length;
+        const min=give.reduce((t,b)=>t+Number(b.closest(".ac-ot").querySelector("[data-ac-min]")?.value||0),0);
+        otBtn.textContent=on.length?"บันทึก OT ที่ติ๊ก · ให้ "+give.length+" วัน "+fmtHours(min)+(rej?" · ปฏิเสธ "+rej:""):"ยังไม่ได้ติ๊ก OT"; otBtn.disabled=!on.length; };
+      allT.querySelector("input").onchange=e=>{ otBoxes.forEach(b=>b.checked=e.target.checked); otSum(); };
+      body.addEventListener("input",otSum); body.addEventListener("change",otSum); otSum();
+      otBtn.onclick=()=>withBtn(otBtn,async()=>{ let ok=0; const fail=[];
+        for(const b of otBoxes.filter(x=>x.checked)){ const box=b.closest(".ac-ot"), emp=box.dataset.emp, date=box.dataset.date, kind=box.dataset.kind, rid=box.dataset.rid;
+          const min=Math.max(0,Math.round(Number(box.querySelector("[data-ac-min]")?.value||0)));
+          try{
+            if(b.dataset.mode==="reject"){ await api("admin_review_time_request",{requestId:rid,decision:"rejected",reviewer:state.reviewer||"Admin",reviewerNote:"ไม่ครบ 1 ชม. · ตรวจทั้งงวด"}); }
+            else if(kind==="pending"){ if(min!==Number(box.dataset.asked)) await api("admin_update_time_request",{requestId:rid,workDate:date,minutes:min,reason:box.dataset.reason||"OT"}); await api("admin_review_time_request",{requestId:rid,decision:"approved",reviewer:state.reviewer||"Admin",reviewerNote:"อนุมัติจากตรวจทั้งงวด"}); }
+            else { if(!(min>0)) continue; await api("admin_add_overtime",{employeeId:emp,workDate:date,requestedMinutes:min,reason:"เกินกะ · ให้จากตรวจทั้งงวด",reviewer:state.reviewer||"Admin"}); const q=(await pendingOtFor(emp,date,date))[0]; if(q) await api("admin_review_time_request",{requestId:q.requestId,decision:"approved",reviewer:state.reviewer||"Admin",reviewerNote:"ให้จากตรวจทั้งงวด"}); }
+            ok++;
+          }catch(e){ fail.push(empName(emp)+" "+fmtDate(date)+": "+e.message); } }
+        clearApiReadCache(); toast("บันทึก OT "+ok+" รายการ"+(fail.length?" · ไม่สำเร็จ "+fail.length:""),fail.length?"bad":"good"); if(fail.length) console.warn(fail);
+        await refreshPayrollPreviewInPlace(); autoCheckRunDialog(); });
+      foot.push(allT,otBtn);
+    }
     if(warnTodo.length){ const b=el('<button class="btn sub">ยืนยันคนที่ควรดูด้วย ('+warnTodo.length+')</button>'); b.title="ยืนยันว่าดูรายการที่ควรดูแล้ว ไม่ต้องแก้"; b.onclick=()=>{ if(confirm("ยืนยันผลตรวจ "+warnTodo.length+" คนที่มีรายการควรดู (สาย/ขาด/อยู่เกินกะ) ว่าตรวจแล้ว ไม่ต้องแก้?")) bulk(warnTodo,b); }; foot.push(b); }
     const allReviewed=rows.length>0&&rows.every(r=>r.reviewed&&!r.noLine)&&!c.must;
     if(allReviewed){
@@ -7149,4 +7175,15 @@ function acSummaryHtml(rows,prior,partial){
       +(prior&&cmpN?'<div class="sub" style="margin-top:6px">เทียบงวดก่อน ('+esc(prior.payrollId)+', '+cmpN+' คนที่มีทั้งสองงวด): '+(curCmp>=prevNet?"+":"−")+fmtBaht(Math.abs(curCmp-prevNet))+'</div>':'<div class="sub" style="margin-top:6px">'+(partial?'งวดนี้จำนวนวันไม่เท่างวดก่อน · ไม่เทียบยอด':'ยังไม่มีงวดก่อนที่ล็อกไว้ให้เทียบ')+'</div>')+'</section>'
     +'<section class="ac-box"><h4>ระบบตัดให้อัตโนมัติ</h4>'+(cuts||'<div class="sub">งวดนี้ไม่มีรายการที่ถูกตัด</div>')+'<div class="sub" style="margin-top:6px">ตามกฎในหน้าตั้งค่า (กะงาน · ปัด OT เต็มชั่วโมง · หักสาย) · ถ้าต้องการจ่ายส่วนที่ตัด ให้เปิด Timesheet ของคนนั้น</div></section>'
     +'</div>';
+}
+
+function acOtListHtml(r){
+  if(!r.otCand||!r.otCand.length) return "";
+  return '<div class="ac-ot-list">'+r.otCand.map(c=>{
+    const short=c.kind==="pending"&&c.give<60;
+    return '<label class="ac-ot'+(short?' is-reject':'')+'" data-emp="'+esc(r.l.employeeId)+'" data-date="'+esc(c.date)+'" data-kind="'+c.kind+'" data-rid="'+esc(c.requestId||"")+'" data-asked="'+(c.asked||0)+'" data-reason="'+esc(c.reason||"")+'">'
+      +'<input type="checkbox" checked data-ac-ot'+(short?' data-mode="reject"':'')+'>'
+      +'<span class="ac-ot-d">'+fmtDate(c.date)+'</span><span class="sub">ออก '+esc(c.out)+' · เกินกะ '+fmtHours(c.extra)+(c.kind==="pending"?' · ขอ '+fmtHours(c.asked):'')+'</span>'
+      +(short?'<span class="ac-ot-tag">ไม่ถึง 1 ชม. → ปฏิเสธ</span>':'<span class="ac-ot-give">ให้ <input type="number" data-ac-min min="0" step="30" value="'+c.give+'"> นาที</span>')
+      +'</label>'; }).join("")+'</div>';
 }

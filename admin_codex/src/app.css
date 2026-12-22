@@ -5357,3 +5357,11 @@ tr.ac-must td:first-child{box-shadow:inset 3px 0 0 #ea580c}tr.ac-warn td:first-c
 .ac-li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:13px}.ac-li b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .ac-li.strong{border-top:1px solid var(--line);margin-top:3px;padding-top:5px}.ac-li.total{border-top:2px solid var(--line);margin-top:4px;padding-top:6px;font-size:14px}
 @media (max-width:760px){.ac-sumgrid,.ac-summary{grid-template-columns:1fr 1fr}}
+.ac-ot-list{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.ac-ot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 8px;border:1px dashed var(--line);border-radius:8px;font-size:12px;cursor:pointer}
+.ac-ot:has(input[data-ac-ot]:checked){border-style:solid;border-color:#86c98a;background:#f2fbf2}
+.ac-ot.is-reject:has(input[data-ac-ot]:checked){border-color:#f2b38a;background:#fff6ef}
+.ac-ot-d{font-weight:700}.ac-ot-give input{width:64px;min-height:26px;padding:2px 6px}.ac-ot-tag{color:#9a3412;font-weight:600}
+.ac-ot-all{margin-right:auto}
+:root[data-theme="dark"] .ac-ot:has(input[data-ac-ot]:checked){background:#12301a;border-color:#2f7d3a}
+:root[data-theme="dark"] .ac-ot.is-reject:has(input[data-ac-ot]:checked){background:#3a1f0e;border-color:#9a4a1a}
