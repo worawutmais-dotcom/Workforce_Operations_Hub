@@ -4,10 +4,10 @@ const handler = fs.readFileSync('supabase/functions/swift-handler/index.ts', 'ut
 const mirror = fs.readFileSync('supabase/functions/bvn-api/index.ts', 'utf8');
 
 const checks = [
-  ['defines a locked-period lookup by work date', handler.includes('async function lockedPayrollForDate(workDate: string)')],
-  ['blocks approval of OT inside a locked payroll period', handler.includes('const lockedPayroll = decision === "approved" ? await lockedPayrollForDate(request.work_date) : ""')],
-  ['blocks new admin OT inside a locked payroll period', handler.includes('const lockedPayroll = await lockedPayrollForDate(workDate)')],
-  ['blocks manual attendance edits inside a locked payroll period', handler.includes('await ensurePayrollDateEditable(date)')],
+  ['defines a locked-period lookup by work date', handler.includes('async function lockedPayrollForDate(workDate: string, employeeId: string, end = workDate)')],
+  ['blocks approval of OT inside a locked payroll period', handler.includes('const lockedPayroll = decision === "approved" ? await lockedPayrollForDate(request.work_date, request.employee_id) : ""')],
+  ['blocks new admin OT inside a locked payroll period', handler.includes('const lockedPayroll = await lockedPayrollForDate(workDate, employeeId)')],
+  ['blocks manual attendance edits inside a locked payroll period', handler.includes('await ensurePayrollDateEditable(date, employeeId)')],
   ['keeps both deployed handler sources identical', handler === mirror],
 ];
 

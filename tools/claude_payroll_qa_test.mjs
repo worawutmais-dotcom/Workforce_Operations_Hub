@@ -215,6 +215,27 @@ check("range: half month ok",()=>assert.equal(api.payrollRangeError("2026-12-16"
 check("range: end before start refused",()=>assert.notEqual(api.payrollRangeError("2026-12-31","2026-12-01"),""));
 check("range: month 13 / 30 Feb refused",()=>{ assert.notEqual(api.payrollRangeError("2026-13-01","2026-13-31"),""); assert.notEqual(api.payrollRangeError("2027-02-01","2027-02-30"),""); });
 check("range: 3 years refused",()=>assert.notEqual(api.payrollRangeError("2024-01-01","2026-12-31"),""));
+// Payroll review must cover time evidence, even if the gross amount did not change.
+records={employees:[{employee_id:"A",status:"active"}],payroll_rules:[rule(18000,"2026-01-01")],
+  settings:[...baseSettings,{key:"shift_end",value:"17:30"}],attendance_log:shifts("A",["2026-12-01"])};
+const review=()=>previewPayroll("2026-12-01","2026-12-01");
+const firstReview=line(await review());
+records.payroll_staff_reviews=[{employee_id:"A",period_start:"2026-12-01",period_end:"2026-12-01",
+  fingerprint:firstReview.reviewToken,reviewer:"QA",reviewed_at:"2026-12-02"}];
+assert.equal(line(await review()).reviewedBy,"QA");
+records.attendance_log=shifts("A",["2026-12-01"],"08:31","18:45");
+assert.equal(line(await review()).reviewedBy,"");
+const request={employee_id:"A",request_id:"test",work_date:"2026-12-01",request_type:"overtime",requested_minutes:105,status:"approved"};
+records.time_requests=[request];
+assert.match((await review()).reviewIssues[0].message,/75/);
+request.requested_minutes=60;
+assert.equal((await review()).reviewIssues.length,0);
+assert.equal(line(await review()).otMinutes,60);
+records.payroll_rules[0].ot_enabled=false;
+assert.match((await review()).reviewIssues[0].message,/ปิดสิทธิ/);
+records.employees[0].status="inactive";
+assert.equal((await review()).lines.length,0);
+assert.ok((await review()).reviewIssues.length);
 for(const r of results) console.log(r.join(" | "));
 const failed=results.filter(r=>r[0]==="FAIL");
 console.log(`CLAUDE_PAYROLL_QA ${results.length-failed.length}/${results.length} passed`);

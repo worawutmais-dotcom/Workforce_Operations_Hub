@@ -31,6 +31,11 @@ jobs:
       - name: Admin console JS parses
         run: node -e "const fs=require('fs');new Function(fs.readFileSync('admin_codex/src/app.js','utf8'));console.log('app.js parse OK')"
 
+      - name: Payroll review and employee lock checks
+        run: |
+          node tools/locked_payroll_guard_contract_test.mjs
+          node tools/claude_payroll_qa_test.mjs
+
       - name: Admin redesign contract
         run: node tools/admin_redesign_contract_test.mjs
 
