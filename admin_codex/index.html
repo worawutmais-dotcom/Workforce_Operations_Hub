@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-DjDTXE3K9GIO3cRYMC9H65n7mWulwsmULQGoGAeYFB4=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-hS2fludfUCp+G1d68/Ycy7+wq3UueJDMJVU81r0h0Bk=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -8649,7 +8649,12 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
     const refreshPayrollReview=()=>{ closeModal(); void reopen(); };
     // Per-person OT and slip items (owner 2026-12-21): decide OT day by day
     // and add named earnings/deductions without leaving this review.
-    const reopen=async()=>{ if(period.fromSheet){ void refreshOwnerTimesheetInPlace(); return refreshSheetPayroll(period,line.employeeId); } await refreshPayrollPreviewInPlace(); const nl=(lastPreview?.lines||[]).find(x=>x.employeeId===line.employeeId); if(!nl) return; let blocked=period.periodBlocked; if(blocked){ try{ const left=await pendingOtFor('',period.start,period.end); blocked=left.length>0||(lastPreview?.incompleteDays||[]).length>0; }catch(_){} } await payrollTimesheetDialog(nl,{...period,periodBlocked:blocked},null,{inPlace:true}); };
+    const reopen=async()=>{ if(period.fromSheet){ void refreshOwnerTimesheetInPlace(); return refreshSheetPayroll(period,line.employeeId); } await refreshPayrollPreviewInPlace();
+      // A realtime refresh can start a second recalculation that cancels this
+      // one; wait for whichever finishes instead of giving up (owner 2026-12-22).
+      const findLine=()=>(lastPreview?.lines||[]).find(x=>x.employeeId===line.employeeId);
+      let nl=findLine(); for(let i=0;!nl&&i<60;i++){ await new Promise(r=>setTimeout(r,150)); nl=findLine(); }
+      if(!nl) nl=line; let blocked=period.periodBlocked; if(blocked){ try{ const left=await pendingOtFor('',period.start,period.end); blocked=left.length>0||(lastPreview?.incompleteDays||[]).length>0; }catch(_){} } await payrollTimesheetDialog(nl,{...period,periodBlocked:blocked},null,{inPlace:true}); };
     const extras=el('<div class="ts-extras"></div>');
     body.querySelector(".panel")?.before(extras);
     let unsavedOt=()=>false, applyOt;

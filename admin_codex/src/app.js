@@ -3197,7 +3197,12 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
     const refreshPayrollReview=()=>{ closeModal(); void reopen(); };
     // Per-person OT and slip items (owner 2026-12-21): decide OT day by day
     // and add named earnings/deductions without leaving this review.
-    const reopen=async()=>{ if(period.fromSheet){ void refreshOwnerTimesheetInPlace(); return refreshSheetPayroll(period,line.employeeId); } await refreshPayrollPreviewInPlace(); const nl=(lastPreview?.lines||[]).find(x=>x.employeeId===line.employeeId); if(!nl) return; let blocked=period.periodBlocked; if(blocked){ try{ const left=await pendingOtFor('',period.start,period.end); blocked=left.length>0||(lastPreview?.incompleteDays||[]).length>0; }catch(_){} } await payrollTimesheetDialog(nl,{...period,periodBlocked:blocked},null,{inPlace:true}); };
+    const reopen=async()=>{ if(period.fromSheet){ void refreshOwnerTimesheetInPlace(); return refreshSheetPayroll(period,line.employeeId); } await refreshPayrollPreviewInPlace();
+      // A realtime refresh can start a second recalculation that cancels this
+      // one; wait for whichever finishes instead of giving up (owner 2026-12-22).
+      const findLine=()=>(lastPreview?.lines||[]).find(x=>x.employeeId===line.employeeId);
+      let nl=findLine(); for(let i=0;!nl&&i<60;i++){ await new Promise(r=>setTimeout(r,150)); nl=findLine(); }
+      if(!nl) nl=line; let blocked=period.periodBlocked; if(blocked){ try{ const left=await pendingOtFor('',period.start,period.end); blocked=left.length>0||(lastPreview?.incompleteDays||[]).length>0; }catch(_){} } await payrollTimesheetDialog(nl,{...period,periodBlocked:blocked},null,{inPlace:true}); };
     const extras=el('<div class="ts-extras"></div>');
     body.querySelector(".panel")?.before(extras);
     let unsavedOt=()=>false, applyOt;
