@@ -5859,14 +5859,18 @@ function printInvoice(i){
 // employee's LOCKED payroll periods in the same calendar year (preview periods
 // are excluded so YTD only reflects finalised pay). Resilient: returns null on
 // any failure so the slip still prints without the YTD block.
+const ytdRunCache=new Map();
 async function payslipYtd(employeeId, year){
   try{
     const list=await api("admin_list_payrolls");
     const periods=(list.periods||[]).filter(p=>String(p.status)==="locked"&&String(p.startDate||"").slice(0,4)===String(year));
     if(!periods.length) return null;
     let gross=0, sso=0, count=0;
-    for(const p of periods){
-      const det=await api("admin_get_payroll",{payrollId:p.payrollId}).catch(()=>null);
+    // Locked runs never change: fetch them in parallel and reuse across a
+    // batch of slips (owner 2026-12-22: issue-all spent ~13 s per slip here).
+    const dets=await Promise.all(periods.map(p=>{ const k=p.payrollId+"|"+(p.lockedAt||""); let c=ytdRunCache.get(k); if(!c){ c=api("admin_get_payroll",{payrollId:p.payrollId}).catch(()=>{ ytdRunCache.delete(k); return null; }); ytdRunCache.set(k,c); } return c; }));
+    for(let i=0;i<periods.length;i++){
+      const det=dets[i];
       const ln=det&&(det.lines||[]).find(x=>x.employeeId===employeeId);
       // Count only the runs this person was paid in (monthly, weekly, outsource runs share the list).
       if(ln){ gross+=Number(ln.grossPay||0); sso+=Number(ln.sso||0); count++; }
@@ -6011,11 +6015,20 @@ async function issueAllPayslips(data){
   const pages=[], failed=[];
   payslipCapture=pages;
   try{
-    for(const l of lines){
-      try{
-        const r=await api("admin_issue_payslip",{payrollId:data.payrollId,startDate:data.startDate,endDate:data.endDate,employeeId:l.employeeId});
-        await printPayslip(r.line,{start:r.startDate,end:r.endDate,payrollId:r.payrollId,lockedAt:r.lockedAt,paidAt:r.paidAt,paymentReference:r.paymentReference},false,r.issuerSettings||{});
-      }catch(err){ failed.push(empName(l.employeeId)+": "+err.message); }
+    // Issue in parallel (5 at a time) and render in run order afterwards
+    // (owner 2026-12-22: was one-by-one, ~12 s per slip).
+    const results=new Array(lines.length); let next=0, done=0;
+    const progress=()=>{ try{ w.document.body.innerHTML='<p style="font:16px sans-serif;padding:24px">กำลังออกสลิป '+done+' / '+lines.length+' ใบ…</p>'; }catch(_){} };
+    const worker=async()=>{ while(next<lines.length){ const i=next++, l=lines[i];
+      try{ results[i]={r:await api("admin_issue_payslip",{payrollId:data.payrollId,startDate:data.startDate,endDate:data.endDate,employeeId:l.employeeId})}; }
+      catch(err){ results[i]={err:empName(l.employeeId)+": "+err.message}; }
+      done++; progress(); } };
+    await Promise.all(Array.from({length:Math.min(5,lines.length)},worker));
+    for(const x of results){
+      if(x.err){ failed.push(x.err); continue; }
+      const r=x.r;
+      try{ await printPayslip(r.line,{start:r.startDate,end:r.endDate,payrollId:r.payrollId,lockedAt:r.lockedAt,paidAt:r.paidAt,paymentReference:r.paymentReference},false,r.issuerSettings||{}); }
+      catch(err){ failed.push(empName(r.line?.employeeId)+": "+err.message); }
     }
   }finally{ payslipCapture=null; }
   if(!pages.length){ w.close(); return toast("ออกสลิปไม่สำเร็จ · "+failed.join(" · "),"bad"); }
