@@ -4499,7 +4499,15 @@ async function keepScroll(root,fn){
   const all=()=>root?[...root.querySelectorAll("*")]:[];
   const saved=all().filter(el=>el.scrollTop>0||el.scrollLeft>0).map(el=>{ const k=key(el); return {k,i:all().filter(x=>key(x)===k).indexOf(el),t:el.scrollTop,l:el.scrollLeft}; });
   try{ return await fn(); }
-  finally{ const restore=()=>{ window.scrollTo(0,y); if(main) main.scrollTop=top; const now=all(); for(const v of saved){ const el=now.filter(x=>key(x)===v.k)[v.i]; if(el){ el.scrollTop=v.t; el.scrollLeft=v.l; } } }; restore(); requestAnimationFrame(restore); setTimeout(restore,150); setTimeout(restore,600); }
+  finally{
+    const restore=(innerOnly)=>{ if(!innerOnly){ window.scrollTo(0,y); if(main) main.scrollTop=top; } const now=all(); for(const v of saved){ const el=now.filter(x=>key(x)===v.k)[v.i]; if(el&&(!innerOnly||el.scrollTop===0)){ el.scrollTop=v.t; el.scrollLeft=v.l; } } };
+    restore(); requestAnimationFrame(()=>restore()); setTimeout(()=>restore(),150);
+    // Sections that finish loading later (bonus table, OT panel) get their
+    // inner scroll back when they appear; stop as soon as the user scrolls.
+    if(saved.length&&root&&window.MutationObserver){ let stop=false; const quit=()=>{ stop=true; mo.disconnect(); };
+      const mo=new MutationObserver(()=>{ if(!stop) restore(true); }); mo.observe(root,{childList:true,subtree:true});
+      ["wheel","touchstart","keydown"].forEach(ev=>window.addEventListener(ev,quit,{once:true,passive:true})); setTimeout(quit,3000); }
+  }
 }
 async function refreshOwnerTimesheetInPlace(){
   // Keep the operator on the same employee/month surface after an edit: no
@@ -6914,3 +6922,52 @@ syncQuickAction();
   state.endpoint=endpoint; state.token=token; state.username=username; state.reviewer=reviewer; state.role=role;
   api("dashboard").then(enterApp).catch(err=>{ SS.removeItem("bvn_token"); SS.removeItem("bvn_expires"); if(isSessionExpiredMessage(err&&err.message)) $("#loginErr").textContent="การเข้าสู่ระบบหมดอายุแล้ว — เข้าสู่ระบบอีกครั้ง แล้วระบบจะพากลับมาหน้าเดิม"; });
 })();
+
+// Row-level re-render (owner 2026-12-22). Page renderers rebuild their HTML
+// after every save; wrap each one so a re-render of a page already on screen
+// keeps scroll (page + inner boxes), focus and open sections, and only rows
+// whose content actually changed are marked. Data still comes from the server.
+function rowSignatures(node){
+  const map=new Map();
+  node.querySelectorAll("tbody tr, .run-item, .pm-line, .adv-row, .ob-row, li[data-id]").forEach((row,i)=>{
+    const id=row.dataset.id||row.dataset.req||row.dataset.emp||row.dataset.iso||row.getAttribute("data-payroll-state")&&row.querySelector("td")?.textContent?.trim()||"";
+    const table=row.closest("table,section,.panel"); const tKey=table?[...node.querySelectorAll("table,section,.panel")].indexOf(table):-1;
+    const key=tKey+"|"+(id||(row.firstElementChild?.textContent||"").trim().slice(0,60)||i);
+    map.set(key,row.textContent.replace(/\s+/g," ").trim());
+  });
+  return map;
+}
+function inPlaceRender(render,pageId){
+  return async function(...args){
+    const node=document.getElementById("page-"+pageId);
+    const painted=node&&node.dataset.painted==="1"&&node.firstElementChild&&!node.querySelector(":scope > .loading");
+    if(!painted) return render.apply(this,args);
+    const before=rowSignatures(node);
+    const act=document.activeElement, focusId=act&&node.contains(act)&&act.id?act.id:"";
+    const openKeys=[...node.querySelectorAll("details[open]")].map(d=>(d.querySelector("summary")?.textContent||"").trim());
+    let result;
+    await keepScroll(node,async()=>{ result=await render.apply(this,args); });
+    if(openKeys.length) node.querySelectorAll("details").forEach(d=>{ if(openKeys.includes((d.querySelector("summary")?.textContent||"").trim())) d.open=true; });
+    if(focusId){ const f=document.getElementById(focusId); if(f&&node.contains(f)) try{ f.focus({preventScroll:true}); }catch(_){} }
+    const after=rowSignatures(node), changed=[];
+    node.querySelectorAll("tbody tr, .run-item, .pm-line, .adv-row, .ob-row, li[data-id]").forEach((row,i)=>{
+      const id=row.dataset.id||row.dataset.req||row.dataset.emp||row.dataset.iso||row.getAttribute("data-payroll-state")&&row.querySelector("td")?.textContent?.trim()||"";
+      const table=row.closest("table,section,.panel"); const tKey=table?[...node.querySelectorAll("table,section,.panel")].indexOf(table):-1;
+      const key=tKey+"|"+(id||(row.firstElementChild?.textContent||"").trim().slice(0,60)||i);
+      if(before.size&&before.get(key)!==after.get(key)) changed.push(row);
+    });
+    // Mark only a handful of rows; a big change (new month/filter) is not a "row edit".
+    if(changed.length&&changed.length<=8) changed.forEach(row=>{ row.classList.remove("row-changed"); void row.offsetWidth; row.classList.add("row-changed"); setTimeout(()=>row.classList.remove("row-changed"),1600); });
+    return result;
+  };
+}
+renderDashboard=inPlaceRender(renderDashboard,"dashboard");
+renderPeople=inPlaceRender(renderPeople,"people");
+renderEmployees=inPlaceRender(renderEmployees,"employees");
+renderApprovals=inPlaceRender(renderApprovals,"approvals");
+renderPayroll=inPlaceRender(renderPayroll,"payroll");
+renderAdvances=inPlaceRender(renderAdvances,"advances");
+renderOutsourceBills=inPlaceRender(renderOutsourceBills,"obills");
+renderPayrules=inPlaceRender(renderPayrules,"payrules");
+renderSettings=inPlaceRender(renderSettings,"settings");
+renderAudit=inPlaceRender(renderAudit,"audit");

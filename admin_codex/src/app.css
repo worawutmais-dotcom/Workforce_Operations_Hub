@@ -5333,3 +5333,9 @@ html #page-people #pList .employee-meta{white-space:normal;overflow-wrap:anywher
 #page-owner .pm-ts-table td input[type=text]{width:72px!important;text-align:center}
 #page-owner .pm-ts-row.is-saving td{background:#f1f8ff!important}#page-owner .pm-ts-row.is-saving .pm-ts-save{opacity:1}
 :root[data-theme="dark"] #page-owner .pm-ts-row.is-saving td{background:#17304d!important}
+/* Row-level change cue after a save: only the rows whose data changed. */
+@keyframes rowChanged{0%{background:#fff4c2}100%{background:transparent}}
+.row-changed,.row-changed>td{animation:rowChanged 1.5s ease-out}
+:root[data-theme="dark"] .row-changed,:root[data-theme="dark"] .row-changed>td{animation-name:rowChangedDark}
+@keyframes rowChangedDark{0%{background:#4a3f12}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.row-changed,.row-changed>td{animation:none;outline:2px solid #f0c24b}}
