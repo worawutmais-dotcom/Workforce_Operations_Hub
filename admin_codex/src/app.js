@@ -4657,9 +4657,9 @@ function pmRenderMatrix(){
     const status=m.incomplete?{label:`เวลาไม่ครบ ${m.incomplete}${incKind(m)?` · ${incKind(m)}`:""}`,tone:"urgent"}:m.absent?{label:`ขาด ${m.absent}`,tone:"missing"}:m.late?{label:`สาย ${m.late}`,tone:"late"}:{label:"พร้อมตรวจ",tone:"ready"};
     return `<button class="pm-exception-row pm-line${active?" active":""}" data-pm-emp="${esc(m.e.id)}" type="button" title="ดูรายละเอียดและแก้ไขเวลาของ ${esc(m.e.name||m.e.id)}">
       <span class="pm-rank">${i+1}</span><span class="pm-av">${esc((m.e.name||m.e.id).trim().slice(0,2))}</span>
-      <span class="pm-nm"><b>${esc(m.e.name||m.e.id)}</b><span>${esc(m.e.id)}${m.e.role?` · ${esc(m.e.role)}`:""}</span></span>
+      <span class="pm-nm"><b>${esc(m.e.name||m.e.id)}</b></span>
       <span class="pm-mini">${sheetReviewed(m,pmDisplayRange())?"✓ ตรวจแล้ว · ":""}${summary(m)}${m.cells.some(c=>c.ot)?" · ตรวจ OT":""}</span>
-      <span class="pm-row-state ${status.tone}">${status.label}</span>
+      <span class="pm-roster-meta"><span class="pm-code">${esc(m.e.id)}${m.e.role?` · ${esc(m.e.role)}`:""}</span><span class="pm-row-state ${status.tone}">${status.label}</span></span>
       <span class="pm-pct ${needs?"watch":"good"}">${pct}%</span>
     </button>`;
   }).join("");
@@ -4669,7 +4669,7 @@ function pmRenderMatrix(){
     const term=search.value.trim().toLowerCase();
     let n=0;
     host.querySelectorAll("[data-pm-emp]").forEach(row=>{
-      row.hidden=!row.querySelector(".pm-nm").textContent.toLowerCase().includes(term);
+      row.hidden=![...row.querySelectorAll(".pm-nm,.pm-code")].some(node=>node.textContent.toLowerCase().includes(term));
       if(!row.hidden)n++;
     });
     $("#pmRosterCount").textContent=term?n+" / "+pmModel.length+" คน":n+" คน";

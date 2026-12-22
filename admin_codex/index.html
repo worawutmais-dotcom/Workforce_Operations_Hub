@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-IoNxbWpWZdvNBHwqQVty7QfSbNzID2qjnDzV15VrjuA=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-PAI1Pn2RNsDZAKffN+6BP+EBJM9vPsDesW/QEGlCjxY=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5236,6 +5236,35 @@ html:root #page-owner #pmDetail .pm-ts-table .ot .paper-ot,#modal .ot-candidate 
 #modal .ts-review-table-wrap table{min-width:700px}
 #modal .ts-review-table-wrap td{font-size:14px;font-variant-numeric:tabular-nums}
 #modal .ts-review-table-wrap [hidden]{display:none!important}
+/* Timesheet: reserve a full line for the name, place exceptions beside the ID. */
+html #page-owner .ts-status-rail>.head{justify-content:space-between;gap:8px}
+html #page-owner .ts-status-rail>.head b{font-size:14px!important}
+html #page-owner .ts-status-rail>.head .sub{display:block;font-size:12px!important}
+html #page-owner #pmMatrix .pm-exception-row.pm-line{
+  display:grid!important;grid-template-columns:28px minmax(0,1fr) auto!important;
+  grid-template-areas:"avatar person pct" "avatar meta meta";
+  gap:4px 9px!important;padding:8px 10px!important;align-items:center;height:auto!important
+}
+#page-owner #pmMatrix .pm-rank{display:none!important}
+#page-owner #pmMatrix .pm-av{grid-area:avatar}
+#page-owner #pmMatrix .pm-nm{display:contents!important}
+html #page-owner #pmMatrix .pm-nm b{
+  grid-area:person;font-size:13px!important;line-height:1.5;white-space:normal!important;
+  overflow-wrap:anywhere;text-align:left
+}
+#page-owner #pmMatrix .pm-pct{grid-area:pct;font-size:11px!important}
+#page-owner #pmMatrix .pm-roster-meta{grid-area:meta;display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;min-width:0}
+#page-owner #pmMatrix .pm-code{font-size:12px!important;color:var(--muted)}
+#page-owner #pmMatrix .pm-row-state{font-size:11px!important;line-height:1.5;padding:2px 6px;white-space:normal}
+html:root #page-owner #pmDetail .pm-ts-table th{font-size:12px!important;padding:7px 6px!important;white-space:nowrap}
+html:root #page-owner #pmDetail .pm-ts-table td{font-size:13px!important;height:38px;padding:3px 6px!important}
+html:root #page-owner #pmDetail .pm-ts-table :is(.pm-ts-in,.pm-ts-out,.btn){
+  font-size:13px!important;min-height:32px!important;height:32px!important;padding:3px 8px!important
+}
+html:root #page-owner #pmDetail .pm-ts-table :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(6)){text-align:center!important}
+html:root #page-owner #pmDetail .pm-ts-table th:is(:nth-child(4),:last-child){text-align:right!important}
+html:root #page-owner #pmDetail .pm-ts-table .paper-ot{font-size:12px!important}
+html #page-owner #pmMatrix .pm-exception-row.pm-line[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -9991,9 +10020,9 @@ function pmRenderMatrix(){
     const status=m.incomplete?{label:`เวลาไม่ครบ ${m.incomplete}${incKind(m)?` · ${incKind(m)}`:""}`,tone:"urgent"}:m.absent?{label:`ขาด ${m.absent}`,tone:"missing"}:m.late?{label:`สาย ${m.late}`,tone:"late"}:{label:"พร้อมตรวจ",tone:"ready"};
     return `<button class="pm-exception-row pm-line${active?" active":""}" data-pm-emp="${esc(m.e.id)}" type="button" title="ดูรายละเอียดและแก้ไขเวลาของ ${esc(m.e.name||m.e.id)}">
       <span class="pm-rank">${i+1}</span><span class="pm-av">${esc((m.e.name||m.e.id).trim().slice(0,2))}</span>
-      <span class="pm-nm"><b>${esc(m.e.name||m.e.id)}</b><span>${esc(m.e.id)}${m.e.role?` · ${esc(m.e.role)}`:""}</span></span>
+      <span class="pm-nm"><b>${esc(m.e.name||m.e.id)}</b></span>
       <span class="pm-mini">${sheetReviewed(m,pmDisplayRange())?"✓ ตรวจแล้ว · ":""}${summary(m)}${m.cells.some(c=>c.ot)?" · ตรวจ OT":""}</span>
-      <span class="pm-row-state ${status.tone}">${status.label}</span>
+      <span class="pm-roster-meta"><span class="pm-code">${esc(m.e.id)}${m.e.role?` · ${esc(m.e.role)}`:""}</span><span class="pm-row-state ${status.tone}">${status.label}</span></span>
       <span class="pm-pct ${needs?"watch":"good"}">${pct}%</span>
     </button>`;
   }).join("");
@@ -10003,7 +10032,7 @@ function pmRenderMatrix(){
     const term=search.value.trim().toLowerCase();
     let n=0;
     host.querySelectorAll("[data-pm-emp]").forEach(row=>{
-      row.hidden=!row.querySelector(".pm-nm").textContent.toLowerCase().includes(term);
+      row.hidden=![...row.querySelectorAll(".pm-nm,.pm-code")].some(node=>node.textContent.toLowerCase().includes(term));
       if(!row.hidden)n++;
     });
     $("#pmRosterCount").textContent=term?n+" / "+pmModel.length+" คน":n+" คน";
