@@ -2796,6 +2796,7 @@ async function doPreview(btn){
       // in the preview and is rejected at lock time — say so up front.
       const grpNow=payGroupsOn()?_payGroup:"all";
       const lockedOverlap=(periodsData.periods||[]).filter(p=>String(p.startDate)<=endDate&&String(p.endDate)>=startDate&&(grpNow==="all"||(p.payGroup||"all")==="all"||p.payGroup===grpNow)).sort((a,b)=>String(b.endDate).localeCompare(String(a.endDate)));
+      const lockedPeriod=lockedOverlap.find(p=>p.startDate===startDate&&p.endDate===endDate);
       const nextFree=lockedOverlap.length?(()=>{ const d=new Date(String(lockedOverlap[0].endDate).slice(0,10)+"T00:00:00Z"); d.setUTCDate(d.getUTCDate()+1); return d.toISOString().slice(0,10); })():"";
       lastPreview={startDate:data.startDate, endDate:data.endDate, lines:data.lines, totalGross:data.totalGross, totalAdvance:data.totalAdvance, totalNet:data.totalNet, period:{start:data.startDate, end:data.endDate, label:""}};
       const box=$("#previewResult");
@@ -2819,7 +2820,7 @@ async function doPreview(btn){
       const changes=(rulesData.rules||[]).flatMap(r=>lineByEmpIds.has(r.employeeId)
         ?(r.history||[]).filter(v=>v.effectiveFrom>data.startDate && v.effectiveFrom<=data.endDate)
           .map(v=>esc(r.name)+" · "+fmtDate(v.effectiveFrom)+" "+fmtBaht(v.baseRate)):[]);
-      const overlapWarn=lockedOverlap.length?`<div class="notice" style="border-color:#e6a4a4;background:#fdeeee">⛔ ช่วงนี้ทับกับงวดที่ล็อกแล้ว: <b>${lockedOverlap.map(p=>`${esc(p.payrollId)} (${fmtDate(p.startDate)} – ${fmtDate(p.endDate)})`).join(" · ")}</b> — ยอดด้านล่างนับวันในงวดเดิมซ้ำ และจะล็อกงวดนี้ไม่ได้${nextFree&&nextFree<=endDate?` <button class="btn sub sm" id="pFixOverlap" type="button">เริ่มงวดใหม่ ${fmtDate(nextFree)}</button>`:""}</div>`:"";
+      const overlapWarn=lockedPeriod?`<div class="notice blue">งวด ${esc(lockedPeriod.payrollId)} ล็อกแล้ว · ตารางนี้เป็นยอดคำนวณใหม่ ตรวจเวลาและพิมพ์จากยอดที่ล็อกไว้เท่านั้น</div>`:lockedOverlap.length?`<div class="notice" style="border-color:#e6a4a4;background:#fdeeee">⛔ ช่วงนี้ทับกับงวดที่ล็อกแล้ว: <b>${lockedOverlap.map(p=>`${esc(p.payrollId)} (${fmtDate(p.startDate)} – ${fmtDate(p.endDate)})`).join(" · ")}</b> — ยอดด้านล่างนับวันในงวดเดิมซ้ำ และจะล็อกงวดนี้ไม่ได้${nextFree&&nextFree<=endDate?` <button class="btn sub sm" id="pFixOverlap" type="button">เริ่มงวดใหม่ ${fmtDate(nextFree)}</button>`:""}</div>`:"";
       // Monthly staff: absent scheduled days (no attendance/leave, up to today) are deducted at salary ÷ days/month.
       const absLines=(data.lines||[]).filter(l=>l.absentDays>0);
       const absWarn=absLines.length?`<div class="notice blue">หักขาดงาน (พนักงานรายเดือน · เงินเดือน ÷ วัน/เดือน × วันขาด): ${absLines.map(l=>`<b>${esc(empName(l.employeeId))}</b> ขาด ${fmtInt(l.absentDays)} วัน จาก ${fmtInt(l.scheduledDays||0)} วันทำงาน = −${fmtBaht(l.absenceDeduction||0)}`).join(" · ")}</div>`:"";
@@ -2896,7 +2897,7 @@ async function doPreview(btn){
             <td class="num">${l.grossPay!=null?fmtBaht(l.grossPay):"—"}${l.attendanceBonus?`<span class="sub">รวมเบี้ยขยัน ${fmtBaht(l.attendanceBonus)}</span>`:""}</td>
             <td class="num" title="เบิก ${fmtBaht(l.advanceDeduction||0)} · ปกส. ${fmtBaht(l.sso||0)} · ภาษี ${fmtBaht(l.wht||0)} · อื่นๆ ${fmtBaht(l.otherDeduction||0)}">${((l.advanceDeduction||0)+(l.sso||0)+(l.wht||0)+(l.otherDeduction||0))?'-'+fmtBaht((l.advanceDeduction||0)+(l.sso||0)+(l.wht||0)+(l.otherDeduction||0)):"—"}${l.advanceOwed>0?`<label class="adv-skip-toggle${l.advanceSkipped?"":" on"}" title="เงินเบิกค้างคืน ${fmtBaht(l.advanceOwed)}"><input type="checkbox" data-adv-skip="${esc(row.emp.id)}" ${l.advanceSkipped?"":"checked"}> ${l.advanceSkipped?"ไม่หักเบิกงวดนี้":"หักเบิก "+fmtBaht(l.advanceDeduction||0)}</label>`:""}</td>
             <td class="num net-col"><b>${l.grossPay!=null?fmtBaht(l.netPay!=null?l.netPay:l.grossPay):"—"}</b></td>
-            <td class="num">${row.target==="slip"?`<button class="btn sub sm" data-timesheet="${idx}">ตรวจเวลารายคน</button>`:`<button class="btn sub sm" data-payroll-nav="${esc(row.target)}">${esc(row.action)}</button>`}</td></tr>`; }).join("")}
+            <td class="num">${row.target==="slip"?`<button class="btn sub sm" data-timesheet="${idx}">${lockedPeriod?"ดูเวลา / พิมพ์":"ตรวจเวลารายคน"}</button>`:`<button class="btn sub sm" data-payroll-nav="${esc(row.target)}">${esc(row.action)}</button>`}</td></tr>`; }).join("")}
         </tbody>
         <tfoot><tr><td colspan="5" style="text-align:right;font-weight:700;padding:13px 14px">รวมทั้งงวด</td>
           <td class="num" style="padding:13px 14px">${fmtBaht(data.totalGross)}</td>
@@ -2912,7 +2913,11 @@ async function doPreview(btn){
           ${payrollReady?`<span class="sub">เปิด Timesheet เพื่อแก้รายการและออกสลิปเป็นรายพนักงาน</span>`:`<button class="btn sub" disabled>แก้ Timesheet ก่อนออกสลิป</button>`}
         </div>`;
       const fixOv=box.querySelector("#pFixOverlap"); if(fixOv) fixOv.onclick=()=>{ $("#pStart").value=nextFree; doPreview($("#previewBtn")); };
-      box.querySelectorAll("[data-timesheet]").forEach(b=>b.onclick=()=>payrollTimesheetDialog(payrollRows[+b.dataset.timesheet].line, {...lastPreview.period,periodBlocked}));
+      box.querySelectorAll("[data-timesheet]").forEach(b=>b.onclick=()=>{
+        const line=payrollRows[+b.dataset.timesheet].line;
+        if(lockedPeriod)return openLockedPerson(lockedPeriod.payrollId,line.employeeId);
+        return payrollTimesheetDialog(line,{...lastPreview.period,periodBlocked});
+      });
       box.querySelectorAll("[data-adv-skip]").forEach(cb=>{ cb.onclick=e=>e.stopPropagation(); cb.onchange=()=>{ const per=lastPreview?.period; if(!per) return; cb.disabled=true; void setAdvanceSkip(per,cb.dataset.advSkip,!cb.checked); }; });
       attachButtonMenu(box,"tr[data-emp]",row=>{ const emp=row.dataset.emp, per=lastPreview?.period; if(!per) return [];
         const ln=(lastPreview?.lines||[]).find(x=>x.employeeId===emp);
@@ -2922,7 +2927,23 @@ async function doPreview(btn){
         return [...advItem,{label:itemLbl,fn:()=>addRunItemDialog(per,emp)},{label:"ตรวจ OT รออนุมัติ",fn:()=>otReviewDialog(emp,per.start,per.end,()=>refreshPayrollPreviewInPlace())},
           {label:"ดูตัวอย่างสลิป (ร่าง)",fn:()=>draftPayslip(per,emp)},
           {label:"เปิดปฏิทินการทำงาน",fn:()=>openAttendanceCalendar(emp)}]; });
-      summary?.querySelectorAll("[data-payroll-desk-action]").forEach(button=>button.onclick=()=>{ if(button.dataset.payrollDeskAction==="issue") readyPayslipReviewDialog(readyPayrollRows,lastPreview.period); else box.scrollIntoView({behavior:"smooth",block:"start"}); });
+      if(lockedPeriod){
+        const label=lockedPeriod.paymentStatus==="paid"?"จ่ายแล้ว":"ล็อกแล้ว";
+        const desk=summary?.querySelector(".payroll-readiness-desk");
+        if(desk){
+          desk.innerHTML=`<div class="payroll-readiness-copy"><span>${label}</span><b>ตรวจและพิมพ์เอกสารจากงวดเดิม</b></div><button class="btn" type="button">ดูงวดที่ล็อกแล้ว</button>`;
+          desk.querySelector("button").onclick=()=>viewSnapshot(lockedPeriod.payrollId);
+        }
+        if(flowIssue){
+          flowIssue.disabled=false;
+          const hint=flowIssue.querySelector("small");
+          if(hint)hint.textContent=label+" · พิมพ์จากงวดเดิม";
+          flowIssue.onclick=()=>viewSnapshot(lockedPeriod.payrollId);
+        }
+        box.querySelectorAll("[data-adv-skip]").forEach(cb=>cb.disabled=true);
+      }else{
+        summary?.querySelectorAll("[data-payroll-desk-action]").forEach(button=>button.onclick=()=>{ if(button.dataset.payrollDeskAction==="issue") readyPayslipReviewDialog(readyPayrollRows,lastPreview.period); else box.scrollIntoView({behavior:"smooth",block:"start"}); });
+      }
       box.querySelectorAll("[data-payroll-filter]").forEach(button=>button.onclick=()=>{
         const filter=button.dataset.payrollFilter;
         box.querySelectorAll("[data-payroll-filter]").forEach(x=>x.classList.toggle("active",x===button));
@@ -4589,6 +4610,7 @@ async function openSheetPayroll(m,r){
 }
 async function openLockedPerson(payrollId,id){
   try{
+    clearApiReadCache();
     const snap=await api("admin_get_payroll",{payrollId});
     const line=snap.lines.find(l=>l.employeeId===id);
     if(!line)return toast("ไม่มีพนักงานคนนี้ในงวดที่เลือก","bad");
