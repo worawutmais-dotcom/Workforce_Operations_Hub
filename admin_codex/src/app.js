@@ -2136,15 +2136,24 @@ async function resignDialog(emp){
     const lwd=dateIn.value; if(!lwd){ preview.innerHTML='<div class="sub">เลือกวันที่</div>'; return; }
     const my=++seq; preview.innerHTML='<div class="sub">กำลังคำนวณ…</div>';
     try{
-      const [pv,advData]=await Promise.all([api("admin_preview_payroll",{startDate:firstOfMonth(lwd),endDate:lastOfMonth(lwd),whatIfEmployeeId:emp.id,whatIfLastWorkDate:lwd}),api("admin_list_advances")]);
+      // Daily staff on weekly pay settle in the Mon–Sun run that holds the last day (owner 2026-12-22).
+      let weekly=false; try{ weekly=(await api("admin_get_ot_policy")).policy?.daily_weekly_pay==="true"; }catch(_){}
+      let rs=firstOfMonth(lwd), re=lastOfMonth(lwd), grp;
+      const [pvM,advData]=await Promise.all([api("admin_preview_payroll",{startDate:rs,endDate:re,whatIfEmployeeId:emp.id,whatIfLastWorkDate:lwd}),api("admin_list_advances")]);
+      let pv=pvM, l=(pv.lines||[]).find(x=>x.employeeId===emp.id);
+      if(weekly&&l&&String(l.payBasis||"").toLowerCase()==="daily"){
+        const d=new Date(lwd+"T00:00:00"), mon=new Date(d); mon.setDate(d.getDate()-((d.getDay()+6)%7)); const sun=new Date(mon); sun.setDate(mon.getDate()+6);
+        const iso=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
+        rs=iso(mon); re=iso(sun); grp="daily";
+        pv=await api("admin_preview_payroll",{startDate:rs,endDate:re,payGroup:"daily",whatIfEmployeeId:emp.id,whatIfLastWorkDate:lwd}); l=(pv.lines||[]).find(x=>x.employeeId===emp.id);
+      }
       if(my!==seq) return;
-      const l=(pv.lines||[]).find(x=>x.employeeId===emp.id);
       const owed=(advData.advances||[]).filter(a=>a.employeeId===emp.id&&a.status==="paid").reduce((t,a)=>t+Number(a.remaining||0),0);
       const pending=(advData.advances||[]).filter(a=>a.employeeId===emp.id&&["pending","approved"].includes(a.status));
       const gross=l?Number(l.grossPay||0):0, sso=l?Number(l.sso||0):0, wht=l?Number(l.wht||0):0, other=l?Number(l.otherDeduction||0):0;
       const room=Math.max(0,gross-sso-wht-other), take=Math.min(owed,room), net=Math.max(0,room-take), left=Math.max(0,owed-take);
       const row=(k,v,cls="")=>`<div class="rs-row ${cls}"><span>${k}</span><b>${v}</b></div>`;
-      preview.innerHTML=`<div class="rs-head">ค่าจ้างงวดสุดท้าย · ${fmtDate(firstOfMonth(lwd))} – ${fmtDate(lastOfMonth(lwd))} (ทำงานถึง ${fmtDate(lwd)})</div>
+      preview.innerHTML=`<div class="rs-head">ค่าจ้างงวดสุดท้าย${grp?" (รายสัปดาห์)":""} · ${fmtDate(rs)} – ${fmtDate(re)} (ทำงานถึง ${fmtDate(lwd)})</div>
         ${row("ค่าจ้าง"+(l?` (ทำงาน ${fmtInt(l.workDays||0)} วัน${l.absentDays?` · ขาด ${fmtInt(l.absentDays)} วัน`:""})`:""),fmtBaht(gross))}
         ${sso?row("หักประกันสังคม","−"+fmtBaht(sso)):""}${wht?row("หักภาษี ณ ที่จ่าย","−"+fmtBaht(wht)):""}${other?row("หักอื่นๆ","−"+fmtBaht(other)):""}
         ${owed?row(`หักเงินเบิกคงเหลือ (ค้าง ${fmtBaht(owed)})`,"−"+fmtBaht(take)):""}
@@ -2186,6 +2195,7 @@ async function deleteEmployee(emp){
   const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
   if(check&&!check.canDelete){
     const body=el(`<div><div class="notice amber"><b>ลบถาวรไม่ได้</b> เพราะ ${esc(emp.name)} มีประวัติที่ต้องเก็บไว้เป็นหลักฐาน:<ul style="margin:8px 0 0 18px">${check.blockers.map(b=>`<li>${esc(b.label)} ${fmtInt(b.count)} รายการ</li>`).join("")}</ul></div>
+      <p class="sub" style="line-height:1.6;margin:10px 0 0">รายการที่เคยลบหรือปฏิเสธไปแล้ว (เช่น OT, เงินเบิก) ระบบยังเก็บไว้เป็นหลักฐานและนับรวมด้วย · พนักงานที่เคยมีรายการเงินหรือ OT จึงลบถาวรไม่ได้ ใช้ปิดใช้งานเท่านั้น</p>
       <p style="line-height:1.6">ใช้ <b>ปิดใช้งาน</b> แทน: พนักงานเข้าแอปไม่ได้ ไม่ถูกคิดเงินเดือนงวดใหม่ แต่ประวัติ สลิป และรายการเงินยังอยู่ครบ · เปิดใช้งานกลับได้ภายหลัง</p></div>`);
     const off=el(`<button class="btn danger">ปิดใช้งานแทน</button>`);
     off.onclick=()=>withBtn(off,async()=>{ try{ await api("admin_upsert_employee",{id:emp.id,employeeId:emp.id,name:emp.name,role:emp.role,department:emp.department,nationalId:emp.nationalId,phone:emp.phone,locationRequired:emp.locationRequired,status:"inactive",updatedBy:state.reviewer||"Admin"}); closeModal(); await loadEmployees(true); softReload(); toast("ปิดใช้งาน "+emp.name+" แล้ว","good"); }catch(err){ toast(err.message,"bad"); } });
@@ -3125,7 +3135,7 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
       const status=d.status!=="complete"?`<div class="ts-auto-cut-cell"><span class="badge amber">เวลาไม่ครบ</span><small>${incReason}</small></div>`:short?`<span class="badge amber">ไม่ครบกะ</span>`:`<span class="badge"><span class="dot"></span>ครบ</span>`;
       const worked=d.workedMinutes?(short?`<span style="color:#c9780f;font-weight:700">${fmtHours(d.workedMinutes)}</span> <small style="color:#c9780f">−${fmtHours(STD-d.workedMinutes)}</small>`:fmtHours(d.workedMinutes)):"—";
       const incomplete=d.status!=="complete";
-      const manage=incomplete?`<div class="row-actions ts-review-actions"><span>ตรวจสอบเวลาจริง</span><button type="button" class="btn sub sm" data-ts-edit="${esc(d.date)}" title="ใช้เมื่อบันทึกเวลาเดิมไม่ถูกต้อง">แก้ไขเวลา</button></div>`:"—";
+      const manage=incomplete?`<div class="row-actions ts-review-actions"><span>ตรวจสอบเวลาจริง</span><button type="button" class="btn sub sm" data-ts-edit="${esc(d.date)}" title="ใช้เมื่อบันทึกเวลาเดิมไม่ถูกต้อง">แก้ไขเวลา</button></div>`:(d.checkIn||d.checkOut)?`<button type="button" class="btn sub sm ts-edit-lite" data-ts-edit="${esc(d.date)}" title="แก้เวลาเข้า–ออกของวันนี้">แก้</button>`:"—";
       const srcNote=special?(special.source==="day"?`<small class="sub" title="อัตราที่ตั้งเฉพาะวันนี้">กำหนดเฉพาะวัน · มีผล ${fmtDate(d.date)}</small>`:`<small class="sub" title="มาจากนโยบาย OT">ตามนโยบาย</small>`):"";
       return `<tr${incomplete?' class="ts-incomplete-row"':''}><td>${fmtDate(d.date)}</td><td class="num">${esc(d.checkIn||"—")}</td><td class="num">${esc(d.checkOut||"—")}</td><td class="num">${worked}</td><td>${special?`${esc(special.label)} <b>${premium}</b>${srcNote?`<br>${srcNote}`:""}`:"—"}</td><td class="ts-ot-cell" data-ot-cell="${esc(d.date)}"></td><td>${status}</td><td>${manage}</td></tr>`;
     }).join("");
@@ -3215,7 +3225,7 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
       const items=(line.adjustmentItems||[]).filter(i=>!i.recurring);
       extras.innerHTML=`<div class="panel" style="margin:12px 0 0"><div class="head"><b>OT ในงวดนี้</b><span class="sub" style="margin-left:8px">ติ๊กช่อง "ให้ OT" ในตารางด้านบนทีละวัน · คิดเงินเฉพาะที่บันทึกแล้ว</span></div><div class="body">
         <div class="ts-tick-bar"><span id="tsOtSum"></span><span class="spacer"></span><button class="btn ok sm" id="tsOtSave" disabled>บันทึก OT</button></div>
-        ${Number(line.advanceOwed||0)>0?`<label class="check ts-adv-tick"><input type="checkbox" id="tsAdvDeduct" ${line.advanceSkipped?"":"checked"}> หักเงินเบิกล่วงหน้างวดนี้ <b>${fmtBaht(line.advanceSkipped?line.advanceDue:line.advanceDeduction)}</b> <span class="sub">· ค้างอยู่ ${fmtBaht(line.advanceOwed)}${!line.advanceSkipped&&Number(line.advanceDeduction||0)<Number(line.advanceDue||0)?" · ค่าจ้างไม่พอ หักได้เท่านี้":""}</span></label>`:""}
+        ${Number(line.advanceOwed||0)>0?`<label class="check ts-adv-tick"><input type="checkbox" id="tsAdvDeduct" ${line.advanceSkipped?"":"checked"}> หักเงินเบิกล่วงหน้างวดนี้ <b>${fmtBaht(line.advanceSkipped?line.advanceDue:line.advanceDeduction)}</b> <span class="sub">· ค้างอยู่ ${fmtBaht(line.advanceOwed)}${!line.advanceSkipped&&Number(line.advanceDeduction||0)<Number(line.advanceDue||0)?(Number(line.advanceDeduction||0)===0?` · <b style="color:#b45309">ค่าจ้างงวดนี้ไม่พอหักงวดละ ${fmtBaht(line.advanceDue)} · เลื่อนไปหักงวดหน้า</b>`:" · ค่าจ้างไม่พอ หักได้เท่านี้"):""}</span></label>`:""}
       </div></div>
       <div class="panel" style="margin:12px 0 0"><div class="head"><b>รายการเพิ่ม / หักในสลิป</b><span class="sub" style="margin-left:8px">แสดงเป็นแถวแยกในสลิป</span></div><div class="body">
         ${items.length?`<div class="run-items">${items.map(i=>`<div class="run-item"><span>${esc(i.label)}</span><b>${i.type==="earning"?"+":"−"}${fmtBaht(i.amount)}</b>${i.id?`<button class="btn sub sm" data-item-edit="${esc(i.id)}">แก้ไข</button><button class="btn sub sm" data-item-del="${esc(i.id)}">ลบ</button>`:""}</div>`).join("")}</div>`:(recs.length?"":'<p class="sub">ยังไม่มีรายการ</p>')}
@@ -3340,15 +3350,32 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
         await otReady;
         if(!applyOt||dirtyAmount()||unsavedOt())return toast("บันทึกยอดและ OT ก่อนยืนยัน","bad");
         await saveSheetReview(line,period);
+        // Go straight to the next person who still needs review (owner 2026-12-22).
+        if(!period.fromSheet){
+          await refreshPayrollPreviewInPlace();
+          const lines=(lastPreview?.lines||[]).filter(l=>l&&l.employeeId);
+          const at=lines.findIndex(l=>l.employeeId===line.employeeId);
+          const next=[...lines.slice(at+1),...lines.slice(0,Math.max(0,at))].find(l=>!l.reviewedAt);
+          if(next){ toast("ยืนยันแล้ว · ไปคนถัดไป: "+empName(next.employeeId),"good"); return payrollTimesheetDialog(next,{...period,periodBlocked:true},null,{inPlace:true}); }
+          toast("ยืนยันครบทุกคนแล้ว · ออกสลิปได้","good"); return payrollTimesheetDialog((lastPreview.lines||[]).find(l=>l.employeeId===line.employeeId)||line,{...period,periodBlocked:false},null,{inPlace:true});
+        }
         closeModal();
-        if(period.fromSheet)await refreshOwnerTimesheetInPlace();else await refreshPayrollPreviewInPlace();
+        await refreshOwnerTimesheetInPlace();
       }catch(e){toast(e.message,"bad");}
     });
     const issue=el(`<button class="btn">บันทึกและออกสลิป</button>`);
     issue.title="การล็อกงวดมีผลกับทุกคนในกลุ่มนี้";
     if(period.periodBlocked || reviewDays.some(d=>d.status!=="complete" && (d.checkIn||d.checkOut) && !(d.date===todayISO() && d.checkIn && !d.checkOut))){
       issue.disabled=true;
-      issue.textContent="ตรวจเวลาและ OT ให้ครบก่อนออกสลิป";
+      const ownBad=reviewDays.some(d=>d.status!=="complete" && (d.checkIn||d.checkOut) && !(d.date===todayISO() && d.checkIn && !d.checkOut));
+      const pv=lastPreview&&lastPreview.period&&lastPreview.period.start===period.start?lastPreview:null;
+      const notReviewed=pv?(pv.lines||[]).filter(l=>!l.reviewedAt&&l.employeeId!==line.employeeId):[];
+      const issues=pv?(pv.reviewIssues||[]).length+(pv.incompleteDays||[]).length:0;
+      issue.textContent=ownBad?"แก้เวลาที่ไม่ครบก่อนออกสลิป"
+        :issues?"ยังมีเวลาไม่ครบ/รายการต้องแก้ในงวด · ออกสลิปไม่ได้"
+        :!line.reviewedAt&&!notReviewed.length?"กดยืนยันผลตรวจคนนี้ก่อน แล้วออกสลิปได้":notReviewed.length?`ยังไม่ยืนยันผลตรวจ ${notReviewed.length} คน`
+        :"ตรวจเวลาและ OT ให้ครบก่อนออกสลิป";
+      if(notReviewed.length) issue.title="รอยืนยัน: "+notReviewed.map(l=>empName(l.employeeId)).join(", ")+" · การออกสลิปจะล็อกทั้งงวด";
     }
     issue.onclick=async()=>{
       if(issue.dataset.busy)return;
