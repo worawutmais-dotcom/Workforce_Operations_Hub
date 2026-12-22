@@ -5331,3 +5331,5 @@ html #page-people #pList .employee-meta{white-space:normal;overflow-wrap:anywher
 #page-owner .pm-ts-table :is(th,td):nth-child(6){width:12%;text-align:center!important}
 #page-owner .pm-ts-table :is(th,td):nth-child(7){width:18%;text-align:right!important}
 #page-owner .pm-ts-table td input[type=text]{width:72px!important;text-align:center}
+#page-owner .pm-ts-row.is-saving td{background:#f1f8ff!important}#page-owner .pm-ts-row.is-saving .pm-ts-save{opacity:1}
+:root[data-theme="dark"] #page-owner .pm-ts-row.is-saving td{background:#17304d!important}

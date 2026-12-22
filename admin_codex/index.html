@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-Uk4sKU84/0lAeEvYFeU5qRQ0skmwOAqC/sr/Uj0Xf+k=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-F0w/nPMD3o36NJUnjGFPJ3QcAhMXf0Wgj1HMtzAAnJ8=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5346,6 +5346,8 @@ html #page-people #pList .employee-meta{white-space:normal;overflow-wrap:anywher
 #page-owner .pm-ts-table :is(th,td):nth-child(6){width:12%;text-align:center!important}
 #page-owner .pm-ts-table :is(th,td):nth-child(7){width:18%;text-align:right!important}
 #page-owner .pm-ts-table td input[type=text]{width:72px!important;text-align:center}
+#page-owner .pm-ts-row.is-saving td{background:#f1f8ff!important}#page-owner .pm-ts-row.is-saving .pm-ts-save{opacity:1}
+:root[data-theme="dark"] #page-owner .pm-ts-row.is-saving td{background:#17304d!important}
 </style>
 </head>
 <body>
@@ -10526,8 +10528,12 @@ function pmRenderDetail(){
       const dates=[...new Set(tasks.map(t=>t.iso))];
       if(!confirmedDelete&&tasks.some(t=>!t.time||t.row.hidden)&&!confirm("ยืนยันบันทึกรวมช่องที่เว้นว่างหรือแถวที่ซ่อน\n"+dates.map(d=>fmtDate(d)).join(", ")))return;
       pmSaving=true;
-      const controls=[...host.querySelectorAll("input:enabled,button:enabled")];
+      // Busy state only on the rows being saved (+ the save-all button), so
+      // the rest of the table does not grey out and flash (owner 2026-12-22).
+      const busyRows=[...new Set(tasks.map(t=>t.row))];
+      const controls=[...busyRows.flatMap(row=>[...row.querySelectorAll("input:enabled,button:enabled")]),...[saveAll,host.querySelector("#pmFill")].filter(b=>b&&!b.disabled)];
       controls.forEach(b=>b.disabled=true);
+      busyRows.forEach(row=>{ row.classList.add("is-saving"); const b=row.querySelector(".pm-ts-save"); if(b){ b.dataset.label=b.textContent; b.textContent="กำลังบันทึก…"; } });
       syncDirty();
       const failed=new Set();
       try{
@@ -10546,6 +10552,7 @@ function pmRenderDetail(){
       }finally{
         pmSaving=false;
         controls.forEach(b=>b.disabled=false);
+        busyRows.forEach(row=>{ row.classList.remove("is-saving"); const b=row.querySelector(".pm-ts-save"); if(b&&b.dataset.label){ b.textContent=b.dataset.label; delete b.dataset.label; } });
         syncDirty();
       }
       clearApiReadCache();

@@ -5082,8 +5082,12 @@ function pmRenderDetail(){
       const dates=[...new Set(tasks.map(t=>t.iso))];
       if(!confirmedDelete&&tasks.some(t=>!t.time||t.row.hidden)&&!confirm("ยืนยันบันทึกรวมช่องที่เว้นว่างหรือแถวที่ซ่อน\n"+dates.map(d=>fmtDate(d)).join(", ")))return;
       pmSaving=true;
-      const controls=[...host.querySelectorAll("input:enabled,button:enabled")];
+      // Busy state only on the rows being saved (+ the save-all button), so
+      // the rest of the table does not grey out and flash (owner 2026-12-22).
+      const busyRows=[...new Set(tasks.map(t=>t.row))];
+      const controls=[...busyRows.flatMap(row=>[...row.querySelectorAll("input:enabled,button:enabled")]),...[saveAll,host.querySelector("#pmFill")].filter(b=>b&&!b.disabled)];
       controls.forEach(b=>b.disabled=true);
+      busyRows.forEach(row=>{ row.classList.add("is-saving"); const b=row.querySelector(".pm-ts-save"); if(b){ b.dataset.label=b.textContent; b.textContent="กำลังบันทึก…"; } });
       syncDirty();
       const failed=new Set();
       try{
@@ -5102,6 +5106,7 @@ function pmRenderDetail(){
       }finally{
         pmSaving=false;
         controls.forEach(b=>b.disabled=false);
+        busyRows.forEach(row=>{ row.classList.remove("is-saving"); const b=row.querySelector(".pm-ts-save"); if(b&&b.dataset.label){ b.textContent=b.dataset.label; delete b.dataset.label; } });
         syncDirty();
       }
       clearApiReadCache();
