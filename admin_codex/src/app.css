@@ -4466,7 +4466,7 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
 /* Timesheet workspace: the selected employee is the main task.  The roster
    moves to a compact right rail; the former review queue duplicated the same
    exceptions and is intentionally removed from the DOM. */
-#page-owner .ts-detail-layout{grid-template-columns:minmax(0,1.7fr) minmax(320px,.58fr)!important;align-items:start!important}
+#page-owner .ts-detail-layout{grid-template-columns:minmax(0,1.55fr) minmax(400px,.75fr)!important;align-items:start!important}
 #page-owner .ts-detail-main{min-width:0!important;overflow:hidden}
 #page-owner .ts-detail-main>.pm-detail{margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
 #page-owner .ts-status-rail{position:sticky;top:78px;min-width:0;border-radius:10px!important;overflow:hidden}

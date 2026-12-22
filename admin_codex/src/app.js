@@ -735,10 +735,12 @@ function queueRealtimeRefresh(){
   _realtimeTimer=setTimeout(async()=>{
     if(!state.token || document.hidden || modalOpen()) return;
     state.realtimePending=false;
-    silentRefresh=true; document.body.classList.add("ar-busy");
-    try{ clearApiReadCache(); await PAGES[state.page]?.load(); refreshApprovalBadge(); }
+    // A realtime ping (often our own save) must not rebuild the page shell:
+    // Timesheet redraws its data in place, other pages keep scroll + filters.
+    document.body.classList.add("ar-busy");
+    try{ clearApiReadCache(); if(state.page==="owner") await refreshOwnerTimesheetInPlace(); else await softReload(); refreshApprovalBadge(); }
     catch(_){ /* The dashboard poll and manual refresh remain safe fallbacks. */ }
-    finally{ silentRefresh=false; document.body.classList.remove("ar-busy"); }
+    finally{ document.body.classList.remove("ar-busy"); }
   },450);
 }
 function startRealtime(){
@@ -3331,7 +3333,7 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
         if(!applyOt||dirtyAmount()||unsavedOt())return toast("บันทึกยอดและ OT ก่อนยืนยัน","bad");
         await saveSheetReview(line,period);
         closeModal();
-        if(period.fromSheet)await loadPersonMonth();else await refreshPayrollPreviewInPlace();
+        if(period.fromSheet)await refreshOwnerTimesheetInPlace();else await refreshPayrollPreviewInPlace();
       }catch(e){toast(e.message,"bad");}
     });
     const issue=el(`<button class="btn">บันทึกและออกสลิป</button>`);
@@ -3957,7 +3959,7 @@ function missingCheckout(entries,field="check_out"){
       try{await api("admin_set_attendance_time",{employeeId:m.e.id,date:c.iso,eventType:field,time,expectedTime:(isIn?c.d?.checkIn:c.d?.checkOut)||"",reason});}
       catch(e){failed.push(m.e.id+" "+c.iso+" "+e.message);}
     }
-    closeModal();clearApiReadCache();await loadPersonMonth();
+    closeModal();clearApiReadCache();await refreshOwnerTimesheetInPlace();
     if(failed.length)alert("บันทึกไม่สำเร็จ\n"+failed.join("\n"));else toast("บันทึกแล้ว "+selected.length+" รายการ","good");
   });
   openModal("แก้"+label+"หลายคน",box,[save]);
@@ -4486,14 +4488,24 @@ const ownerState={emp:"",filter:"",attRange:"current",attStart:"",attEnd:"",pmMo
 const FREQ_LABEL={monthly:"รายเดือน",semimonthly:"เดือนละ 2 ครั้ง",weekly:"รายสัปดาห์"};
 const DOW_SHORT=["อา","จ","อ","พ","พฤ","ศ","ส"];
 const payDayLabel=(v)=>String(v)==="end"?"สิ้นเดือน":("วันที่ "+v);
+// Re-rendering a section replaces its scroll containers; remember every
+// scrolled box (by class + order) and the page scroll, then put them back.
+async function keepScroll(root,fn){
+  const main=$("#mainContent"), y=window.scrollY, top=main?main.scrollTop:0;
+  const key=el=>el.tagName+"."+String(el.className||"").trim().split(/\s+/).sort().join(".");
+  const all=()=>root?[...root.querySelectorAll("*")]:[];
+  const saved=all().filter(el=>el.scrollTop>0||el.scrollLeft>0).map(el=>{ const k=key(el); return {k,i:all().filter(x=>key(x)===k).indexOf(el),t:el.scrollTop,l:el.scrollLeft}; });
+  try{ return await fn(); }
+  finally{ const restore=()=>{ window.scrollTo(0,y); if(main) main.scrollTop=top; const now=all(); for(const v of saved){ const el=now.filter(x=>key(x)===v.k)[v.i]; if(el){ el.scrollTop=v.t; el.scrollLeft=v.l; } } }; restore(); requestAnimationFrame(restore); setTimeout(restore,150); setTimeout(restore,600); }
+}
 async function refreshOwnerTimesheetInPlace(){
-  // Keep the operator on the same employee/month surface after an edit.  The
-  // monthly matrix is refreshed, but the page itself never flashes or resets.
+  // Keep the operator on the same employee/month surface after an edit: no
+  // "กำลังโหลด…" wipe, same scroll positions, only the data is redrawn.
   if(pmDirty())return;
   const matrix=$("#pmMatrix"), detail=$("#pmDetail");
   matrix?.setAttribute("aria-busy","true"); detail?.setAttribute("aria-busy","true");
   const wasSilent=silentRefresh; silentRefresh=true;
-  try{ await loadPersonMonth(); }
+  try{ await keepScroll($("#page-owner"),()=>loadPersonMonth()); }
   finally{ silentRefresh=wasSilent; matrix?.removeAttribute("aria-busy"); detail?.removeAttribute("aria-busy"); }
 }
 // Compute the next payday Date from pay settings (monthly / เดือนละ 2 ครั้ง /
@@ -4974,7 +4986,7 @@ function pmRenderDetail(){
   if(advance)advance.onclick=()=>withBtn(advance,async()=>{
     if(pmDirty())return toast("บันทึกเวลาก่อน","bad");
     await setAdvanceSkip(r,m.e.id,!pl.advanceSkipped);
-    clearApiReadCache();await loadPersonMonth();
+    clearApiReadCache();await refreshOwnerTimesheetInPlace();
   });
   if(pl.lockedId){
     $("#markSheet",host).disabled=true;
@@ -4987,7 +4999,7 @@ function pmRenderDetail(){
       await saveSheetReview(pl,r,reviewed);
       const next=reviewed?null:pmModel.find(other=>other!==m&&other.previewOk&&!sheetReviewed(other,r));
       ownerState.pmSel=next?.e.id||m.e.id;
-      await loadPersonMonth();
+      await refreshOwnerTimesheetInPlace();
     }catch(e){toast(e.message,"bad");}
   });
   const filters=[
@@ -5097,7 +5109,7 @@ function pmRenderDetail(){
         return;
       }
       toast("บันทึกเวลาแล้ว "+dates.length+" วัน","good");
-      await loadPersonMonth();
+      await refreshOwnerTimesheetInPlace();
     }
     const fill=host.querySelector("#pmFill");
     if(fill)fill.onclick=()=>{
