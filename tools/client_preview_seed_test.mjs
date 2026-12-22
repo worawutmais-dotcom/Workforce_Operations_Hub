@@ -86,3 +86,25 @@ model.pl.advanceDeduction=500;
 assert.notEqual(stamp(),beforeAdvance);
 assert.ok(!app.includes('piPayRef'));
 console.log('TIMESHEET_REVIEW=PASS');
+
+ // Issuing a slip must process only explicitly edited OT, not every pending request.
+const cells = ['approved','pending'].map(st=>({
+  dataset:{st,orig:'19'},
+  box:{checked:true,defaultChecked:true},
+  minutes:{value:'19',defaultValue:'19'},
+  querySelector(selector){return selector==='[data-otc]'?this.box:this.minutes}
+}));
+const start=app.indexOf('const plan=()=>[...cells.filter');
+const end=app.indexOf('unsavedOt=()=>cells.some(changed)',start);
+assert.ok(start>0&&end>start);
+const operations=vm.runInNewContext(app.slice(start,end)+';()=>plan().filter(({td})=>changed(td)).map(p=>p.op).join(",")',{cells});
+assert.equal(operations(),'');
+cells[0].box.checked=false;
+assert.equal(operations(),'remove');
+cells[0].box.checked=true;
+cells[0].minutes.value='60';
+assert.equal(operations(),'edit');
+cells[1].box.checked=false;
+assert.equal(operations(),'edit,reject');
+assert.ok(app.includes('await applyOt(true)'));
+console.log('TIMESHEET_OT_ISSUE=PASS');
