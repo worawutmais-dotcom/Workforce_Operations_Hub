@@ -5283,6 +5283,42 @@ html #page-people #pList .employee-name strong{font-size:13px!important;white-sp
 html #page-people #pList .employee-avatar{width:24px;height:24px;font-size:11px!important}
 html #page-people #pList :is(.employee-meta,.employee-meta b,.badge,.sub){font-size:12px!important;line-height:1.45;margin-top:1px}
 html #page-people #pList .employee-meta{white-space:normal;overflow-wrap:anywhere}
+
+/* Compact document editing. Keep touch and printed documents at native size. */
+@media screen and (min-width: 960px) and (pointer: fine) {
+  html:root :is(#page-owner #pmDetail .pm-ts-table, #modal .ts-review-table-wrap table,
+    #modal .obill-items, #modal table:has(input:not([type=checkbox])),
+    #page-payroll .payroll-pay-table, #ruleTable, #quotaTable) {
+    font-size: 11px !important;
+    font-variant-numeric: tabular-nums;
+    & :is(th,td) {
+      font-size: 11px !important;
+      line-height: 1.4 !important;
+      height: 28px !important;
+      padding: 2px 5px !important;
+      vertical-align: middle;
+    }
+    & th {height: 27px !important; font-weight: 700}
+    & td :is(b,strong,small,span,div,label,.badge,.sub,.paper-ot) {
+      font-size: 11px !important;
+      line-height: 1.4 !important;
+    }
+    & :is(input:not([type=checkbox]):not([type=radio]),select,button,.btn) {
+      box-sizing: border-box;
+      height: 24px !important;
+      min-height: 24px !important;
+      font-size: 11px !important;
+      padding: 1px 6px !important;
+      line-height: 1.35 !important;
+      border-radius: 5px !important;
+      box-shadow: none !important;
+    }
+    & input[type=checkbox] {width: 15px !important; height: 15px !important; vertical-align: middle}
+    & :is(.pm-ts-in,.pm-ts-out) {width: 72px !important; min-width: 65px !important}
+    & input[data-otm] {width: 60px !important; min-width: 55px !important}
+    & .badge {padding: 1px 5px !important; min-height: 0 !important}
+  }
+}
 </style>
 </head>
 <body>
