@@ -5319,6 +5319,22 @@ html #page-people #pList .employee-meta{white-space:normal;overflow-wrap:anywher
     & .badge {padding: 1px 5px !important; min-height: 0 !important}
   }
 }
+
+/* Desktop admin density. Keep fixed context-menu coordinates in viewport pixels. */
+@media screen and (min-width: 960px) and (pointer: fine) {
+  html:root #app {zoom: .8; min-height: 125dvh}
+  html:root #app .side {height: 125dvh; max-height: 125dvh}
+  html:root #app #page-people .people-dossier-top {max-height: calc(125dvh - 24px)}
+  html:root #app .employee-table-wrap {max-height: calc(125dvh - 245px)}
+  html:root #scrim #modal {zoom: .78; max-height: 118dvh !important}
+  html:root #scrim #modal :is(.m-body,.m-head,.m-foot) {padding: 10px 14px !important}
+  html:root #scrim #modal .m-foot {gap: 6px; flex-wrap: wrap}
+  html:root #scrim #modal .ts-review-table-wrap {max-height: 59dvh}
+  html:root #scrim #modal .m-body {min-height: 0; overflow: auto}
+  html:root #app :is(.panel>.body,.panel>.head) {padding-block: 10px}
+  html:root #toast {font-size: 12px; padding: 9px 13px}
+  html:root .ctxmenu :is(button,.item) {font-size: 12px !important; padding: 6px 10px}
+}
 </style>
 </head>
 <body>
