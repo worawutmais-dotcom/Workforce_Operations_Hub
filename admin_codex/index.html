@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-i2EFELTOlFmgGMML9KeJepoHcsjyATco0BTt6F3Ip+c=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-uM9damalvZ3m9KyljmqwQSOeEaXMB7ecLrx69wicrZ4=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5367,6 +5367,11 @@ html #page-people #pList .employee-meta{white-space:normal;overflow-wrap:anywher
 .ac-chip.must{background:#fde8e1;color:#9a3412}.ac-chip.warn{background:#fef3c7;color:#92400e}.ac-chip.ok{background:#dcfce7;color:#166534}
 tr.ac-must td:first-child{box-shadow:inset 3px 0 0 #ea580c}tr.ac-warn td:first-child{box-shadow:inset 3px 0 0 #f59e0b}tr.ac-ok td:first-child{box-shadow:inset 3px 0 0 #16a34a}
 :root[data-theme="dark"] .ac-chip.must{background:#4a1d0c;color:#fdba74}:root[data-theme="dark"] .ac-chip.warn{background:#3f2e07;color:#fcd34d}:root[data-theme="dark"] .ac-chip.ok{background:#0f3b1f;color:#86efac}
+.ac-sumgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.ac-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.ac-box h4{margin:0 0 6px;font-size:13px}
+.ac-li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:13px}.ac-li b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ac-li.strong{border-top:1px solid var(--line);margin-top:3px;padding-top:5px}.ac-li.total{border-top:2px solid var(--line);margin-top:4px;padding-top:6px;font-size:14px}
+@media (max-width:760px){.ac-sumgrid,.ac-summary{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -12515,7 +12520,15 @@ async function autoCheckRunDialog(){
   openModal("ตรวจทั้งงวด · "+fmtDate(period.start)+" – "+fmtDate(period.end),body,[close]);
   try{
     clearApiReadCache();
-    const [tr,se,rules]=await Promise.all([api("admin_list_time_requests",{startDate:period.start,endDate:period.end}),api("admin_get_settings"),api("admin_list_pay_rules").catch(()=>({rules:[]}))]);
+    const [tr,se,rules,plist]=await Promise.all([api("admin_list_time_requests",{startDate:period.start,endDate:period.end}),api("admin_get_settings"),api("admin_list_pay_rules").catch(()=>({rules:[]})),api("admin_list_payrolls").catch(()=>({periods:[]}))]);
+    const grp=payGroupsOn()?_payGroup:"all";
+    const prior=(plist.periods||[]).filter(p=>["locked","paid"].includes(String(p.status))&&String(p.endDate||"")<period.start&&(grp==="all"||(p.payGroup||"all")===grp)).sort((a,b)=>String(b.endDate).localeCompare(String(a.endDate)))[0];
+    // Only compare like with like: same number of days, or both whole months.
+    const dayN=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5)+1;
+    const eom=d=>{ const [y,m]=d.split('-').map(Number); return d.slice(0,8)+String(new Date(y,m,0).getDate()).padStart(2,'0'); }; const wholeMonth=(a,b)=>a.slice(8)==='01'&&b===eom(a);
+    const comparable=prior&&(dayN(period.start,period.end)===dayN(prior.startDate,prior.endDate)||(wholeMonth(period.start,period.end)&&wholeMonth(prior.startDate,prior.endDate)));
+    const prev=comparable?await api("admin_get_payroll",{payrollId:prior.payrollId}).catch(()=>null):null;
+    const prevBy={}; (prev?.lines||[]).forEach(l=>prevBy[l.employeeId]=l);
     const set=se.settings||{}, mode=set.ot_rounding||"hour", shiftEnd=set.shift_end||"17:00";
     const ruleBy={}; (rules.rules||[]).forEach(r=>ruleBy[r.employeeId]=r);
     const reqs=(tr.requests||[]).filter(r=>r.requestType==="overtime");
@@ -12532,8 +12545,9 @@ async function autoCheckRunDialog(){
       if(!ruleBy[id]?.hasRule&&!isOutsourceEmp(id)) must.push("ยังไม่ตั้งเรต");
       (l.reviewIssues||[]).forEach(x=>must.push(String(x)));
       const appr={}; reqs.filter(r=>r.employeeId===id&&r.status==="approved").forEach(r=>appr[r.workDate]=(appr[r.workDate]||0)+Number(r.requestedMinutes||0));
-      let overNoOt=0, otTooMuch=0;
+      let overNoOt=0, otTooMuch=0, unpaidOver=0;
       (ds||[]).forEach(d=>{ if(!d.checkOut) return; const extra=Math.max(0,pmHM(d.checkOut)-pmHM(shiftEnd)), full=otRoundMin(extra,mode);
+        if(extra>0) unpaidOver+=Math.max(0,extra-(appr[d.date]||0));
         if(full>=60&&!appr[d.date]&&!pend.some(r=>r.workDate===d.date)) overNoOt++;
         if(appr[d.date]&&appr[d.date]>extra) otTooMuch++; });
       if(otTooMuch) warn.push("OT ที่ให้เกินเวลาจริง "+otTooMuch+" วัน");
@@ -12543,8 +12557,10 @@ async function autoCheckRunDialog(){
       if(!l.advanceSkipped&&Number(l.advanceDue||0)>0&&Number(l.advanceDeduction||0)<Number(l.advanceDue||0)) warn.push("หักเงินเบิกได้ไม่ครบงวด");
       if(Number(l.netPay||0)<=0) warn.push("สุทธิ ฿0");
       if(!Number(l.workDays||0)&&!Number(l.regularMinutes||0)) warn.push("ไม่มีวันทำงานในงวด");
+      const pl=prevBy[id]; let diff=null;
+      if(pl&&Number(pl.netPay||0)>0){ diff=(Number(l.netPay||0)-Number(pl.netPay))/Number(pl.netPay); if(Math.abs(diff)>=0.2) warn.push("สุทธิ"+(diff>0?"เพิ่ม":"ลด")+" "+Math.round(Math.abs(diff)*100)+"% จากงวดก่อน ("+fmtBaht(pl.netPay)+")"); }
       const level=must.length?"must":warn.length?"warn":"ok";
-      return {l,must,warn,level,reviewed:!!l.reviewedAt};
+      return {l,must,warn,level,reviewed:!!l.reviewedAt,unpaidOver,prevNet:pl?Number(pl.netPay||0):null};
     });
     // People with only incomplete days have no pay line yet; list them too.
     const incBy={}; (pv.incompleteDays||[]).forEach(d=>{ if(!lines.some(l=>l.employeeId===d.employeeId)) incBy[d.employeeId]=(incBy[d.employeeId]||0)+1; });
@@ -12555,6 +12571,7 @@ async function autoCheckRunDialog(){
     const warnTodo=rows.filter(r=>r.level==="warn"&&!r.reviewed);
     const chip=(t,cls)=>'<span class="ac-chip '+cls+'">'+esc(t)+'</span>';
     body.innerHTML='<div class="ac-summary"><div class="ac-stat must"><b>'+c.must+'</b><span>ต้องแก้ก่อนออกสลิป</span></div><div class="ac-stat warn"><b>'+c.warn+'</b><span>ควรดู</span></div><div class="ac-stat ok"><b>'+c.ok+'</b><span>พร้อม</span></div><div class="ac-stat"><b>'+rows.filter(r=>r.reviewed).length+'/'+rows.length+'</b><span>ยืนยันผลตรวจแล้ว</span></div></div>'
+      +acSummaryHtml(rows.filter(r=>!r.noLine),comparable?prior:null,prior&&!comparable)
       +'<p class="sub" style="margin:8px 0">ตรวจให้แล้ว: เวลาไม่ครบ · OT รออนุมัติ · OT เกินเวลาจริง · อยู่เกินกะไม่มี OT · สาย/ขาด · ไม่มีเรต · เงินเบิกหักไม่ครบ · สุทธิ ฿0</p>'
       +'<div class="table-wrap"><table class="ac-table"><thead><tr><th>พนักงาน</th><th>ผลตรวจ</th><th>สุทธิ</th><th></th></tr></thead><tbody>'
       +rows.map(r=>'<tr class="ac-'+r.level+'"><td><b>'+esc(empName(r.l.employeeId))+'</b><br><span class="sub">'+esc(r.l.employeeId)+(r.reviewed?' · ✓ ยืนยันแล้ว':'')+'</span></td><td>'+(r.must.map(t=>chip(t,"must")).join("")+r.warn.map(t=>chip(t,"warn")).join("")||chip("ไม่พบปัญหา","ok"))+'</td><td class="num">'+fmtBaht(r.l.netPay||0)+'</td><td><button class="btn sub sm" data-ac-open="'+esc(r.l.employeeId)+'">เปิด Timesheet</button></td></tr>').join("")
@@ -12579,6 +12596,29 @@ async function autoCheckRunDialog(){
     }
     const mf=$("#modal .m-foot"); if(mf){ mf.innerHTML=""; foot.forEach(x=>mf.append(x)); }
   }catch(err){ body.innerHTML='<div class="notice bad">'+esc(err.message||"ตรวจไม่สำเร็จ")+'</div>'; }
+}
+
+// Period totals + what the rules cut automatically (owner 2026-12-22).
+function acSummaryHtml(rows,prior,partial){
+  const L=rows.map(r=>r.l), sum=k=>L.reduce((t,l)=>t+Number(l[k]||0),0), n=L.length;
+  if(!n) return "";
+  const base=sum("baseGross"), ot=sum("otGross"), bonus=sum("attendanceBonus"), gross=sum("grossPay");
+  const late=sum("lateAbsenceDeduction"), sso=sum("sso"), wht=sum("wht"), adv=sum("advanceDeduction"), other=sum("otherDeduction"), net=sum("netPay");
+  const lateMin=sum("lateMinutes"), absent=sum("absentDays"), unpaid=rows.reduce((t,r)=>t+(r.unpaidOver||0),0);
+  const advDue=L.reduce((t,l)=>t+(!l.advanceSkipped&&Number(l.advanceDue||0)>Number(l.advanceDeduction||0)?Number(l.advanceDue)-Number(l.advanceDeduction||0):0),0);
+  const skipped=L.filter(l=>l.advanceSkipped).reduce((t,l)=>t+Number(l.advanceDue||0),0);
+  const prevNet=rows.filter(r=>r.prevNet!=null).reduce((t,r)=>t+r.prevNet,0), cmpN=rows.filter(r=>r.prevNet!=null).length;
+  const curCmp=rows.filter(r=>r.prevNet!=null).reduce((t,r)=>t+Number(r.l.netPay||0),0);
+  const row=(k,v,cls="")=>'<div class="ac-li '+cls+'"><span>'+k+'</span><b>'+v+'</b></div>';
+  const cuts=[(lateMin||absent||late)?row("หักสาย"+(lateMin?" "+fmtInt(lateMin)+" นาที":"")+(absent?" / ขาด "+fmtInt(absent)+" วัน":""),"−"+fmtBaht(late)):"",
+    unpaid>=1?row("อยู่เกินกะที่ไม่ได้เป็น OT "+fmtHours(unpaid),"ไม่จ่าย · ปัดเศษ/ไม่อนุมัติ"):"", advDue?row("เงินเบิกที่หักไม่ได้ (ค่าจ้างไม่พอ)","เลื่อน "+fmtBaht(advDue)):"", skipped?row("เงินเบิกที่เลือกไม่หักงวดนี้","เลื่อน "+fmtBaht(skipped)):""].join("");
+  return '<div class="ac-sumgrid">'
+    +'<section class="ac-box"><h4>สรุปยอดงวด · '+n+' คน</h4>'+row("ค่าแรง / เงินเดือน",fmtBaht(base))+(ot?row("ค่า OT",fmtBaht(ot)):"")+(bonus?row("เบี้ยขยัน",fmtBaht(bonus)):"")+row("รายได้รวม",fmtBaht(gross),"strong")
+      +(sso?row("ประกันสังคม","−"+fmtBaht(sso)):"")+(wht?row("ภาษี ณ ที่จ่าย","−"+fmtBaht(wht)):"")+(adv?row("หักเงินเบิก","−"+fmtBaht(adv)):"")+(other?row("หักอื่นๆ","−"+fmtBaht(other)):"")
+      +row("ยอดโอนรวม",fmtBaht(net),"total")
+      +(prior&&cmpN?'<div class="sub" style="margin-top:6px">เทียบงวดก่อน ('+esc(prior.payrollId)+', '+cmpN+' คนที่มีทั้งสองงวด): '+(curCmp>=prevNet?"+":"−")+fmtBaht(Math.abs(curCmp-prevNet))+'</div>':'<div class="sub" style="margin-top:6px">'+(partial?'งวดนี้จำนวนวันไม่เท่างวดก่อน · ไม่เทียบยอด':'ยังไม่มีงวดก่อนที่ล็อกไว้ให้เทียบ')+'</div>')+'</section>'
+    +'<section class="ac-box"><h4>ระบบตัดให้อัตโนมัติ</h4>'+(cuts||'<div class="sub">งวดนี้ไม่มีรายการที่ถูกตัด</div>')+'<div class="sub" style="margin-top:6px">ตามกฎในหน้าตั้งค่า (กะงาน · ปัด OT เต็มชั่วโมง · หักสาย) · ถ้าต้องการจ่ายส่วนที่ตัด ให้เปิด Timesheet ของคนนั้น</div></section>'
+    +'</div>';
 }
 </script>
 </body>
