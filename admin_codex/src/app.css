@@ -4950,8 +4950,10 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 :root[data-theme="dark"] .prelock-row,:root[data-theme="dark"] .prelock-list{border-color:var(--dark-line)}
 
 /* Pay-period step */
-.pay-period-head{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-.pay-period-head .btn{margin-top:2px}
+.pay-period-head{display:flex;align-items:center;justify-content:flex-end;gap:6px 12px;flex-wrap:wrap}
+.pay-period-head>span{color:var(--muted);font-size:12px}
+.pay-period-head>b{font-size:14px;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.pay-period-head{justify-content:flex-start;margin-top:8px}}
 .pay-period-presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 .pay-period-presets .btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:52px;height:auto;padding:8px 12px}
 .pay-period-presets .btn small{font-weight:400;color:var(--muted);font-size:12px}

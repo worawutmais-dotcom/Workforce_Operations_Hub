@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-pdO2zvofZlkbi5Lg+bTT4XHl1RtI6McpvT70qA8xroo=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-/A8hgBa3E7AIMiTxPebzW8y9A+t5E1QnZIvmLCPJot8=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -4965,8 +4965,10 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 :root[data-theme="dark"] .prelock-row,:root[data-theme="dark"] .prelock-list{border-color:var(--dark-line)}
 
 /* Pay-period step */
-.pay-period-head{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-.pay-period-head .btn{margin-top:2px}
+.pay-period-head{display:flex;align-items:center;justify-content:flex-end;gap:6px 12px;flex-wrap:wrap}
+.pay-period-head>span{color:var(--muted);font-size:12px}
+.pay-period-head>b{font-size:14px;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.pay-period-head{justify-content:flex-start;margin-top:8px}}
 .pay-period-presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 .pay-period-presets .btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:52px;height:auto;padding:8px 12px}
 .pay-period-presets .btn small{font-weight:400;color:var(--muted);font-size:12px}
@@ -8038,7 +8040,7 @@ async function renderPayroll(){
   const periodHint=_payrollLastRange?"ตรวจสอบช่วงวันที่ก่อนออกสลิป":"เปิดงวดเดือนก่อนเต็มเดือนให้แล้ว · เลือกเดือนได้ทันที หรือกำหนดช่วงเองได้";
   node.innerHTML=`
     ${groupTabsHtml("payroll")}
-    <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">ศูนย์เงินเดือน</div><h2>ออกสลิปเงินเดือน</h2><p>เลือกงวด → ตรวจ Timesheet รายคน → ออกสลิป</p></div><div class="directory-count pay-period-head">งวดที่คิด<br><b id="payPeriodHeadLabel">${fmtDate(first)} – ${fmtDate(t)}</b><button type="button" class="btn sm" id="changePayPeriod">เปลี่ยนงวด</button></div></div>
+    <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">ศูนย์เงินเดือน</div><h2>ออกสลิปเงินเดือน</h2><p>เลือกงวด → ตรวจ Timesheet รายคน → ออกสลิป</p></div><div class="pay-period-head"><span>งวดเงินเดือน</span><b id="payPeriodHeadLabel">${fmtDate(first)} – ${fmtDate(t)}</b><button type="button" class="btn sm" id="changePayPeriod">เปลี่ยนงวด</button></div></div>
     <div id="payGroupBar" class="pay-group-bar"></div>
     <div class="payroll-control-desk">
     <section class="payroll-workbench finance-workbench compact" aria-label="กำหนดงวดเงินเดือน">
@@ -8255,7 +8257,7 @@ async function doPreview(btn){
       const cashPending=incompleteCount||pendingOtCount||missingRateCount;
       const cashHero=$("#payrollCashHero");
       if(cashHero) cashHero.innerHTML=`<section class="payroll-cash-hero ${cashPending?"is-pending":""}" aria-label="ยอดเงินที่ต้องเตรียมโอน">
-          <div class="pch-main"><span>ยอดต้องโอนให้พนักงานงวดนี้</span><b>${fmtBaht(data.totalNet!=null?data.totalNet:data.totalGross)}</b><small>${fmtInt((data.lines||[]).length)} คน · งวด ${fmtDate(data.startDate)} – ${fmtDate(data.endDate)} · ${cashPending?"ยอดอาจเปลี่ยนหลังเคลียร์รายการค้าง":"คำนวณภาษีแล้ว พร้อมโอน"}</small></div>
+          <div class="pch-main"><span>${lockedPeriod?"ยอดคำนวณใหม่ · งวดล็อกแล้ว":"ยอดต้องโอนให้พนักงานงวดนี้"}</span><b>${fmtBaht(data.totalNet!=null?data.totalNet:data.totalGross)}</b><small>${fmtInt((data.lines||[]).length)} คน · งวด ${fmtDate(data.startDate)} – ${fmtDate(data.endDate)} · ${lockedPeriod?"ดูยอดที่บันทึกจริงในงวดที่ล็อกไว้":cashPending?"ยอดอาจเปลี่ยนหลังเคลียร์รายการค้าง":"คำนวณภาษีแล้ว พร้อมโอน"}</small></div>
           <div class="pch-side"><div><span>นำส่งสรรพากร (ภ.ง.ด.1)</span><b>${fmtBaht(data.totalWht||0)}</b></div><div><span>นำส่ง ปกส. (สปส.1-10)</span><b>${fmtBaht((data.totalSso||0)*2)}</b></div></div>
         </section>`;
       if(summary) summary.innerHTML=`
