@@ -3789,6 +3789,27 @@ async function lockThenIssue(period, employeeId){
     return ok;
   }catch(err){ toast(err.message||"ออกสลิปไม่สำเร็จ","bad"); return false; }
 }
+// Lock the run and issue every slip in one go (owner 2026-12-22): same
+// checklist + 3-step review as a single slip, then issueAllPayslips.
+async function lockThenIssueAll(period){
+  try{
+    clearApiReadCache();
+    const list=await api("admin_list_payrolls");
+    const grp=payGroupsOn()?_payGroup:"all";
+    let payrollId=(list.periods||[]).find(x=>x.startDate===period.start&&x.endDate===period.end&&(grp==="all"||(x.payGroup||"all")===grp||(x.payGroup||"all")==="all"))?.payrollId;
+    if(!payrollId){
+      if(!await prelockChecklist(period)) return false;
+      if(!await preIssueReview(period)) return false;
+      const d=await api("admin_lock_payroll",{startDate:period.start,endDate:period.end,lockedBy:state.reviewer||"Admin",...payGroupArg()});
+      payrollId=d.payrollId; toast("ล็อกงวด "+payrollId+" แล้ว","good"); await runAfterLock(payrollId);
+      try{ loadPayrollHistory(); }catch(_){}
+    }
+    const data=await api("admin_get_payroll",{payrollId});
+    await issueAllPayslips({...data,payrollId,startDate:data.startDate||period.start,endDate:data.endDate||period.end});
+    await viewSnapshot(payrollId);
+    return true;
+  }catch(err){ toast(err.message||"ออกสลิปไม่สำเร็จ","bad"); return false; }
+}
 // ---------- Admin edit / delete of request records (owner, manager) ----------
 const canEditRecords=()=>["owner","manager"].includes(state.role);
 const REQ_STATUS={pending:"รออนุมัติ",approved:"อนุมัติแล้ว",rejected:"ไม่อนุมัติ",paid:"จ่ายแล้ว",settled:"หักคืนครบ"};
@@ -7080,7 +7101,17 @@ async function autoCheckRunDialog(){
       await refreshPayrollPreviewInPlace(); autoCheckRunDialog(); });
     const foot=[close];
     if(warnTodo.length){ const b=el('<button class="btn sub">ยืนยันคนที่ควรดูด้วย ('+warnTodo.length+')</button>'); b.title="ยืนยันว่าดูรายการที่ควรดูแล้ว ไม่ต้องแก้"; b.onclick=()=>{ if(confirm("ยืนยันผลตรวจ "+warnTodo.length+" คนที่มีรายการควรดู (สาย/ขาด/อยู่เกินกะ) ว่าตรวจแล้ว ไม่ต้องแก้?")) bulk(warnTodo,b); }; foot.push(b); }
-    const okBtn=el('<button class="btn ok">ยืนยันคนที่พร้อม ('+okTodo.length+')</button>'); okBtn.disabled=!okTodo.length; okBtn.onclick=()=>bulk(okTodo,okBtn); foot.push(okBtn);
+    const allReviewed=rows.length>0&&rows.every(r=>r.reviewed&&!r.noLine)&&!c.must;
+    if(allReviewed){
+      const go2=el('<button class="btn ok">ล็อกงวดและออกสลิปทุกคน ('+rows.length+' ใบ)</button>');
+      go2.title="ล็อกยอดทุกคนในงวดนี้ แล้วออกสลิปครบทุกใบ · ยังไม่มีการจ่ายเงิน";
+      go2.onclick=()=>withBtn(go2,async()=>{ closeModal(); const ok=await lockThenIssueAll(period); if(ok) void refreshPayrollPreviewInPlace(); });
+      foot.push(go2);
+    }else{
+      const okBtn=el('<button class="btn ok">ยืนยันคนที่พร้อม ('+okTodo.length+')</button>'); okBtn.disabled=!okTodo.length; okBtn.onclick=()=>bulk(okTodo,okBtn); foot.push(okBtn);
+      const why=c.must?c.must+" คนต้องแก้ก่อน":rows.filter(r=>!r.reviewed).length+" คนยังไม่ยืนยันผลตรวจ";
+      const lockHint=el('<button class="btn sub" disabled>ออกสลิปทุกคน · '+why+'</button>'); foot.push(lockHint);
+    }
     const mf=$("#modal .m-foot"); if(mf){ mf.innerHTML=""; foot.forEach(x=>mf.append(x)); }
   }catch(err){ body.innerHTML='<div class="notice bad">'+esc(err.message||"ตรวจไม่สำเร็จ")+'</div>'; }
 }
