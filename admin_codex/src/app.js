@@ -7118,7 +7118,7 @@ async function autoCheckRunDialog(){
     const foot=[close];
     const otBoxes=[...body.querySelectorAll("[data-ac-ot]")];
     if(otBoxes.length){
-      const allT=el('<label class="check ac-ot-all"><input type="checkbox" checked> ติ๊กทั้งหมด</label>');
+      const allT=el('<label class="check ac-ot-all"><input type="checkbox"> ติ๊กทั้งหมด</label>');
       const otBtn=el('<button class="btn">ให้ OT ที่ติ๊ก</button>');
       const otSum=()=>{ const on=otBoxes.filter(b=>b.checked), give=on.filter(b=>b.dataset.mode!=="reject"), rej=on.length-give.length;
         const min=give.reduce((t,b)=>t+Number(b.closest(".ac-ot").querySelector("[data-ac-min]")?.value||0),0);
@@ -7182,7 +7182,7 @@ function acOtListHtml(r){
   return '<div class="ac-ot-list">'+r.otCand.map(c=>{
     const short=c.kind==="pending"&&c.give<60;
     return '<label class="ac-ot'+(short?' is-reject':'')+'" data-emp="'+esc(r.l.employeeId)+'" data-date="'+esc(c.date)+'" data-kind="'+c.kind+'" data-rid="'+esc(c.requestId||"")+'" data-asked="'+(c.asked||0)+'" data-reason="'+esc(c.reason||"")+'">'
-      +'<input type="checkbox" checked data-ac-ot'+(short?' data-mode="reject"':'')+'>'
+      +'<input type="checkbox" data-ac-ot'+(short?' data-mode="reject"':'')+'>'
       +'<span class="ac-ot-d">'+fmtDate(c.date)+'</span><span class="sub">ออก '+esc(c.out)+' · เกินกะ '+fmtHours(c.extra)+(c.kind==="pending"?' · ขอ '+fmtHours(c.asked):'')+'</span>'
       +(short?'<span class="ac-ot-tag">ไม่ถึง 1 ชม. → ปฏิเสธ</span>':'<span class="ac-ot-give">ให้ <input type="number" data-ac-min min="0" step="30" value="'+c.give+'"> นาที</span>')
       +'</label>'; }).join("")+'</div>';
