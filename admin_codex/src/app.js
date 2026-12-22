@@ -4596,7 +4596,7 @@ async function renderOwner(){
         <div class="ts-exception-note ts-operator-brief"><span id="pmShiftNote"></span><span>ตรวจข้อยกเว้นก่อนปิดงวด · เลือกทั้งหมดเพื่อดูทุกวันในเดือนที่เลือก</span></div>
         <div class="ts-exception-layout ts-detail-layout">
           <section class="panel ts-detail-main"><div id="pmDetail" class="pm-detail"><div class="empty">กำลังโหลดรายละเอียดพนักงาน…</div></div></section>
-          <aside class="panel ts-status-rail"><div class="head"><div><b>สถานะพนักงาน</b><span class="sub">เลือกคนเพื่อดูและแก้ไขเวลา</span></div><span id="pmRosterCount" class="badge">—</span></div><div class="body flush"><input type="search" id="pmSearch" placeholder="ค้นหาชื่อหรือรหัสพนักงาน" aria-label="ค้นหาชื่อหรือรหัสพนักงาน"><div id="pmMatrix" class="pm-exception-host"><div class="empty">กำลังโหลด…</div></div></div></aside>
+          <aside class="panel ts-status-rail"><div class="head"><div><b>สถานะพนักงาน</b><span class="sub">เลือกคนเพื่อดูและแก้ไขเวลา</span></div><span id="pmRosterCount" class="badge">—</span></div><div class="body flush"><div class="pm-type-filter" role="group" aria-label="กรองตามประเภทพนักงาน"><button type="button" data-pm-type="all">ทั้งหมด</button><button type="button" data-pm-type="daily">รายวัน</button><button type="button" data-pm-type="monthly">รายเดือน</button><button type="button" data-pm-type="outsource">Outsource</button></div><input type="search" id="pmSearch" placeholder="ค้นหาชื่อหรือรหัสพนักงาน" aria-label="ค้นหาชื่อหรือรหัสพนักงาน"><div id="pmMatrix" class="pm-exception-host"><div class="empty">กำลังโหลด…</div></div></div></aside>
         </div>
       </div>
 
@@ -4683,6 +4683,7 @@ async function adminClock(eventType, empId, after, btn){
    are the same "ประมาณการ" the payroll page shows (locked only at period close).
    Per-day ฿ is the employee's effective daily rate = baseGross / workDays. */
 const PM_TH_MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const pmPayBasis={}; let pmPayBasisLoaded=false;
 function pmHM(s){ const p=String(s||"").split(":"); return (+p[0]||0)*60+(+p[1]||0); }
 function pmRange(){ const d=ownerState.pmMonth||new Date(); const y=d.getFullYear(),m=d.getMonth();
   const first=new Date(y,m,1), last=new Date(y,m+1,0);
@@ -4954,16 +4955,24 @@ function pmRenderMatrix(){
   }).join("");
   host.innerHTML=rows;
   const search=$("#pmSearch");
+  // Type filter (owner 2026-12-22): ทั้งหมด / รายวัน / รายเดือน / Outsource.
+  const typeOf=id=>{ if(isOutsourceEmp(id)) return "outsource"; const b=pmPayBasis[id]; return b==="daily"||b==="hourly"?"daily":"monthly"; };
+  const typeBar=document.querySelector("#page-owner .pm-type-filter");
   const filterPeople=()=>{
-    const term=search.value.trim().toLowerCase();
-    let n=0;
+    const term=(search?.value||"").trim().toLowerCase(), type=ownerState.pmType||"all";
+    let n=0; const counts={all:0,daily:0,monthly:0,outsource:0};
     host.querySelectorAll("[data-pm-emp]").forEach(row=>{
-      row.hidden=![...row.querySelectorAll(".pm-nm,.pm-code")].some(node=>node.textContent.toLowerCase().includes(term));
+      const t=typeOf(row.dataset.pmEmp); counts.all++; counts[t]++;
+      row.hidden=(type!=="all"&&t!==type)||!(!term||[...row.querySelectorAll(".pm-nm,.pm-code")].some(node=>node.textContent.toLowerCase().includes(term)));
       if(!row.hidden)n++;
     });
-    $("#pmRosterCount").textContent=term?n+" / "+pmModel.length+" คน":n+" คน";
+    if(typeBar) typeBar.querySelectorAll("[data-pm-type]").forEach(b=>{ const k=b.dataset.pmType; b.classList.toggle("active",k===type); b.setAttribute("aria-pressed",String(k===type)); b.textContent=({all:"ทั้งหมด",daily:"รายวัน",monthly:"รายเดือน",outsource:"Outsource"})[k]+" "+counts[k]; b.disabled=k!=="all"&&!counts[k]; });
+    $("#pmRosterCount").textContent=(term||type!=="all")?n+" / "+pmModel.length+" คน":n+" คน";
   };
-  if(search){search.oninput=filterPeople;filterPeople();}
+  if(typeBar) typeBar.querySelectorAll("[data-pm-type]").forEach(b=>b.onclick=()=>{ ownerState.pmType=b.dataset.pmType; filterPeople(); });
+  if(search) search.oninput=filterPeople;
+  filterPeople();
+  if(!pmPayBasisLoaded){ pmPayBasisLoaded=true; api("admin_list_pay_rules").then(d=>{ (d.rules||[]).forEach(r=>pmPayBasis[r.employeeId]=r.payBasis); filterPeople(); }).catch(()=>{ pmPayBasisLoaded=false; }); }
   host.querySelectorAll("[data-pm-emp]").forEach(row=>{
     row.onclick=()=>pmSelectEmployee(row.dataset.pmEmp);
     const id=row.dataset.pmEmp, emp=state.empById[id];

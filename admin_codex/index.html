@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-diPsFPCB8PVnCMplFjualY33MR8vxM3RbGHXZsAa2zA=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-qU9JuxsCbg432ZsNXYuCI5sHyJvmNNhSsaMfIwg/rds=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5354,6 +5354,11 @@ html #page-people #pList .employee-meta{white-space:normal;overflow-wrap:anywher
 :root[data-theme="dark"] .row-changed,:root[data-theme="dark"] .row-changed>td{animation-name:rowChangedDark}
 @keyframes rowChangedDark{0%{background:#4a3f12}100%{background:transparent}}
 @media (prefers-reduced-motion:reduce){.row-changed,.row-changed>td{animation:none;outline:2px solid #f0c24b}}
+.pm-type-filter{display:flex;gap:4px;flex-wrap:wrap;padding:8px 10px 0}
+.pm-type-filter button{border:1px solid var(--line);background:var(--card,#fff);color:var(--muted);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;min-height:28px}
+.pm-type-filter button.active{background:var(--brand,#259b24);border-color:var(--brand,#259b24);color:#fff}
+.pm-type-filter button:disabled{opacity:.45;cursor:default}
+.pm-type-filter button:focus-visible{outline:2px solid var(--brand,#259b24);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -10048,7 +10053,7 @@ async function renderOwner(){
         <div class="ts-exception-note ts-operator-brief"><span id="pmShiftNote"></span><span>ตรวจข้อยกเว้นก่อนปิดงวด · เลือกทั้งหมดเพื่อดูทุกวันในเดือนที่เลือก</span></div>
         <div class="ts-exception-layout ts-detail-layout">
           <section class="panel ts-detail-main"><div id="pmDetail" class="pm-detail"><div class="empty">กำลังโหลดรายละเอียดพนักงาน…</div></div></section>
-          <aside class="panel ts-status-rail"><div class="head"><div><b>สถานะพนักงาน</b><span class="sub">เลือกคนเพื่อดูและแก้ไขเวลา</span></div><span id="pmRosterCount" class="badge">—</span></div><div class="body flush"><input type="search" id="pmSearch" placeholder="ค้นหาชื่อหรือรหัสพนักงาน" aria-label="ค้นหาชื่อหรือรหัสพนักงาน"><div id="pmMatrix" class="pm-exception-host"><div class="empty">กำลังโหลด…</div></div></div></aside>
+          <aside class="panel ts-status-rail"><div class="head"><div><b>สถานะพนักงาน</b><span class="sub">เลือกคนเพื่อดูและแก้ไขเวลา</span></div><span id="pmRosterCount" class="badge">—</span></div><div class="body flush"><div class="pm-type-filter" role="group" aria-label="กรองตามประเภทพนักงาน"><button type="button" data-pm-type="all">ทั้งหมด</button><button type="button" data-pm-type="daily">รายวัน</button><button type="button" data-pm-type="monthly">รายเดือน</button><button type="button" data-pm-type="outsource">Outsource</button></div><input type="search" id="pmSearch" placeholder="ค้นหาชื่อหรือรหัสพนักงาน" aria-label="ค้นหาชื่อหรือรหัสพนักงาน"><div id="pmMatrix" class="pm-exception-host"><div class="empty">กำลังโหลด…</div></div></div></aside>
         </div>
       </div>
 
@@ -10135,6 +10140,7 @@ async function adminClock(eventType, empId, after, btn){
    are the same "ประมาณการ" the payroll page shows (locked only at period close).
    Per-day ฿ is the employee's effective daily rate = baseGross / workDays. */
 const PM_TH_MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const pmPayBasis={}; let pmPayBasisLoaded=false;
 function pmHM(s){ const p=String(s||"").split(":"); return (+p[0]||0)*60+(+p[1]||0); }
 function pmRange(){ const d=ownerState.pmMonth||new Date(); const y=d.getFullYear(),m=d.getMonth();
   const first=new Date(y,m,1), last=new Date(y,m+1,0);
@@ -10406,16 +10412,24 @@ function pmRenderMatrix(){
   }).join("");
   host.innerHTML=rows;
   const search=$("#pmSearch");
+  // Type filter (owner 2026-12-22): ทั้งหมด / รายวัน / รายเดือน / Outsource.
+  const typeOf=id=>{ if(isOutsourceEmp(id)) return "outsource"; const b=pmPayBasis[id]; return b==="daily"||b==="hourly"?"daily":"monthly"; };
+  const typeBar=document.querySelector("#page-owner .pm-type-filter");
   const filterPeople=()=>{
-    const term=search.value.trim().toLowerCase();
-    let n=0;
+    const term=(search?.value||"").trim().toLowerCase(), type=ownerState.pmType||"all";
+    let n=0; const counts={all:0,daily:0,monthly:0,outsource:0};
     host.querySelectorAll("[data-pm-emp]").forEach(row=>{
-      row.hidden=![...row.querySelectorAll(".pm-nm,.pm-code")].some(node=>node.textContent.toLowerCase().includes(term));
+      const t=typeOf(row.dataset.pmEmp); counts.all++; counts[t]++;
+      row.hidden=(type!=="all"&&t!==type)||!(!term||[...row.querySelectorAll(".pm-nm,.pm-code")].some(node=>node.textContent.toLowerCase().includes(term)));
       if(!row.hidden)n++;
     });
-    $("#pmRosterCount").textContent=term?n+" / "+pmModel.length+" คน":n+" คน";
+    if(typeBar) typeBar.querySelectorAll("[data-pm-type]").forEach(b=>{ const k=b.dataset.pmType; b.classList.toggle("active",k===type); b.setAttribute("aria-pressed",String(k===type)); b.textContent=({all:"ทั้งหมด",daily:"รายวัน",monthly:"รายเดือน",outsource:"Outsource"})[k]+" "+counts[k]; b.disabled=k!=="all"&&!counts[k]; });
+    $("#pmRosterCount").textContent=(term||type!=="all")?n+" / "+pmModel.length+" คน":n+" คน";
   };
-  if(search){search.oninput=filterPeople;filterPeople();}
+  if(typeBar) typeBar.querySelectorAll("[data-pm-type]").forEach(b=>b.onclick=()=>{ ownerState.pmType=b.dataset.pmType; filterPeople(); });
+  if(search) search.oninput=filterPeople;
+  filterPeople();
+  if(!pmPayBasisLoaded){ pmPayBasisLoaded=true; api("admin_list_pay_rules").then(d=>{ (d.rules||[]).forEach(r=>pmPayBasis[r.employeeId]=r.payBasis); filterPeople(); }).catch(()=>{ pmPayBasisLoaded=false; }); }
   host.querySelectorAll("[data-pm-emp]").forEach(row=>{
     row.onclick=()=>pmSelectEmployee(row.dataset.pmEmp);
     const id=row.dataset.pmEmp, emp=state.empById[id];

@@ -5339,3 +5339,8 @@ html #page-people #pList .employee-meta{white-space:normal;overflow-wrap:anywher
 :root[data-theme="dark"] .row-changed,:root[data-theme="dark"] .row-changed>td{animation-name:rowChangedDark}
 @keyframes rowChangedDark{0%{background:#4a3f12}100%{background:transparent}}
 @media (prefers-reduced-motion:reduce){.row-changed,.row-changed>td{animation:none;outline:2px solid #f0c24b}}
+.pm-type-filter{display:flex;gap:4px;flex-wrap:wrap;padding:8px 10px 0}
+.pm-type-filter button{border:1px solid var(--line);background:var(--card,#fff);color:var(--muted);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;min-height:28px}
+.pm-type-filter button.active{background:var(--brand,#259b24);border-color:var(--brand,#259b24);color:#fff}
+.pm-type-filter button:disabled{opacity:.45;cursor:default}
+.pm-type-filter button:focus-visible{outline:2px solid var(--brand,#259b24);outline-offset:2px}
