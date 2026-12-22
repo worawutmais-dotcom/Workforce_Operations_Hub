@@ -762,7 +762,10 @@ document.addEventListener("visibilitychange", ()=>{
   }
 });
 
-function skeleton(node){ if(silentRefresh) return; node.innerHTML=`<div class="loading"><span class="spin" style="border-color:var(--line);border-top-color:var(--blue)"></span><div style="margin-top:10px">กำลังโหลดข้อมูล…</div></div>`; }
+// Re-rendering a page that is already on screen (after a save, approve,
+// delete...) must not blank it to a spinner: keep the current content until
+// the new data replaces it in one step, so scroll and layout stay put.
+function skeleton(node){ if(silentRefresh) return; if(node.dataset.painted==="1"&&node.firstElementChild&&!node.querySelector(":scope > .loading")) return; node.dataset.painted="1"; node.innerHTML=`<div class="loading"><span class="spin" style="border-color:var(--line);border-top-color:var(--blue)"></span><div style="margin-top:10px">กำลังโหลดข้อมูล…</div></div>`; }
 function errorBox(node, err, retry){
   if(silentRefresh) return; // keep the current view; the next auto-refresh retries
   node.innerHTML="";

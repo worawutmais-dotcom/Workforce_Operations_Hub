@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-WULi/bfUKN8DXK1l+Fg2nVqWLrukmeVAoA7+GUGLDwE=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-Uk4sKU84/0lAeEvYFeU5qRQ0skmwOAqC/sr/Uj0Xf+k=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5335,6 +5335,17 @@ html #page-people #pList .employee-meta{white-space:normal;overflow-wrap:anywher
   html:root #toast {font-size: 12px; padding: 9px 13px}
   html:root .ctxmenu :is(button,.item) {font-size: 12px !important; padding: 6px 10px}
 }
+/* Timesheet day table: fixed column widths so headers sit over their data and
+   the free space goes to the OT/notes column instead of gaps (2026-12-22). */
+#page-owner .pm-ts-table{table-layout:fixed!important;width:100%!important}
+#page-owner .pm-ts-table :is(th,td){padding-inline:8px!important}
+#page-owner .pm-ts-table :is(th,td):nth-child(1){width:10%;text-align:left!important}
+#page-owner .pm-ts-table :is(th,td):nth-child(2),#page-owner .pm-ts-table :is(th,td):nth-child(3){width:12%;text-align:center!important}
+#page-owner .pm-ts-table :is(th,td):nth-child(4){width:10%;text-align:right!important}
+#page-owner .pm-ts-table :is(th,td):nth-child(5){text-align:left!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#page-owner .pm-ts-table :is(th,td):nth-child(6){width:12%;text-align:center!important}
+#page-owner .pm-ts-table :is(th,td):nth-child(7){width:18%;text-align:right!important}
+#page-owner .pm-ts-table td input[type=text]{width:72px!important;text-align:center}
 </style>
 </head>
 <body>
@@ -6195,7 +6206,10 @@ document.addEventListener("visibilitychange", ()=>{
   }
 });
 
-function skeleton(node){ if(silentRefresh) return; node.innerHTML=`<div class="loading"><span class="spin" style="border-color:var(--line);border-top-color:var(--blue)"></span><div style="margin-top:10px">กำลังโหลดข้อมูล…</div></div>`; }
+// Re-rendering a page that is already on screen (after a save, approve,
+// delete...) must not blank it to a spinner: keep the current content until
+// the new data replaces it in one step, so scroll and layout stay put.
+function skeleton(node){ if(silentRefresh) return; if(node.dataset.painted==="1"&&node.firstElementChild&&!node.querySelector(":scope > .loading")) return; node.dataset.painted="1"; node.innerHTML=`<div class="loading"><span class="spin" style="border-color:var(--line);border-top-color:var(--blue)"></span><div style="margin-top:10px">กำลังโหลดข้อมูล…</div></div>`; }
 function errorBox(node, err, retry){
   if(silentRefresh) return; // keep the current view; the next auto-refresh retries
   node.innerHTML="";
