@@ -108,3 +108,13 @@ cells[1].box.checked=false;
 assert.equal(operations(),'edit,reject');
 assert.ok(app.includes('await applyOt(true)'));
 console.log('TIMESHEET_OT_ISSUE=PASS');
+
+const boundaryCode=app.slice(app.indexOf('function payWindow('),app.indexOf('async function printTimesheet('));
+const windowFor=vm.runInNewContext(boundaryCode+';payWindow');
+const coverage=windowFor({history:[{effectiveFrom:'2026-12-20'},{effectiveFrom:'2026-12-16'}]},{lastWorkDate:'2026-12-24'});
+assert.ok(coverage('2026-12-15'));
+assert.equal(coverage('2026-12-16'),'');
+assert.equal(coverage('2026-12-24'),'');
+assert.ok(coverage('2026-12-25'));
+assert.equal(windowFor(null,{})('2026-12-01'),'');
+console.log('TIMESHEET_PAY_WINDOW=PASS');
