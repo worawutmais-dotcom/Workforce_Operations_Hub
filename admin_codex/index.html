@@ -5096,6 +5096,16 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 #page-dashboard .dash-bento{grid-template-areas:"hero hero ring kpi" "team team queue queue" "team team alert alert" "bonus bonus cal cal"!important}
 @media (max-width:1200px){#page-dashboard .dash-bento{grid-template-areas:"hero hero" "ring kpi" "team team" "queue queue" "alert alert" "bonus bonus" "cal cal"!important}}
 @media (max-width:640px){#page-dashboard .dash-bento{grid-template-areas:"hero" "ring" "kpi" "team" "queue" "alert" "bonus" "cal"!important}}
+/* Fill the calendar row with employees, keeping the header and policy visible. */
+@media (width > 1200px){
+  #page-dashboard .dash-bento>.bonus-panel{
+    align-self:stretch;display:flex;flex-direction:column;
+  }
+  #page-dashboard .dash-bento>.bonus-panel>.bonus-list{
+    flex:1 0 240px;min-height:240px;max-height:none;
+  }
+  #page-dashboard .dash-bento>.bonus-panel>p.sub{margin-bottom:0}
+}
 #page-dashboard .dash-bento>.bonus-panel .bonus-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 /* Hero fill: status bar + latest check-ins instead of empty space. */
 #page-dashboard .dash-bento .bento-hero-bar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:#e6ebf0}
