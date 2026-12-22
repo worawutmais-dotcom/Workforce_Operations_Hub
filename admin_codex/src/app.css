@@ -5013,7 +5013,7 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 #page-advances .cards .card:nth-child(4){border-top-color:var(--c-navy)!important}
 
 /* ===== People page layout A (2026-12-17): table + side panel ===== */
-#page-people .people-directory-dossier{display:grid!important;grid-template-columns:minmax(0,1fr) 380px;gap:16px!important;align-items:start}
+#page-people .people-directory-dossier{display:grid!important;grid-template-columns:minmax(564px,59fr) minmax(320px,41fr);gap:16px!important;align-items:start}
 #page-people .people-dossier-top{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
 #page-people .people-dossier-top .people-dossier-header{flex-wrap:wrap;gap:10px}
 #page-people .people-missing{color:var(--c-amber,#a95e00);font-weight:600}
@@ -5023,7 +5023,7 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 #page-people .people-facts dt{color:var(--muted,#5b6b7d)}#page-people .people-facts dd{margin:0;font-weight:600}
 #page-people .people-facts .employee-meta.inline{display:inline;margin-left:4px;font-weight:400}
 #page-people .employee-table td.num .employee-meta{display:block}
-@media (max-width:1100px){#page-people .people-directory-dossier{grid-template-columns:1fr}#page-people .people-dossier-top{position:static;max-height:none}}
+@media (max-width:1260px){#page-people .people-directory-dossier{grid-template-columns:1fr}#page-people .people-dossier-top{position:static;max-height:none}}
 #page-people .people-dossier-top .people-dossier-header,#page-people .people-dossier-top .people-dossier-body{display:grid!important;grid-template-columns:1fr!important;gap:12px!important}
 #page-people .people-dossier-top .people-dossier-facts{display:none!important}
 #page-people .people-dossier-top .pc-actions{display:flex!important;flex-wrap:wrap;gap:6px}
@@ -5250,3 +5250,19 @@ html:root #page-owner #pmDetail .pm-ts-table :is(th,td):is(:nth-child(2),:nth-ch
 html:root #page-owner #pmDetail .pm-ts-table th:is(:nth-child(4),:last-child){text-align:right!important}
 html:root #page-owner #pmDetail .pm-ts-table .paper-ot{font-size:12px!important}
 html #page-owner #pmMatrix .pm-exception-row.pm-line[hidden]{display:none!important}
+
+/* Employee directory: give the selected profile room alongside a compact roster. */
+#page-people .people-directory-dossier>*{min-width:0}
+#page-people .people-directory>.head{flex-wrap:wrap;gap:6px}
+#page-people .people-directory .people-tools{flex-wrap:wrap;gap:6px;padding:8px}
+#page-people .people-directory #pSearch{flex:1 1 175px;min-width:150px}
+html #page-people .people-directory :is(.people-tools,.people-tools span,.people-tools b,.people-tools button,.people-tools input,.head .btn){font-size:12px!important}
+html #page-people #pList .employee-table{min-width:560px!important}
+html #page-people #pList .employee-table th{padding:7px 6px!important;font-size:12px!important;line-height:1.5}
+html #page-people #pList .employee-table td{padding:5px 6px!important;font-size:13px!important;line-height:1.5;height:auto!important}
+html #page-people #pList .employee-table .num{text-align:right!important;white-space:nowrap}
+html #page-people #pList .employee-name{gap:6px;min-width:145px;min-height:0!important}
+html #page-people #pList .employee-name strong{font-size:13px!important;white-space:normal;overflow-wrap:anywhere;max-width:none;line-height:1.5}
+html #page-people #pList .employee-avatar{width:24px;height:24px;font-size:11px!important}
+html #page-people #pList :is(.employee-meta,.employee-meta b,.badge,.sub){font-size:12px!important;line-height:1.45;margin-top:1px}
+html #page-people #pList .employee-meta{white-space:normal;overflow-wrap:anywhere}
