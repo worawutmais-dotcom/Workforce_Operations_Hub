@@ -3779,6 +3779,10 @@ function preIssueReview(period,individualId=null){
           <span>ยังไม่มีการบันทึกจ่ายเงิน · บันทึกการจ่ายแยกในงวดที่ล็อกแล้ว</span></div>`;
         back.textContent="‹ ย้อนกลับ"; next.textContent=`ยืนยัน ล็อกงวด และออก${docName}`;
       }
+      for(const button of [back,next]){
+        button.setAttribute("aria-label",button.textContent);
+        button.title=button.textContent;
+      }
       body.innerHTML=html;
       body.querySelectorAll("[data-pi-skip]").forEach(cb=>cb.onchange=async()=>{
         cb.disabled=true;
