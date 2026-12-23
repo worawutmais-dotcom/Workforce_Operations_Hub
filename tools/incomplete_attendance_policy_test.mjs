@@ -21,7 +21,7 @@ for (const [name, source] of [['bvn-api', api], ['swift-handler', mirror]]) {
   forbidToken(source, 'พนักงานมีเวลาเข้า-ออกไม่ครบ กรุณาตรวจ Timesheet ก่อนออกสลิป', `${name} payslip issue`);
 }
 requireToken(admin, 'ตัดออกอัตโนมัติ', 'admin audit label');
-requireToken(admin, 'ยังแสดงใน Timesheet', 'admin audit explanation');
+requireToken(admin, 'ยังแสดงในใบลงเวลา', 'admin audit explanation');
 requireToken(admin, 'ตรวจเวลาและ OT ให้ครบก่อนออกสลิป', 'block early issue while allowing timesheet review');
 forbidToken(admin, 'data-ts-void', 'manual void control');
 requireToken(css, 'ts-auto-cut-cell', 'admin keeps automatic deduction status and correction action from overlapping');

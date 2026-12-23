@@ -98,7 +98,7 @@ void main() {
       expect(find.text('สถานะบัญชี'), findsOneWidget);
       expect(find.text('ต้องอัปเดตข้อมูล'), findsOneWidget);
       expect(
-        find.text('นโยบายการลงเวลา · ลงเวลาตามพิกัดที่อนุญาต'),
+        find.text('กติกาการลงเวลา · ลงเวลาตามพิกัดที่อนุญาต'),
         findsOneWidget,
       );
       expect(find.text('ข้อมูลส่วนตัว'), findsAtLeastNWidgets(1));
@@ -209,7 +209,7 @@ void main() {
     );
 
     expect(find.text('เพิ่มแอปไว้บนหน้าจอ iPhone'), findsOneWidget);
-    expect(find.textContaining('Share'), findsOneWidget);
+    expect(find.textContaining('ปุ่มแชร์'), findsOneWidget);
     expect(find.textContaining('Add to Home Screen'), findsOneWidget);
 
     await tester.tap(find.text('ไว้ภายหลัง'));

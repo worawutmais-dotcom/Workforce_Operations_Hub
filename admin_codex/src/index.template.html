@@ -21,7 +21,7 @@
 <!-- ============ LOGIN ============ -->
 <div id="login">
   <form class="login-card" id="loginForm" autocomplete="on" novalidate>
-    <div class="logo">PPP<small>Operations Console · ศูนย์ปฏิบัติการร้าน</small></div>
+    <div class="logo">PPP<small>ระบบจัดการร้าน</small></div>
     <div class="field">
       <label for="inUser">ชื่อผู้ใช้</label>
       <input id="inUser" type="text" placeholder="ชื่อผู้ใช้ที่ผู้ดูแลสร้างให้" autocomplete="username" required aria-required="true" aria-describedby="loginErr">
@@ -31,7 +31,7 @@
       <input id="inPass" type="password" placeholder="รหัสผ่าน" autocomplete="current-password" required aria-required="true" aria-describedby="loginErr">
     </div>
     <div class="login-err" id="loginErr" role="alert" aria-live="assertive"></div>
-    <button class="btn block" id="loginBtn" type="submit">เข้าสู่ศูนย์ปฏิบัติการ</button>
+    <button class="btn block" id="loginBtn" type="submit">เข้าสู่ระบบ</button>
     <div class="hint" style="text-align:center;margin-top:12px">ใช้บัญชีที่ผู้ดูแลระบบสร้างให้เท่านั้น · หากเข้าไม่ได้ให้ติดต่อผู้ดูแลร้าน</div>
     <details id="loginSetup" hidden style="margin-top:14px;border-top:1px dashed var(--line);padding-top:10px">
       <summary style="font-size:12px;color:var(--muted);cursor:pointer;text-align:center">ตั้งค่าการเชื่อมต่อสำหรับผู้ดูแลระบบ</summary>
@@ -51,17 +51,17 @@
 <!-- ============ APP ============ -->
 <div id="app">
   <aside class="side" id="side">
-    <div class="brand">PPP<small>OPERATIONS CONSOLE</small></div>
+    <div class="brand">PPP<small>ระบบจัดการร้าน</small></div>
     <nav class="nav" id="nav" aria-label="เมนูผู้ดูแลระบบ">
-      <div class="nav-section">การปฏิบัติงาน</div>
+      <div class="nav-section">งานประจำวัน</div>
       <button data-page="dashboard" class="active" aria-current="page"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span> หน้าหลัก</button>
       <button data-page="owner"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V5l7-3 7 3v16M9 9h.01M15 9h.01M9 13h.01M15 13h.01M10 21v-4h4v4"/></svg></span> ตรวจเวลา</button>
       <button data-page="people"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 5.5a3 3 0 0 1 0 5M18 21v-2a6 6 0 0 0-2.7-5"/></svg></span> พนักงาน</button>
       <div class="nav-section">เงินเดือน</div>
       <button data-page="rounds"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8.5 15.5l2.5 2.5 4.5-4.5"/></svg></span> รอบจ่าย</button>
       <button data-page="advances"><span class="ico" aria-hidden="true">฿</span> เบิกเงินล่วงหน้า</button>
-      <button data-page="payroll" data-grp-child style="display:none"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h18v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M16 15h2"/><path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/></svg></span> เครื่องมือขั้นสูง <span class="pill" id="navAdvances" style="display:none">0</span></button>
-      <button data-page="obills"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4"/></svg></span> บิล Outsource</button>
+      <button data-page="payroll" data-grp-child style="display:none"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h18v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M16 15h2"/><path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/></svg></span> งวดพิเศษและเอกสาร <span class="pill" id="navAdvances" style="display:none">0</span></button>
+      <button data-page="obills"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4"/></svg></span> บิลผู้รับเหมา</button>
       <button data-page="payrules" data-grp-child style="display:none"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/></svg></span> ค่าจ้างและ OT</button>
       <div class="nav-section">ระบบ</div>
       <button data-page="settings"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.12 2.12-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.04 1.56V20.3h-3v-.08A1.7 1.7 0 0 0 10.66 18.7a1.7 1.7 0 0 0-1.88.34l-.06.06-2.12-2.12.06-.06A1.7 1.7 0 0 0 7 15.04 1.7 1.7 0 0 0 5.44 14H5.3v-3h.14A1.7 1.7 0 0 0 7 9.96a1.7 1.7 0 0 0-.34-1.88l-.06-.06L8.72 5.9l.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 11.7 4.74V4.7h3v.04a1.7 1.7 0 0 0 1.04 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.12 2.12-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.96 11h.04v3h-.04A1.7 1.7 0 0 0 19.4 15z"/></svg></span> ตั้งค่า</button>

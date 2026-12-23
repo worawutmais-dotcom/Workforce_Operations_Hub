@@ -167,7 +167,7 @@ class BvnApi {
             ?.toString() ??
         '';
     if (returnedId.isEmpty || returnedId != employeeId) {
-      throw BvnApiException('รหัสพนักงานหรือ Device token ไม่ถูกต้อง');
+      throw BvnApiException('รหัสพนักงานไม่ถูกต้อง หรือต้องเข้าสู่ระบบใหม่');
     }
     return returnedId;
   }

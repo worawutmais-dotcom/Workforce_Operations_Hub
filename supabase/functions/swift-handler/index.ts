@@ -68,7 +68,7 @@ async function lockedPayrollForRange(start: string, end: string): Promise<string
 }
 async function ensurePayrollDateEditable(workDate: string, employeeId: string): Promise<void> {
   const payrollId = await lockedPayrollForDate(workDate, employeeId);
-  if (payrollId) throw new Error(`งวด ${payrollId} ถูกล็อกแล้ว แก้เวลาไม่ได้ — ให้ owner ปลดล็อกงวด (ถ้ายังไม่จ่าย) หรือบันทึกรายการปรับในงวดถัดไป`);
+  if (payrollId) throw new Error(`งวด ${payrollId} ถูกปิดแล้ว แก้เวลาไม่ได้ — ให้เจ้าของร้านเปิดงวดกลับมาแก้ (ถ้ายังไม่จ่าย) หรือบันทึกรายการปรับในงวดถัดไป`);
 }
 function otCutoffBlocked(workDate: string, settings: Record<string, string>): boolean {
   const cutoff = Math.floor(num(settings.ot_cutoff_day));
@@ -168,10 +168,10 @@ async function nameMap(): Promise<Record<string, { name: string; role: string; s
   return m;
 }
 async function verify(adminToken: string, roles?: string[]) {
-  if (!adminToken) throw new Error("ไม่พบ session กรุณาเข้าสู่ระบบใหม่");
+  if (!adminToken) throw new Error("ยังไม่ได้เข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่");
   const { data } = await db.from("admin_sessions").select("*").eq("token_hash", adminToken).eq("status", "active").maybeSingle();
   if (!data || (data.expires_at && new Date(data.expires_at).getTime() < Date.now()))
-    throw new Error("session หมดอายุ กรุณาเข้าสู่ระบบใหม่");
+    throw new Error("หมดเวลาการเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่");
   if (roles && !roles.includes(data.role)) throw new Error("บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้");
   db.from("admin_sessions").update({ last_used_at: nowISO() }).eq("token_hash", adminToken).then(() => {});
   return data as { username: string; display_name: string; role: string };
@@ -553,7 +553,7 @@ async function attendanceBefore(cutoff: string) {
     rows.push(...(data || []));
     if (!data || data.length < pageSize) return rows;
   }
-  throw new Error("มีข้อมูลเกิน 50,000 รายการ กรุณาแบ่ง archive เป็นรอบเล็กลง");
+  throw new Error("มีข้อมูลเกิน 50,000 รายการ กรุณาแบ่งไฟล์สำรองเป็นรอบเล็กลง");
 }
 
 // ---------- payroll preview (ported from adminPreviewPayroll_) ----------
@@ -962,7 +962,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   for (const it of Object.values(byDay) as any[]) {
     if (!activeEmp.has(it.employeeId) || lastDay[it.employeeId] && it.date > lastDay[it.employeeId])
       flag(it.employeeId, it.date + " มีเวลานอกช่วงจ้าง · ตรวจสถานะและวันสิ้นสุดงาน");
-    else if (!rate(it.employeeId,it.date)) flag(it.employeeId,it.date+" ไม่มีเรตที่มีผล");
+    else if (!rate(it.employeeId,it.date)) flag(it.employeeId,it.date+" ไม่มีค่าจ้างที่มีผล");
   }
   const approved = (otRes.data || []).filter((x:any)=>x.status==="approved" && !candidates.some(c=>c.request_id===x.request_id));
   const minutesByDay = new Map<string,number>();
@@ -1256,7 +1256,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     await verify(p.adminToken, OPS);
     const { data, error } = await db.from("employees").select("*").order("employee_id");
     if (error) {
-      if (/national_id|phone/i.test(error.message || "")) return reply(false, "ฐานข้อมูลยังไม่ได้อัปเดตข้อมูลพนักงาน กรุณารัน patch_employee_identity.sql แล้วลองใหม่");
+      if (/national_id|phone/i.test(error.message || "")) return reply(false, "ฐานข้อมูลยังไม่ได้อัปเดตข้อมูลพนักงาน แจ้งผู้ดูแลระบบให้อัปเดตฐานข้อมูล (patch_employee_identity.sql)");
       return reply(false, error.message || "โหลดรายชื่อพนักงานไม่สำเร็จ");
     }
     return reply(true, "Employees loaded", {
@@ -1303,7 +1303,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     }
     const { error } = isNew ? await db.from("employees").insert(row) : await db.from("employees").update(row).eq("employee_id", id).select("employee_id").single();
     if (error) {
-      if (/national_id|phone/i.test(error.message || "")) return reply(false, "ฐานข้อมูลยังไม่ได้อัปเดตข้อมูลพนักงาน กรุณารัน patch_employee_identity.sql แล้วลองใหม่");
+      if (/national_id|phone/i.test(error.message || "")) return reply(false, "ฐานข้อมูลยังไม่ได้อัปเดตข้อมูลพนักงาน แจ้งผู้ดูแลระบบให้อัปเดตฐานข้อมูล (patch_employee_identity.sql)");
       return reply(false, error.message);
     }
     audit(a.display_name, "employee_saved", id, name);
@@ -1337,7 +1337,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!emp) return reply(false, "ไม่พบพนักงาน");
     if (lwd) {
       const locked = await lockedPayrollForRange(lwd, lwd);
-      if (locked) return reply(false, `วันที่ ${lwd} อยู่ในงวด ${locked} ที่ล็อกแล้ว — ปลดล็อกงวดก่อน หรือเลือกวันหลังจากนั้น`);
+      if (locked) return reply(false, `วันที่ ${lwd} อยู่ในงวด ${locked} ที่ปิดแล้ว — เปิดงวดกลับมาแก้ก่อน หรือเลือกวันหลังจากนั้น`);
     }
     const { error } = await db.from("employees").update({ last_work_date: lwd || null, ...(lwd ? {} : { status: "active" }) }).eq("employee_id", id);
     if (error) return reply(false, error.message);
@@ -1432,7 +1432,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const inc = p.settings && typeof p.settings === "object" ? p.settings : p;
     if (Object.prototype.hasOwnProperty.call(inc, "payroll_shortfall_policy") &&
       !["none", "deduct_wage", "trim_ot"].includes(lc(inc.payroll_shortfall_policy)))
-      return reply(false, "นโยบายเวลาทำงานไม่ครบไม่ถูกต้อง");
+      return reply(false, "กติกาเวลาทำงานไม่ครบไม่ถูกต้อง");
     if (Object.prototype.hasOwnProperty.call(inc, "late_absence_days")) {
       const n = Number(inc.late_absence_days);
       if (!Number.isInteger(n) || n < 1 || n > 31) return reply(false, "จำนวนวันมาสายสะสมต้องเป็นจำนวนเต็ม 1–31 วัน");
@@ -1461,7 +1461,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const password = String(p.password || "");
     const { data: user } = await db.from("admin_users").select("username,password,active,role").eq("username", a.username).maybeSingle();
     if (!user || user.active === false || user.role !== "owner" || !(await verifyPw(password, String(user.password || ""))))
-      return reply(false, "รหัสผ่าน Owner ไม่ถูกต้อง");
+      return reply(false, "รหัสผ่านเจ้าของร้านไม่ถูกต้อง");
     const challengeId = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     await db.from("data_reset_challenges").update({ status: "expired" }).eq("requested_by", a.username).eq("status", "pending");
@@ -1478,7 +1478,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!challenge || new Date(challenge.expires_at).getTime() < Date.now()) return reply(false, "รายการยืนยันหมดอายุ กรุณาเริ่มใหม่");
     const { data: user } = await db.from("admin_users").select("username,password,active,role").eq("username", a.username).maybeSingle();
     if (!user || user.active === false || user.role !== "owner" || !(await verifyPw(String(p.password || ""), String(user.password || ""))))
-      return reply(false, "รหัสผ่าน Owner ไม่ถูกต้อง");
+      return reply(false, "รหัสผ่านเจ้าของร้านไม่ถูกต้อง");
     const { data: result, error } = await db.rpc("app_factory_reset_operational");
     if (error) return reply(false, "ล้างข้อมูลไม่สำเร็จ: " + error.message);
     await db.from("data_reset_challenges").update({ status: "used", used_at: nowISO() }).eq("challenge_id", challengeId);
@@ -1512,7 +1512,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const archiveId = String(p.archiveId || ""), sha256 = lc(p.sha256);
     const { data: row } = await db.from("attendance_archive_challenges").select("*").eq("archive_id", archiveId).eq("requested_by", a.username).eq("status", "downloaded").maybeSingle();
     if (!row || new Date(row.expires_at).getTime() < Date.now()) return reply(false, "ไฟล์สำรองหมดอายุหรือไม่ตรงกับรายการที่สร้าง กรุณาดาวน์โหลดใหม่");
-    if (sha256 !== lc(row.sha256)) return reply(false, "ไฟล์ที่เลือกไม่ตรงกับ archive ที่เพิ่งสร้าง");
+    if (sha256 !== lc(row.sha256)) return reply(false, "ไฟล์ที่เลือกไม่ตรงกับไฟล์สำรองที่เพิ่งสร้าง");
     await db.from("attendance_archive_challenges").update({ status: "verified" }).eq("archive_id", archiveId);
     return reply(true, "ตรวจไฟล์สำรองแล้ว", { recordCount: row.record_count, cutoff: row.cutoff_at, expiresAt: row.expires_at });
   },
@@ -1523,7 +1523,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const { data: challenge } = await db.from("attendance_archive_challenges").select("*").eq("archive_id", archiveId).eq("requested_by", a.username).eq("status", "verified").maybeSingle();
     if (!challenge || new Date(challenge.expires_at).getTime() < Date.now()) return reply(false, "ยังไม่ได้ยืนยันไฟล์สำรอง หรือรายการหมดอายุ");
     const { data: user } = await db.from("admin_users").select("password,active,role").eq("username", a.username).maybeSingle();
-    if (!user || user.active === false || user.role !== "owner" || !(await verifyPw(String(p.password || ""), String(user.password || "")))) return reply(false, "รหัสผ่าน Owner ไม่ถูกต้อง");
+    if (!user || user.active === false || user.role !== "owner" || !(await verifyPw(String(p.password || ""), String(user.password || "")))) return reply(false, "รหัสผ่านเจ้าของร้านไม่ถูกต้อง");
     const { error } = await db.from("attendance_log").delete().lt("event_time", String(challenge.cutoff_at));
     if (error) return reply(false, "ล้างเวลาเก่าไม่สำเร็จ: " + error.message);
     await db.from("attendance_archive_challenges").delete().eq("archive_id", archiveId);
@@ -1643,7 +1643,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!ids.length) return reply(false, "ไม่พบบันทึกเวลาที่ใช้งานอยู่ของวันนั้น");
     await db.from("attendance_log").update({ validity: "voided", source: "voided by " + a.display_name }).in("id", ids);
     audit(a.display_name, "attendance_voided", employeeId, date + " · " + ids.length + " rows");
-    return reply(true, "ยกเลิกบันทึกเวลาแล้ว (เก็บไว้เพื่อ audit)", { employeeId, date, voided: ids.length });
+    return reply(true, "ยกเลิกบันทึกเวลาแล้ว (ยังเก็บไว้ในประวัติ)", { employeeId, date, voided: ids.length });
   },
   async admin_set_attendance_time(p) {
     const a = await verify(p.adminToken, OPS);
@@ -1674,7 +1674,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       return reply(true, (field === "check_in" ? "ตั้งเวลาเข้า" : "ตั้งเวลาออก") + " " + time + " แล้ว", { employeeId, date, eventType: field, time });
     }
     audit(a.display_name, "attendance_clear", employeeId, date + " " + field);
-    return reply(true, (field === "check_in" ? "ลบเวลาเข้า" : "ลบเวลาออก") + "แล้ว (เก็บไว้เพื่อ audit)", { employeeId, date, eventType: field, time: "" });
+    return reply(true, (field === "check_in" ? "ลบเวลาเข้า" : "ลบเวลาออก") + "แล้ว (ยังเก็บไว้ในประวัติ)", { employeeId, date, eventType: field, time: "" });
   },
 
   async admin_list_leave_requests(p) {
@@ -1693,7 +1693,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       const { data: req } = await db.from("leave_requests").select("start_date,end_date").eq("request_id", id).maybeSingle();
       if (req) {
         const { data: hit } = await db.from("payroll_periods").select("payroll_id").lte("start_date", String(req.end_date)).gte("end_date", String(req.start_date)).limit(1);
-        if (hit && hit.length) return reply(false, `วันลานี้อยู่ในงวด ${hit[0].payroll_id} ที่ล็อกแล้ว — ให้ owner ปลดล็อกงวดก่อนอนุมัติ (ถ้ายังไม่จ่าย) หรือบันทึกรายการปรับในงวดถัดไป`);
+        if (hit && hit.length) return reply(false, `วันลานี้อยู่ในงวด ${hit[0].payroll_id} ที่ปิดแล้ว — ให้เจ้าของร้านเปิดงวดกลับมาแก้ก่อนอนุมัติ (ถ้ายังไม่จ่าย) หรือบันทึกรายการปรับในงวดถัดไป`);
       }
     }
     const { data } = await db.from("leave_requests").update({ status: decision, reviewed_by: a.display_name, reviewed_at: nowISO() }).eq("request_id", id).eq("status", "pending").select();
@@ -1743,7 +1743,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const { data: request } = await db.from("time_requests").select("*").eq("request_id", id).eq("request_type", "overtime").eq("status", "pending").maybeSingle();
     if (!request) return reply(false, "ไม่พบคำขอที่รออนุมัติ");
     const lockedPayroll = decision === "approved" ? await lockedPayrollForDate(request.work_date, request.employee_id) : "";
-    if (lockedPayroll) return reply(false, `งวด ${lockedPayroll} ถูกล็อกแล้ว ไม่สามารถอนุมัติ OT ย้อนหลังได้ ให้บันทึกปรับในงวดถัดไป`);
+    if (lockedPayroll) return reply(false, `งวด ${lockedPayroll} ถูกปิดแล้ว ไม่สามารถอนุมัติ OT ย้อนหลังได้ ให้บันทึกปรับในงวดถัดไป`);
     if (decision === "approved" && otCutoffBlocked(request.work_date, await settingsMap())) return reply(false, "เกินวันตัดรอบ OT แล้ว ให้บันทึกรายการปรับในงวดถัดไป");
     if(decision==="approved") {
       try { await previewPayroll(request.work_date,request.work_date,[],{},"all",[request]); }
@@ -1765,7 +1765,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       const dates=rows.map((r:any)=>r.work_date).sort();
       try {await previewPayroll(dates[0],dates[dates.length-1],[],{},"all",rows);}
       catch(e){return reply(false,String(e));}
-      for (const r of rows) { const locked = await lockedPayrollForDate(r.work_date, r.employee_id); if (locked) return reply(false, `งวด ${locked} ถูกล็อกแล้ว ให้บันทึกรายการปรับในงวดถัดไป`); if (otCutoffBlocked(r.work_date, settings)) return reply(false, "มีรายการเกินวันตัดรอบ OT แล้ว ให้บันทึกรายการปรับในงวดถัดไป"); }
+      for (const r of rows) { const locked = await lockedPayrollForDate(r.work_date, r.employee_id); if (locked) return reply(false, `งวด ${locked} ถูกปิดแล้ว ให้บันทึกรายการปรับในงวดถัดไป`); if (otCutoffBlocked(r.work_date, settings)) return reply(false, "มีรายการเกินวันตัดรอบ OT แล้ว ให้บันทึกรายการปรับในงวดถัดไป"); }
     }
     const { data } = await db.from("time_requests").update({ status: decision, reviewed_by: a.display_name, reviewed_at: nowISO(), reviewer_note: note }).in("request_id", ids).eq("request_type", "overtime").eq("status", "pending").select("request_id");
     if (!data || data.length !== ids.length) return reply(false, "บันทึกบางรายการไม่สำเร็จ กรุณารีเฟรชข้อมูล");
@@ -1782,7 +1782,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!employeeId || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) return reply(false, "ข้อมูลวันลาไม่ถูกต้อง");
     if (!["ลาป่วย", "ลากิจ", "ลาพักร้อน"].includes(type)) return reply(false, "เลือกประเภทการลา");
     const { data: hit } = await db.from("payroll_periods").select("payroll_id").lte("start_date", end).gte("end_date", start).limit(1);
-    if (hit && hit.length) return reply(false, `วันลานี้อยู่ในงวด ${hit[0].payroll_id} ที่ล็อกแล้ว — ปลดล็อกก่อน หรือบันทึกรายการปรับในงวดถัดไป`);
+    if (hit && hit.length) return reply(false, `วันลานี้อยู่ในงวด ${hit[0].payroll_id} ที่ปิดแล้ว — เปิดกลับมาแก้ก่อน หรือบันทึกรายการปรับในงวดถัดไป`);
     const { data: dup } = await db.from("leave_requests").select("request_id").eq("employee_id", employeeId).in("status", ["pending", "approved"]).lte("start_date", end).gte("end_date", start).limit(1);
     if (dup && dup.length) return reply(false, "มีใบลาในช่วงวันนี้อยู่แล้ว");
     const id = "LV-" + crypto.randomUUID();
@@ -1797,7 +1797,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const minutes = Math.round(num(p.requestedMinutes));
     if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate) || minutes <= 0 || minutes > 1440) return reply(false, "ข้อมูล OT ไม่ถูกต้อง");
     const lockedPayroll = await lockedPayrollForDate(workDate, employeeId);
-    if (lockedPayroll) return reply(false, `งวด ${lockedPayroll} ถูกล็อกแล้ว ไม่สามารถเพิ่ม OT ย้อนหลังได้ ให้บันทึกปรับในงวดถัดไป`);
+    if (lockedPayroll) return reply(false, `งวด ${lockedPayroll} ถูกปิดแล้ว ไม่สามารถเพิ่ม OT ย้อนหลังได้ ให้บันทึกปรับในงวดถัดไป`);
     if (otCutoffBlocked(workDate, await settingsMap())) return reply(false, "เกินวันตัดรอบ OT แล้ว ให้บันทึกรายการปรับในงวดถัดไป");
     const {error:otError}=await db.from("time_requests").insert({ request_id: crypto.randomUUID(), employee_id: employeeId, request_type: "overtime", work_date: workDate, requested_minutes: minutes, reason: String(p.reason || "OT (บันทึกโดยแอดมิน)"), status: "pending", submitted_at: nowISO() });
     if(otError)return reply(false,otError.message);
@@ -1936,7 +1936,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!id) return reply(false, "ไม่พบรายการ");
     const { data: row } = await db.from("payroll_adjustments").select("*").eq("adjustment_id", id).maybeSingle();
     if (!row) return reply(false, "ไม่พบรายการ อาจถูกลบไปแล้ว");
-    if (row.status !== "pending") return reply(false, "รายการนี้อยู่ในงวดที่ล็อกแล้ว · ปลดล็อกงวดก่อน");
+    if (row.status !== "pending") return reply(false, "รายการนี้อยู่ในงวดที่ปิดแล้ว · เปิดงวดกลับมาแก้ก่อน");
     const { error } = await db.from("payroll_adjustments").delete().eq("adjustment_id", id).eq("status", "pending");
     if (error) return reply(false, error.message);
     await audit(a.display_name, "payroll_adjustment_deleted", `${row.employee_id}:${row.target_start}:${row.target_end}`, `${row.adjustment_type} ${row.amount} · ${row.reason}`);
@@ -1948,7 +1948,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!["earning", "deduction"].includes(type) || amount <= 0 || !reason) return reply(false, "ระบุชื่อรายการ ประเภท และจำนวนเงิน");
     const { data: row } = await db.from("payroll_adjustments").select("*").eq("adjustment_id", id).maybeSingle();
     if (!row) return reply(false, "ไม่พบรายการ อาจถูกลบไปแล้ว");
-    if (row.status !== "pending") return reply(false, "รายการนี้อยู่ในงวดที่ล็อกแล้ว · ปลดล็อกงวดก่อน");
+    if (row.status !== "pending") return reply(false, "รายการนี้อยู่ในงวดที่ปิดแล้ว · เปิดงวดกลับมาแก้ก่อน");
     const { error } = await db.from("payroll_adjustments").update({ adjustment_type: type, amount, reason }).eq("adjustment_id", id).eq("status", "pending");
     if (error) return reply(false, error.message);
     await audit(a.display_name, "payroll_adjustment_edited", `${row.employee_id}:${row.target_start}:${row.target_end}`, `${row.adjustment_type} ${row.amount} · ${row.reason} → ${type} ${amount} · ${reason}`);
@@ -2010,7 +2010,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const type=lc(p.type), amount=round(num(p.amount)), reason=String(p.reason||"").trim().slice(0,500);
     if (!employeeId || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end<start || !["earning","deduction"].includes(type) || amount<=0 || !reason) return reply(false,"ข้อมูลรายการปรับยอดไม่ครบ");
     const { data: locked }=await db.from("payroll_periods").select("payroll_id").eq("start_date",start).eq("end_date",end).maybeSingle();
-    if(locked) return reply(false,"งวดปลายทางถูกล็อกแล้ว ให้เลือกงวดถัดไปที่ยังไม่ล็อก");
+    if(locked) return reply(false,"งวดปลายทางถูกปิดแล้ว ให้เลือกงวดถัดไปที่ยังไม่ปิด");
     const { error }=await db.from("payroll_adjustments").insert({adjustment_id:crypto.randomUUID(),employee_id:employeeId,target_start:start,target_end:end,adjustment_type:type,amount,reason,status:"pending",created_at:nowISO(),created_by:a.display_name});
     if(error) return reply(false,error.message);
     await audit(a.display_name,"payroll_adjustment_created",`${employeeId}:${start}:${end}`,`${type} ${amount} · ${reason}`);
@@ -2059,7 +2059,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       if (e2) return reply(false, "บันทึกอัตราล่วงหน้าไม่สำเร็จ: " + e2.message);
     }
     audit(a.display_name, "pay_rule_saved", id, basis + " @ " + row.base_rate + (eff ? " มีผล " + eff : ""));
-    return reply(true, "บันทึกเรตค่าจ้างแล้ว", { employeeId: id });
+    return reply(true, "บันทึกค่าจ้างแล้ว", { employeeId: id });
   },
 
   async admin_review_sheet(p) {
@@ -2067,7 +2067,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const start=String(p.startDate),end=String(p.endDate),id=String(p.employeeId);
     const err=payrollRangeError(start,end);
     if(err)return reply(false,err);
-    if(await lockedPayrollForDate(start,id,end))return reply(false,"งวดนี้ล็อกแล้ว");
+    if(await lockedPayrollForDate(start,id,end))return reply(false,"งวดนี้ปิดแล้ว");
     const data=await previewPayroll(start,end);
     const line:any=data.lines.find((l:any)=>l.employeeId===id);
     if(!line||line.reviewToken!==p.token)return reply(false,"ยอดหรือเวลาเปลี่ยนแล้ว กรุณาโหลดใหม่");
@@ -2100,7 +2100,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const employeeId = String(p.employeeId || "").trim().toUpperCase();
     const start = String(p.startDate || ""), end = String(p.endDate || "");
     if (!employeeId || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) return reply(false, "ข้อมูลงวดไม่ครบ");
-    if(await lockedPayrollForDate(start, employeeId, end)) return reply(false, "งวดนี้ถูกล็อกแล้ว จึงเปลี่ยนการหักเบิกไม่ได้");
+    if(await lockedPayrollForDate(start, employeeId, end)) return reply(false, "งวดนี้ถูกปิดแล้ว จึงเปลี่ยนการหักเบิกไม่ได้");
     const skip = p.skip === true || p.skip === "true";
     if(skip&&!String(p.reason||"").trim())return reply(false,"ระบุเหตุผลเลื่อนงวด");
     const { data: row } = await db.from("payroll_draft_adjustments").select("*").eq("employee_id", employeeId).eq("period_start", start).eq("period_end", end).maybeSingle();
@@ -2118,7 +2118,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const employeeId = String(p.employeeId || "").trim();
     const start = String(p.startDate || ""), end = String(p.endDate || "");
     if (!employeeId || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) return reply(false, "ข้อมูลรายการสลิปไม่ครบ");
-    if(await lockedPayrollForDate(start, employeeId, end)) return reply(false, "งวดนี้ถูกล็อกแล้ว จึงแก้ไขรายการสลิปไม่ได้");
+    if(await lockedPayrollForDate(start, employeeId, end)) return reply(false, "งวดนี้ถูกปิดแล้ว จึงแก้ไขรายการสลิปไม่ได้");
     const optionalMoney = (v: unknown) => v === null || v === undefined || String(v).trim() === "" ? null : Math.max(0, round(num(v)));
     const baseGrossOverride = optionalMoney(p.baseGrossOverride), otGrossOverride = optionalMoney(p.otGrossOverride);
     const otherDeduction = Math.max(0, round(num(p.otherDeduction)));
@@ -2136,7 +2136,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const { data: prevDraft } = await db.from("payroll_draft_adjustments").select("advance_deduction").eq("employee_id", employeeId).eq("period_start", start).eq("period_end", end).maybeSingle();
     if (prevDraft && prevDraft.advance_deduction != null && num(prevDraft.advance_deduction) === 0) (row as any).advance_deduction = 0;
     const { error } = await db.from("payroll_draft_adjustments").upsert(row, { onConflict: "employee_id,period_start,period_end" });
-    if (error) return reply(false, /payroll_draft_adjustments/.test(error.message || "") ? "ยังไม่ได้ติดตั้งตารางรายการสลิป กรุณารัน patch_payroll_draft_review.sql" : error.message);
+    if (error) return reply(false, /payroll_draft_adjustments/.test(error.message || "") ? "ยังไม่ได้ติดตั้งตารางรายการสลิป แจ้งผู้ดูแลระบบให้อัปเดตฐานข้อมูล (patch_payroll_draft_review.sql)" : error.message);
     return reply(true, "บันทึกรายการสลิปแล้ว");
   },
   async admin_owner_overview(p) {
@@ -2153,7 +2153,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const end = String(p.endDate);
     const rangeErr = payrollRangeError(String(p.startDate || ""), end);
     if (rangeErr) return reply(false, rangeErr);
-    if (pendingBonusMonth(String(p.startDate), end)) return reply(false, "รอให้สิ้นเดือนก่อนล็อกงวด เพื่อคำนวณเบี้ยขยันครบทุกวัน");
+    if (pendingBonusMonth(String(p.startDate), end)) return reply(false, "รอให้สิ้นเดือนก่อนปิดงวด เพื่อคำนวณเบี้ยขยันครบทุกวัน");
     const group = payGroupFor(p.payGroup, await settingsMap());
     const settleIds: string[] = [];
     const data = await previewPayroll(String(p.startDate), end, settleIds, {}, group);
@@ -2166,14 +2166,14 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       return reply(false, `${names[c.employeeId]?.name || c.employeeId} เปลี่ยนจาก${th[c.from] || c.from}เป็น${th[c.to] || c.to}ในวันที่ ${c.date} ซึ่งอยู่กลางงวดนี้ · แยกงวดให้จบก่อนวันเปลี่ยน แล้วเริ่มงวดใหม่ตั้งแต่วันที่ ${c.date} (กันจ่ายซ้ำหรือไม่ได้จ่าย)`);
     }
     const incompleteCount = (data.autoExcludedIncompleteDays || []).length;
-    if (incompleteCount) return reply(false, `มีวันเวลาเข้า–ออกไม่ครบ ${incompleteCount} รายการในงวดนี้ — ตรวจและแก้ให้ครบก่อนล็อกงวด (กันพนักงานไม่ได้ค่าจ้างวันที่ทำงานจริง)`);
+    if (incompleteCount) return reply(false, `มีวันเวลาเข้า–ออกไม่ครบ ${incompleteCount} รายการในงวดนี้ — ตรวจและแก้ให้ครบก่อนปิดงวด (กันพนักงานไม่ได้ค่าจ้างวันที่ทำงานจริง)`);
     // Pending OT would silently drop out of a locked period. Decide it first.
     const { data: pendingOt,error:pendingError } = await db.from("time_requests").select("request_id,employee_id").eq("request_type", "overtime").eq("status", "pending")
       .gte("work_date", data.startDate).lte("work_date", data.endDate);
     if(pendingError)return reply(false,pendingError.message);
     const runIds = new Set(data.lines.map((l: any) => l.employeeId));
     const pendingInRun = (pendingOt || []).filter((x: any) => !x.employee_id || runIds.has(x.employee_id));
-    if (pendingInRun.length) return reply(false, `มี OT รออนุมัติ ${pendingInRun.length} รายการในงวดนี้ — อนุมัติหรือปฏิเสธใน Timesheet ก่อนล็อกงวด`);
+    if (pendingInRun.length) return reply(false, `มี OT รออนุมัติ ${pendingInRun.length} รายการในงวดนี้ — อนุมัติหรือปฏิเสธในใบลงเวลาก่อนปิดงวด`);
     if(data.reviewIssues.length)return reply(false,data.reviewIssues[0].employeeId+" · "+data.reviewIssues[0].message);
     const todo=data.lines.filter((l:any)=>!l.reviewedAt);
     if(todo.length)return reply(false,"ยังไม่ตรวจหรือยอดเปลี่ยน · "+todo.map((l:any)=>l.employeeId).join(", "));
@@ -2196,7 +2196,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       if ((paidLines || []).length) {
         const names = await nameMap();
         const list = [...new Set((paidLines || []).map((x: any) => `${names[x.employee_id]?.name || x.employee_id} (${x.payroll_id})`))].slice(0, 5).join(", ");
-        return reply(false, `มีพนักงานที่ได้รับเงินช่วงวันเดียวกันในงวดที่ล็อกแล้ว: ${list} · เลือกช่วงวันใหม่หรือปลดล็อกงวดนั้นก่อน (กันจ่ายซ้ำ)`);
+        return reply(false, `มีพนักงานที่ได้รับเงินช่วงวันเดียวกันในงวดที่ปิดแล้ว: ${list} · เลือกช่วงวันใหม่หรือเปิดงวดนั้นกลับมาแก้ก่อน (กันจ่ายซ้ำ)`);
       }
     }
     // Commit period + lines + settlement ATOMICALLY (one Postgres transaction);
@@ -2209,11 +2209,11 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       p_pay_group: group,
     });
     if (error) {
-      if (/ADVANCE_CHANGED/.test(error.message || "") && data.lines.some((l: any) => (l.advanceDetails || []).some((d: any) => d.final))) return reply(false, "งวดนี้มีพนักงานลาออกที่ต้องหักเงินเบิกคงเหลือทั้งหมด — ฐานข้อมูลยังไม่ได้อัปเดตฟังก์ชันล็อกงวดสำหรับกรณีนี้ (migration lock_payroll_final_settlement)");
+      if (/ADVANCE_CHANGED/.test(error.message || "") && data.lines.some((l: any) => (l.advanceDetails || []).some((d: any) => d.final))) return reply(false, "งวดนี้มีพนักงานลาออกที่ต้องหักเงินเบิกคงเหลือทั้งหมด — ฐานข้อมูลยังไม่ได้อัปเดตฟังก์ชันปิดงวดสำหรับกรณีนี้ (migration lock_payroll_final_settlement)");
       if (/ADVANCE_CHANGED/.test(error.message || "")) return reply(false, "ยอดเงินเบิกเปลี่ยนไป โปรดคำนวณงวดใหม่");
-      if (/PERIOD_EXISTS/.test(error.message || "")) return reply(false, "งวดนี้ถูกล็อกไปแล้ว");
-      if (/PERIOD_OVERLAP/.test(error.message || "")) return reply(false, "ช่วงงวดนี้ทับกับงวดที่ล็อกแล้ว");
-      return reply(false, error.message || "ล็อกงวดไม่สำเร็จ");
+      if (/PERIOD_EXISTS/.test(error.message || "")) return reply(false, "งวดนี้ถูกปิดไปแล้ว");
+      if (/PERIOD_OVERLAP/.test(error.message || "")) return reply(false, "ช่วงงวดนี้ทับกับงวดที่ปิดแล้ว");
+      return reply(false, error.message || "ปิดงวดไม่สำเร็จ");
     }
     // Mark applied only the items actually paid in THIS run (QA 2026-12-20):
     // another pay group with the same dates must still pick up its own items.
@@ -2229,7 +2229,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       await db.from("employees").update({ status: "inactive" }).in("employee_id", leavers);
       audit(a.display_name, "employee_resigned_deactivated", leavers.join(","), "final pay " + payrollId);
     }
-    return reply(true, "ล็อกงวดแล้ว", { payrollId, totalGross: data.totalGross, totalNet: data.totalNet, advancesSettled: settleIds.length });
+    return reply(true, "ปิดงวดแล้ว", { payrollId, totalGross: data.totalGross, totalNet: data.totalNet, advancesSettled: settleIds.length });
   },
   async admin_list_payrolls(p) {
     await verify(p.adminToken, FIN);
@@ -2261,7 +2261,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     // prompt interrupts payroll work and is reserved for destructive actions.
     if (payrollId) {
       const { data: period } = await db.from("payroll_periods").select("*").eq("payroll_id", payrollId).eq("status", "locked").maybeSingle();
-      if (!period) return reply(false, "ไม่พบงวดเงินเดือนที่ล็อกยอดแล้ว");
+      if (!period) return reply(false, "ไม่พบงวดเงินเดือนที่ปิดยอดแล้ว");
       const [{ data: row }, names] = await Promise.all([
         db.from("payroll_lines").select("*").eq("payroll_id", payrollId).eq("employee_id", employeeId).maybeSingle(),
         nameMap(),
@@ -2271,14 +2271,14 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       const { error: issueError } = await db.rpc("bvn_register_slip", {
         p_payroll: payrollId, p_employee: employeeId, p_actor: a.display_name
       });
-      if (issueError) return reply(false, "บันทึกทะเบียนสลิปไม่สำเร็จ: " + issueError.message);
+      if (issueError) return reply(false, "บันทึกรายการสลิปไม่สำเร็จ: " + issueError.message);
       await audit(a.display_name, "payslip_issued", `${payrollId}:${employeeId}`, "locked snapshot · FIN session");
       return reply(true, "ยืนยันและออกสลิปได้", { payrollId, startDate: period.start_date, endDate: period.end_date, lockedAt: period.locked_at, issuerSettings: period.issuer_snapshot || {}, line });
     }
     // A payslip is a payment record: issue it only from a locked snapshot so
     // the amount cannot change afterwards and advance repayments are recorded.
     // Before locking, the Admin prints a watermarked draft from the preview.
-    return reply(false, "ล็อกงวดก่อนออกสลิป · ก่อนล็อกใช้ “ดูตัวอย่างสลิป (ร่าง)” ได้");
+    return reply(false, "ปิดงวดก่อนออกสลิป · ก่อนปิดใช้ “ดูตัวอย่างสลิป (ร่าง)” ได้");
   },
   async admin_list_payslip_issues(p) {
     await verify(p.adminToken, FIN);
@@ -2295,7 +2295,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const id = String(p.payrollId || "");
     const { data: per } = await db.from("payroll_periods").select("payroll_id,start_date,end_date,payment_status").eq("payroll_id", id).maybeSingle();
     if (!per) return reply(false, "ไม่พบงวดนี้");
-    if (String(per.payment_status || "unpaid") === "paid") return reply(false, "งวดนี้บันทึกว่าจ่ายแล้ว — ปลดล็อกไม่ได้");
+    if (String(per.payment_status || "unpaid") === "paid") return reply(false, "งวดนี้บันทึกว่าจ่ายแล้ว — เปิดกลับมาแก้ไม่ได้");
     if (p.dryRun) {
       const [partial, adv, adj, slips] = await Promise.all([
         db.from("advances").select("advance_id", { count: "exact", head: true }).contains("repayments", JSON.stringify([{ payrollId: id }])).neq("status", "settled"),
@@ -2306,23 +2306,23 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       return reply(true, "ok", { dryRun: true, payrollId: id, startDate: per.start_date, endDate: per.end_date, advancesReopened: (partial.count || 0) + (adv.count || 0), adjustmentsReopened: adj.count || 0, payslipsVoided: slips.count || 0 });
     }
     const reason = String(p.reason || "").trim();
-    if (reason.length < 5) return reply(false, "ระบุเหตุผลการปลดล็อกอย่างน้อย 5 ตัวอักษร");
+    if (reason.length < 5) return reply(false, "ระบุเหตุผลการเปิดกลับมาแก้อย่างน้อย 5 ตัวอักษร");
     const { data, error } = await db.rpc("unlock_payroll_commit", { p_payroll_id: id });
     if (error) {
-      if (/PERIOD_PAID/.test(error.message || "")) return reply(false, "งวดนี้บันทึกว่าจ่ายแล้ว — ปลดล็อกไม่ได้");
+      if (/PERIOD_PAID/.test(error.message || "")) return reply(false, "งวดนี้บันทึกว่าจ่ายแล้ว — เปิดกลับมาแก้ไม่ได้");
       if (/PERIOD_NOT_FOUND/.test(error.message || "")) return reply(false, "ไม่พบงวดนี้");
-      return reply(false, error.message || "ปลดล็อกไม่สำเร็จ");
+      return reply(false, error.message || "เปิดกลับมาแก้ไม่สำเร็จ");
     }
     const r: any = data || {};
     audit(a.display_name, "payroll_unlocked", id, `${reason} · เบิกคืนสถานะ ${r.advancesReopened || 0} · ปรับยอด ${r.adjustmentsReopened || 0} · สลิปยกเลิก ${r.payslipsVoided || 0}`);
-    return reply(true, "ปลดล็อกงวดแล้ว", { payrollId: id, ...r });
+    return reply(true, "เปิดงวดกลับมาแก้แล้ว", { payrollId: id, ...r });
   },
   async admin_mark_payroll_paid(p) {
     const a = await verify(p.adminToken, FIN);
     const payrollId = String(p.payrollId || "").trim(), reference = String(p.paymentReference || "").trim().slice(0, 160);
     if (!payrollId || !reference) return reply(false, "กรอกเลขอ้างอิงการจ่ายเงินก่อน");
     const { data } = await db.from("payroll_periods").update({ payment_status: "paid", paid_at: nowISO(), payment_reference: reference }).eq("payroll_id", payrollId).eq("status", "locked").eq("payment_status", "unpaid").select("payroll_id");
-    if (!data || !data.length) return reply(false, "งวดนี้ถูกบันทึกว่าจ่ายแล้ว หรือไม่พบงวดที่ล็อก");
+    if (!data || !data.length) return reply(false, "งวดนี้ถูกบันทึกว่าจ่ายแล้ว หรือไม่พบงวดที่ปิด");
     await audit(a.display_name, "payroll_paid", payrollId, reference);
     return reply(true, "บันทึกการจ่ายเงินแล้ว");
   },
@@ -2371,7 +2371,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const { data: emp } = await db.from("employees").select("status, employment_type").eq("employee_id", employeeId).maybeSingle();
     if (!emp || lc(emp.status) !== "active") return reply(false, "เลือกพนักงานที่ใช้งานอยู่");
     // Advances are for daily and monthly staff only (owner 2026-12-21).
-    if (lc(emp.employment_type) === "outsource") return reply(false, "Outsource เบิกเงินล่วงหน้าไม่ได้ · เบิกได้เฉพาะพนักงานรายวันและรายเดือน");
+    if (lc(emp.employment_type) === "outsource") return reply(false, "ผู้รับเหมาเบิกเงินล่วงหน้าไม่ได้ · เบิกได้เฉพาะพนักงานรายวันและรายเดือน");
     const unaffordable = await advanceAffordable(employeeId, amount, installments);
     if (unaffordable) return reply(false, unaffordable);
     const block = await advanceBlock(employeeId);
@@ -2437,7 +2437,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!row) return reply(false, "ไม่พบคำขอ OT");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate) || minutes < 1 || minutes > 720) return reply(false, "ระบุวันที่และจำนวนนาที 1–720");
     const locked = (await lockedPayrollForDate(String(row.work_date), row.employee_id)) || (await lockedPayrollForDate(workDate, row.employee_id));
-    if (locked) return reply(false, `งวด ${locked} ถูกล็อกแล้ว จึงแก้ไขคำขอนี้ไม่ได้`);
+    if (locked) return reply(false, `งวด ${locked} ถูกปิดแล้ว จึงแก้ไขคำขอนี้ไม่ได้`);
     if(row.status==="approved"){
       try {await previewPayroll(workDate,workDate,[],{},"all",[{...row,work_date:workDate,requested_minutes:minutes}]);}
       catch(e){return reply(false,String(e));}
@@ -2453,7 +2453,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const { data: row } = await db.from("time_requests").select("*").eq("request_id", id).maybeSingle();
     if (!row) return reply(false, "ไม่พบคำขอ OT");
     const locked = await lockedPayrollForDate(String(row.work_date), row.employee_id);
-    if (locked) return reply(false, `งวด ${locked} ถูกล็อกแล้ว จึงลบคำขอนี้ไม่ได้`);
+    if (locked) return reply(false, `งวด ${locked} ถูกปิดแล้ว จึงลบคำขอนี้ไม่ได้`);
     const note=String(p.reason||"").trim().slice(0,500);
     if(row.request_type!=="overtime")return reply(false,"ไม่ใช่คำขอ OT");
     if(row.status==="approved"&&!note)return reply(false,"ระบุเหตุผลยกเลิก OT");
@@ -2469,7 +2469,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!row) return reply(false, "ไม่พบคำขอลา");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start || !type) return reply(false, "ระบุประเภทและช่วงวันลาให้ถูกต้อง");
     const locked = (await lockedPayrollForRange(String(row.start_date), String(row.end_date || row.start_date))) || (await lockedPayrollForRange(start, end));
-    if (locked) return reply(false, `งวด ${locked} ถูกล็อกแล้ว จึงแก้ไขคำขอลานี้ไม่ได้`);
+    if (locked) return reply(false, `งวด ${locked} ถูกปิดแล้ว จึงแก้ไขคำขอลานี้ไม่ได้`);
     const { error } = await db.from("leave_requests").update({ leave_type: type, start_date: start, end_date: end, reason: reason || row.reason }).eq("request_id", id);
     if (error) return reply(false, error.message);
     audit(a.display_name, "leave_edited", id, `${row.leave_type} ${row.start_date}–${row.end_date} → ${type} ${start}–${end}`);
@@ -2481,7 +2481,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const { data: row } = await db.from("leave_requests").select("*").eq("request_id", id).maybeSingle();
     if (!row) return reply(false, "ไม่พบคำขอลา");
     const locked = await lockedPayrollForRange(String(row.start_date), String(row.end_date || row.start_date));
-    if (locked) return reply(false, `งวด ${locked} ถูกล็อกแล้ว จึงลบคำขอลานี้ไม่ได้`);
+    if (locked) return reply(false, `งวด ${locked} ถูกปิดแล้ว จึงลบคำขอลานี้ไม่ได้`);
     const { error } = await db.from("leave_requests").delete().eq("request_id", id);
     if (error) return reply(false, error.message);
     audit(a.display_name, "leave_deleted", id, `${row.employee_id} ${row.leave_type} ${row.start_date}–${row.end_date} ${row.status}`);
@@ -2790,7 +2790,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   },
   async employee_submit_advance(p) {
     const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");
-    if (lc(e.employment_type) === "outsource") return reply(false, "Outsource เบิกเงินล่วงหน้าไม่ได้ · เบิกได้เฉพาะพนักงานรายวันและรายเดือน");
+    if (lc(e.employment_type) === "outsource") return reply(false, "ผู้รับเหมาเบิกเงินล่วงหน้าไม่ได้ · เบิกได้เฉพาะพนักงานรายวันและรายเดือน");
     const amount = num(p.amount), reason = String(p.reason || "").trim();
     const installments = Number(p.installments ?? 1);
     if (!validPlan(amount, installments) || !reason || reason.length > 500)
@@ -2835,7 +2835,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     ]);
     // Outsource cannot request advances (owner 2026-12-22); tell the app so it disables the button.
     const outsource = lc(e.employment_type) === "outsource";
-    return reply(true, "ok", { outsource, canRequest: !outsource && !block.blocked, blockReason: outsource ? "Outsource เบิกเงินล่วงหน้าไม่ได้ · เบิกได้เฉพาะพนักงานรายวันและรายเดือน" : block.reason, owed: block.owed, advances: (data || []).map((r: any) => ({ advanceId: r.advance_id, ...advanceProgress(r), employeeId: r.employee_id, amount: num(r.amount), reason: r.reason || "", requestDate: r.request_date || "", status: r.status, reviewer: r.reviewer || "", decidedAt: r.decided_at || "", paidAt: r.paid_at || "" })) });
+    return reply(true, "ok", { outsource, canRequest: !outsource && !block.blocked, blockReason: outsource ? "ผู้รับเหมาเบิกเงินล่วงหน้าไม่ได้ · เบิกได้เฉพาะพนักงานรายวันและรายเดือน" : block.reason, owed: block.owed, advances: (data || []).map((r: any) => ({ advanceId: r.advance_id, ...advanceProgress(r), employeeId: r.employee_id, amount: num(r.amount), reason: r.reason || "", requestDate: r.request_date || "", status: r.status, reviewer: r.reviewer || "", decidedAt: r.decided_at || "", paidAt: r.paid_at || "" })) });
   },
   async employee_change_password(p) {
     const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");
@@ -2878,7 +2878,7 @@ Deno.serve(async (req) => {
       }
       return withCors(response, origin);
     }
-    return withCors(reply(false, "ยังไม่รองรับ action นี้บน Supabase: " + action), origin);
+    return withCors(reply(false, "ระบบหลังบ้านยังไม่รองรับคำสั่งนี้: " + action), origin);
   } catch (e) {
     const err = e as Error, msg = err?.message || String(e);
     if (!isUserFacing(msg)) await logError("edge", action, msg, err?.stack || "");

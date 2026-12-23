@@ -5501,3 +5501,4 @@ html:root[data-theme="dark"] #page-dashboard .payday-alert{background:var(--card
 html:root[data-theme="dark"] #page-dashboard .payday-alert .pa-ico{background:transparent!important}
 /* An old dark-mode rule pushed this card into a second column on narrow screens. */
 html:root[data-theme="dark"] #page-dashboard .dash-bento .bento-alert.focused-attention{grid-column:alert!important}
+.side .brand small{white-space:nowrap}

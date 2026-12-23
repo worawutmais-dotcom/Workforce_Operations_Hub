@@ -101,7 +101,7 @@ class PwaInstallGuide extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               const Text(
-                'กด Share ใน Safari แล้วเลือก Add to Home Screen เพื่อเปิดใช้งานเหมือนแอป',
+                'กดปุ่มแชร์ใน Safari แล้วเลือก “เพิ่มไปยังหน้าจอโฮม” (Add to Home Screen) เพื่อเปิดใช้งานเหมือนแอป',
                 style: TextStyle(color: kMuted, fontSize: 12, height: 1.35),
               ),
               const SizedBox(height: 5),
@@ -977,7 +977,7 @@ class _EmployeeShellState extends State<EmployeeShell>
       ),
       _GpsIssue.mocked => (
         'ตรวจพบการปลอมตำแหน่ง',
-        'ระบบพบแอปจำลองตำแหน่ง (Mock location) กำลังทำงาน ปิดแอปจำลองตำแหน่ง '
+        'ระบบพบแอปจำลองตำแหน่งกำลังทำงาน ปิดแอปจำลองตำแหน่ง '
             'ก่อน แล้วลงเวลาอีกครั้ง',
         'เข้าใจแล้ว',
       ),
@@ -2551,7 +2551,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
   Widget _otMultiplierBadge(double multiplier, {required bool adminOpened}) =>
       Semantics(
         label: adminOpened
-            ? 'Admin เปิด OT ตัวคูณ ×${_multiplierText(multiplier)}'
+            ? 'ร้านเปิด OT ตัวคูณ ×${_multiplierText(multiplier)}'
             : 'ตัวคูณ OT ×${_multiplierText(multiplier)}',
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
@@ -2660,7 +2660,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
           holidayOpen ? Icons.event_available : Icons.event_busy,
           holidayOpen ? 'เปิดทำงานวันหยุด' : 'วันหยุด',
           holidayOpen
-              ? '$holiday · Admin เปิด OT ×$multiplierText'
+              ? '$holiday · ร้านเปิด OT ×$multiplierText'
               : '$holiday · ยังไม่เปิด OT',
           holidayOpen ? _greenDeep : const Color(0xFF5F6B7E),
         ),
@@ -2673,7 +2673,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
       rows.add(
         _detailLine(
           Icons.verified_rounded,
-          'เปิด OT โดย Admin',
+          'ร้านเปิด OT',
           'ทำงานวันนี้ได้ · ตัวคูณ OT ×$multiplierText',
           _greenDeep,
         ),
@@ -2721,7 +2721,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
           : 'OT';
       final otValue =
           '${(ot / 60).toStringAsFixed(1)} ชม.'
-          '${adminOtOpen && !holidayOpen ? ' · Admin เปิด' : ''}';
+          '${adminOtOpen && !holidayOpen ? ' · ร้านเปิด' : ''}';
       rows.add(_detailLine(Icons.more_time, otLabel, otValue, _orange));
     }
     if (status == 'future' || status == 'off') {
@@ -3255,7 +3255,7 @@ class _RequestsPageState extends State<RequestsPage> {
             icon: const Icon(Icons.account_balance_wallet_outlined),
             label: Text(
               BvnApi.advanceRule[widget.token]?['outsource'] == true
-                  ? 'Outsource เบิกเงินล่วงหน้าไม่ได้'
+                  ? 'ผู้รับเหมาเบิกเงินล่วงหน้าไม่ได้'
                   : BvnApi.advanceRule[widget.token]?['canRequest'] == false
                   ? 'เบิกใหม่ได้เมื่อเคลียร์ยอดเดิมแล้ว'
                   : 'เบิกเงินล่วงหน้า',
@@ -3949,7 +3949,7 @@ class AccountScreen extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            'นโยบายการลงเวลา · ${status.locationPolicy}',
+            'กติกาการลงเวลา · ${status.locationPolicy}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(

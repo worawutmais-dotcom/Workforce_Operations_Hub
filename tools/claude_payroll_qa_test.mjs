@@ -124,7 +124,7 @@ check("one day worked: 10,000 - 24 x 333.33 = 2,000 (per-day rule unchanged)",()
 const lockSrc=src.slice(src.indexOf("async admin_lock_payroll"),src.indexOf("async admin_lock_payroll")+3000);
 check("lock refuses pending OT in the period",()=>{ assert.match(lockSrc,/eq\("status", "pending"\)[\s\S]*gte\("work_date", data\.startDate\)[\s\S]*lte\("work_date", data\.endDate\)/); assert.match(lockSrc,/OT รออนุมัติ/); });
 const issueSrc=src.slice(src.indexOf("async admin_issue_payslip"),src.indexOf("async admin_list_payslip_issues"));
-check("payslip only from a locked period",()=>{ assert.doesNotMatch(issueSrc,/previewPayroll\(/); assert.match(issueSrc,/ล็อกงวดก่อนออกสลิป/); });
+check("payslip only from a locked period",()=>{ assert.doesNotMatch(issueSrc,/previewPayroll\(/); assert.match(issueSrc,/ปิดงวดก่อนออกสลิป/); });
 const app=readFileSync("admin_codex/src/app.js","utf8");
 check("draft watermark only inside printPayslip",()=>{ const start=app.indexOf("async function printPayslip("), end=app.indexOf("\nfunction ",start+10); const uses=[...app.matchAll(/isDraft/g)].map(m=>m.index); assert.ok(uses.length>=3); assert.ok(uses.every(i=>i>start&&i<end),"isDraft used outside printPayslip"); });
 

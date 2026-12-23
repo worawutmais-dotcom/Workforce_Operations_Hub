@@ -14,7 +14,7 @@ void main() {
 
     expect(source, isNot(contains('×N = ค่าแรงพิเศษ')));
     expect(source, contains('_otMultiplierBadge('));
-    expect(source, contains('Admin เปิด OT ×'));
+    expect(source, contains('ร้านเปิด OT ×'));
     expect(source, contains('เปิดทำงานวันหยุด'));
     expect(source, isNot(contains("'ค่าแรงวันนี้'")));
   });
