@@ -3130,8 +3130,19 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
       if(multiplier>1) specialByDate[d.date]={label,multiplier,source};
     });
     const STD=Math.max(0,pmHM(shift.shift_end||"17:00")-pmHM(shift.shift_start||"09:00")-lunch);
-    const reviewDays=(attendance.days||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+    const reviewDays=(attendance.days||[]).slice();
+    if(!snapshot&&!isOutsourceEmp(line.employeeId)){
+      const [lr,rr]=await Promise.all([api("admin_list_leave_requests"),api("admin_list_pay_rules")]);
+      if(!body.isConnected)return;
+      const rule=rr.rules?.find(r=>r.employeeId===line.employeeId);
+      reviewDays.push(...reviewCalendarGaps(line.employeeId,period,reviewDays,rule,shift,holidays.holidays||[],pmLeaveDates(lr.requests||[],period.start,period.end),todayISO()));
+    }
+    reviewDays.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
     const rows=reviewDays.map(d=>{
+      if(d.status==="leave"||d.status==="missing"){
+        const onLeave=d.status==="leave";
+        return `<tr><td>${fmtDate(d.date)}</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td><span class="badge ${onLeave?"":"amber"}">${onLeave?"ลาอนุมัติ":"ไม่มีบันทึก"}</span></td><td>${onLeave?"—":'<button type="button" class="btn sub sm" data-ts-edit="'+esc(d.date)+'">เพิ่มเวลา</button>'}</td></tr>`;
+      }
       const special=specialByDate[d.date], premium=special?`×${special.multiplier}`:"—";
       const short=d.status==="complete"&&d.workedMinutes>0&&d.workedMinutes<STD;
       // Say briefly WHY the day is incomplete so the reviewer knows what to fix
@@ -7083,6 +7094,19 @@ renderAudit=inPlaceRender(renderAudit,"audit");
 // calculated run (monthly / daily week / outsource) and sorts them into
 // "ต้องแก้" / "ควรดู" / "พร้อม". People with nothing to look at can be
 // confirmed in one go; everyone else opens straight into their Timesheet.
+function reviewCalendarGaps(id,period,days,rule,settings,holidays,leave,today){
+  const outside=payWindow(rule,state.empById[id]);
+  const work=new Set(String(settings.workdays||"1,2,3,4,5").split(",").map(x=>x.trim()));
+  const off=new Set(holidays.filter(h=>h.name!==DAY_OT_OVERRIDE_NAME).map(h=>h.date));
+  const recorded=new Set(days.filter(d=>d.checkIn||d.checkOut).map(d=>d.date));
+  const gaps=[];
+  for(let t=Date.parse(period.start);t<=Date.parse(period.end);t+=86400000){
+    const dt=new Date(t),date=dt.toISOString().slice(0,10);
+    if(date>=today||outside(date)||recorded.has(date)||off.has(date)||!work.has(String(dt.getUTCDay())))continue;
+    gaps.push({date,status:leave.has(id+":"+date)?"leave":"missing",workedMinutes:0});
+  }
+  return gaps;
+}
 async function autoCheckRunDialog(){
   const pv=lastPreview, period=pv?.period||(pv?{start:pv.startDate,end:pv.endDate}:null);
   if(!pv||!period?.start) return toast("กดคำนวณงวดก่อน","bad");
@@ -7092,7 +7116,7 @@ async function autoCheckRunDialog(){
   openModal("ตรวจทั้งงวด · "+fmtDate(period.start)+" – "+fmtDate(period.end),body,[close]);
   try{
     clearApiReadCache();
-    const [tr,se,rules,plist]=await Promise.all([api("admin_list_time_requests",{startDate:period.start,endDate:period.end}),api("admin_get_settings"),api("admin_list_pay_rules").catch(()=>({rules:[]})),api("admin_list_payrolls").catch(()=>({periods:[]}))]);
+    const [lv,hl,tr,se,rules,plist]=await Promise.all([api("admin_list_leave_requests"),api("admin_list_holidays"),api("admin_list_time_requests",{startDate:period.start,endDate:period.end}),api("admin_get_settings"),api("admin_list_pay_rules").catch(()=>({rules:[]})),api("admin_list_payrolls").catch(()=>({periods:[]}))]);
     const grp=payGroupsOn()?_payGroup:"all";
     const prior=(plist.periods||[]).filter(p=>["locked","paid"].includes(String(p.status))&&String(p.endDate||"")<period.start&&(grp==="all"||(p.payGroup||"all")===grp)).sort((a,b)=>String(b.endDate).localeCompare(String(a.endDate)))[0];
     // Only compare like with like: same number of days, or both whole months.
@@ -7107,6 +7131,7 @@ async function autoCheckRunDialog(){
     const lines=(pv.lines||[]).filter(l=>l&&l.employeeId);
     const days=await Promise.all(lines.map(l=>api("admin_attendance_days",{employeeId:l.employeeId,startDate:period.start,endDate:period.end}).then(d=>d.days||[]).catch(()=>null)));
     const today=todayISO();
+    const leave=pmLeaveDates(lv.requests||[],period.start,period.end);
     const rows=lines.map((l,i)=>{
       const must=[], warn=[], id=l.employeeId, ds=days[i];
       if(ds==null) must.push("โหลดเวลาไม่สำเร็จ");
@@ -7129,7 +7154,10 @@ async function autoCheckRunDialog(){
       if(otTooMuch) warn.push("OT ที่ให้เกินเวลาจริง "+otTooMuch+" วัน");
       if(overNoOt) warn.push("อยู่เกินกะ ≥1 ชม. แต่ไม่มี OT "+overNoOt+" วัน");
       if(Number(l.lateMinutes||0)>0) warn.push("สาย "+fmtInt(l.lateMinutes)+" นาที · หัก "+fmtBaht(l.lateAbsenceDeduction||0));
-      if(Number(l.absentDays||0)>0) warn.push("ขาด "+fmtInt(l.absentDays)+" วัน");
+      const missing=ds&&!isOutsourceEmp(id)?reviewCalendarGaps(id,period,ds,ruleBy[id],set,hl.holidays||[],leave,today).filter(d=>d.status==="missing"):[];
+      if(missing.length)warn.push("ไม่มีบันทึก "+missing.length+" วัน · ตรวจ "+missing.slice(0,3).map(d=>fmtDate(d.date)).join(", ")+(missing.length>3?" …":""));
+      else if(Number(l.absentDays||0)>0)warn.push("ตรวจวันขาด "+fmtInt(l.absentDays)+" วัน");
+      if(Number(l.advanceDeduction)>0)warn.push("ตรวจยอดเบิก "+fmtBaht(l.advanceDeduction));
       if(!l.advanceSkipped&&Number(l.advanceDue||0)>0&&Number(l.advanceDeduction||0)<Number(l.advanceDue||0)) warn.push("หักเงินเบิกได้ไม่ครบงวด");
       if(Number(l.netPay||0)<=0) warn.push("สุทธิ ฿0");
       if(!Number(l.workDays||0)&&!Number(l.regularMinutes||0)) warn.push("ไม่มีวันทำงานในงวด");
