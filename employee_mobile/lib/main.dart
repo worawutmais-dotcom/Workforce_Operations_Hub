@@ -3254,7 +3254,9 @@ class _RequestsPageState extends State<RequestsPage> {
           FilledButton.icon(
             icon: const Icon(Icons.account_balance_wallet_outlined),
             label: Text(
-              BvnApi.advanceRule[widget.token]?['canRequest'] == false
+              BvnApi.advanceRule[widget.token]?['outsource'] == true
+                  ? 'Outsource เบิกเงินล่วงหน้าไม่ได้'
+                  : BvnApi.advanceRule[widget.token]?['canRequest'] == false
                   ? 'เบิกใหม่ได้เมื่อเคลียร์ยอดเดิมแล้ว'
                   : 'เบิกเงินล่วงหน้า',
             ),

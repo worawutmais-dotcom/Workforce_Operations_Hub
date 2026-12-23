@@ -477,6 +477,7 @@ class BvnApi {
         advanceRule[token] = {
           'canRequest': data?['canRequest'] != false,
           'blockReason': (data?['blockReason'] ?? '').toString(),
+          'outsource': data?['outsource'] == true,
         };
         final rows = data?['advances'];
         return rows is List
