@@ -2908,7 +2908,7 @@ async function doPreview(btn){
       const cashPending=incompleteCount||pendingOtCount||missingRateCount;
       const cashHero=$("#payrollCashHero");
       if(cashHero) cashHero.innerHTML=`<section class="payroll-cash-hero ${cashPending?"is-pending":""}" aria-label="ยอดเงินที่ต้องเตรียมโอน">
-          <div class="pch-main"><span>${lockedPeriod?"ยอดสุทธิที่ล็อกไว้":"ยอดต้องโอนให้พนักงานงวดนี้"}</span><b>${fmtBaht(data.totalNet!=null?data.totalNet:data.totalGross)}</b><small>${fmtInt((data.lines||[]).length)} คน · งวด ${fmtDate(data.startDate)} – ${fmtDate(data.endDate)} · ${lockedPeriod?"อ้างอิงข้อมูลเมื่อปิดงวด":cashPending?"ยอดอาจเปลี่ยนหลังเคลียร์รายการค้าง":"คำนวณภาษีแล้ว พร้อมโอน"}</small></div>
+          <div class="pch-main"><span>${lockedPeriod?"ยอดสุทธิที่ล็อกไว้":"ยอดต้องโอนให้พนักงานงวดนี้"}</span><b>${fmtBaht(data.totalNet!=null?data.totalNet:data.totalGross)}</b><small>${fmtInt((data.lines||[]).length)} คน · งวด ${fmtDate(data.startDate)} – ${fmtDate(data.endDate)} · ${lockedPeriod?"อ้างอิงข้อมูลเมื่อปิดงวด":cashPending?"ยอดอาจเปลี่ยนหลังเคลียร์รายการค้าง":"ยอดคำนวณก่อนยืนยันการจ่าย"}</small></div>
           <div class="pch-side"><div><span>นำส่งสรรพากร (ภ.ง.ด.1)</span><b>${fmtBaht(data.totalWht||0)}</b></div><div><span>นำส่ง ปกส. (สปส.1-10)</span><b>${fmtBaht((data.totalSso||0)*2)}</b></div></div>
         </section>`;
       if(summary) summary.innerHTML=`
@@ -3196,15 +3196,23 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
       slip.onclick=()=>withBtn(slip,()=>issuePayslip(snapshot,line.employeeId));
       const both=el('<button class="btn sub">พิมพ์ทั้งสองแบบ</button>');
       both.onclick=()=>withBtn(both,()=>printSheetPair(snapshot,line,period,attendance.days,specialByDate));
-      const next=el('<button class="btn">ออกและไปคนถัดไป →</button>');
+      const issued=new Set((snapshot.payslipIssues||[]).map(i=>i.employeeId));
+      const pending=[...navLines.slice(navIdx+1),...navLines.slice(0,navIdx)].filter(l=>!issued.has(l.employeeId));
+      const printedAlready=issued.has(line.employeeId);
+      if(printedAlready){
+        slip.textContent="พิมพ์ซ้ำ · "+slip.textContent;
+        both.textContent="พิมพ์ซ้ำทั้งสองแบบ";
+      }
+      const next=el('<button class="btn"></button>');
+      next.textContent=(printedAlready?"ข้ามไปคนที่ยังไม่ออก":"ออกและไปคนถัดไป")+" → "+(pending[0]?.employeeId||"");
       next.onclick=()=>withBtn(next,async()=>{
-        if(await issuePayslip(snapshot,line.employeeId)&&body.isConnected)
-          await payrollTimesheetDialog(navLines[navIdx+1],period,snapshot);
+        if(!printedAlready&&!await issuePayslip(snapshot,line.employeeId))return;
+        if(body.isConnected&&pending.length)await payrollTimesheetDialog(pending[0],period,snapshot);
       });
       const foot=$("#modal .m-foot");
       if(body.isConnected){
         foot.prepend(print,slip,both);
-        if(navIdx>=0&&navIdx<navLines.length-1)foot.insertBefore(next,close);
+        if(navIdx>=0&&pending.length)foot.insertBefore(next,close);
         foot.prepend(el(`<span class="sub">คนที่ ${navIdx+1} / ${navLines.length}</span>`));
       }
       return;
@@ -3611,7 +3619,8 @@ async function viewSnapshot(payrollId){
     body.append(tbl);
     const exp=el(`<button class="btn sub">ส่งออก CSV</button>`); exp.onclick=()=>exportCSV(data,"locked");
     const register=el(`<button class="btn sub">เปิดทะเบียนสลิป</button>`); register.onclick=()=>viewPayslipRegister(payrollId);
-    const all=el(`<button class="btn">ออกสลิปทุกคน (${(data.lines||[]).length} ใบ)</button>`); all.onclick=()=>withBtn(all,async()=>{ await issueAllPayslips(data); closeModal(); viewSnapshot(payrollId); });
+    const outstanding=(data.lines||[]).filter(l=>!issueByEmployee[l.employeeId]);
+    const all=el(`<button class="btn">${outstanding.length?"ออกเฉพาะที่เหลือ ("+outstanding.length+" ใบ)":"พิมพ์ซ้ำทุกคน"}</button>`); all.onclick=()=>withBtn(all,async()=>{ await issueAllPayslips(outstanding.length?{...data,lines:outstanding}:data); closeModal(); viewSnapshot(payrollId); });
     const sheets=el('<button class="btn sub">ใบเวลา / สลิปหลายคน</button>');
     sheets.onclick=()=>batchSheets(data.lines,{start:data.startDate,end:data.endDate},data);
     const close=el(`<button class="btn">ปิด</button>`); close.onclick=closeModal;
@@ -4091,8 +4100,12 @@ async function issuePayslip(source, employeeId, pair=null){
       }
     }
     const result=await api("admin_issue_payslip",{payrollId:source.payrollId||"",startDate:source.startDate||"",endDate:source.endDate||"",employeeId});
+    if(source.payrollId){
+      source.payslipIssues=source.payslipIssues||[];
+      if(!source.payslipIssues.some(i=>i.employeeId===employeeId))source.payslipIssues.push({employeeId});
+    }
     const printed=await printPayslip(result.line,{start:result.startDate,end:result.endDate,payrollId:result.payrollId,lockedAt:result.lockedAt,paidAt:result.paidAt,paymentReference:result.paymentReference},false,result.issuerSettings||{},!!pair);
-    if(!printed)return false;
+    if(!printed){toast("บันทึกสลิปแล้ว แต่เปิดหน้าพิมพ์ไม่ได้ · ดูทะเบียนก่อนพิมพ์ซ้ำ","bad");return false;}
     if(pair)renderSheetPair(pair,printed);
     toast(result.line?.employmentType==="outsource"||state.empById[employeeId]?.employmentType==="outsource"?"ออกบิลค่าจ้างแล้ว":"ออกสลิปเงินเดือนแล้ว","good");
     return true;
@@ -7196,13 +7209,13 @@ function acSummaryHtml(rows,prior,partial){
   const curCmp=rows.filter(r=>r.prevNet!=null).reduce((t,r)=>t+Number(r.l.netPay||0),0);
   const row=(k,v,cls="")=>'<div class="ac-li '+cls+'"><span>'+k+'</span><b>'+v+'</b></div>';
   const cuts=[(lateMin||absent||late)?row("หักสาย"+(lateMin?" "+fmtInt(lateMin)+" นาที":"")+(absent?" / ขาด "+fmtInt(absent)+" วัน":""),"−"+fmtBaht(late)):"",
-    unpaid>=1?row("อยู่เกินกะที่ไม่ได้เป็น OT "+fmtHours(unpaid),"ไม่จ่าย · ปัดเศษ/ไม่อนุมัติ"):"", advDue?row("เงินเบิกที่หักไม่ได้ (ค่าจ้างไม่พอ)","เลื่อน "+fmtBaht(advDue)):"", skipped?row("เงินเบิกที่เลือกไม่หักงวดนี้","เลื่อน "+fmtBaht(skipped)):""].join("");
+    unpaid>=1?row("เวลาเกินกะที่ยังไม่รวมในยอด "+fmtHours(unpaid),"ตรวจคำขอและเกณฑ์ OT"):"", advDue?row("เงินเบิกที่หักไม่ได้ (ค่าจ้างไม่พอ)","เลื่อน "+fmtBaht(advDue)):"", skipped?row("เงินเบิกที่เลือกไม่หักงวดนี้","เลื่อน "+fmtBaht(skipped)):""].join("");
   return '<div class="ac-sumgrid">'
     +'<section class="ac-box"><h4>สรุปยอดงวด · '+n+' คน</h4>'+row("ค่าแรง / เงินเดือน",fmtBaht(base))+(ot?row("ค่า OT",fmtBaht(ot)):"")+(bonus?row("เบี้ยขยัน",fmtBaht(bonus)):"")+row("รายได้รวม",fmtBaht(gross),"strong")
       +(sso?row("ประกันสังคม","−"+fmtBaht(sso)):"")+(wht?row("ภาษี ณ ที่จ่าย","−"+fmtBaht(wht)):"")+(adv?row("หักเงินเบิก","−"+fmtBaht(adv)):"")+(other?row("หักอื่นๆ","−"+fmtBaht(other)):"")
       +row("ยอดโอนรวม",fmtBaht(net),"total")
       +(prior&&cmpN?'<div class="sub" style="margin-top:6px">เทียบงวดก่อน ('+esc(prior.payrollId)+', '+cmpN+' คนที่มีทั้งสองงวด): '+(curCmp>=prevNet?"+":"−")+fmtBaht(Math.abs(curCmp-prevNet))+'</div>':'<div class="sub" style="margin-top:6px">'+(partial?'งวดนี้จำนวนวันไม่เท่างวดก่อน · ไม่เทียบยอด':'ยังไม่มีงวดก่อนที่ล็อกไว้ให้เทียบ')+'</div>')+'</section>'
-    +'<section class="ac-box"><h4>ระบบตัดให้อัตโนมัติ</h4>'+(cuts||'<div class="sub">งวดนี้ไม่มีรายการที่ถูกตัด</div>')+'<div class="sub" style="margin-top:6px">ตามกฎในหน้าตั้งค่า (กะงาน · ปัด OT เต็มชั่วโมง · หักสาย) · ถ้าต้องการจ่ายส่วนที่ตัด ให้เปิด Timesheet ของคนนั้น</div></section>'
+    +'<section class="ac-box"><h4>รายการหักและเวลาที่ต้องทวน</h4>'+(cuts||'<div class="sub">ไม่มีรายการที่ต้องทวนในส่วนนี้</div>')+'<div class="sub" style="margin-top:6px">ตามกฎในหน้าตั้งค่า (กะงาน · ปัด OT เต็มชั่วโมง · หักสาย) · ถ้าต้องการจ่ายส่วนที่ตัด ให้เปิด Timesheet ของคนนั้น</div></section>'
     +'</div>';
 }
 
