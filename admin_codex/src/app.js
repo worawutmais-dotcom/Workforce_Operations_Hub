@@ -7185,7 +7185,8 @@ async function autoCheckRunDialog(selected=null){
     const rows=lines.map((l,i)=>{
       const must=[], warn=[], id=l.employeeId, ds=days[i];
       const group=acGroup(id,ruleBy[id],period.end);
-      if(selected&&(plist.periods||[]).some(p=>p.startDate<=period.end&&p.endDate>=period.start&&(!p.payGroup||p.payGroup==="all"||p.payGroup===group)))must.push("มีงวดล็อกทับช่วงนี้");
+      const overlaps=selected&&(plist.periods||[]).some(p=>p.startDate<=period.end&&p.endDate>=period.start&&(!p.payGroup||p.payGroup==="all"||p.payGroup===group));
+      if(overlaps)must.push("มีงวดล็อกทับช่วงนี้");
       if(ds==null) must.push("โหลดเวลาไม่สำเร็จ");
       const inc=(ds||[]).filter(d=>d.status!=="complete"&&(d.checkIn||d.checkOut)&&!(d.date===today&&d.checkIn&&!d.checkOut));
       if(inc.length) must.push("เวลาไม่ครบ "+inc.length+" วัน");
@@ -7216,7 +7217,7 @@ async function autoCheckRunDialog(selected=null){
       const pl=prevBy[id]; let diff=null;
       if(pl&&Number(pl.netPay||0)>0){ diff=(Number(l.netPay||0)-Number(pl.netPay))/Number(pl.netPay); if(Math.abs(diff)>=0.2) warn.push("สุทธิ"+(diff>0?"เพิ่ม":"ลด")+" "+Math.round(Math.abs(diff)*100)+"% จากงวดก่อน ("+fmtBaht(pl.netPay)+")"); }
       const level=must.length?"must":warn.length?"warn":"ok";
-      return {l,must,warn,level,reviewed:!!l.reviewedAt,unpaidOver,prevNet:pl?Number(pl.netPay||0):null,otCand};
+      return {l,must,warn,level,reviewed:!!l.reviewedAt,unpaidOver,prevNet:pl?Number(pl.netPay||0):null,otCand:overlaps?[]:otCand};
     });
     // People with only incomplete days have no pay line yet; list them too.
     const incBy={}; (pv.incompleteDays||[]).forEach(d=>{ if((!selected||selected.includes(d.employeeId))&&!lines.some(l=>l.employeeId===d.employeeId)) incBy[d.employeeId]=(incBy[d.employeeId]||0)+1; });
