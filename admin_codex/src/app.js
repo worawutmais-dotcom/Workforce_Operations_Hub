@@ -925,7 +925,7 @@ function bonusTable(rows,date,employees){
   const stats=[["เข้าเกณฑ์ ณ วันนี้",counts("eligible")+" / "+rows.length,"✓"],["ยอดประมาณการ",fmtBaht(rows.reduce((sum,r)=>sum+r.amount,0)),"฿"],["รอข้อมูล",counts("waiting"),"…"],["มาสาย / ขาดงาน",counts("late")+counts("absent"),"×"]];
   return `<div class="head"><div><h2>เบี้ยขยันประจำเดือน</h2><span class="sub">ณ ${fmtDate(date)} · ยืนยันยอดจริงหลังสิ้นเดือน</span></div><div class="spacer"></div><button class="btn sub sm" data-bonus-review>ตรวจเวลา</button></div>
     <div class="bonus-stats">${stats.map(([label,n,icon])=>`<div><i>${icon}</i><span>${label}<b>${n}</b></span></div>`).join('')}</div>
-    <div class="bonus-list"><table><thead><tr><th>พนักงาน</th><th>ระดับ</th><th>ขั้นเบี้ยขยัน</th><th>สถานะ</th><th class="num">ประมาณการ</th></tr></thead><tbody>
+    <div class="bonus-list"><table><thead><tr><th>พนักงาน</th><th>ระดับ</th><th>ขั้นเบี้ยขยัน</th><th>สถานะ</th><th class="num" title="ประมาณการเบี้ยขยัน">ยอด (฿)</th></tr></thead><tbody>
     ${rows.slice().sort((a,b)=>b.level-a.level).map(r=>{
       const emp=employees.find(e=>e.id===r.employeeId);
       return `<tr><td><b>${esc(emp?.name||r.employeeId)}</b><span class="sub">${esc(r.employeeId)}</span></td><td><b>LV${r.level}</b></td>
@@ -1681,7 +1681,7 @@ async function renderPeople(){
             <button class="btn sub sm" id="pRefresh" title="อัปเดตข้อมูลทะเบียนพนักงาน">รีเฟรช</button><button class="btn sub sm" id="pDemo">ดูตัวอย่าง 3 เดือน</button><button class="btn" id="pAdd">เพิ่มพนักงาน</button>
           </div>
           <div class="people-tools">
-            <input class="people-search" type="search" id="pSearch" placeholder="ค้นหาชื่อ รหัส หรือ ตำแหน่ง">
+            <input class="people-search" type="search" id="pSearch" placeholder="ค้นหาชื่อ รหัส ตำแหน่ง หรือแผนก">
             <div class="people-profile-filter" role="group" aria-label="กรองความพร้อมข้อมูลพนักงาน"><button class="active" data-profile-filter="all">ทั้งหมด <b>${fmtInt(emps.length)}</b></button><button data-profile-filter="ready">ข้อมูลครบ <b>${fmtInt(profileReadyCount)}</b></button><button data-profile-filter="missing">ต้องติดตาม <b>${fmtInt(profileMissingCount)}</b></button></div>
             <div class="people-summary"><span><b>${fmtInt(activeCount)}</b> ใช้งาน</span><span><b>${fmtInt(inactiveCount)}</b> ปิดใช้งาน</span><span><b>${fmtInt(pendingCount)}</b> งานค้าง</span></div>
             <button class="btn sub sm" id="pExport">ส่งออก CSV</button>
@@ -1701,6 +1701,14 @@ async function renderPeople(){
         ${tile("ลาพักร้อน",u.usedVacation,q.vacation,`ใช้ ${fmtInt(u.usedVacation||0)} · สะสม ${fmtInt(q.vacation||0)}/12`)}
       </div>${(u.usedOther||0)>0?`<small class="pc-leave-other">ลาอื่น ๆ (ไม่ได้รับค่าจ้าง) ${fmtInt(u.usedOther)} วัน</small>`:""}</div>`;
     };
+      const menuFor=(id)=>{ const emp=state.empById[id]; if(!emp) return []; return [
+        {label:"ดูปฏิทินรายคน", fn:()=>openAttendanceCalendar(id)},
+        {label:"แก้ไขข้อมูล", fn:()=>employeeDialog(emp)},
+        {label:"รีเซ็ตรหัสผ่าน", fn:()=>resetPassword(emp)},
+        ...(canResign()&&(emp.status==="active"||emp.lastWorkDate)?[{label:emp.lastWorkDate?"แก้ไข / ยกเลิกการลาออก…":"พนักงานลาออก…", fn:()=>resignDialog(emp)}]:[]),
+        ...(emp.status==="active"?[{label:"ปิดใช้งาน", danger:true, fn:()=>deactivate(emp)}]:[]),
+        ...(state.role==="owner"&&hasBackendCapability("employeeDelete")?[{label:"ลบถาวร…", danger:true, fn:()=>deleteEmployee(emp)}]:[]),
+      ]; };
     const drawDetail=()=>{
       const host=$("#pDetail"), e=emps.find(x=>x.id===_peopleSel); if(!host) return;
       if(!e){ host.innerHTML=`<div class="empty">เลือกพนักงานเพื่อดูรายละเอียด</div>`; return; }
@@ -1708,7 +1716,7 @@ async function renderPeople(){
       const fields=[e.name,e.role,e.department,e.phone,e.nationalId]; const complete=fields.filter(Boolean).length, percent=Math.round(complete/fields.length*100);
       const usage=(usageD.rows||[]).find(x=>x.employeeId===e.id)||{};
       const todo=[]; if(!e.phone) todo.push(["โทรศัพท์","เพิ่มช่องทางติดต่อ"]); if(!e.nationalId) todo.push(["เอกสาร","บันทึกเลขบัตรประชาชน"]); if(!e.role||e.role==="Employee") todo.push(["ตำแหน่ง","ระบุตำแหน่งงาน"]); if(pending) todo.push(["งานค้าง",`รอจัดการ ${pending} รายการ`]);
-      host.innerHTML=`<div class="people-dossier-header"><div class="pc-identity"><div class="employee-avatar">${esc((e.name||e.id).trim().slice(0,2))}</div><div><b>${esc(e.name||e.id)}</b><span>${esc(e.id)} · ${active?"ใช้งาน":"ปิดใช้งาน"}</span><small>${esc(e.role||"ยังไม่ระบุตำแหน่ง")}${e.department?` · ${esc(e.department)}`:""}</small></div></div><div class="people-dossier-facts"><span><small>ข้อมูลติดต่อ</small><b>${e.phone?esc(e.phone):"ยังไม่ระบุ"}</b></span><span><small>เอกสาร</small><b class="${e.nationalId?"good":"warn"}">${e.nationalId?"ครบแล้ว":"รอติดตาม"}</b></span><span><small>การลงเวลา</small><b>${e.locationRequired?"เช็กตามพื้นที่":"ไม่บังคับพื้นที่"}</b></span></div><div class="pc-actions"><button class="btn sub sm" id="pDetailCalendar">ปฏิทินเวลา</button>${allowedPages().includes("payrules")?`<button class="btn sub sm" id="pDetailSalary">แก้ไขเงินเดือน</button>`:""}<button class="btn sm" id="pDetailEdit">แก้ไขข้อมูล</button><button class="employee-icon-btn" id="pDetailMenu" title="จัดการ">⋯</button></div></div>
+      host.innerHTML=`<div class="people-dossier-header"><div class="pc-identity"><div class="employee-avatar">${esc((e.name||e.id).trim().slice(0,2))}</div><div><b>${esc(e.name||e.id)}</b><span>${esc(e.id)} · ${active?"ใช้งาน":"ปิดใช้งาน"}</span><small>${esc(e.role||"ยังไม่ระบุตำแหน่ง")}${e.department?` · ${esc(e.department)}`:""}</small></div></div><div class="people-dossier-facts"><span><small>ข้อมูลติดต่อ</small><b>${e.phone?esc(e.phone):"ยังไม่ระบุ"}</b></span><span><small>เอกสาร</small><b class="${e.nationalId?"good":"warn"}">${e.nationalId?"ครบแล้ว":"รอติดตาม"}</b></span><span><small>การลงเวลา</small><b>${e.locationRequired?"เช็กตามพื้นที่":"ไม่บังคับพื้นที่"}</b></span></div><div class="pc-actions"><button class="btn sub sm" id="pDetailCalendar">ปฏิทินเวลา</button>${allowedPages().includes("payrules")?`<button class="btn sub sm" id="pDetailSalary">แก้ไขเงินเดือน</button>`:""}<button class="btn sm" id="pDetailEdit">แก้ไขข้อมูล</button><button class="btn sub sm" id="pDetailMenu" aria-haspopup="true">จัดการ ▾</button></div></div>
         <div class="people-dossier-tabs people-dossier-actions" aria-label="ทางลัดของพนักงาน"><button type="button" id="pDetailAttendance" title="เปิดปฏิทินเวลาเข้างานรายวัน">ปฏิทินเวลาเข้างาน ↗</button><button type="button" id="pDetailRequests" title="ไปหน้าหลักเพื่ออนุมัติคำขอ" ${pending?"":"disabled"}>คำขอรออนุมัติ <b>${fmtInt(pending)}</b>${pending?" ↗":""}</button><button type="button" id="pDetailDocuments" title="แก้ชื่อ ตำแหน่ง เบอร์โทร เลขบัตร">แก้ข้อมูล / เอกสาร ↗</button></div>
         <div class="people-dossier-body"><div class="pc-complete"><div><span>ความครบถ้วนของโปรไฟล์</span><b>${percent}%</b></div><i><em style="width:${percent}%"></em></i><small>กรอกแล้ว ${complete} จาก ${fields.length} รายการหลัก</small></div>
         <div class="pc-section"><div class="pc-section-head"><b>ข้อมูลการจ้าง</b><span>${active?"ใช้งาน":"ปิดใช้งาน"}</span></div><dl class="people-facts">
@@ -1731,7 +1739,10 @@ async function renderPeople(){
       $("#pDetailEdit").onclick=()=>employeeDialog(e); $("#pDetailCalendar").onclick=()=>openAttendanceCalendar(e.id);
       $("#pDetailAttendance").onclick=()=>openAttendanceCalendar(e.id); $("#pDetailRequests").onclick=()=>{ if(pending) go("dashboard"); }; $("#pDetailDocuments").onclick=()=>employeeDialog(e);
       host.querySelectorAll("[data-pc-action]").forEach(b=>b.onclick=()=>employeeDialog(e));
-      $("#pDetailMenu").onclick=()=>employeeDialog(e);
+      $("#pDetailMenu").onclick=event=>{
+        const rect=event.currentTarget.getBoundingClientRect();
+        openRowMenu(rect.left,rect.bottom,menuFor(e.id));
+      };
     };
     const selectEmployee=(id)=>{
       if(!id||_peopleSel===id) return;
@@ -1746,7 +1757,7 @@ async function renderPeople(){
     const drawList=(q="")=>{
       q=q.trim().toLowerCase();
       const list=emps.filter(e=>{
-        const matched=!q||(e.id+e.name+(e.role||"")).toLowerCase().includes(q);
+        const matched=!q||[e.id,e.name,e.role,e.department].join(" ").toLowerCase().includes(q);
         const ready=!!(e.nationalId&&e.phone);
         const profileMatched=_peopleProfileFilter==="all"||(_peopleProfileFilter==="ready"&&ready)||(_peopleProfileFilter==="missing"&&!ready);
         return matched&&profileMatched;
@@ -1764,14 +1775,6 @@ async function renderPeople(){
           <td><button class="people-kebab p-menu" data-emp="${esc(e.id)}" aria-label="จัดการ ${esc(e.name)}" title="ปฏิทิน · แก้ไข · ปิดใช้งาน · ลบ">⋯</button></td>
         </tr>`;
       }).join("")}</tbody></table>`:`<div class="empty">${!emps.length?"ยังไม่มีพนักงานในระบบ — กด “เพิ่มพนักงาน” เพื่อเริ่มต้น":q?`ไม่พบพนักงานตามคำค้นหา “${esc(q)}”`:"ไม่มีพนักงานในตัวกรองนี้ — ลองเลือก “ทั้งหมด”"}</div>`;
-      const menuFor=(id)=>{ const emp=state.empById[id]; if(!emp) return []; return [
-        {label:"ดูปฏิทินรายคน", fn:()=>openAttendanceCalendar(id)},
-        {label:"แก้ไขข้อมูล", fn:()=>employeeDialog(emp)},
-        {label:"รีเซ็ตรหัสผ่าน", fn:()=>resetPassword(emp)},
-        ...(canResign()&&(emp.status==="active"||emp.lastWorkDate)?[{label:emp.lastWorkDate?"แก้ไข / ยกเลิกการลาออก…":"พนักงานลาออก…", fn:()=>resignDialog(emp)}]:[]),
-        ...(emp.status==="active"?[{label:"ปิดใช้งาน", danger:true, fn:()=>deactivate(emp)}]:[]),
-        ...(state.role==="owner"&&hasBackendCapability("employeeDelete")?[{label:"ลบถาวร…", danger:true, fn:()=>deleteEmployee(emp)}]:[]),
-      ]; };
       $("#pList").querySelectorAll(".p-open").forEach(b=>b.onclick=()=>selectEmployee(b.dataset.emp));
       $("#pList").querySelectorAll(".p-cal").forEach(b=>b.onclick=(e)=>{ e.stopPropagation(); openAttendanceCalendar(b.dataset.emp); });
       $("#pList").querySelectorAll(".p-menu").forEach(b=>b.onclick=(e)=>{ e.stopPropagation(); openRowMenu(e.clientX, e.clientY, menuFor(b.dataset.emp)); });
@@ -2205,8 +2208,8 @@ async function deleteEmployee(emp){
   const logs=check?.items?.find(x=>x.label==="บันทึกเข้า-ออกงาน")?.count||0;
   const body=el(`<div><div class="notice bad"><b>ลบถาวร</b> จะลบบัญชี เรตค่าจ้าง${logs?` และบันทึกเข้า-ออกงาน <b>${fmtInt(logs)} รายการ</b>`:""}ของคนนี้ · กู้คืนไม่ได้</div>
     <p style="line-height:1.6;margin:12px 0 8px">พิมพ์รหัส <b>${esc(emp.id)}</b> และ<b>รหัสผ่านผู้ดูแล</b>เพื่อยืนยันการลบ <b>${esc(emp.name)}</b></p></div>`);
-  body.append(field("ยืนยันรหัสพนักงาน", `<input id="deleteEmployeeId" type="text" autocomplete="off" placeholder="${esc(emp.id)}">`));
-  body.append(field("รหัสผ่านผู้ดูแล", `<input id="deleteAdminPw" type="password" autocomplete="current-password" placeholder="รหัสผ่านของคุณ">`));
+  body.append(field("ยืนยันรหัสพนักงาน", `<input id="deleteEmployeeId" type="text" autocomplete="one-time-code" spellcheck="false" placeholder="${esc(emp.id)}">`));
+  body.append(field("รหัสผ่านผู้ดูแล", `<input id="deleteAdminPw" type="password" autocomplete="off" placeholder="รหัสผ่านของคุณ">`));
   const confirm=el(`<button class="btn danger" disabled>ลบถาวร</button>`);
   const idInput=body.querySelector("#deleteEmployeeId"), pwInput=body.querySelector("#deleteAdminPw");
   const recheck=()=>{ confirm.disabled=!(idInput.value.trim().toUpperCase()===emp.id && pwInput.value.length>0); };
@@ -2909,7 +2912,7 @@ async function doPreview(btn){
           <div class="pch-side"><div><span>นำส่งสรรพากร (ภ.ง.ด.1)</span><b>${fmtBaht(data.totalWht||0)}</b></div><div><span>นำส่ง ปกส. (สปส.1-10)</span><b>${fmtBaht((data.totalSso||0)*2)}</b></div></div>
         </section>`;
       if(summary) summary.innerHTML=`
-        <section class="payroll-readiness-desk ${readyPayrollRows.length?"is-ready":"is-blocked"}"><div class="payroll-readiness-copy"><span>${readyPayrollRows.length?"พร้อมดำเนินการ":"ยังออกสลิปไม่ได้"}</span><b>${readyPayrollRows.length?`ออกสลิปได้ ${fmtInt(readyPayrollRows.length)} คน`:"ตรวจ Timesheet และตั้งเรตก่อน"}</b><small>${payrollRows.length?`จากพนักงานในงวด ${fmtInt(payrollRows.length)} คน`:"ยังไม่มีข้อมูลในงวดนี้"}</small></div><div class="payroll-readiness-action">${readyPayrollRows.length?`<button class="btn" data-payroll-desk-action="issue">ตรวจและออกสลิป ${fmtInt(readyPayrollRows.length)} คน</button>`:`<button class="btn sub" data-payroll-desk-action="review">ดูรายการที่ต้องแก้</button>`}</div></section>
+        <section class="payroll-readiness-desk ${readyPayrollRows.length?"is-ready":"is-blocked"}"><div class="payroll-readiness-copy"><span>${readyPayrollRows.length?"พร้อมดำเนินการ":"ยังออกสลิปไม่ได้"}</span><b>${readyPayrollRows.length?`ออกสลิปได้ ${fmtInt(readyPayrollRows.length)} คน`:"ตรวจ Timesheet และตั้งเรตก่อน"}</b><small>${payrollRows.length?`ทั้งหมด ${fmtInt(payrollRows.length)} คน · ต้องตรวจเพิ่ม ${fmtInt(payrollRows.length-readyPayrollRows.length)} คน · ยืนยันก่อนออกสลิป`:"ยังไม่มีข้อมูลในงวดนี้"}</small></div><div class="payroll-readiness-action">${readyPayrollRows.length?`<button class="btn" data-payroll-desk-action="issue">ตรวจและออกสลิป ${fmtInt(readyPayrollRows.length)} คน</button>`:`<button class="btn sub" data-payroll-desk-action="review">ดูรายการที่ต้องแก้</button>`}</div></section>
         <div class="payroll-metric"><span>พนักงานที่คำนวณได้</span><b>${fmtInt((data.lines||[]).length)} คน</b><em>มีเรตค่าจ้างและเวลาเข้าครบ</em></div>
         <div class="payroll-metric"><span>รายได้รวม</span><b>${fmtBaht(data.totalGross)}</b><em>ก่อนหักรายการ</em></div>
         <div class="payroll-metric"><span>ยอดหักรวม</span><b>${fmtBaht((data.totalAdvance||0)+(data.totalSso||0)+(data.totalWht||0)+(data.totalOther||0))}</b><em>เบิก / ปกส. / ภาษี / อื่นๆ</em></div>`;
@@ -5015,8 +5018,15 @@ function pmRenderDetail(){
   const r=pmDisplayRange(), pl=m.pl, net=pl.netPay!=null?pl.netPay:(pl.grossPay||0);
   const otCount=m.cells.filter(c=>c.ot).length;
   const reviewed=sheetReviewed(m,r);
-  const attentionCount=m.incomplete+m.absent+m.late+otCount;
-  const readiness=attentionCount?{title:`ต้องจัดการ ${attentionCount} รายการ`,copy:"ตรวจวันขาด สาย เวลาไม่ครบ และ OT ก่อนยืนยัน",tone:"needs-review"}:{title:reviewed?"ตรวจแล้ว":"ไม่พบข้อยกเว้นด้านเวลา",copy:"ตรวจยอดเงินและรายการหักก่อนออกเอกสาร",tone:"is-ready"};
+  const needsCheck=c=>!c.outside&&(c.ot||c.base==="late"||c.base==="absent"||(c.d&&c.d.status!=="complete"));
+  const attentionCount=m.cells.filter(needsCheck).length;
+  const blocked=!m.previewOk||m.alerts.length>0;
+  const reasons=[m.incomplete&&`เวลาไม่ครบ ${m.incomplete}`,m.absent&&`ไม่มีเวลา ${m.absent}`,m.late&&`สาย ${m.late}`,otCount&&`ตรวจ OT ${otCount}`].filter(Boolean);
+  const readiness={
+    title:blocked?"ตรวจข้อมูลก่อนออกสลิป":reviewed?"บันทึกผลตรวจแล้ว":attentionCount?`มี ${attentionCount} วันที่ควรตรวจ`:"ไม่พบข้อยกเว้นด้านเวลา",
+    copy:[...reasons,pl.advanceSkipped?"เลื่อนหักเงินเบิก":pl.advanceDeduction>0?`ตรวจยอดเบิก ${fmtBaht(pl.advanceDeduction)}`:"",m.absent?"ตรวจวันลาและกะก่อนสรุปว่าขาดงาน":"",!m.previewOk?"โหลดยอดอีกครั้ง":"ตรวจยอดก่อนสั่งออกเอกสาร"].filter(Boolean).join(" · "),
+    tone:blocked||attentionCount&&!reviewed?"needs-review":"is-ready"
+  };
   const canEdit=!pl.lockedId&&hasBackendCapability("attendanceEdit")&&String(m.e.status).toLowerCase()==="active";
   const dowTH=["อา","จ","อ","พ","พฤ","ศ","ส"];
   const days=m.cells.map(c=>{ const type=c.d&&c.d.status!=="complete"?"review":c.base;
@@ -5041,8 +5051,8 @@ function pmRenderDetail(){
     : `<div class="pm-cal-legend" aria-label="คำอธิบายสีสถานะ"><span class="pm-lg present">ครบ</span><span class="pm-lg ot">OT</span><span class="pm-lg late">สาย / ต้องตรวจ</span><span class="pm-lg absent">ขาด</span><span class="pm-lg off">หยุด</span><span class="pm-lg waiting">รอ</span><span class="pm-lg today">วันนี้</span></div><div class="pm-recent-days">${days}</div>`;
   const hint=canEdit?(isTable?"แก้เวลาในช่องแล้วกดบันทึก · รวมแถวที่ซ่อนด้วยตัวกรอง":"คลิกวันเพื่อแก้ไข/ลบเวลา"):"คลิกวันเพื่อดูรายละเอียด";
   host.innerHTML=`<div class="pm-detail-head"><div class="pm-av">${esc((m.e.name||m.e.id).slice(0,2))}</div><div><b>${esc(m.e.name||m.e.id)}</b><span>${esc(m.e.id)}${m.e.role?` · ${esc(m.e.role)}`:""}</span></div><div class="pm-detail-total"><small>ประมาณการงวดนี้</small><b>${m.previewOk?fmtBaht(net):"โหลดไม่สำเร็จ"}</b></div></div>
-    <div class="pm-actions" role="toolbar" aria-label="จัดการ Timesheet"><button class="btn sub sm" id="pmOtReview" type="button">อนุมัติ OT</button><button class="btn sub sm" id="pmPrintTs" type="button">พิมพ์ Timesheet</button><button class="btn sm" id="pmPrintSlip" type="button">พิมพ์สลิปเงินเดือน</button></div>
-    <div class="pm-detail-readiness ${readiness.tone}"><span class="pm-readiness-mark">${attentionCount?"!":"✓"}</span><div><b>${readiness.title}</b><small>${readiness.copy}</small></div><span class="pm-readiness-period">งวด ${r.label}</span></div>
+    <div class="pm-actions" role="toolbar" aria-label="จัดการ Timesheet"><button class="btn sub sm" id="pmOtReview" type="button">ตรวจและอนุมัติ OT</button><button class="btn sub sm" id="pmPrintTs" type="button">พิมพ์ Timesheet</button><button class="btn sm" id="pmPrintSlip" type="button">พิมพ์สลิปเงินเดือน</button></div>
+    <div class="pm-detail-readiness ${readiness.tone}"><span class="pm-readiness-mark">${blocked||attentionCount?"!":"✓"}</span><div><b>${readiness.title}</b><small>${readiness.copy}</small></div>${attentionCount?'<button type="button" class="btn sm" id="showIssues">ดูวันที่ต้องตรวจ</button>':""}<span class="pm-readiness-period">งวด ${r.label}</span></div>
     <div class="pm-detail-stats"><span class="worked"><small>มาทำงาน</small><b>${m.present+m.late}</b><em>วัน</em></span><span class="late"><small>เข้างานสาย</small><b>${m.late}</b><em>วัน</em></span><span class="absent"><small>ขาด/ไม่มีเวลา</small><b>${m.absent}</b><em>วัน</em></span><span class="hours"><small>เวลาทำงาน</small><b>${fmtHours(m.workedMin)}</b><em>รวม</em></span></div>
     ${m.alerts.length?'<div class="notice amber">'+esc(m.alerts[0].message)+' · ระงับปิดงวด</div>':""}
     <div class="paper-pay" style="flex-wrap:wrap">
@@ -5053,7 +5063,7 @@ function pmRenderDetail(){
       <span>เบี้ยขยัน <b>${m.previewOk?fmtBaht(pl.attendanceBonus||0):"—"}</b></span>
       <span>หักเบิก <b>${m.previewOk?fmtBaht(pl.advanceDeduction||0):"—"}</b></span>
       ${pl.advanceOwed?'<span>เหลือหลังหัก <b>'+fmtBaht(Math.max(0,pl.advanceOwed-pl.advanceDeduction))+'</b></span>':""}
-      <button class="btn sub sm" id="markSheet" type="button" title="บันทึกผลตรวจของงวดนี้ · ยอดหรือเวลาเปลี่ยนต้องตรวจใหม่">${reviewed?"✓ ตรวจแล้ว · ยกเลิก":"บันทึกผลตรวจและไปคนถัดไป"}</button>
+      <button class="btn sub sm" id="markSheet" data-reviewed="${reviewed}" type="button" title="บันทึกผลตรวจของงวดนี้ · ยอดหรือเวลาเปลี่ยนต้องตรวจใหม่">${reviewed?"✓ ตรวจแล้ว · ยกเลิก":"บันทึกผลตรวจและไปคนถัดไป"}</button>
     </div>
     <div class="desk-tools" id="pmFilters" aria-label="กรองวัน"></div>
     <div class="pm-recent-label">${r.label} ${toggle}<span>${hint}</span></div>${bodyView}`;
@@ -5080,7 +5090,7 @@ function pmRenderDetail(){
   const filters=[
     ["all","ทั้งหมด",()=>true],
     ["leave","ลา",c=>c.base==="leave"],
-    ["issues","ต้องตรวจ",c=>["late","absent"].includes(c.base)],
+    ["issues","ต้องตรวจ",needsCheck],
     ["missing","ไม่ครบ",c=>c.d&&c.d.status!=="complete"],
     ["late","สาย",c=>c.base==="late"&&c.d?.status==="complete"],
     ["absent","ไม่มีเวลา",c=>c.base==="absent"],
@@ -5096,13 +5106,19 @@ function pmRenderDetail(){
   }
   bar.innerHTML=filters.map(([key,label,test])=>`<button type="button" data-filter="${key}">${label} · ${m.cells.filter(test).length}</button>`).join("")+"<output></output>";
   bar.querySelectorAll("button").forEach(b=>b.onclick=()=>applyFilter(b.dataset.filter));
-  const next=[...pmModel.slice(pmModel.indexOf(m)+1),...pmModel.slice(0,pmModel.indexOf(m))].find(x=>x.absent+x.incomplete+x.late);
+  const next=[...pmModel.slice(pmModel.indexOf(m)+1),...pmModel.slice(0,pmModel.indexOf(m))].find(x=>x!==m&&!sheetReviewed(x,r)&&x.cells.some(needsCheck));
   if(next){
     const b=el('<button type="button" class="next-review">ตรวจคนถัดไป →</button>');
     b.onclick=()=>pmSelectEmployee(next.e.id);
     bar.append(b);
   }
   applyFilter(pmFilter);
+  const showIssues=host.querySelector("#showIssues");
+  if(showIssues) showIssues.onclick=()=>{
+    applyFilter("issues");
+    bar.querySelector('[data-filter="issues"]').focus();
+    bar.scrollIntoView({block:"center"});
+  };
   host.querySelectorAll("[data-pmview]").forEach(b=>b.onclick=()=>{ if(!pmLeave())return; pmDetailView=b.dataset.pmview; pmRenderDetail(); });
   loadPmRequests(host,m.e.id,r);
   pendingOtFor(m.e.id,r.start,r.end).then(list=>{

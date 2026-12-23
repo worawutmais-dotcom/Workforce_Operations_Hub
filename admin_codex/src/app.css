@@ -5274,10 +5274,10 @@ html #page-people #pList .employee-meta{white-space:normal;overflow-wrap:anywher
   html:root :is(#page-owner #pmDetail .pm-ts-table, #modal .ts-review-table-wrap table,
     #modal .obill-items, #modal table:has(input:not([type=checkbox])),
     #page-payroll .payroll-pay-table, #ruleTable, #quotaTable) {
-    font-size: 11px !important;
+    font-size: 15px !important;
     font-variant-numeric: tabular-nums;
     & :is(th,td) {
-      font-size: 11px !important;
+      font-size: 15px !important;
       line-height: 1.4 !important;
       height: 28px !important;
       padding: 2px 5px !important;
@@ -5285,21 +5285,21 @@ html #page-people #pList .employee-meta{white-space:normal;overflow-wrap:anywher
     }
     & th {height: 27px !important; font-weight: 700}
     & td :is(b,strong,small,span,div,label,.badge,.sub,.paper-ot) {
-      font-size: 11px !important;
+      font-size: 15px !important;
       line-height: 1.4 !important;
     }
     & :is(input:not([type=checkbox]):not([type=radio]),select,button,.btn) {
       box-sizing: border-box;
-      height: 24px !important;
-      min-height: 24px !important;
-      font-size: 11px !important;
+      height: 30px !important;
+      min-height: 30px !important;
+      font-size: 15px !important;
       padding: 1px 6px !important;
       line-height: 1.35 !important;
       border-radius: 5px !important;
       box-shadow: none !important;
     }
     & input[type=checkbox] {width: 15px !important; height: 15px !important; vertical-align: middle}
-    & :is(.pm-ts-in,.pm-ts-out) {width: 72px !important; min-width: 65px !important}
+    & :is(.pm-ts-in,.pm-ts-out) {width: 80px !important; min-width: 65px !important}
     & input[data-otm] {width: 60px !important; min-width: 55px !important}
     & .badge {padding: 1px 5px !important; min-height: 0 !important}
   }
@@ -5365,3 +5365,29 @@ tr.ac-must td:first-child{box-shadow:inset 3px 0 0 #ea580c}tr.ac-warn td:first-c
 .ac-ot-all{margin-right:auto}
 :root[data-theme="dark"] .ac-ot:has(input[data-ac-ot]:checked){background:#12301a;border-color:#2f7d3a}
 :root[data-theme="dark"] .ac-ot.is-reject:has(input[data-ac-ot]:checked){background:#3a1f0e;border-color:#9a4a1a}
+
+@media screen {
+  html:root #app :is(.settings-holiday-panel,.bonus-list) table {min-width:0!important;width:100%}
+  html:root #app .settings-holiday-panel td {white-space:normal;overflow-wrap:anywhere}
+  html:root #app :is(.pc-actions,.pm-detail-readiness,.pm-actions) {flex-wrap:wrap;gap:7px}
+  html:root #app .pm-detail-readiness>div {flex:1 1 250px;min-width:0}
+  html:root #app .pm-detail-readiness small {white-space:normal;line-height:1.55}
+  html:root #app :is(.page,.topbar) :is(.btn:not(.danger,.sub,.ghost,.secondary),#markSheet[data-reviewed="false"],#showIssues,[data-payroll-desk-action],#pDetailEdit):enabled,
+  html:root #scrim #modal .m-foot .btn:not(.danger,.sub,.ghost,.secondary):enabled {
+    background:#006d60!important;color:white!important;border-color:#006052!important;font-weight:700!important;
+  }
+  html:root #app #page-owner :is(#pmPrintTs,#pmOtReview):enabled {
+    background:#e1efff!important;color:#103e77!important;border:1px solid #6195cd!important;font-weight:700;
+  }
+  html:root :is(#app,#modal) button:enabled:hover {filter:brightness(.94)}
+  html:root :is(#app,#modal) button:focus-visible {outline:3px solid #498fff!important;outline-offset:2px}
+}
+@media screen and (min-width:960px) and (pointer:fine) {
+  html:root #app #page-people #pList :is(.employee-meta,.employee-meta b,.employee-name strong),
+  html:root #app :is(.side small,.topbar small,.panel label,.panel th,.panel td,.panel .sub,.panel .btn,.panel input,.panel select,.pm-detail-readiness small,.desk-tools button),
+  html:root #scrim #modal :is(label,input,select,textarea,button,small,.sub,.notice,.field,td,th) {
+    font-size:15px!important;line-height:1.45!important;
+  }
+  html:root #scrim #modal .m-body {font-size:16px;overflow-wrap:anywhere}
+  html:root #scrim #modal .m-foot .btn {height:auto!important;min-height:34px!important;white-space:normal}
+}
