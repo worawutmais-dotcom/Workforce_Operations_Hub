@@ -1540,7 +1540,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   async admin_get_ot_policy(p) {
     await verify(p.adminToken, FIN);
     const s = await settingsMap();
-    const keys = ["ot_auto_apply", "ot_multiplier", "ot_sunday_multiplier", "ot_saturday_enabled", "ot_saturday_multiplier", "holiday_multiplier", "daily_weekly_pay", "daily_pay_weekday"];
+    const keys = ["ot_auto_apply", "ot_multiplier", "ot_sunday_multiplier", "ot_saturday_enabled", "ot_saturday_multiplier", "holiday_multiplier", "daily_weekly_pay", "daily_pay_weekday",
+      "shift_start", "shift_end", "shift_grace_min", "workdays", "ot_rounding", "pay_frequency", "pay_day_1", "pay_day_2"];
     const policy: Record<string, string> = {}; keys.forEach((k) => (policy[k] = s[k] || ""));
     return reply(true, "OT policy loaded", { policy });
   },

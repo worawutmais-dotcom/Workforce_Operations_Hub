@@ -5433,3 +5433,29 @@ html:root #scrim #modal .ac-review :is(.ac-chip,.ac-li,.ac-stat span,.ac-box h4,
 :root[data-theme=dark] #modal .ac-review .ac-stat.warn b{color:#ffdb87}
 :root[data-theme=dark] #modal .ac-review .ac-stat.ok b{color:#77ebbc}
 @media(max-width:760px){#modal .ac-review .ac-sumgrid{grid-template-columns:1fr}}
+
+/* ---- รอบจ่าย (owner 2026-12-23) ---- */
+#dashRounds[hidden]{display:none!important}
+#page-dashboard #dashRounds{margin-bottom:12px}
+#page-rounds{max-width:1040px;color:var(--ink)}
+html:root #page-rounds :is(.pr-card,.pr-item,.pr-item b,.pr-acts label,.pr-bar strong){color:var(--ink)}
+#page-rounds .pr-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:14px}
+#page-rounds .pr-card{display:grid;gap:2px;text-align:left;padding:14px;border:1px solid var(--line);border-radius:6px;background:var(--card,var(--app-panel,#fff));color:inherit;font:inherit;cursor:pointer}
+#page-rounds .pr-card[aria-pressed="true"]{outline:2px solid var(--blue);outline-offset:-1px}
+#page-rounds .pr-card b{font-size:15px}#page-rounds .pr-card span{font-size:13px}#page-rounds .pr-card strong{font-size:19px;margin-top:6px;font-variant-numeric:tabular-nums}
+#page-rounds .pr-due{color:var(--muted)}#page-rounds .pr-due.pr-late{color:#b3261e;font-weight:600}#page-rounds .pr-due.pr-wait{color:#8a4b00;font-weight:600}
+:root[data-theme="dark"] #page-rounds .pr-due.pr-late{color:#ff9c92}:root[data-theme="dark"] #page-rounds .pr-due.pr-wait{color:#f2bd72}
+#page-rounds .pr-panel{margin-bottom:14px}
+#page-rounds .pr-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
+#page-rounds .pr-item b{font-size:14px}#page-rounds .pr-item p{margin:2px 0 0;font-size:13px;line-height:1.55}
+#page-rounds .pr-acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+#page-rounds .pr-acts label{display:flex;align-items:center;gap:6px;font-size:13px}#page-rounds .pr-acts input{width:72px;min-height:40px;text-align:center;font-size:15px}
+#page-rounds .pr-acts .btn:not(.sm),#page-rounds .pr-bar .btn{min-height:40px;padding:8px 14px;font-size:13px}
+#page-rounds .pr-clear{margin:0;padding:14px 16px;font-size:14px}
+#page-rounds .pr-done>summary{padding:12px 16px;border-top:1px solid var(--line);cursor:pointer;font-size:13px;color:var(--muted)}
+#page-rounds .pr-table td{vertical-align:top;font-size:13px;line-height:1.55}#page-rounds .pr-table td:first-child .sub{display:block}
+#page-rounds .pr-bar{position:sticky;bottom:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 16px;border:1px solid var(--line);border-radius:6px;background:var(--card,var(--app-panel,#fff))}
+#page-rounds .pr-bar span{display:block;font-size:13px;color:var(--muted)}#page-rounds .pr-bar strong{font-size:21px;font-variant-numeric:tabular-nums}
+@media(max-width:700px){#page-rounds .pr-item{grid-template-columns:1fr}#page-rounds .pr-acts{justify-content:flex-start}#page-rounds .pr-bar{flex-direction:column;align-items:stretch}#page-rounds .pr-bar .btn{width:100%;min-height:44px}#page-rounds .pr-acts .btn:not(.sm),#page-rounds .pr-acts input{min-height:44px}}
+html:root[data-theme="dark"] #page-rounds :is(.table-wrap,.pr-table tr,.pr-table td){background:transparent!important}
+@media(max-width:700px){#page-rounds .pr-cards{gap:6px}#page-rounds .pr-card{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:9px 12px;column-gap:10px}#page-rounds .pr-card strong{grid-column:2;grid-row:1/4;margin:0;font-size:16px}}
