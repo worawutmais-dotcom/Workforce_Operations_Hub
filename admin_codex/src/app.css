@@ -5466,3 +5466,38 @@ html:root #page-settings .settings-payroll-check-actions .ready-mark{display:inl
 :root[data-theme="dark"] #page-settings .ready-mark.is-set em{color:#77ebbc}
 :root[data-theme="dark"] .pay-pick-period select{background:var(--dark-raised);border-color:var(--dark-line);color:#f1f7ff}
 @media(max-width:620px){.pay-pick .pay-group-bar,.pay-pick .pay-group-tabs{width:100%}.pay-pick .pay-group-tabs button{flex:1 1 auto}.pay-pick-period,.pay-pick-period select{width:100%}.pay-pick .spacer{display:none}.pay-pick .btn{flex:1 1 auto}#page-settings #settingsReady{flex-wrap:wrap}}
+
+/* ---- first-time users (owner 2026-12-23) ---- */
+.field-err{margin-top:4px;color:#b3261e;font-size:13px;line-height:1.5}
+:root[data-theme="dark"] .field-err{color:#ff9c92}
+#modal [aria-invalid="true"]{outline:2px solid #d13b32;outline-offset:-1px}
+#modal .ob-more{margin:14px 0 0;border-top:1px solid var(--line);padding-top:10px}
+#modal .ob-more>summary{cursor:pointer;min-height:32px;font-size:14px;font-weight:600;color:var(--ink)}
+#modal .ob-more>summary .sub{font-weight:400;font-size:13px}
+#modal .ob-more .field[hidden],#modal .ob-site[hidden]{display:none!important}
+#modal .ob-site{align-items:center;justify-content:space-between}#modal .ob-site .btn{flex:none}
+#modal .ob-who{margin:0 0 12px;font-size:15px}
+#modal .secret-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}#modal .secret-pair .secretbox{margin:0}
+#modal #handoverMsg{width:100%;min-height:210px;font:inherit;font-size:14px;line-height:1.6;resize:vertical}
+html:root #page-dashboard .start-guide{margin:0 0 14px!important}#page-dashboard .start-guide[hidden]{display:none!important}
+#page-dashboard .start-guide .head{gap:10px;flex-wrap:wrap}#page-dashboard .start-guide .head h2{margin:0;font-size:16px}
+#page-dashboard .start-guide .sub{font-size:13px}
+#page-dashboard .start-guide ol{list-style:none;margin:0;padding:0}
+#page-dashboard .start-guide li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 16px;border-top:1px solid var(--line)}
+#page-dashboard .start-guide li b{font-size:14px;color:var(--ink)}#page-dashboard .start-guide li p{margin:1px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}
+#page-dashboard .start-guide .sg-mark{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--line);border-radius:50%;font-size:13px;font-weight:600;color:var(--ink)}
+#page-dashboard .start-guide .done .sg-mark{border-color:#1b7f5c;background:#1b7f5c;color:#fff}
+#page-dashboard .start-guide .btn{min-height:36px;font-size:13px}
+#page-rounds .pr-empty{padding:28px 20px;text-align:center}#page-rounds .pr-empty h2{margin:0 0 6px;font-size:17px}
+#page-rounds .pr-empty p{margin:0 0 16px;font-size:14px;line-height:1.6;color:var(--muted)}#page-rounds .pr-empty .pr-acts{justify-content:center}
+#page-rounds .pr-bar small{display:block;margin-top:2px;font-size:13px;line-height:1.5;color:var(--muted)}
+@media(max-width:560px){#page-dashboard .start-guide li{grid-template-columns:28px minmax(0,1fr)}#page-dashboard .start-guide li .btn{grid-column:2;justify-self:start;min-height:44px}#modal .ob-site{flex-wrap:wrap}}
+/* The empty message box used to peek out at the bottom right of every page. */
+html:root #toast:not(.show){visibility:hidden;transition:transform .2s,visibility 0s .2s}
+/* Dark mode: these two kept a light background under light text. */
+html:root[data-theme="dark"] #modal .secretbox{background:#0d2236!important;border:1px solid var(--line)}
+html:root[data-theme="dark"] #modal .secretbox b{color:#f2bd72!important}html:root[data-theme="dark"] #modal .secretbox .v{color:#fff!important}
+html:root[data-theme="dark"] #page-dashboard .payday-alert{background:var(--card)!important;border-color:var(--line)!important}
+html:root[data-theme="dark"] #page-dashboard .payday-alert .pa-ico{background:transparent!important}
+/* An old dark-mode rule pushed this card into a second column on narrow screens. */
+html:root[data-theme="dark"] #page-dashboard .dash-bento .bento-alert.focused-attention{grid-column:alert!important}
