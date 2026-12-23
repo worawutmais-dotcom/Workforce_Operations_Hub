@@ -5322,7 +5322,19 @@ html #page-people #pList .employee-meta{white-space:normal;overflow-wrap:anywher
 
 /* Desktop admin density. Keep fixed context-menu coordinates in viewport pixels. */
 @media screen and (min-width: 960px) and (pointer: fine) {
+  html:root {
+    --admin-size-caption:14px;
+    --admin-size-control:15px;
+    --admin-size-body:15px;
+    --admin-size-section:17px;
+  }
   html:root #app {zoom: .8; min-height: 125dvh}
+  html:root #app :is(.topbar button,main .btn,main .payroll-flow-step,main .pm-view-toggle button,main .pm-exception-row,main input[type=search]),
+  html:root #app #page-owner #pmDetail .pm-ts-table td.paper-ot {font-size:15px!important}
+  html:root #app :is(.payroll-flow-step small,.system-refresh span,.theme-toggle span,.pm-line small) {font-size:14px!important}
+  html:root #app .payroll-flow-step {height:auto!important;white-space:normal}
+  html:root #app .pm-ts-table :is(.pm-ts-save,.pm-ts-clr){min-width:0!important}
+
   html:root #app .side {height: 125dvh; max-height: 125dvh}
   html:root #app #page-people .people-dossier-top {max-height: calc(125dvh - 24px)}
   html:root #app .employee-table-wrap {max-height: calc(125dvh - 245px)}
