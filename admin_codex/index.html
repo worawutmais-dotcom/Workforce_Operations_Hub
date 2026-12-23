@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-kWnlIuZljd4x8T0To+nTCOc23F9CbTFaMz8EGWGz60U=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-RnQr2JMBsnXv/Ae1bKuI3NIzxm6klb9Jh29J0tMsW1Q=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5517,6 +5517,7 @@ html:root[data-theme="dark"] #page-dashboard .payday-alert .pa-ico{background:tr
 /* An old dark-mode rule pushed this card into a second column on narrow screens. */
 html:root[data-theme="dark"] #page-dashboard .dash-bento .bento-alert.focused-attention{grid-column:alert!important}
 .side .brand small{white-space:nowrap}
+#page-rounds .pr-hidden .pr-done{margin-top:14px;border:1px solid var(--line);border-radius:6px;background:var(--panel,transparent)}
 </style>
 </head>
 <body>
@@ -12703,6 +12704,7 @@ async function payRoundList(){
   const today=todayISO(), runs=pl.periods||[];
   const outs=_payHasOutsource||!(state.employees||[]).length; // finance cannot read the staff list
   const groups=_payWeeklyOn||outs?[...(_payWeeklyOn?["daily"]:[]),...(outs?["outsource"]:[]),"monthly"]:["all"];
+  const outside=prOutside(), hidden=[];
   const all=await Promise.all(groups.map(async group=>{
     const cover=runs.filter(p=>group==="all"||(p.payGroup||"all")==="all"||p.payGroup===group);
     const own=runs.filter(p=>group==="all"||p.payGroup===group||(group==="monthly"&&(p.payGroup||"all")==="all"));
@@ -12711,11 +12713,20 @@ async function payRoundList(){
     const paydayOf=p=>periods.find(x=>x.start===p.startDate&&x.end===p.endDate)?.payday||"";
     const back=prMonthly(set,group)?2:4;
     const ended=periods.filter(p=>p.end<today);
-    const open=(first?ended.filter(p=>p.end>=first):ended.slice(-back))
-      .filter(p=>!cover.some(c=>c.startDate<=p.start&&c.endDate>=p.end));
+    const free=p=>!cover.some(c=>c.startDate<=p.start&&c.endDate>=p.end);
+    const open=first?ended.filter(p=>p.end>=first&&free(p)):[];
+    // Rounds older than the first closed one were never paid here. They stay
+    // until they are closed or marked paid outside; stop where work has no data.
+    const older=ended.filter(p=>(!first||p.end<first)&&free(p)), early=[];
     const load=async(p,state)=>{ const pv=await api("admin_preview_payroll",{startDate:p.start,endDate:p.end,...prArg(group)},30000);
-      return {...p,group,state,pv,overlap:cover.find(c=>c.startDate<=p.end&&c.endDate>=p.start)?.payrollId||""}; };
-    const waiting=(await Promise.all(open.map(p=>load(p,"check")))).filter(r=>prHasData(r.pv));
+      return {...p,group,state,pv,canHide:!first||p.end<first,overlap:cover.find(c=>c.startDate<=p.end&&c.endDate>=p.start)?.payrollId||""}; };
+    for(let n=older.length;n>0;n-=back){
+      const part=await Promise.all(older.slice(Math.max(0,n-back),n).map(p=>outside[prKey({...p,group})]?{...p,group,outside:true}:load(p,"check")));
+      early.unshift(...part);
+      if(!part[0].outside&&!prHasData(part[0].pv)) break;
+    }
+    hidden.push(...early.filter(r=>r.outside));
+    const waiting=[...early.filter(r=>!r.outside),...await Promise.all(open.map(p=>load(p,"check")))].filter(r=>prHasData(r.pv));
     const issued=unpaid.map(p=>({start:p.startDate,end:p.endDate,payday:paydayOf(p),group,state:"issued",run:p}));
     const list=[...waiting,...issued].sort((a,b)=>a.start.localeCompare(b.start));
     if(list.length) return list;
@@ -12724,7 +12735,19 @@ async function payRoundList(){
     const r=await load(next,"early");
     return (r.pv.lines||[]).length||(r.pv.incompleteDays||[]).length?[r]:[];
   }));
+  _prHidden=hidden;
   return all.flat();
+}
+// Rounds the owner paid before using this system. Kept on this device only:
+// another device shows the round again, which is the safe direction.
+const PR_OUT_KEY="ppp_round_outside"; let _prHidden=[];
+function prOutside(){ try{ return JSON.parse(LS.getItem(PR_OUT_KEY)||"{}")||{}; }catch(_){ return {}; } }
+function prSetOutside(r,on){ const a=prOutside(); if(on) a[prKey(r)]=todayISO(); else delete a[prKey(r)]; try{ LS.setItem(PR_OUT_KEY,JSON.stringify(a)); }catch(_){} _prDash=null; }
+function prDrawHidden(){
+  const box=$("#page-rounds .pr-hidden"); if(!box) return;
+  const can=state.role==="owner";
+  box.innerHTML=_prHidden.length?`<details class="pr-done"><summary>จ่ายนอกระบบแล้ว ${fmtInt(_prHidden.length)} รอบ</summary>${_prHidden.map((r,i)=>`<div class="pr-item"><div><b>${esc(PR_GROUP[r.group])}</b><p>${fmtDate(r.start)} – ${fmtDate(r.end)}</p></div><div class="pr-acts">${can?`<button type="button" class="btn sub sm" data-pr-back="${i}">นำกลับมา</button>`:""}</div></div>`).join("")}</details>`:"";
+  box.querySelectorAll("[data-pr-back]").forEach(b=>b.onclick=()=>{ const r=_prHidden[b.dataset.prBack]; prSetOutside(r,false); _prSel=prKey(r); void renderRounds(); });
 }
 function prDue(r,today=todayISO()){
   if(r.state==="issued") return {text:"ออก"+prDoc(r)+"แล้ว · รอโอน",cls:"pr-wait"};
@@ -12814,7 +12837,7 @@ async function renderRounds(){
     const list=await payRoundList(); if(v!==_prVersion) return;
     _prRounds=list; prRemember(list);
     if(!list.some(r=>prKey(r)===_prSel)) _prSel=list.length?prKey([...list].sort((a,b)=>Number(a.state==="early")-Number(b.state==="early")||String(a.payday||a.end).localeCompare(String(b.payday||b.end)))[0]):"";
-    node.innerHTML=groupTabsHtml("rounds")+'<div class="pr-cards" role="group" aria-label="เลือกรอบจ่าย"></div><div class="pr-view" aria-live="polite"></div>';
+    node.innerHTML=groupTabsHtml("rounds")+'<div class="pr-cards" role="group" aria-label="เลือกรอบจ่าย"></div><div class="pr-view" aria-live="polite"></div><div class="pr-hidden"></div>'; prDrawHidden();
     if(!list.length){ await prDrawEmpty(node.querySelector(".pr-view")); return; }
     await prShow(v);
   }catch(err){ if(v===_prVersion) node.innerHTML='<div class="notice amber">'+esc(err.message||"โหลดรอบจ่ายไม่สำเร็จ")+'</div>'; }
@@ -12865,7 +12888,7 @@ function prDrawCheck(r,view){
   };
   const early=r.state==="early", closeFrom=prAdd(r.end,1);
   const net=lines.reduce((t,l)=>t+Number(l.netPay||0),0);
-  view.innerHTML=`<section class="panel pr-panel"><div class="head"><h2>${open.length?"ต้องตัดสินใจ "+fmtInt(open.length)+" เรื่อง":"ไม่มีเรื่องค้าง"}</h2><div class="spacer"></div><button type="button" class="btn sub sm" data-pr-full>ดูแบบละเอียด</button></div>
+  view.innerHTML=`<section class="panel pr-panel"><div class="head"><h2>${open.length?"ต้องตัดสินใจ "+fmtInt(open.length)+" เรื่อง":"ไม่มีเรื่องค้าง"}</h2><div class="spacer"></div>${r.state==="check"&&r.canHide&&state.role==="owner"?'<button type="button" class="btn sub sm" data-pr-out>จ่ายนอกระบบแล้ว</button>':""}<button type="button" class="btn sub sm" data-pr-full>ดูแบบละเอียด</button></div>
       ${open.length?open.map((x,i)=>`<div class="pr-item" data-i="${i}"><div>${who(x)}<p>${when(x)}${esc(x.text)}</p></div><div class="pr-acts">${acts(x,i)}</div></div>`).join(""):'<p class="pr-clear">'+(early?"เวลาเข้า–ออกถึงวันนี้ครบ และไม่มี OT ค้าง":"ตรวจยอดแต่ละคนด้านล่าง แล้วยืนยันได้เลย")+'</p>'}
       ${done.length||log.length?`<details class="pr-done"><summary>ตัดสินใจแล้ว ${fmtInt(done.length+log.length)} เรื่อง</summary>${log.map(t=>`<div class="pr-item"><p>${esc(t)}</p></div>`).join("")}${done.map((x,i)=>`<div class="pr-item"><div>${who(x)}<p>${when(x)}${esc(x.text)} · <b>${esc(x.ack)}</b></p></div><div class="pr-acts"><button type="button" class="btn sub sm" data-pr-undo="${i}">เปลี่ยน</button></div></div>`).join("")}</details>`:""}</section>
     <section class="panel pr-panel"><div class="head"><h2>ยอดแต่ละคน</h2><span class="sub">${fmtInt(lines.length)} คน</span></div>${prTable(lines,canTime||state.role==="finance")}</section>
@@ -12877,6 +12900,7 @@ function prDrawCheck(r,view){
   const act=(b,fn)=>withBtn(b,async()=>{ const row=b.closest(".pr-item"); row.querySelectorAll("button,input").forEach(e=>e.disabled=true);
     try{ await fn(row); await prReload(); }catch(err){ toast(err.message||"บันทึกไม่สำเร็จ","bad"); row.querySelectorAll("button,input").forEach(e=>e.disabled=false); clearApiReadCache(); } });
   on("[data-pr-full]",()=>prGoPayroll(r));
+  on("[data-pr-out]",async()=>{ if(!await confirmDialog("จ่ายนอกระบบแล้ว",`รอบ <b>${esc(PR_GROUP[r.group])} ${fmtDate(r.start)} – ${fmtDate(r.end)}</b> จ่ายไปแล้วโดยไม่ผ่านระบบนี้ใช่ไหม?<br><span class="sub">รอบนี้จะไม่ขึ้นเตือนอีกในเครื่องนี้ ไม่มีสลิปและไม่บันทึกการจ่าย · นำกลับมาได้ที่ท้ายหน้า</span>`,{okText:"ใช่ จ่ายแล้ว"})) return; prSetOutside(r,true); _prSel=""; void renderRounds(); });
   on("[data-pr-sheet]",b=>prGoTimesheet(r,open[b.dataset.prSheet].id));
   on("[data-pr-ack]",b=>{ const x=open[b.dataset.prAck]; prAck(x.key,x.kind==="over"?"ไม่ให้ OT":x.yes); x.ack=x.kind==="over"?"ไม่ให้ OT":x.yes; prDrawCheck(r,view); });
   on("[data-pr-undo]",b=>{ const x=done[b.dataset.prUndo]; prAck(x.key,""); x.ack=""; prDrawCheck(r,view); });
