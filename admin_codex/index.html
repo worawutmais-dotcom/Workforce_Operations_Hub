@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-pBGGqDFhzpv2B1dms3Zc5dSS4fYK+KurMSLo74uGMFI=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-wl5kwQXbD39LeohZpAStBBNXs6hjqPcFWyMpTSGyxg0=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -9324,6 +9324,10 @@ function preIssueReview(period,individualId=null){
           : `<label class="check"><input type="checkbox" id="piIssueAll" checked> เปิดหน้าออก${docName}ทุกคนต่อทันทีหลังล็อก</label>`}
           <span>ยังไม่มีการบันทึกจ่ายเงิน · บันทึกการจ่ายแยกในงวดที่ล็อกแล้ว</span></div>`;
         back.textContent="‹ ย้อนกลับ"; next.textContent=`ยืนยัน ล็อกงวด และออก${docName}`;
+      }
+      for(const button of [back,next]){
+        button.setAttribute("aria-label",button.textContent);
+        button.title=button.textContent;
       }
       body.innerHTML=html;
       body.querySelectorAll("[data-pi-skip]").forEach(cb=>cb.onchange=async()=>{
