@@ -2833,7 +2833,9 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       db.from("advances").select("*").eq("employee_id", e.employee_id).order("created_at", { ascending: false }),
       advanceBlock(e.employee_id),
     ]);
-    return reply(true, "ok", { canRequest: !block.blocked, blockReason: block.reason, owed: block.owed, advances: (data || []).map((r: any) => ({ advanceId: r.advance_id, ...advanceProgress(r), employeeId: r.employee_id, amount: num(r.amount), reason: r.reason || "", requestDate: r.request_date || "", status: r.status, reviewer: r.reviewer || "", decidedAt: r.decided_at || "", paidAt: r.paid_at || "" })) });
+    // Outsource cannot request advances (owner 2026-12-22); tell the app so it disables the button.
+    const outsource = lc(e.employment_type) === "outsource";
+    return reply(true, "ok", { outsource, canRequest: !outsource && !block.blocked, blockReason: outsource ? "Outsource เบิกเงินล่วงหน้าไม่ได้ · เบิกได้เฉพาะพนักงานรายวันและรายเดือน" : block.reason, owed: block.owed, advances: (data || []).map((r: any) => ({ advanceId: r.advance_id, ...advanceProgress(r), employeeId: r.employee_id, amount: num(r.amount), reason: r.reason || "", requestDate: r.request_date || "", status: r.status, reviewer: r.reviewer || "", decidedAt: r.decided_at || "", paidAt: r.paid_at || "" })) });
   },
   async employee_change_password(p) {
     const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");
