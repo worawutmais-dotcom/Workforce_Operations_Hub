@@ -5471,3 +5471,20 @@ html:root #app #page-dashboard .bonus-list :is(th,td):nth-child(4){width:92px;te
 html:root #app #page-dashboard .bonus-list :is(th,td):nth-child(5){width:84px;text-align:right;font-family:inherit!important}
 html:root #app #page-dashboard .bonus-panel>p.sub{font-size:12px!important;line-height:1.6!important}
 @media(max-width:560px){html:root #app #page-dashboard .bonus-list :is(th,td):nth-child(3){display:none}html:root #app #page-dashboard .bonus-list td:first-child b{white-space:normal}}
+
+/* ---- time review: row buttons only where work happens (owner 2026-12-23) ---- */
+#page-owner .pm-ts-row:not(.edited):not(.is-saving) .pm-ts-save{display:none}
+#page-owner .pm-ts-row:not(.is-open) .pm-ts-clr,#page-owner .pm-ts-row:is(.edited,.is-saving) .pm-ts-clr{display:none}
+#page-owner .pm-ts-row td.pm-ts-act{min-width:84px}
+#page-owner #pmSaveAll[hidden]{display:none!important}
+#page-owner #pmMatrix .pm-pct{white-space:nowrap}
+#page-dashboard #dashRounds .pa-round{display:block;min-height:32px;padding:4px 0;border:0;background:none;color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+#page-dashboard #dashRounds .pa-round:hover{text-decoration:underline}
+/* ---- hire form: staff type ---- */
+#modal .ob-kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#modal .ob-kinds button{display:grid;gap:2px;padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+#modal .ob-kinds button b{font-size:14px}#modal .ob-kinds button small{font-size:12px;color:var(--muted)}
+#modal .ob-kinds button[aria-pressed="true"]{outline:2px solid var(--blue);outline-offset:-1px}
+#modal .ob-outs[hidden]{display:none!important}
+@media(max-width:560px){#modal .ob-kinds{grid-template-columns:1fr}}
+#page-owner #showIssues[hidden]{display:none!important}
