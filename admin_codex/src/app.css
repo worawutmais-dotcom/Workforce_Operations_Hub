@@ -5406,3 +5406,30 @@ tr.ac-must td:first-child{box-shadow:inset 3px 0 0 #ea580c}tr.ac-warn td:first-c
   html:root #scrim #modal .m-body {font-size:16px;overflow-wrap:anywhere}
   html:root #scrim #modal .m-foot .btn {height:auto!important;min-height:34px!important;white-space:normal}
 }
+
+/* Period review and staff selection */
+html:root #scrim #modal:has(.ac-review){width:min(1160px,94vw)!important;max-width:96vw!important}
+#modal .ac-review :is(.ac-pick,.ac-scope){display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+#modal .ac-review .ac-scope span{color:var(--muted)}
+html:root #scrim #modal .ac-pick button[aria-pressed=true]{background:#00685e!important;border-color:#00685e!important;color:white!important}
+#modal .ac-review input[type=search]{width:100%;margin-bottom:8px}
+#modal .ac-people{overflow:auto;max-height:48dvh}
+html:root #scrim #modal .ac-people label:not([hidden]){display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center;cursor:pointer;padding:9px;border-bottom:1px solid var(--line)}
+#modal .ac-people [hidden]{display:none!important}
+#modal .ac-review input[type=checkbox]{width:18px!important;height:18px!important;min-height:0!important;margin:0;accent-color:#00867a}
+#modal .ac-review .table-wrap{overflow:auto;max-height:48dvh}
+html:root #scrim #modal .ac-review table.ac-table{width:100%;min-width:740px!important;table-layout:fixed}
+html:root #scrim #modal .ac-review .ac-table :is(td,th){padding:8px!important;white-space:normal!important;height:auto!important;vertical-align:middle;overflow-wrap:anywhere}
+#modal .ac-table th:first-child{width:25%}
+#modal .ac-table th:nth-child(3){width:16%;text-align:right}
+#modal .ac-table th:last-child{width:160px}
+html:root #scrim #modal .ac-review .ac-table .num{white-space:nowrap!important;text-align:right;font-variant-numeric:tabular-nums}
+html:root #scrim #modal .ac-review :is(.ac-chip,.ac-li,.ac-stat span,.ac-box h4,.ac-ot,.ac-scope){font-size:15px!important;line-height:1.5!important;white-space:normal}
+#modal .ac-review .ac-chip{border-radius:7px}
+#modal .ac-review .ac-li{flex-wrap:wrap}
+#modal .ac-review .ac-li b{margin-left:auto}
+#modal .ac-review :is(.ac-stat,.ac-box){min-width:0}
+:root[data-theme=dark] #modal .ac-review .ac-stat.must b{color:#ffb59e}
+:root[data-theme=dark] #modal .ac-review .ac-stat.warn b{color:#ffdb87}
+:root[data-theme=dark] #modal .ac-review .ac-stat.ok b{color:#77ebbc}
+@media(max-width:760px){#modal .ac-review .ac-sumgrid{grid-template-columns:1fr}}

@@ -2700,6 +2700,9 @@ async function renderPayroll(){
   $("#addPayrollAdjustment").onclick=()=>addPayrollAdjustmentDialog();
   $("#bulkPayItems").onclick=()=>bulkPayItemsDialog();
   $("#autoCheckRun").onclick=()=>autoCheckRunDialog();
+  const chooseStaff=el('<button class="btn sub" id="acPickStaff">เลือกกลุ่ม / รายคน</button>');
+  $("#autoCheckRun").after(chooseStaff);
+  chooseStaff.onclick=()=>lastPreview?.period?acChoose(lastPreview.period,null):toast("คำนวณงวดก่อนเลือกพนักงาน","bad");
   node.querySelectorAll("[data-payroll-period]").forEach(b=>b.onclick=()=>applyPayrollPeriod(b.dataset.payrollPeriod));
   const onMonthYear=()=>{
     const range=payrollMonthRange(`${$("#pYearSel").value}-${$("#pMonthSel").value}`);
@@ -7107,33 +7110,82 @@ function reviewCalendarGaps(id,period,days,rule,settings,holidays,leave,today){
   }
   return gaps;
 }
-async function autoCheckRunDialog(){
-  const pv=lastPreview, period=pv?.period||(pv?{start:pv.startDate,end:pv.endDate}:null);
+const acGroups={monthly:"รายเดือน",daily:"รายวัน",outsource:"Outsource"};
+function acGroup(id,rule,end){
+  if(isOutsourceEmp(id))return "outsource";
+  const v=(rule?.history||[]).filter(x=>!x.effectiveFrom||x.effectiveFrom<=end).sort((a,b)=>String(b.effectiveFrom||"").localeCompare(String(a.effectiveFrom||"")))[0];
+  return ["daily","hourly"].includes(v?.payBasis||rule?.payBasis)?"daily":"monthly";
+}
+async function acChoose(period,selected){
+  const body=el('<div class="ac-review">กำลังโหลดรายชื่อ…</div>');
+  const cancel=el('<button class="btn sub">กลับ</button>');
+  cancel.onclick=closeModal; cancel.textContent="ปิด";
+  const run=el('<button class="btn ok" disabled>ตรวจคนที่เลือก</button>');
+  openModal("เลือกพนักงาน · "+fmtDate(period.start)+" – "+fmtDate(period.end),body,[cancel,run]);
+  try{
+    const [data,rules,people]=await Promise.all([api("admin_preview_payroll",{startDate:period.start,endDate:period.end}),api("admin_list_pay_rules"),loadEmployees()]);
+    if(!body.isConnected)return;
+    const ids=new Set([...(data.lines||[]),...(data.incompleteDays||[])].map(l=>l.employeeId));
+    for(const e of people)if(e.status==="active"&&!payWindow(rules.rules?.find(r=>r.employeeId===e.id),e)(period.end))ids.add(e.id);
+    const group=id=>acGroup(id,rules.rules?.find(r=>r.employeeId===id),period.end);
+    const chosen=new Set(selected||[...(lastPreview.lines||[]),...(lastPreview.incompleteDays||[])].map(l=>l.employeeId));
+    body.innerHTML=`<p>เลือกได้หลายกลุ่มในช่วงวันที่เดียวกัน · การออกเอกสารแยกตามงวดจ่าย</p>
+      <div class="ac-pick"><button class="btn sub sm" data-set="all">เลือกทั้งหมด</button>
+      ${Object.entries(acGroups).map(([g,name])=>`<button class="btn sub sm" data-set="${g}">${name} · ${[...ids].filter(id=>group(id)===g).length}</button>`).join("")}
+      <button class="btn sub sm" data-set="none">ล้างที่เลือก</button></div>
+      <input type="search" placeholder="ค้นหาชื่อหรือรหัส" aria-label="ค้นหาคนในงวด">
+      <div class="ac-people">${[...ids].sort().map(id=>`<label><input type="checkbox" value="${esc(id)}" ${chosen.has(id)?"checked":""}><span>${esc(empName(id))} · ${esc(id)}</span><b>${acGroups[group(id)]}</b></label>`).join("")}</div>
+      <small>ค้นหาเพื่อดูรายชื่อเท่านั้น คนที่เลือกไว้ยังคงอยู่</small>`;
+    const checks=[...body.querySelectorAll('input[type=checkbox]')];
+    const update=()=>{
+      const n=checks.filter(b=>b.checked).length;
+      run.disabled=!n;run.textContent="ตรวจคนที่เลือก ("+n+")";
+      body.querySelectorAll("[data-set]").forEach(b=>{
+        const matching=checks.filter(x=>b.dataset.set==="all"||group(x.value)===b.dataset.set);
+        if(b.dataset.set==="none")return;
+        b.disabled=!matching.length;b.setAttribute("aria-pressed",String(matching.length>0&&matching.every(x=>x.checked)));
+      });
+    };
+    body.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>{
+      const g=b.dataset.set;
+      checks.forEach(x=>{if(g==="all"||g==="none"||group(x.value)===g)x.checked=g==="all"||g!=="none"&&b.getAttribute("aria-pressed")!=="true";});update();
+    });
+    body.querySelector("input[type=search]").oninput=e=>checks.forEach(x=>x.parentElement.hidden=!x.parentElement.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase()));
+    body.onchange=update;update();
+    run.onclick=()=>autoCheckRunDialog(checks.filter(b=>b.checked).map(b=>b.value));
+  }catch(e){body.textContent=e.message;}
+}
+async function autoCheckRunDialog(selected=null){
+  let pv=lastPreview, period=pv?.period||(pv?{start:pv.startDate,end:pv.endDate}:null);
   if(!pv||!period?.start) return toast("กดคำนวณงวดก่อน","bad");
-  if(pv.payrollId&&pv.status&&pv.status!=="draft") return toast("งวดนี้ล็อกแล้ว · ตรวจได้จากหน้าตรวจงวด","bad");
-  const body=el('<div><div class="empty">กำลังตรวจทุกคนในงวด…</div></div>');
+  const locked=!!(pv.payrollId&&pv.status&&pv.status!=="draft");
+  if(locked&&!selected)return acChoose(period,[]);
+  const body=el('<div class="ac-review"><div class="empty">กำลังตรวจข้อมูลในงวด…</div></div>');
   const close=el('<button class="btn sub">ปิด</button>'); close.onclick=closeModal;
   openModal("ตรวจทั้งงวด · "+fmtDate(period.start)+" – "+fmtDate(period.end),body,[close]);
   try{
     clearApiReadCache();
+    if(selected)pv=await api("admin_preview_payroll",{startDate:period.start,endDate:period.end});
     const [lv,hl,tr,se,rules,plist]=await Promise.all([api("admin_list_leave_requests"),api("admin_list_holidays"),api("admin_list_time_requests",{startDate:period.start,endDate:period.end}),api("admin_get_settings"),api("admin_list_pay_rules").catch(()=>({rules:[]})),api("admin_list_payrolls").catch(()=>({periods:[]}))]);
     const grp=payGroupsOn()?_payGroup:"all";
     const prior=(plist.periods||[]).filter(p=>["locked","paid"].includes(String(p.status))&&String(p.endDate||"")<period.start&&(grp==="all"||(p.payGroup||"all")===grp)).sort((a,b)=>String(b.endDate).localeCompare(String(a.endDate)))[0];
     // Only compare like with like: same number of days, or both whole months.
     const dayN=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5)+1;
     const eom=d=>{ const [y,m]=d.split('-').map(Number); return d.slice(0,8)+String(new Date(y,m,0).getDate()).padStart(2,'0'); }; const wholeMonth=(a,b)=>a.slice(8)==='01'&&b===eom(a);
-    const comparable=prior&&(dayN(period.start,period.end)===dayN(prior.startDate,prior.endDate)||(wholeMonth(period.start,period.end)&&wholeMonth(prior.startDate,prior.endDate)));
+    const comparable=!selected&&prior&&(dayN(period.start,period.end)===dayN(prior.startDate,prior.endDate)||(wholeMonth(period.start,period.end)&&wholeMonth(prior.startDate,prior.endDate)));
     const prev=comparable?await api("admin_get_payroll",{payrollId:prior.payrollId}).catch(()=>null):null;
     const prevBy={}; (prev?.lines||[]).forEach(l=>prevBy[l.employeeId]=l);
     const set=se.settings||{}, mode=set.ot_rounding||"hour", shiftEnd=set.shift_end||"17:00";
     const ruleBy={}; (rules.rules||[]).forEach(r=>ruleBy[r.employeeId]=r);
     const reqs=(tr.requests||[]).filter(r=>r.requestType==="overtime");
-    const lines=(pv.lines||[]).filter(l=>l&&l.employeeId);
+    const lines=(pv.lines||[]).filter(l=>l&&l.employeeId&&(!selected||selected.includes(l.employeeId)));
     const days=await Promise.all(lines.map(l=>api("admin_attendance_days",{employeeId:l.employeeId,startDate:period.start,endDate:period.end}).then(d=>d.days||[]).catch(()=>null)));
     const today=todayISO();
     const leave=pmLeaveDates(lv.requests||[],period.start,period.end);
     const rows=lines.map((l,i)=>{
       const must=[], warn=[], id=l.employeeId, ds=days[i];
+      const group=acGroup(id,ruleBy[id],period.end);
+      if(selected&&(plist.periods||[]).some(p=>p.startDate<=period.end&&p.endDate>=period.start&&(!p.payGroup||p.payGroup==="all"||p.payGroup===group)))must.push("มีงวดล็อกทับช่วงนี้");
       if(ds==null) must.push("โหลดเวลาไม่สำเร็จ");
       const inc=(ds||[]).filter(d=>d.status!=="complete"&&(d.checkIn||d.checkOut)&&!(d.date===today&&d.checkIn&&!d.checkOut));
       if(inc.length) must.push("เวลาไม่ครบ "+inc.length+" วัน");
@@ -7167,24 +7219,28 @@ async function autoCheckRunDialog(){
       return {l,must,warn,level,reviewed:!!l.reviewedAt,unpaidOver,prevNet:pl?Number(pl.netPay||0):null,otCand};
     });
     // People with only incomplete days have no pay line yet; list them too.
-    const incBy={}; (pv.incompleteDays||[]).forEach(d=>{ if(!lines.some(l=>l.employeeId===d.employeeId)) incBy[d.employeeId]=(incBy[d.employeeId]||0)+1; });
+    const incBy={}; (pv.incompleteDays||[]).forEach(d=>{ if((!selected||selected.includes(d.employeeId))&&!lines.some(l=>l.employeeId===d.employeeId)) incBy[d.employeeId]=(incBy[d.employeeId]||0)+1; });
     Object.entries(incBy).forEach(([id,n])=>rows.push({l:{employeeId:id,netPay:0},must:['เวลาไม่ครบ '+n+' วัน · ยังคิดเงินไม่ได้'],warn:[],level:'must',reviewed:false,noLine:true}));
+    for(const id of selected||[])if(!rows.some(r=>r.l.employeeId===id))rows.push({l:{employeeId:id},must:["ไม่มีรายการคำนวณในช่วงนี้"],warn:[],level:"must",noLine:true});
+    if(!body.isConnected)return;
     const order={must:0,warn:1,ok:2}; rows.sort((a,b)=>order[a.level]-order[b.level]||Number(a.reviewed)-Number(b.reviewed));
     const c={must:0,warn:0,ok:0}; rows.forEach(r=>c[r.level]++);
     const okTodo=rows.filter(r=>r.level==="ok"&&!r.reviewed);
     const warnTodo=rows.filter(r=>r.level==="warn"&&!r.reviewed);
     const chip=(t,cls)=>'<span class="ac-chip '+cls+'">'+esc(t)+'</span>';
-    body.innerHTML='<div class="ac-summary"><div class="ac-stat must"><b>'+c.must+'</b><span>ต้องแก้ก่อนออกสลิป</span></div><div class="ac-stat warn"><b>'+c.warn+'</b><span>ควรดู</span></div><div class="ac-stat ok"><b>'+c.ok+'</b><span>พร้อม</span></div><div class="ac-stat"><b>'+rows.filter(r=>r.reviewed).length+'/'+rows.length+'</b><span>ยืนยันผลตรวจแล้ว</span></div></div>'
-      +acSummaryHtml(rows.filter(r=>!r.noLine),comparable?prior:null,prior&&!comparable)
+    body.innerHTML=`<div class="ac-scope"><button class="btn" data-choose>เลือกกลุ่ม / รายคน</button><strong>${selected?"เฉพาะที่เลือก":acGroups[grp]||"ทุกกลุ่ม"} · ${rows.length} คน</strong><span>${selected?"ตรวจร่วมกันได้ · กลับงวดจ่ายเพื่อออกเอกสาร":"ตรวจเวลาและยอดหักก่อนยืนยัน"}</span></div>`
+      +'<div class="ac-summary"><div class="ac-stat must"><b>'+c.must+'</b><span>ต้องแก้ก่อนออกสลิป</span></div><div class="ac-stat warn"><b>'+c.warn+'</b><span>ควรดู</span></div><div class="ac-stat ok"><b>'+c.ok+'</b><span>พร้อม</span></div><div class="ac-stat"><b>'+rows.filter(r=>r.reviewed).length+'/'+rows.length+'</b><span>ยืนยันผลตรวจแล้ว</span></div></div>'
+      +acSummaryHtml(rows.filter(r=>!r.noLine),comparable?prior:null,!selected&&prior&&!comparable)
       +'<p class="sub" style="margin:8px 0">ตรวจให้แล้ว: เวลาไม่ครบ · OT รออนุมัติ · OT เกินเวลาจริง · อยู่เกินกะไม่มี OT · สาย/ขาด · ไม่มีเรต · เงินเบิกหักไม่ครบ · สุทธิ ฿0</p>'
       +'<div class="table-wrap"><table class="ac-table"><thead><tr><th>พนักงาน</th><th>ผลตรวจ</th><th>สุทธิ</th><th></th></tr></thead><tbody>'
       +rows.map(r=>'<tr class="ac-'+r.level+'"><td><b>'+esc(empName(r.l.employeeId))+'</b><br><span class="sub">'+esc(r.l.employeeId)+(r.reviewed?' · ✓ ยืนยันแล้ว':'')+'</span></td><td>'+(r.must.map(t=>chip(t,"must")).join("")+r.warn.map(t=>chip(t,"warn")).join("")||chip("ไม่พบปัญหา","ok"))+acOtListHtml(r)+'</td><td class="num">'+fmtBaht(r.l.netPay||0)+'</td><td><button class="btn sub sm" data-ac-open="'+esc(r.l.employeeId)+'">เปิด Timesheet</button></td></tr>').join("")
       +'</tbody></table></div>';
-    body.querySelectorAll("[data-ac-open]").forEach(b=>b.onclick=()=>{ const ln=lines.find(x=>x.employeeId===b.dataset.acOpen); if(!ln){ closeModal(); ownerState.emp=b.dataset.acOpen; ownerState.pmSel=b.dataset.acOpen; return go("owner"); } payrollTimesheetDialog(ln,{...period,periodBlocked:true}); });
+    body.querySelector("[data-choose]").onclick=()=>acChoose(period,selected);
+    body.querySelectorAll("[data-ac-open]").forEach(b=>b.onclick=()=>{ const ln=lines.find(x=>x.employeeId===b.dataset.acOpen); if(!ln||selected){ closeModal();reviewPayrollRange(period.start,period.end); ownerState.emp=b.dataset.acOpen; ownerState.pmSel=b.dataset.acOpen; return go("owner"); } payrollTimesheetDialog(ln,{...period,periodBlocked:true}); });
     const bulk=async(list,btn)=>withBtn(btn,async()=>{ let ok=0; const fail=[];
       for(const r of list){ try{ await api("admin_review_sheet",{employeeId:r.l.employeeId,startDate:period.start,endDate:period.end,token:r.l.reviewToken,undo:false}); ok++; }catch(e){ fail.push(empName(r.l.employeeId)+": "+e.message); } }
       clearApiReadCache(); toast("ยืนยันผลตรวจ "+ok+" คน"+(fail.length?" · ไม่สำเร็จ "+fail.length:""),fail.length?"bad":"good"); if(fail.length) console.warn(fail);
-      await refreshPayrollPreviewInPlace(); autoCheckRunDialog(); });
+      await refreshPayrollPreviewInPlace(); autoCheckRunDialog(selected); });
     const foot=[close];
     const otBoxes=[...body.querySelectorAll("[data-ac-ot]")];
     if(otBoxes.length){
@@ -7205,12 +7261,12 @@ async function autoCheckRunDialog(){
             ok++;
           }catch(e){ fail.push(empName(emp)+" "+fmtDate(date)+": "+e.message); } }
         clearApiReadCache(); toast("บันทึก OT "+ok+" รายการ"+(fail.length?" · ไม่สำเร็จ "+fail.length:""),fail.length?"bad":"good"); if(fail.length) console.warn(fail);
-        await refreshPayrollPreviewInPlace(); autoCheckRunDialog(); });
+        await refreshPayrollPreviewInPlace(); autoCheckRunDialog(selected); });
       foot.push(allT,otBtn);
     }
     if(warnTodo.length){ const b=el('<button class="btn sub">ยืนยันคนที่ควรดูด้วย ('+warnTodo.length+')</button>'); b.title="ยืนยันว่าดูรายการที่ควรดูแล้ว ไม่ต้องแก้"; b.onclick=()=>{ if(confirm("ยืนยันผลตรวจ "+warnTodo.length+" คนที่มีรายการควรดู (สาย/ขาด/อยู่เกินกะ) ว่าตรวจแล้ว ไม่ต้องแก้?")) bulk(warnTodo,b); }; foot.push(b); }
     const allReviewed=rows.length>0&&rows.every(r=>r.reviewed&&!r.noLine)&&!c.must;
-    if(allReviewed){
+    if(allReviewed&&!selected){
       const go2=el('<button class="btn ok">ล็อกงวดและออกสลิปทุกคน ('+rows.length+' ใบ)</button>');
       go2.title="ล็อกยอดทุกคนในงวดนี้ แล้วออกสลิปครบทุกใบ · ยังไม่มีการจ่ายเงิน";
       go2.onclick=()=>withBtn(go2,async()=>{ closeModal(); const ok=await lockThenIssueAll(period); if(ok) void refreshPayrollPreviewInPlace(); });
@@ -7218,9 +7274,10 @@ async function autoCheckRunDialog(){
     }else{
       const okBtn=el('<button class="btn ok">ยืนยันคนที่พร้อม ('+okTodo.length+')</button>'); okBtn.disabled=!okTodo.length; okBtn.onclick=()=>bulk(okTodo,okBtn); foot.push(okBtn);
       const why=c.must?c.must+" คนต้องแก้ก่อน":rows.filter(r=>!r.reviewed).length+" คนยังไม่ยืนยันผลตรวจ";
-      const lockHint=el('<button class="btn sub" disabled>ออกสลิปทุกคน · '+why+'</button>'); foot.push(lockHint);
+      if(selected){const back=el('<button class="btn sub">กลับงวดจ่าย</button>');back.onclick=closeModal;foot.push(back);}
+      else{const lockHint=el('<button class="btn sub" disabled>ออกสลิปทุกคน · '+why+'</button>'); foot.push(lockHint);}
     }
-    const mf=$("#modal .m-foot"); if(mf){ mf.innerHTML=""; foot.forEach(x=>mf.append(x)); }
+    const mf=$("#modal .m-foot"); if(body.isConnected&&mf){ mf.innerHTML=""; foot.forEach(x=>mf.append(x)); }
   }catch(err){ body.innerHTML='<div class="notice bad">'+esc(err.message||"ตรวจไม่สำเร็จ")+'</div>'; }
 }
 
