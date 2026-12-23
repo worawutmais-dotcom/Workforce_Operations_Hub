@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-wl5kwQXbD39LeohZpAStBBNXs6hjqPcFWyMpTSGyxg0=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-ijb9hrrJAkCMe+bTHdEGDbFHZvN3b8rFKrKTRlZHaK0=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -8220,25 +8220,25 @@ async function renderPayroll(){
   setRouteShell(node,"payroll");
   const initialKind=defaultPayrollPeriod(), current=payrollRange(initialKind), t=current.end, first=current.start;
   const moOpts=payrollMonthYearOptions(first.slice(0,7));
-  const periodHint=_payrollLastRange?"ตรวจสอบช่วงวันที่ก่อนออกสลิป":"เปิดงวดเดือนก่อนเต็มเดือนให้แล้ว · เลือกเดือนได้ทันที หรือกำหนดช่วงเองได้";
+  const periodHint=_payrollLastRange?"ตรวจสอบช่วงวันที่ก่อนออกเอกสาร":"เปิดงวดเดือนก่อนเต็มเดือนให้แล้ว · เลือกเดือนได้ทันที หรือกำหนดช่วงเองได้";
   node.innerHTML=`
     ${groupTabsHtml("payroll")}
-    <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">ศูนย์เงินเดือน</div><h2>ออกสลิปเงินเดือน</h2><p>เลือกงวด → ตรวจ Timesheet รายคน → ออกสลิป</p></div><div class="pay-period-head"><span>งวดเงินเดือน</span><b id="payPeriodHeadLabel">${fmtDate(first)} – ${fmtDate(t)}</b><button type="button" class="btn sm" id="changePayPeriod">เปลี่ยนงวด</button></div></div>
+    <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">ศูนย์เงินเดือน</div><h2>สลิปเงินเดือนและบิลค่าจ้าง</h2><p>เลือกงวด → ตรวจ Timesheet รายคน → ออกเอกสาร</p></div><div class="pay-period-head"><span>งวดเงินเดือน</span><b id="payPeriodHeadLabel">${fmtDate(first)} – ${fmtDate(t)}</b><button type="button" class="btn sm" id="changePayPeriod">เปลี่ยนงวด</button></div></div>
     <div id="payGroupBar" class="pay-group-bar"></div>
     <div class="payroll-control-desk">
     <section class="payroll-workbench finance-workbench compact" aria-label="กำหนดงวดเงินเดือน">
       <div><div class="payroll-kicker"><i></i>งวดเงินเดือน</div><p style="margin:3px 0 0;font-size:12px;color:var(--muted)">${periodHint}</p></div>
       <div class="payroll-period"><div class="period-presets" role="group" aria-label="เลือกงวด"><button class="${initialKind==="current"?"active":""}" data-payroll-period="current">1–วันนี้</button><button class="${initialKind==="previous"?"active":""}" data-payroll-period="previous">เดือนก่อนเต็มเดือน</button></div><label class="payroll-month-picker">เลือกเดือน (พ.ศ.)<span class="th-month-pick"><select id="pMonthSel">${moOpts.months}</select><select id="pYearSel">${moOpts.years}</select></span></label><button type="button" class="payroll-custom-toggle" id="pCustomToggle">กำหนดช่วงเอง ▾</button><div class="payroll-custom-range" id="pCustomRange" hidden><label>เริ่ม<input type="date" id="pStart" value="${first}"><small class="th-date-echo" id="pStartEcho">${fmtDate(first)}</small></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"><small class="th-date-echo" id="pEndEcho">${fmtDate(t)}</small></label></div><button class="btn sub sm" id="previewBtn">คำนวณงวด</button><button class="btn sub sm" id="addPayrollAdjustment">ปรับยอดงวดนี้</button><button class="btn sub sm" id="bulkPayItems">เพิ่ม/หักหลายคน</button><button class="btn sm" id="autoCheckRun" title="ตรวจทุกคนในงวดนี้ครั้งเดียว">ตรวจทั้งงวด</button><small class="payroll-period-label" id="payrollPeriodLabel">${esc(current.label)}</small></div>
     </section>
-    <section class="payroll-flow" id="payrollFlow" aria-label="ขั้นตอนการออกสลิป"><button type="button" class="payroll-flow-step active" data-flow-focus="period"><span>1</span><div><b>เลือกงวด</b><small>กำหนดวันเริ่มและสิ้นสุด</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="owner"><span>2</span><div><b>ตรวจเวลา</b><small>แก้เวลาที่ขาดและตรวจ OT ก่อนออกสลิป · เปิดหน้าตรวจเวลา</small></div></button><button type="button" class="payroll-flow-step" data-flow-focus="result"><span>3</span><div><b>ตรวจยอด</b><small>ตรวจและปรับยอดรายคน</small></div></button><button type="button" class="payroll-flow-step" id="flowIssue" disabled><span>4</span><div><b>ออกสลิป</b><small>พร้อมเมื่อไม่มีรายการค้าง</small></div></button></section>
+    <section class="payroll-flow" id="payrollFlow" aria-label="ขั้นตอนการออกเอกสาร"><button type="button" class="payroll-flow-step active" data-flow-focus="period"><span>1</span><div><b>เลือกงวด</b><small>กำหนดวันเริ่มและสิ้นสุด</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="owner"><span>2</span><div><b>ตรวจเวลา</b><small>แก้เวลาที่ขาดและตรวจ OT ก่อนออกเอกสาร · เปิดหน้าตรวจเวลา</small></div></button><button type="button" class="payroll-flow-step" data-flow-focus="result"><span>3</span><div><b>ตรวจยอด</b><small>ตรวจและปรับยอดรายคน</small></div></button><button type="button" class="payroll-flow-step" id="flowIssue" disabled><span>4</span><div><b>ออกเอกสาร</b><small>พร้อมเมื่อไม่มีรายการค้าง</small></div></button></section>
     </div>
     <div id="payrollCashHero"></div>
     <section class="payroll-summary" id="payrollSummary"><div class="payroll-loading">กำลังคำนวณงวดปัจจุบัน…</div></section>
     <div class="notice">สุทธิที่แสดงคือ <b>ยอดโอนจริง</b> — รายได้รวม − เบิกล่วงหน้า − ประกันสังคม − <b>ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)</b> − หักอื่นๆ · คำนวณภาษีแบบขั้นบันไดแล้ว</div>
-    <div class="panel"><div class="head"><h2>รายละเอียดงวดและสลิป</h2><span class="sub" style="margin-left:8px">ตรวจความครบถ้วนก่อนออกสลิป</span></div>
+    <div class="panel"><div class="head"><h2>รายละเอียดงวดและเอกสาร</h2><span class="sub" style="margin-left:8px">ตรวจความครบถ้วนก่อนออกเอกสาร</span></div>
       <div class="body flush" id="previewResult"></div>
     </div>
-    <div class="panel"><div class="head"><h2>งวดที่ล็อกแล้ว</h2><span class="sub" style="margin-left:8px">ตรวจงวด / ออกสลิป · บันทึกการจ่ายเงิน · ปลดล็อก (owner, งวดที่ยังไม่จ่าย)</span></div>
+    <div class="panel"><div class="head"><h2>งวดที่ล็อกแล้ว</h2><span class="sub" style="margin-left:8px">ตรวจงวด / ออกเอกสาร · บันทึกการจ่ายเงิน · ปลดล็อก (owner, งวดที่ยังไม่จ่าย)</span></div>
       <div class="body flush" id="histResult"><div class="empty">กำลังโหลด…</div></div>
     </div>`;
   void loadPayrollHistory();
@@ -8411,10 +8411,11 @@ async function doPreview(btn){
         if(summary) summary.innerHTML=`<div class="payroll-loading">ไม่มี${_payGroup==="daily"?"พนักงานรายวัน":" Outsource"}ในงวดนี้</div>`;
         return;
       }
+      const payDoc=_payGroup==="outsource"?"บิล":"สลิป";
       const lineByEmp={}; (data.lines||[]).forEach(l=>lineByEmp[l.employeeId]=l);
       const payrollRows=(activeEmployees.length?activeEmployees:(data.lines||[]).map(l=>({id:l.employeeId,name:empName(l.employeeId)}))).map(emp=>{
         const line=lineByEmp[emp.id];
-        let state="ready", label="พร้อมออกสลิป", action="ออกสลิป", target="slip";
+        let state="ready", label=payDoc==="บิล"?"พร้อมออกบิล":"พร้อมออกสลิป", action="ออก"+payDoc, target="slip";
         if(lockedPeriod&&line)label="ยอดที่ล็อกไว้";
         else if(pendingOtByEmp.has(emp.id)){ state="waiting"; label=`OT รอ ${fmtInt(pendingOtDays[emp.id])} วัน · ${fmtHours(pendingOtMin[emp.id])}`; action="อนุมัติ OT"; target="otq:"+emp.id; }
         else if(!ruleByEmp[emp.id]?.hasRule){ state="blocked"; label="ยังไม่ตั้งเรต"; action="ตั้งเรต"; target="payrules"; }
@@ -8461,14 +8462,14 @@ async function doPreview(btn){
           <div class="pch-side"><div><span>นำส่งสรรพากร (ภ.ง.ด.1)</span><b>${fmtBaht(data.totalWht||0)}</b></div><div><span>นำส่ง ปกส. (สปส.1-10)</span><b>${fmtBaht((data.totalSso||0)*2)}</b></div></div>
         </section>`;
       if(summary) summary.innerHTML=`
-        <section class="payroll-readiness-desk ${readyPayrollRows.length?"is-ready":"is-blocked"}"><div class="payroll-readiness-copy"><span>${readyPayrollRows.length?"พร้อมดำเนินการ":"ยังออกสลิปไม่ได้"}</span><b>${readyPayrollRows.length?`ออกสลิปได้ ${fmtInt(readyPayrollRows.length)} คน`:"ตรวจ Timesheet และตั้งเรตก่อน"}</b><small>${payrollRows.length?`ทั้งหมด ${fmtInt(payrollRows.length)} คน · ต้องตรวจเพิ่ม ${fmtInt(payrollRows.length-readyPayrollRows.length)} คน · ยืนยันก่อนออกสลิป`:"ยังไม่มีข้อมูลในงวดนี้"}</small></div><div class="payroll-readiness-action">${readyPayrollRows.length?`<button class="btn" data-payroll-desk-action="issue">ตรวจและออกสลิป ${fmtInt(readyPayrollRows.length)} คน</button>`:`<button class="btn sub" data-payroll-desk-action="review">ดูรายการที่ต้องแก้</button>`}</div></section>
+        <section class="payroll-readiness-desk ${readyPayrollRows.length?"is-ready":"is-blocked"}"><div class="payroll-readiness-copy"><span>${readyPayrollRows.length?"พร้อมดำเนินการ":`ยังออก${payDoc}ไม่ได้`}</span><b>${readyPayrollRows.length?`ออก${payDoc}ได้ ${fmtInt(readyPayrollRows.length)} คน`:"ตรวจ Timesheet และตั้งเรตก่อน"}</b><small>${payrollRows.length?`ทั้งหมด ${fmtInt(payrollRows.length)} คน · ต้องตรวจเพิ่ม ${fmtInt(payrollRows.length-readyPayrollRows.length)} คน · ยืนยันก่อนออก${payDoc}`:"ยังไม่มีข้อมูลในงวดนี้"}</small></div><div class="payroll-readiness-action">${readyPayrollRows.length?`<button class="btn" data-payroll-desk-action="issue">ตรวจและออก${payDoc} ${fmtInt(readyPayrollRows.length)} คน</button>`:`<button class="btn sub" data-payroll-desk-action="review">ดูรายการที่ต้องแก้</button>`}</div></section>
         <div class="payroll-metric"><span>พนักงานที่คำนวณได้</span><b>${fmtInt((data.lines||[]).length)} คน</b><em>มีเรตค่าจ้างและเวลาเข้าครบ</em></div>
         <div class="payroll-metric"><span>รายได้รวม</span><b>${fmtBaht(data.totalGross)}</b><em>ก่อนหักรายการ</em></div>
         <div class="payroll-metric"><span>ยอดหักรวม</span><b>${fmtBaht((data.totalAdvance||0)+(data.totalSso||0)+(data.totalWht||0)+(data.totalOther||0))}</b><em>เบิก / ปกส. / ภาษี / อื่นๆ</em></div>`;
       const thB={monthly:"รายเดือน",daily:"รายวัน",hourly:"รายชั่วโมง"};
       const basisWarn=(data.basisChanges||[]).length?`<div class="notice amber"><b>ล็อกงวดนี้ไม่ได้: มีคนเปลี่ยนประเภทค่าจ้างกลางงวด</b> · ${data.basisChanges.map(c=>`${esc(empName(c.employeeId))} เปลี่ยนจาก${thB[c.from]||esc(c.from)}เป็น${thB[c.to]||esc(c.to)} วันที่ ${fmtDate(c.date)}`).join(" · ")}<br>ให้แยกงวด: งวดแรกจบก่อนวันเปลี่ยน แล้วเริ่มงวดใหม่ตั้งแต่วันเปลี่ยน</div>`:"";
-      box.innerHTML=basisWarn+overlapWarn+rateWarn+absWarn+`<div class="payroll-readiness ${readyCount?"":"is-blocked"}"><div><span class="ready-dot"></span><b>${periodBlocked?"รอแก้เวลาและตรวจ OT ก่อนออกสลิป":payrollReady?"พร้อมออกสลิปทั้งงวด":readyCount?`ออกสลิปได้ ${fmtInt(readyCount)} คนที่พร้อม`:"ยังไม่มีคนพร้อมออกสลิป"}</b><span class="sub"> · ${incompleteCount?`เวลาไม่ครบ ${fmtInt(incompleteCount)} วัน`:pendingOtCount?`OT รออนุมัติ ${fmtInt(pendingOtCount)} คน`:"ตรวจสถานะรายบุคคลด้านล่าง"}</span></div>${payrollReady?"":`<div class="toolbar"><button class="btn ghost sm" data-nav="owner">ดู Timesheet</button><button class="btn ghost sm" data-nav="payrules">ตั้งเรต</button></div>`}</div><section class="payroll-action-queue" aria-label="งานที่ต้องจัดการก่อนออกสลิป"><div class="payroll-action-queue-head"><div><b>งานที่ต้องจัดการ</b><small>แก้เฉพาะรายการที่ทำให้งวดหยุดหรือรออนุมัติ</small></div><span>${fmtInt(Math.max(0,payrollRows.length-readyCount))} รายการ</span></div><div class="payroll-status-rail"><div class="payroll-state ready"><span>พร้อมออกสลิป</span><b>${fmtInt(readyCount)}</b><small>คำนวณจากเวลาเข้าครบ</small></div><button class="payroll-state review" data-payroll-nav="owner"><span>ตัดออกอัตโนมัติ</span><b>${fmtInt(incompleteCount)}</b><small>ยังแสดงใน Timesheet</small></button><button class="payroll-state waiting" data-payroll-nav="otq:"><span>OT รออนุมัติ</span><b>${fmtInt(pendingOtList.length)} วัน</b><small>${fmtInt(pendingOtCount)} คน · กดเพื่ออนุมัติรายวัน</small></button><button class="payroll-state blocked" data-payroll-nav="payrules"><span>ต้องตั้งเรต</span><b>${fmtInt(missingRateCount)}</b><small>แก้ก่อนออกสลิป</small></button></div></section>`+lateAbsenceNotice+((data.shortfallPolicy&&data.shortfallPolicy!=="none"&&(data.shortDaysCount||0)>0)?`<div class="notice" style="margin:0 0 12px;border-color:#f0d49a;background:#fff7ea"><div><b>นโยบายไม่ครบกะ:</b> ${data.shortfallPolicy==="deduct_wage"?"ตัดค่าแรงตามสัดส่วน":"หัก OT เท่าชั่วโมงที่ขาด"} · มี ${fmtInt(data.shortDaysCount)} วันที่ไม่ครบกะในงวดนี้${(data.totalShortfallDeduction||0)>0?` · ตัดค่าแรงรวม −${fmtBaht(data.totalShortfallDeduction)}`:""}</div></div>`:"")+incWarn+`
-        <div class="payroll-table-tools"><span class="table-caption">${fmtDate(startDate)} – ${fmtDate(endDate)} · รายการในงวด <b>${fmtInt(payrollRows.length)}</b> คน · เรียงตามผู้ที่ต้องดำเนินการ</span><div class="payroll-filter-set" role="group" aria-label="กรองรายการเงินเดือน"><button class="active" data-payroll-filter="all">ทั้งหมด ${fmtInt(payrollRows.length)}</button><button data-payroll-filter="action">ต้องจัดการ ${fmtInt(Math.max(0,payrollRows.length-readyCount))}</button><button data-payroll-filter="ready">พร้อมออกสลิป ${fmtInt(readyCount)}</button></div></div>
+      box.innerHTML=basisWarn+overlapWarn+rateWarn+absWarn+`<div class="payroll-readiness ${readyCount?"":"is-blocked"}"><div><span class="ready-dot"></span><b>${periodBlocked?`รอแก้เวลาและตรวจ OT ก่อนออก${payDoc}`:payrollReady?`พร้อมออก${payDoc}ทั้งงวด`:readyCount?`ออก${payDoc}ได้ ${fmtInt(readyCount)} คนที่พร้อม`:`ยังไม่มีคนพร้อมออก${payDoc}`}</b><span class="sub"> · ${incompleteCount?`เวลาไม่ครบ ${fmtInt(incompleteCount)} วัน`:pendingOtCount?`OT รออนุมัติ ${fmtInt(pendingOtCount)} คน`:"ตรวจสถานะรายบุคคลด้านล่าง"}</span></div>${payrollReady?"":`<div class="toolbar"><button class="btn ghost sm" data-nav="owner">ดู Timesheet</button><button class="btn ghost sm" data-nav="payrules">ตั้งเรต</button></div>`}</div><section class="payroll-action-queue" aria-label="งานที่ต้องจัดการก่อนออก${payDoc}"><div class="payroll-action-queue-head"><div><b>งานที่ต้องจัดการ</b><small>แก้เฉพาะรายการที่ทำให้งวดหยุดหรือรออนุมัติ</small></div><span>${fmtInt(Math.max(0,payrollRows.length-readyCount))} รายการ</span></div><div class="payroll-status-rail"><div class="payroll-state ready"><span>พร้อมออก${payDoc}</span><b>${fmtInt(readyCount)}</b><small>คำนวณจากเวลาเข้าครบ</small></div><button class="payroll-state review" data-payroll-nav="owner"><span>ตัดออกอัตโนมัติ</span><b>${fmtInt(incompleteCount)}</b><small>ยังแสดงใน Timesheet</small></button><button class="payroll-state waiting" data-payroll-nav="otq:"><span>OT รออนุมัติ</span><b>${fmtInt(pendingOtList.length)} วัน</b><small>${fmtInt(pendingOtCount)} คน · กดเพื่ออนุมัติรายวัน</small></button><button class="payroll-state blocked" data-payroll-nav="payrules"><span>ต้องตั้งเรต</span><b>${fmtInt(missingRateCount)}</b><small>แก้ก่อนออก${payDoc}</small></button></div></section>`+lateAbsenceNotice+((data.shortfallPolicy&&data.shortfallPolicy!=="none"&&(data.shortDaysCount||0)>0)?`<div class="notice" style="margin:0 0 12px;border-color:#f0d49a;background:#fff7ea"><div><b>นโยบายไม่ครบกะ:</b> ${data.shortfallPolicy==="deduct_wage"?"ตัดค่าแรงตามสัดส่วน":"หัก OT เท่าชั่วโมงที่ขาด"} · มี ${fmtInt(data.shortDaysCount)} วันที่ไม่ครบกะในงวดนี้${(data.totalShortfallDeduction||0)>0?` · ตัดค่าแรงรวม −${fmtBaht(data.totalShortfallDeduction)}`:""}</div></div>`:"")+incWarn+`
+        <div class="payroll-table-tools"><span class="table-caption">${fmtDate(startDate)} – ${fmtDate(endDate)} · รายการในงวด <b>${fmtInt(payrollRows.length)}</b> คน · เรียงตามผู้ที่ต้องดำเนินการ</span><div class="payroll-filter-set" role="group" aria-label="กรองรายการเงินเดือน"><button class="active" data-payroll-filter="all">ทั้งหมด ${fmtInt(payrollRows.length)}</button><button data-payroll-filter="action">ต้องจัดการ ${fmtInt(Math.max(0,payrollRows.length-readyCount))}</button><button data-payroll-filter="ready">พร้อมออก${payDoc} ${fmtInt(readyCount)}</button></div></div>
         <div class="payroll-pay-scroll"><table class="payroll-pay-table"><thead><tr><th>พนักงาน</th><th>ความพร้อม</th><th class="num">วันทำงาน</th><th class="num">ชม.ปกติ</th><th class="num">OT</th>
           <th class="num">รวม gross</th><th class="num">หักรวม</th><th class="num net-col">สุทธิที่ต้องจ่าย</th><th data-nosort></th></tr></thead>
         <tbody>${payrollRows.map((row,idx)=>{ const l=row.line||{}; const badge=row.state==="ready"?"green":row.state==="waiting"?"amber":"red"; return `
@@ -8491,7 +8492,7 @@ async function doPreview(btn){
           <button class="btn sub sm" id="diffPrev">เทียบงวดก่อน (ส่วนต่างสุทธิ)</button>
           <button class="btn sub sm" id="printSum">พิมพ์สรุป (PDF)</button>
           <div class="spacer"></div>
-          ${payrollReady?`<span class="sub">เปิด Timesheet เพื่อแก้รายการและออกสลิปเป็นรายพนักงาน</span>`:`<button class="btn sub" disabled>แก้ Timesheet ก่อนออกสลิป</button>`}
+          ${payrollReady?`<span class="sub">เปิด Timesheet เพื่อแก้รายการและออก${payDoc}เป็นรายพนักงาน</span>`:`<button class="btn sub" disabled>แก้ Timesheet ก่อนออก${payDoc}</button>`}
         </div>`;
       if(!lockedPeriod && data.reviewIssues?.length){
         const warn=el('<div class="notice amber"></div>');
@@ -8710,19 +8711,20 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
     const startBase=line.draftBaseGrossOverride!=null?Number(line.draftBaseGrossOverride):calculatedBase;
     const startOt=line.draftOtGrossOverride!=null?Number(line.draftOtGrossOverride):calculatedOt;
     const startOther=Number(line.otherDeduction||0), draftNote0=line.draftNote||"";
+    const docLabel=line.employmentType==="outsource"||isOutsourceEmp(line.employeeId)?"บิล":"สลิป";
     body.innerHTML=`
-      <div class="notice blue"><div><b>ตรวจ Timesheet แล้วเลือกพิมพ์ Timesheet หรือสลิปเงินเดือน</b><br><span class="sub">ปรับได้เฉพาะงวดนี้ก่อนออกสลิป · การแก้เวลาเข้า–ออกต้องทำจากบันทึกเวลา ไม่แก้จากใบสลิป</span></div></div>
+      <div class="notice blue"><div><b>ตรวจ Timesheet แล้วเลือกพิมพ์ Timesheet หรือ${docLabel==="บิล"?"บิลค่าจ้าง":"สลิปเงินเดือน"}</b><br><span class="sub">ปรับได้เฉพาะงวดนี้ก่อนออก${docLabel} · การแก้เวลาเข้า–ออกต้องทำจากบันทึกเวลา ไม่แก้จากเอกสาร</span></div></div>
       <div class="grid2" style="margin:12px 0">
         <div class="field"><label>พนักงาน</label><b>${esc(empName(line.employeeId))}</b><span class="sub">${esc(line.employeeId)}</span></div>
         <div class="field"><label>งวด</label><b>${fmtDate(period.start)} – ${fmtDate(period.end)}</b><span class="sub">ฐาน ${fmtBaht(line.baseGross)} · OT ${fmtBaht(line.otGross)}</span></div>
       </div>
       ${line.attendanceBonus?`<p>เบี้ยขยัน <b>${fmtBaht(line.attendanceBonus)}</b> · บวกเพิ่มจากค่าแรงฐานอัตโนมัติ</p>`:""}
-      <div class="ts-review-table-wrap"><div class="ts-review-table-note">พิมพ์ Timesheet เพื่อตรวจสอบได้ทันที หากเวลาไม่ครบ ให้ยืนยันเวลาจริงแล้วกด “แก้ไขเวลา” ก่อนออกสลิป</div><table><thead><tr><th>วันที่</th><th class="num">เข้า</th><th class="num">ออก</th><th class="num">เวลาทำงาน</th><th>อัตราพิเศษ</th><th>ให้ OT</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>${rows||`<tr><td colspan="8" class="empty">ยังไม่มีบันทึกเวลาในงวดนี้</td></tr>`}</tbody></table></div>
+      <div class="ts-review-table-wrap"><div class="ts-review-table-note">พิมพ์ Timesheet เพื่อตรวจสอบได้ทันที หากเวลาไม่ครบ ให้ยืนยันเวลาจริงแล้วกด “แก้ไขเวลา” ก่อนออก${docLabel}</div><table><thead><tr><th>วันที่</th><th class="num">เข้า</th><th class="num">ออก</th><th class="num">เวลาทำงาน</th><th>อัตราพิเศษ</th><th>ให้ OT</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>${rows||`<tr><td colspan="8" class="empty">ยังไม่มีบันทึกเวลาในงวดนี้</td></tr>`}</tbody></table></div>
       ${(line.shortDays||0)>0?`<div class="notice" style="margin-top:12px;border-color:#f0d49a;background:#fff7ea"><div><b>ทำงานไม่ครบกะ ${fmtInt(line.shortDays)} วัน</b> · ขาดรวม ${fmtHours(line.shortfallMinutes||0)}${(line.shortfallDeduction||0)>0?` · ตัดค่าแรง <b>−${fmtBaht(line.shortfallDeduction)}</b>`:""}${(line.otTrimmedMinutes||0)>0?` · หัก OT <b>−${fmtHours(line.otTrimmedMinutes)}</b>`:""}${!(line.shortfallDeduction||0)&&!(line.otTrimmedMinutes||0)?` · <span class="sub">นโยบายปัจจุบัน: ไม่ตัด</span>`:""}<br><span class="sub">ปรับนโยบายได้ที่ ตั้งค่า → ตั้งค่าการจ่ายเงินเดือน → เมื่อทำงานไม่ครบกะ</span></div></div>`:""}
-      <div class="panel" style="margin:12px 0 0"><div class="head"><b>ปรับยอดก่อนออกสลิป</b><span class="sub" style="margin-left:8px">บันทึกร่างก่อน แล้วระบบคำนวณยอดจริงจาก server อีกครั้ง</span></div>
+      <div class="panel" style="margin:12px 0 0"><div class="head"><b>ปรับยอดก่อนออก${docLabel}</b><span class="sub" style="margin-left:8px">บันทึกร่างก่อน แล้วระบบคำนวณยอดจริงจาก server อีกครั้ง</span></div>
         <div class="body">
           <div class="grid2"><div class="field"><label>ค่าแรงฐาน (บาท)</label><input id="tsBase" type="number" min="0" step="0.01" value="${startBase}"><span class="hint">คำนวณเดิม ${fmtBaht(calculatedBase)}</span></div><div class="field"><label>ค่า OT (บาท)</label><input id="tsOt" type="number" min="0" step="0.01" value="${startOt}"><span class="hint">คำนวณเดิม ${fmtBaht(calculatedOt)}</span></div><div class="field"><label>หักอื่น (บาท)</label><input id="tsOther" type="number" min="0" step="0.01" value="${startOther}"></div><div class="field"><label>เหตุผลที่ปรับ</label><input id="tsNote" type="text" maxlength="500" placeholder="ต้องระบุเมื่อปรับยอด" value="${esc(draftNote0)}"></div></div>
-          <div class="notice" style="margin-top:12px;align-items:center"><div><b>ยอดจ่ายสุทธิ (โดยประมาณ)</b><br><span class="sub">รายได้ − เบิก − ปกส. − ภาษี ณ ที่จ่าย − หักอื่น · ระบบคิดภาษีจริงตอนออกสลิป</span></div><b id="tsNet" style="font-size:22px;color:var(--blue-ink)">—</b></div>
+          <div class="notice" style="margin-top:12px;align-items:center"><div><b>ยอดจ่ายสุทธิ (โดยประมาณ)</b><br><span class="sub">รายได้ − เบิก − ปกส. − ภาษี ณ ที่จ่าย − หักอื่น · ระบบคิดภาษีจริงตอนออก${docLabel}</span></div><b id="tsNet" style="font-size:22px;color:var(--blue-ink)">—</b></div>
         </div>
       </div>`;
     const summary=el(`<div class="notice" style="flex-wrap:wrap;gap:12px"><span>ยอดก่อนปรับ · รายได้รวม <b>${fmtBaht(line.grossPay)}</b></span><span>หักเงินเบิกล่วงหน้า <b>${fmtBaht(adv)}</b></span><span>สุทธิ <b>${fmtBaht(line.netPay)}</b></span></div>`);
@@ -8740,7 +8742,7 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
     summary.append(el(`<span>OT <b>${fmtBaht(line.otGross||0)}</b></span><span>ประกันสังคม <b>${fmtBaht(sso)}</b></span><span>ภาษี <b>${fmtBaht(line.wht||0)}</b></span><span>หักอื่น <b>${fmtBaht(line.otherDeduction||0)}</b></span>`));
     if(line.advanceOwed>0)summary.append(el(`<span>เหลือหลังหัก <b>${fmtBaht(Math.max(0,line.advanceOwed-adv))}</b></span>`));
     body.querySelector(".ts-review-table-wrap").before(summary);
-    body.querySelector(".ts-review-table-note").textContent=snapshot?"งวดล็อกแล้ว · ดูเวลาได้อย่างเดียว ยอด OT บนเอกสารยึดตามงวดที่ล็อก":"เวลาสุทธิหลังหักพัก · ตรวจวันที่เกินกะ · กดบันทึกและออกสลิปเพื่อยืนยัน OT ที่แก้ไข";
+    body.querySelector(".ts-review-table-note").textContent=snapshot?"งวดล็อกแล้ว · ดูเวลาได้อย่างเดียว ยอด OT บนเอกสารยึดตามงวดที่ล็อก":"เวลาสุทธิหลังหักพัก · ตรวจวันที่เกินกะ · กดบันทึกและออก"+docLabel+"เพื่อยืนยัน OT ที่แก้ไข";
     if(snapshot){
       body.querySelectorAll(".ts-ot-cell").forEach(td=>td.textContent="—");
       body.querySelectorAll("tr").forEach(tr=>{if(tr.cells.length===8){tr.cells[5].hidden=true;tr.cells[7].hidden=true;}});
@@ -8800,7 +8802,7 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
         <div class="ts-tick-bar"><span id="tsOtSum"></span><span class="spacer"></span><button class="btn ok sm" id="tsOtSave" disabled>บันทึก OT</button></div>
         ${Number(line.advanceOwed||0)>0?`<label class="check ts-adv-tick"><input type="checkbox" id="tsAdvDeduct" ${line.advanceSkipped?"":"checked"}> หักเงินเบิกล่วงหน้างวดนี้ <b>${fmtBaht(line.advanceSkipped?line.advanceDue:line.advanceDeduction)}</b> <span class="sub">· ค้างอยู่ ${fmtBaht(line.advanceOwed)}${!line.advanceSkipped&&Number(line.advanceDeduction||0)<Number(line.advanceDue||0)?(Number(line.advanceDeduction||0)===0?` · <b style="color:#b45309">ค่าจ้างงวดนี้ไม่พอหักงวดละ ${fmtBaht(line.advanceDue)} · เลื่อนไปหักงวดหน้า</b>`:" · ค่าจ้างไม่พอ หักได้เท่านี้"):""}</span></label>`:""}
       </div></div>
-      <div class="panel" style="margin:12px 0 0"><div class="head"><b>รายการเพิ่ม / หักในสลิป</b><span class="sub" style="margin-left:8px">แสดงเป็นแถวแยกในสลิป</span></div><div class="body">
+      <div class="panel" style="margin:12px 0 0"><div class="head"><b>รายการเพิ่ม / หักใน${docLabel}</b><span class="sub" style="margin-left:8px">แสดงเป็นแถวแยกใน${docLabel}</span></div><div class="body">
         ${items.length?`<div class="run-items">${items.map(i=>`<div class="run-item"><span>${esc(i.label)}</span><b>${i.type==="earning"?"+":"−"}${fmtBaht(i.amount)}</b>${i.id?`<button class="btn sub sm" data-item-edit="${esc(i.id)}">แก้ไข</button><button class="btn sub sm" data-item-del="${esc(i.id)}">ลบ</button>`:""}</div>`).join("")}</div>`:(recs.length?"":'<p class="sub">ยังไม่มีรายการ</p>')}
         ${recs.length?`<div class="run-items" style="margin-top:6px">${recs.map(x=>`<div class="run-item"><span>${esc(x.label)} <span class="badge ${x.active?"good":"grey"}">${x.active?"ประจำทุกงวด":"หยุดไว้"}</span></span><b>${x.type==="earning"?"+":"−"}${fmtBaht(x.amount)}</b><button class="btn sub sm" data-rec-toggle="${esc(x.id)}">${x.active?"หยุด":"ใช้ต่อ"}</button><button class="btn sub sm" data-rec-del="${esc(x.id)}">ลบ</button></div>`).join("")}</div>`:""}
         <div class="grid2" style="margin-top:8px;grid-template-columns:2fr 1fr 1fr auto;align-items:end">
@@ -8937,6 +8939,7 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
       }catch(e){toast(e.message,"bad");}
     });
     const issue=el(`<button class="btn">บันทึกและออกสลิป</button>`);
+    if(docLabel==="บิล")issue.textContent="บันทึกและออกบิล";
     issue.title="การล็อกงวดมีผลกับทุกคนในกลุ่มนี้";
     if(period.periodBlocked || reviewDays.some(d=>d.status!=="complete" && (d.checkIn||d.checkOut) && !(d.date===todayISO() && d.checkIn && !d.checkOut))){
       issue.disabled=true;
@@ -8950,6 +8953,7 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
         :"ตรวจเวลาและ OT ให้ครบก่อนออกสลิป";
       if(notReviewed.length) issue.title="รอยืนยัน: "+notReviewed.map(l=>empName(l.employeeId)).join(", ")+" · การออกสลิปจะล็อกทั้งงวด";
     }
+    if(docLabel==="บิล"){ issue.textContent=issue.textContent.replaceAll("สลิป","บิล"); issue.title=issue.title.replaceAll("สลิป","บิล"); }
     issue.onclick=async()=>{
       if(issue.dataset.busy)return;
       issue.dataset.busy="1";saveBtn.disabled=true;issue.disabled=true;
@@ -8969,7 +8973,7 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
           await reopen();
           toast("ตรวจยอดล่าสุดและยืนยันผลตรวจก่อนล็อกทั้งงวด","bad");return;
         }
-        if(!confirm("ล็อกยอดทุกคนในกลุ่มนี้และออกสลิปรายคน? ยังไม่มีการจ่ายเงิน"))return;
+        if(!confirm("ล็อกยอดทุกคนในกลุ่มนี้และออก"+docLabel+"รายคน? ยังไม่มีการจ่ายเงิน"))return;
         const issued=await lockThenIssue(period,line.employeeId);
         if(changedOt&&!issued&&body.isConnected)await reopen();
       }catch(err){toast(err.message||"บันทึก OT ไม่สำเร็จ","bad");}
@@ -9109,7 +9113,7 @@ async function loadPayrollHistory(){
         <td>${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}</td>
         <td>${p.paymentStatus==="paid"?'<span class="badge good">จ่ายแล้ว</span>':'<span class="badge amber">ล็อกแล้ว · ยังไม่จ่าย</span>'}</td>
         <td>${fmtDateTime(p.lockedAt)}</td><td>${esc(p.lockedBy||"—")}</td>
-        <td><div class="row-actions"><button class="btn sub sm" data-pid="${esc(p.payrollId)}">ตรวจงวด / ออกสลิป</button>${p.paymentStatus!=="paid"?`<button class="btn ok sm" data-paid="${esc(p.payrollId)}">บันทึกว่าจ่ายแล้ว</button>`:`<span class="sub">${p.paidAt?fmtDateTime(p.paidAt):""}${p.paymentReference?" · ref "+esc(p.paymentReference):""}</span>`}${state.role==="owner"&&p.paymentStatus!=="paid"?`<button class="btn sub sm" data-unlock="${esc(p.payrollId)}">ปลดล็อก</button>`:""}</div></td></tr>`).join("")}</tbody></table>`
+        <td><div class="row-actions"><button class="btn sub sm" data-pid="${esc(p.payrollId)}">ตรวจงวด / ออก${p.payGroup==="outsource"?"บิล":"สลิป"}</button>${p.paymentStatus!=="paid"?`<button class="btn ok sm" data-paid="${esc(p.payrollId)}">บันทึกว่าจ่ายแล้ว</button>`:`<span class="sub">${p.paidAt?fmtDateTime(p.paidAt):""}${p.paymentReference?" · ref "+esc(p.paymentReference):""}</span>`}${state.role==="owner"&&p.paymentStatus!=="paid"?`<button class="btn sub sm" data-unlock="${esc(p.payrollId)}">ปลดล็อก</button>`:""}</div></td></tr>`).join("")}</tbody></table>`
       : `<div class="empty">ยังไม่มีงวดที่ล็อก</div>`;
     box.querySelectorAll("[data-pid]").forEach(b=>b.onclick=()=>viewSnapshot(b.dataset.pid));
     box.querySelectorAll("[data-unlock]").forEach(b=>b.onclick=()=>unlockPayrollDialog(b.dataset.unlock));
@@ -9149,8 +9153,8 @@ async function unlockPayrollDialog(payrollId){
     <div class="sub" style="line-height:1.8">ผลกระทบ:<br>
       · เงินเบิกที่หักในงวดนี้ <b>${fmtInt(imp.advancesReopened)}</b> รายการ จะกลับเป็นยอดค้างหัก<br>
       · รายการปรับยอดที่ใช้ในงวดนี้ <b>${fmtInt(imp.adjustmentsReopened)}</b> รายการ จะกลับเป็นรอเข้างวด<br>
-      · สลิปที่ออกไปแล้ว <b>${fmtInt(imp.payslipsVoided)}</b> ใบ จะถูกยกเลิก (ต้องออกใหม่หลังล็อกงวดใหม่)</div>
-    ${imp.payslipsVoided?`<label class="check"><input type="checkbox" id="ulAck"> เข้าใจแล้วว่าสลิปที่พนักงานได้รับไปแล้ว ${fmtInt(imp.payslipsVoided)} ใบ จะใช้ไม่ได้</label>`:""}
+      · เอกสารที่ออกไปแล้ว <b>${fmtInt(imp.payslipsVoided)}</b> ใบ จะถูกยกเลิก (ต้องออกใหม่หลังล็อกงวดใหม่)</div>
+    ${imp.payslipsVoided?`<label class="check"><input type="checkbox" id="ulAck"> เข้าใจแล้วว่าเอกสารที่ผู้รับได้รับแล้ว ${fmtInt(imp.payslipsVoided)} ใบ จะใช้ไม่ได้</label>`:""}
     <div class="field"><label for="ulReason">เหตุผลการปลดล็อก (บันทึกใน audit)</label><input id="ulReason" placeholder="เช่น แก้เวลาลงงานผิด วันที่ 12 พ.ย."></div>
   </div>`);
   const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
@@ -9168,34 +9172,35 @@ async function unlockPayrollDialog(payrollId){
 async function viewSnapshot(payrollId){
   try{
     const data=await api("admin_get_payroll",{payrollId});
+    const docLabel=data.payGroup==="outsource"?"บิล":"สลิป";
     const issueByEmployee=Object.fromEntries((data.payslipIssues||[]).map(x=>[x.employeeId,x]));
     const body=el(`<div></div>`);
-    body.append(el(`<div class="notice blue">${esc(data.payrollId)} · ${fmtDate(data.startDate)} – ${fmtDate(data.endDate)} · <b>${fmtBaht(data.totalGross)}</b><br><span class="sub">ล็อกยอดแล้วจาก Timesheet · ตรวจรายการแล้วออกสลิปได้ทันที</span></div>`));
+    body.append(el(`<div class="notice blue">${esc(data.payrollId)} · ${fmtDate(data.startDate)} – ${fmtDate(data.endDate)} · <b>${fmtBaht(data.totalGross)}</b><br><span class="sub">ล็อกยอดแล้วจาก Timesheet · ตรวจรายการแล้วออก${docLabel}ได้ทันที</span></div>`));
     const tbl=el(`<div style="max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:10px">
       <table><thead><tr><th>พนักงาน</th><th class="num">ปกติ</th><th class="num">OT</th><th class="num">รวม</th><th>เอกสาร</th></tr></thead>
       <tbody>${(data.lines||[]).map(l=>{const issue=issueByEmployee[l.employeeId]; return `<tr><td class="person">${esc(empName(l.employeeId))}<span class="sub">${esc(l.employeeId)}</span></td>
         <td class="num">${fmtHours(l.regularMinutes)}</td><td class="num">${fmtHours(l.otMinutes)}</td>
-        <td class="num"><b>${fmtBaht(l.grossPay)}</b></td><td>${issue?`<span class="badge good">ออกสลิปแล้ว · ${fmtDateTime(issue.issuedAt)} · #${issue.issueCount||1}</span>`:"<span class=\"sub\">ยังไม่ออกสลิป</span>"}<br><button class="btn sub sm" data-payslip="${esc(l.employeeId)}">${issue?"ตรวจเวลา / พิมพ์ซ้ำ":"ตรวจ Timesheet"}</button></td></tr>`;}).join("")}</tbody></table></div>`);
+        <td class="num"><b>${fmtBaht(l.grossPay)}</b></td><td>${issue?`<span class="badge good">ออก${docLabel}แล้ว · ${fmtDateTime(issue.issuedAt)} · #${issue.issueCount||1}</span>`:"<span class=\"sub\">ยังไม่ออก"+docLabel+"</span>"}<br><button class="btn sub sm" data-payslip="${esc(l.employeeId)}">${issue?"ตรวจเวลา / พิมพ์ซ้ำ":"ตรวจ Timesheet"}</button></td></tr>`;}).join("")}</tbody></table></div>`);
     body.append(tbl);
     const exp=el(`<button class="btn sub">ส่งออก CSV</button>`); exp.onclick=()=>exportCSV(data,"locked");
-    const register=el(`<button class="btn sub">เปิดทะเบียนสลิป</button>`); register.onclick=()=>viewPayslipRegister(payrollId);
+    const register=el(`<button class="btn sub">เปิดทะเบียน${docLabel}</button>`); register.onclick=()=>viewPayslipRegister(payrollId,docLabel);
     const outstanding=(data.lines||[]).filter(l=>!issueByEmployee[l.employeeId]);
     const all=el(`<button class="btn">${outstanding.length?"ออกเฉพาะที่เหลือ ("+outstanding.length+" ใบ)":"พิมพ์ซ้ำทุกคน"}</button>`); all.onclick=()=>withBtn(all,async()=>{ await issueAllPayslips(outstanding.length?{...data,lines:outstanding}:data); closeModal(); viewSnapshot(payrollId); });
-    const sheets=el('<button class="btn sub">ใบเวลา / สลิปหลายคน</button>');
+    const sheets=el('<button class="btn sub">ใบเวลา / ' + docLabel + 'หลายคน</button>');
     sheets.onclick=()=>batchSheets(data.lines,{start:data.startDate,end:data.endDate},data);
     const close=el(`<button class="btn">ปิด</button>`); close.onclick=closeModal;
     tbl.querySelectorAll("[data-payslip]").forEach(b=>b.onclick=()=>payrollTimesheetDialog(data.lines.find(l=>l.employeeId===b.dataset.payslip),{start:data.startDate,end:data.endDate},data));
-    openModal("ตรวจงวดและออกสลิป "+payrollId, body, [register, exp, sheets, close, all]);
+    openModal("ตรวจงวดและออก"+docLabel+" "+payrollId, body, [register, exp, sheets, close, all]);
   }catch(err){ toast(err.message,"bad"); }
 }
 
-async function viewPayslipRegister(payrollId){
+async function viewPayslipRegister(payrollId,docLabel="สลิป"){
   try{
     const data=await api("admin_list_payslip_issues",{payrollId});
     const rows=data.issues||[];
-    const body=el(`<div class="stack"><div class="notice blue">ทะเบียนสลิปของงวด <b>${esc(payrollId)}</b> · เก็บเฉพาะสลิปที่ออกจากยอดงวดที่ล็อกแล้ว</div>${rows.length?`<div style="max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:10px"><table><thead><tr><th>พนักงาน</th><th>ออกล่าสุด</th><th>ผู้ออก</th><th class="num">ครั้งที่พิมพ์</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="person">${esc(r.name)}<span class="sub">${esc(r.employeeId)}</span></td><td>${fmtDateTime(r.issuedAt)}</td><td>${esc(r.issuedBy||"—")}</td><td class="num">${r.issueCount||1}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">ยังไม่มีการออกสลิปในงวดนี้</div>`}</div>`);
+    const body=el(`<div class="stack"><div class="notice blue">ทะเบียน${docLabel}ของงวด <b>${esc(payrollId)}</b> · เก็บเฉพาะ${docLabel}ที่ออกจากยอดงวดที่ล็อกแล้ว</div>${rows.length?`<div style="max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:10px"><table><thead><tr><th>พนักงาน</th><th>ออกล่าสุด</th><th>ผู้ออก</th><th class="num">ครั้งที่พิมพ์</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="person">${esc(r.name)}<span class="sub">${esc(r.employeeId)}</span></td><td>${fmtDateTime(r.issuedAt)}</td><td>${esc(r.issuedBy||"—")}</td><td class="num">${r.issueCount||1}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">ยังไม่มีการออก${docLabel}ในงวดนี้</div>`}</div>`);
     const close=el(`<button class="btn">ปิด</button>`); close.onclick=closeModal;
-    openModal("ทะเบียนสลิป "+payrollId,body,[close]);
+    openModal("ทะเบียน"+docLabel+" "+payrollId,body,[close]);
   }catch(err){toast(err.message||"เปิดทะเบียนสลิปไม่สำเร็จ","bad");}
 }
 
