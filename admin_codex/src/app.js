@@ -6372,10 +6372,10 @@ async function renderSettings(){
       </div>
     </details>
     <div class="setting-group-label">คำสั่งที่ย้อนกลับไม่ได้</div>
-    <div class="panel" style="border-color:#fecaca"><div class="head"><h2>เก็บเวลาเช็กอิน/เอาต์ 6 เดือน</h2><span class="sub" style="margin-left:8px">Archive ลงเครื่องก่อนล้างข้อมูลเก่า (การล้างย้อนกลับไม่ได้)</span>
+    <div class="panel" style="border-color:#fecaca"><div class="head"><h2>เก็บเวลาเช็กอิน/เอาต์ 1 ปี</h2><span class="sub" style="margin-left:8px">Archive ลงเครื่องก่อนล้างข้อมูลเก่า (การล้างย้อนกลับไม่ได้)</span>
       <div class="spacer"></div><button class="btn sub sm" id="readAttendanceArchive">อ่านไฟล์ Archive</button><button class="btn sm" id="createAttendanceArchive">สร้าง Archive</button></div>
-      <div class="body"><p class="sub" style="margin:0">ฐานข้อมูลเก็บเวลาเข้า–ออกย้อนหลัง 6 เดือนเท่านั้น ข้อมูลที่เก่ากว่านั้นต้องดาวน์โหลดเป็นไฟล์ JSON ลงเครื่องและเลือกไฟล์กลับมาเพื่อตรวจสอบก่อนระบบอนุญาตให้ล้าง</p>
-      <input id="verifyAttendanceArchiveFile" type="file" accept="application/json,.json" style="display:none"><div class="notice blue" id="attendanceArchiveStatus" style="margin-top:12px">ยังไม่ได้สร้าง Archive ในรอบนี้</div><div class="toolbar" style="margin-top:12px"><button class="btn danger sm" id="purgeOldAttendance" disabled>ล้างเวลาเกิน 6 เดือน</button></div></div>
+      <div class="body"><p class="sub" style="margin:0">ฐานข้อมูลเก็บเวลาเข้า–ออกย้อนหลัง 1 ปีเท่านั้น ข้อมูลที่เก่ากว่านั้นต้องดาวน์โหลดเป็นไฟล์ JSON ลงเครื่องและเลือกไฟล์กลับมาเพื่อตรวจสอบก่อนระบบอนุญาตให้ล้าง</p>
+      <input id="verifyAttendanceArchiveFile" type="file" accept="application/json,.json" style="display:none"><div class="notice blue" id="attendanceArchiveStatus" style="margin-top:12px">ยังไม่ได้สร้าง Archive ในรอบนี้</div><div class="toolbar" style="margin-top:12px"><button class="btn danger sm" id="purgeOldAttendance" disabled>ล้างเวลาเกิน 1 ปี</button></div></div>
     </div>
     <details class="settings-danger-fold"><summary>แสดงคำสั่งล้างข้อมูลทั้งหมด (ใช้เมื่อเริ่มใช้งานจริงเท่านั้น)</summary>
     <div class="panel" style="border-color:#fecaca"><div class="head"><h2 style="color:#b91c1c">เริ่มเก็บข้อมูลใหม่</h2><span class="sub" style="margin-left:8px">ล้างเฉพาะข้อมูลปฏิบัติการแบบถาวร</span>
@@ -6677,9 +6677,9 @@ function openAttendanceArchiveReader(){
 }
 function purgeOldAttendanceDialog(){
   if(!attendanceArchiveSession?.verified){ toast("ต้องดาวน์โหลดและตรวจไฟล์ Archive ก่อน","bad"); return; }
-  const body=el(`<div><div class="notice" style="border-color:#fecaca;background:#fff7f7;color:#991b1b"><b>ล้างเวลาเข้าออกที่เกิน 6 เดือน</b><br>Archive ได้รับการตรวจแล้ว ${fmtInt(attendanceArchiveSession.recordCount)} รายการ · ระบบจะลบเฉพาะรายการก่อน ${fmtDateTime(attendanceArchiveSession.cutoff)}</div></div>`);
+  const body=el(`<div><div class="notice" style="border-color:#fecaca;background:#fff7f7;color:#991b1b"><b>ล้างเวลาเข้าออกที่เกิน 1 ปี</b><br>Archive ได้รับการตรวจแล้ว ${fmtInt(attendanceArchiveSession.recordCount)} รายการ · ระบบจะลบเฉพาะรายการก่อน ${fmtDateTime(attendanceArchiveSession.cutoff)}</div></div>`);
   body.append(field("รหัสผ่าน Owner",`<input id="purgeAttendancePassword" type="password" autocomplete="current-password">`));
-  body.append(field("ข้อความยืนยัน",`<input id="purgeAttendancePhrase" type="text" placeholder="พิมพ์ PURGE 6 MONTHS">`));
+  body.append(field("ข้อความยืนยัน",`<input id="purgeAttendancePhrase" type="text" placeholder="พิมพ์ PURGE 1 YEAR">`));
   const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
   const purge=el(`<button class="btn danger">ล้างเวลาเก่า</button>`);
   purge.onclick=()=>withBtn(purge,async()=>{
@@ -6688,7 +6688,7 @@ function purgeOldAttendanceDialog(){
       attendanceArchiveSession=null; clearApiReadCache(); closeModal(); const b=$("#attendanceArchiveStatus"); if(b)b.textContent=r.message||"ล้างเวลาเก่าแล้ว"; const pb=$("#purgeOldAttendance"); if(pb)pb.disabled=true; toast(r.message||"ล้างเวลาเก่าแล้ว","good");
     }catch(err){ toast(err.message||"ล้างเวลาเก่าไม่สำเร็จ","bad"); }
   });
-  openModal("ยืนยันล้างเวลาเกิน 6 เดือน",body,[cancel,purge]);
+  openModal("ยืนยันล้างเวลาเกิน 1 ปี",body,[cancel,purge]);
 }
 
 /* ---------- reusable sortable table ---------- */

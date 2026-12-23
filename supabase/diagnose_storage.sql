@@ -14,6 +14,6 @@ order by pg_total_relation_size(c.oid) desc;
 
 -- Count the business records that Minimal-data mode intentionally preserves.
 select 'employees' as source, count(*) as rows from employees
-union all select 'attendance_log (last 6 months)', count(*) from attendance_log where event_time >= now() - interval '6 months'
-union all select 'attendance_log (older)', count(*) from attendance_log where event_time < now() - interval '6 months'
+union all select 'attendance_log (last 1 year)', count(*) from attendance_log where event_time >= now() - interval '1 year'
+union all select 'attendance_log (older)', count(*) from attendance_log where event_time < now() - interval '1 year'
 union all select 'audit_log', count(*) from audit_log;

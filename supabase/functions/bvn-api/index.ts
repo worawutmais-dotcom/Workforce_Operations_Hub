@@ -1487,18 +1487,18 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     await db.from("admin_sessions").update({ status: "revoked" }).neq("token_hash", String(p.adminToken || "")).eq("status", "active");
     return reply(true, "ล้างข้อมูลปฏิบัติการแล้ว", { result: result || {} });
   },
-  // Six-month attendance retention: the archive content goes straight to the
+  // One-year attendance retention: the archive content goes straight to the
   // browser for a local download.  The database stores only a short-lived
   // checksum challenge, never a second copy of the attendance data.
   async admin_create_attendance_archive(p) {
     const a = await verify(p.adminToken, ["owner"]);
-    const cutoff = new Date(Date.now() - 183 * 86400000).toISOString();
+    const cutoff = new Date(Date.now() - 366 * 86400000).toISOString();
     const rows = await attendanceBefore(cutoff);
     const { data: people } = await db.from("employees").select("employee_id,name,role,status,national_id,phone").order("employee_id");
     const archiveId = crypto.randomUUID();
     const archive = {
       format: "BVN-ATTENDANCE-ARCHIVE/1", archiveId, generatedAt: nowISO(), cutoff,
-      description: "เวลาเช็กอิน/เช็กเอาต์ที่เก่ากว่า 6 เดือน", employees: people || [], attendance: rows,
+      description: "เวลาเช็กอิน/เช็กเอาต์ที่เก่ากว่า 1 ปี", employees: people || [], attendance: rows,
     };
     const content = JSON.stringify(archive, null, 2);
     const sha256 = await sha256Hex(content);
@@ -1518,7 +1518,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   },
   async admin_purge_attendance_before_cutoff(p) {
     const a = await verify(p.adminToken, ["owner"]);
-    if (String(p.confirmation || "").trim().toUpperCase() !== "PURGE 6 MONTHS") return reply(false, "พิมพ์ PURGE 6 MONTHS เพื่อยืนยัน");
+    if (String(p.confirmation || "").trim().toUpperCase() !== "PURGE 1 YEAR") return reply(false, "พิมพ์ PURGE 1 YEAR เพื่อยืนยัน");
     const archiveId = String(p.archiveId || "");
     const { data: challenge } = await db.from("attendance_archive_challenges").select("*").eq("archive_id", archiveId).eq("requested_by", a.username).eq("status", "verified").maybeSingle();
     if (!challenge || new Date(challenge.expires_at).getTime() < Date.now()) return reply(false, "ยังไม่ได้ยืนยันไฟล์สำรอง หรือรายการหมดอายุ");
@@ -1527,7 +1527,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const { error } = await db.from("attendance_log").delete().lt("event_time", String(challenge.cutoff_at));
     if (error) return reply(false, "ล้างเวลาเก่าไม่สำเร็จ: " + error.message);
     await db.from("attendance_archive_challenges").delete().eq("archive_id", archiveId);
-    return reply(true, "ล้างเวลาเกิน 6 เดือนแล้ว", { removedRecords: challenge.record_count, cutoff: challenge.cutoff_at });
+    return reply(true, "ล้างเวลาเกิน 1 ปีแล้ว", { removedRecords: challenge.record_count, cutoff: challenge.cutoff_at });
   },
   async admin_get_invoice_settings(p) {
     await verify(p.adminToken, FIN);
