@@ -5356,27 +5356,6 @@ html #page-people #pList .employee-meta{white-space:normal;overflow-wrap:anywher
 .pm-type-filter button.active{background:var(--brand,#259b24);border-color:var(--brand,#259b24);color:#fff}
 .pm-type-filter button:disabled{opacity:.45;cursor:default}
 .pm-type-filter button:focus-visible{outline:2px solid var(--brand,#259b24);outline-offset:2px}
-.ac-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.ac-stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
-.ac-stat b{font-size:22px;line-height:1.1}.ac-stat span{font-size:12px;color:var(--muted)}
-.ac-stat.must b{color:#c2410c}.ac-stat.warn b{color:#b45309}.ac-stat.ok b{color:#15803d}
-.ac-table td{vertical-align:top}.ac-chip{display:inline-block;margin:0 4px 4px 0;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}
-.ac-chip.must{background:#fde8e1;color:#9a3412}.ac-chip.warn{background:#fef3c7;color:#92400e}.ac-chip.ok{background:#dcfce7;color:#166534}
-tr.ac-must td:first-child{box-shadow:inset 3px 0 0 #ea580c}tr.ac-warn td:first-child{box-shadow:inset 3px 0 0 #f59e0b}tr.ac-ok td:first-child{box-shadow:inset 3px 0 0 #16a34a}
-:root[data-theme="dark"] .ac-chip.must{background:#4a1d0c;color:#fdba74}:root[data-theme="dark"] .ac-chip.warn{background:#3f2e07;color:#fcd34d}:root[data-theme="dark"] .ac-chip.ok{background:#0f3b1f;color:#86efac}
-.ac-sumgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.ac-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.ac-box h4{margin:0 0 6px;font-size:13px}
-.ac-li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:13px}.ac-li b{font-variant-numeric:tabular-nums;white-space:nowrap}
-.ac-li.strong{border-top:1px solid var(--line);margin-top:3px;padding-top:5px}.ac-li.total{border-top:2px solid var(--line);margin-top:4px;padding-top:6px;font-size:14px}
-@media (max-width:760px){.ac-sumgrid,.ac-summary{grid-template-columns:1fr 1fr}}
-.ac-ot-list{display:flex;flex-direction:column;gap:4px;margin-top:6px}
-.ac-ot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 8px;border:1px dashed var(--line);border-radius:8px;font-size:12px;cursor:pointer}
-.ac-ot:has(input[data-ac-ot]:checked){border-style:solid;border-color:#86c98a;background:#f2fbf2}
-.ac-ot.is-reject:has(input[data-ac-ot]:checked){border-color:#f2b38a;background:#fff6ef}
-.ac-ot-d{font-weight:700}.ac-ot-give input{width:64px;min-height:26px;padding:2px 6px}.ac-ot-tag{color:#9a3412;font-weight:600}
-.ac-ot-all{margin-right:auto}
-:root[data-theme="dark"] .ac-ot:has(input[data-ac-ot]:checked){background:#12301a;border-color:#2f7d3a}
-:root[data-theme="dark"] .ac-ot.is-reject:has(input[data-ac-ot]:checked){background:#3a1f0e;border-color:#9a4a1a}
 
 @media screen {
   html:root #app :is(.settings-holiday-panel,.bonus-list) table {min-width:0!important;width:100%}
@@ -5408,31 +5387,6 @@ tr.ac-must td:first-child{box-shadow:inset 3px 0 0 #ea580c}tr.ac-warn td:first-c
 }
 
 /* Period review and staff selection */
-html:root #scrim #modal:has(.ac-review){width:min(1160px,94vw)!important;max-width:96vw!important}
-#modal .ac-review :is(.ac-pick,.ac-scope){display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-#modal .ac-review .ac-scope span{color:var(--muted)}
-html:root #scrim #modal .ac-pick button[aria-pressed=true]{background:#00685e!important;border-color:#00685e!important;color:white!important}
-#modal .ac-review input[type=search]{width:100%;margin-bottom:8px}
-#modal .ac-people{overflow:auto;max-height:48dvh}
-html:root #scrim #modal .ac-people label:not([hidden]){display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center;cursor:pointer;padding:9px;border-bottom:1px solid var(--line)}
-#modal .ac-people [hidden]{display:none!important}
-#modal .ac-review input[type=checkbox]{width:18px!important;height:18px!important;min-height:0!important;margin:0;accent-color:#00867a}
-#modal .ac-review .table-wrap{overflow:auto;max-height:48dvh}
-html:root #scrim #modal .ac-review table.ac-table{width:100%;min-width:740px!important;table-layout:fixed}
-html:root #scrim #modal .ac-review .ac-table :is(td,th){padding:8px!important;white-space:normal!important;height:auto!important;vertical-align:middle;overflow-wrap:anywhere}
-#modal .ac-table th:first-child{width:25%}
-#modal .ac-table th:nth-child(3){width:16%;text-align:right}
-#modal .ac-table th:last-child{width:160px}
-html:root #scrim #modal .ac-review .ac-table .num{white-space:nowrap!important;text-align:right;font-variant-numeric:tabular-nums}
-html:root #scrim #modal .ac-review :is(.ac-chip,.ac-li,.ac-stat span,.ac-box h4,.ac-ot,.ac-scope){font-size:15px!important;line-height:1.5!important;white-space:normal}
-#modal .ac-review .ac-chip{border-radius:7px}
-#modal .ac-review .ac-li{flex-wrap:wrap}
-#modal .ac-review .ac-li b{margin-left:auto}
-#modal .ac-review :is(.ac-stat,.ac-box){min-width:0}
-:root[data-theme=dark] #modal .ac-review .ac-stat.must b{color:#ffb59e}
-:root[data-theme=dark] #modal .ac-review .ac-stat.warn b{color:#ffdb87}
-:root[data-theme=dark] #modal .ac-review .ac-stat.ok b{color:#77ebbc}
-@media(max-width:760px){#modal .ac-review .ac-sumgrid{grid-template-columns:1fr}}
 
 /* ---- รอบจ่าย (owner 2026-12-23) ---- */
 #dashRounds[hidden]{display:none!important}
@@ -5488,3 +5442,27 @@ html:root #app #page-dashboard .bonus-panel>p.sub{font-size:12px!important;line-
 #modal .ob-outs[hidden]{display:none!important}
 @media(max-width:560px){#modal .ob-kinds{grid-template-columns:1fr}}
 #page-owner #showIssues[hidden]{display:none!important}
+
+/* Fewer buttons (owner 2026-12-23): one period list, two menus, plain numbers */
+.pay-pick{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+.pay-pick .pay-group-bar{margin:0;min-width:0;max-width:100%}
+.pay-pick .spacer{flex:1}
+.pay-pick-period{display:grid;gap:3px;font-size:12px;font-weight:600;color:var(--muted)}
+.pay-pick-period select{min-width:230px;min-height:36px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:14px}
+.pay-pick .payroll-custom-range{flex-basis:100%}
+.payroll-foot-note{border-top:1px solid var(--line);padding:12px 14px}
+#page-payroll .payroll-state{cursor:default}
+#page-dashboard .bento-kpi.is-plain{cursor:default}
+#page-dashboard .bento-kpi.is-plain:hover{border-color:var(--line)}
+#page-owner .timesheet-page-head{flex-wrap:wrap;gap:10px}
+#page-owner .sheet-tools{display:flex;flex-wrap:wrap;gap:6px}
+#page-owner .sheet-pick{max-width:250px;min-height:34px;border:0;background:transparent;color:inherit;font:inherit;font-weight:600;text-align:center}
+html:root #page-settings .settings-payroll-check-actions .ready-mark{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;font-size:12px}
+#page-settings .ready-mark span{display:grid;place-items:center;width:20px;height:20px}
+#page-settings .ready-mark svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+#page-settings .ready-mark b{font-weight:600;white-space:nowrap}
+#page-settings .ready-mark em{font-style:normal;font-weight:700;color:var(--muted)}
+#page-settings .ready-mark.is-set em{color:#17784f}
+:root[data-theme="dark"] #page-settings .ready-mark.is-set em{color:#77ebbc}
+:root[data-theme="dark"] .pay-pick-period select{background:var(--dark-raised);border-color:var(--dark-line);color:#f1f7ff}
+@media(max-width:620px){.pay-pick .pay-group-bar,.pay-pick .pay-group-tabs{width:100%}.pay-pick .pay-group-tabs button{flex:1 1 auto}.pay-pick-period,.pay-pick-period select{width:100%}.pay-pick .spacer{display:none}.pay-pick .btn{flex:1 1 auto}#page-settings #settingsReady{flex-wrap:wrap}}

@@ -15,15 +15,20 @@ const check = (kind, date, start, end) => {
 check('current', '2026-11-18', '2026-11-01', '2026-11-18');
 check('previous', '2026-11-18', '2026-10-01', '2026-10-31');
 check('previous', '2026-01-05', '2025-12-01', '2025-12-31');
-if (typeof context.defaultPayrollPeriod !== 'function') throw new Error('PAYROLL_PERIOD_POLICY=FAIL default payroll period helper missing');
-if (context.defaultPayrollPeriod('2026-12-01') !== 'previous') throw new Error('PAYROLL_PERIOD_POLICY=FAIL first day must open the completed previous month');
-if (context.defaultPayrollPeriod('2026-12-02') !== 'previous') throw new Error('PAYROLL_PERIOD_POLICY=FAIL later dates must also open the completed previous month');
-if (context.defaultPayrollPeriod('2026-11-18') !== 'previous') throw new Error('PAYROLL_PERIOD_POLICY=FAIL Payroll must always start with the completed previous month');
 if (typeof context.payrollMonthRange !== 'function') throw new Error('PAYROLL_PERIOD_POLICY=FAIL month picker helper missing');
 const november = context.payrollMonthRange('2026-11');
 if (!november || november.start !== '2026-11-01' || november.end !== '2026-11-30') throw new Error('PAYROLL_PERIOD_POLICY=FAIL selected month must use its complete month');
 const february = context.payrollMonthRange('2028-02');
 if (!february || february.start !== '2028-02-01' || february.end !== '2028-02-29') throw new Error('PAYROLL_PERIOD_POLICY=FAIL selected leap month must include 29 days');
+// The next run keeps the shape of the current one, so an item saved for it is
+// stored with the exact dates that run will use.
+const runs = html.match(/const prAdd=[^\n]*/)[0].replace('const prAdd=','var prAdd=') + html.match(/function nextPayRuns[\s\S]*?\n\}/)[0];
+const nextOf = (weekly, start, end, n) => { context.payWeekly = () => weekly; vm.runInContext(runs, context); return context.nextPayRuns({start,end},n).map(p=>p.start+'..'+p.end).join(' '); };
+const same = (label, actual, expected) => { if (actual !== expected) throw new Error(`PAYROLL_PERIOD_POLICY=FAIL ${label}: ${actual}`); };
+same('week', nextOf(true,'2026-12-21','2026-12-27',2), '2026-12-28..2027-01-03 2027-01-04..2027-01-10');
+same('month', nextOf(false,'2026-12-01','2026-12-31',2), '2027-01-01..2027-01-31 2027-02-01..2027-02-28');
+same('first half', nextOf(false,'2026-12-01','2026-12-15',2), '2026-12-16..2026-12-31 2027-01-01..2027-01-15');
+same('odd range', nextOf(false,'2026-12-03','2026-12-09',2), '');
 console.log('PAYROLL_PERIOD_POLICY=PASS');
 
 const handoff = html.match(/function reviewPayrollRange[\s\S]*?function go\(page\)/)[0];

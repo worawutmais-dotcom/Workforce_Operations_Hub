@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-Qjuh0r3mPxMeBksdwhhPlGSRtnpdTfFmQunSbuDtAno=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-5T6k3nrn9iXxgcT8+pb/jhmqaa8rn97SCI+q9aE5vzw=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5371,27 +5371,6 @@ html #page-people #pList .employee-meta{white-space:normal;overflow-wrap:anywher
 .pm-type-filter button.active{background:var(--brand,#259b24);border-color:var(--brand,#259b24);color:#fff}
 .pm-type-filter button:disabled{opacity:.45;cursor:default}
 .pm-type-filter button:focus-visible{outline:2px solid var(--brand,#259b24);outline-offset:2px}
-.ac-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.ac-stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
-.ac-stat b{font-size:22px;line-height:1.1}.ac-stat span{font-size:12px;color:var(--muted)}
-.ac-stat.must b{color:#c2410c}.ac-stat.warn b{color:#b45309}.ac-stat.ok b{color:#15803d}
-.ac-table td{vertical-align:top}.ac-chip{display:inline-block;margin:0 4px 4px 0;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}
-.ac-chip.must{background:#fde8e1;color:#9a3412}.ac-chip.warn{background:#fef3c7;color:#92400e}.ac-chip.ok{background:#dcfce7;color:#166534}
-tr.ac-must td:first-child{box-shadow:inset 3px 0 0 #ea580c}tr.ac-warn td:first-child{box-shadow:inset 3px 0 0 #f59e0b}tr.ac-ok td:first-child{box-shadow:inset 3px 0 0 #16a34a}
-:root[data-theme="dark"] .ac-chip.must{background:#4a1d0c;color:#fdba74}:root[data-theme="dark"] .ac-chip.warn{background:#3f2e07;color:#fcd34d}:root[data-theme="dark"] .ac-chip.ok{background:#0f3b1f;color:#86efac}
-.ac-sumgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.ac-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.ac-box h4{margin:0 0 6px;font-size:13px}
-.ac-li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:13px}.ac-li b{font-variant-numeric:tabular-nums;white-space:nowrap}
-.ac-li.strong{border-top:1px solid var(--line);margin-top:3px;padding-top:5px}.ac-li.total{border-top:2px solid var(--line);margin-top:4px;padding-top:6px;font-size:14px}
-@media (max-width:760px){.ac-sumgrid,.ac-summary{grid-template-columns:1fr 1fr}}
-.ac-ot-list{display:flex;flex-direction:column;gap:4px;margin-top:6px}
-.ac-ot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 8px;border:1px dashed var(--line);border-radius:8px;font-size:12px;cursor:pointer}
-.ac-ot:has(input[data-ac-ot]:checked){border-style:solid;border-color:#86c98a;background:#f2fbf2}
-.ac-ot.is-reject:has(input[data-ac-ot]:checked){border-color:#f2b38a;background:#fff6ef}
-.ac-ot-d{font-weight:700}.ac-ot-give input{width:64px;min-height:26px;padding:2px 6px}.ac-ot-tag{color:#9a3412;font-weight:600}
-.ac-ot-all{margin-right:auto}
-:root[data-theme="dark"] .ac-ot:has(input[data-ac-ot]:checked){background:#12301a;border-color:#2f7d3a}
-:root[data-theme="dark"] .ac-ot.is-reject:has(input[data-ac-ot]:checked){background:#3a1f0e;border-color:#9a4a1a}
 
 @media screen {
   html:root #app :is(.settings-holiday-panel,.bonus-list) table {min-width:0!important;width:100%}
@@ -5423,31 +5402,6 @@ tr.ac-must td:first-child{box-shadow:inset 3px 0 0 #ea580c}tr.ac-warn td:first-c
 }
 
 /* Period review and staff selection */
-html:root #scrim #modal:has(.ac-review){width:min(1160px,94vw)!important;max-width:96vw!important}
-#modal .ac-review :is(.ac-pick,.ac-scope){display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-#modal .ac-review .ac-scope span{color:var(--muted)}
-html:root #scrim #modal .ac-pick button[aria-pressed=true]{background:#00685e!important;border-color:#00685e!important;color:white!important}
-#modal .ac-review input[type=search]{width:100%;margin-bottom:8px}
-#modal .ac-people{overflow:auto;max-height:48dvh}
-html:root #scrim #modal .ac-people label:not([hidden]){display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center;cursor:pointer;padding:9px;border-bottom:1px solid var(--line)}
-#modal .ac-people [hidden]{display:none!important}
-#modal .ac-review input[type=checkbox]{width:18px!important;height:18px!important;min-height:0!important;margin:0;accent-color:#00867a}
-#modal .ac-review .table-wrap{overflow:auto;max-height:48dvh}
-html:root #scrim #modal .ac-review table.ac-table{width:100%;min-width:740px!important;table-layout:fixed}
-html:root #scrim #modal .ac-review .ac-table :is(td,th){padding:8px!important;white-space:normal!important;height:auto!important;vertical-align:middle;overflow-wrap:anywhere}
-#modal .ac-table th:first-child{width:25%}
-#modal .ac-table th:nth-child(3){width:16%;text-align:right}
-#modal .ac-table th:last-child{width:160px}
-html:root #scrim #modal .ac-review .ac-table .num{white-space:nowrap!important;text-align:right;font-variant-numeric:tabular-nums}
-html:root #scrim #modal .ac-review :is(.ac-chip,.ac-li,.ac-stat span,.ac-box h4,.ac-ot,.ac-scope){font-size:15px!important;line-height:1.5!important;white-space:normal}
-#modal .ac-review .ac-chip{border-radius:7px}
-#modal .ac-review .ac-li{flex-wrap:wrap}
-#modal .ac-review .ac-li b{margin-left:auto}
-#modal .ac-review :is(.ac-stat,.ac-box){min-width:0}
-:root[data-theme=dark] #modal .ac-review .ac-stat.must b{color:#ffb59e}
-:root[data-theme=dark] #modal .ac-review .ac-stat.warn b{color:#ffdb87}
-:root[data-theme=dark] #modal .ac-review .ac-stat.ok b{color:#77ebbc}
-@media(max-width:760px){#modal .ac-review .ac-sumgrid{grid-template-columns:1fr}}
 
 /* ---- รอบจ่าย (owner 2026-12-23) ---- */
 #dashRounds[hidden]{display:none!important}
@@ -5503,6 +5457,30 @@ html:root #app #page-dashboard .bonus-panel>p.sub{font-size:12px!important;line-
 #modal .ob-outs[hidden]{display:none!important}
 @media(max-width:560px){#modal .ob-kinds{grid-template-columns:1fr}}
 #page-owner #showIssues[hidden]{display:none!important}
+
+/* Fewer buttons (owner 2026-12-23): one period list, two menus, plain numbers */
+.pay-pick{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+.pay-pick .pay-group-bar{margin:0;min-width:0;max-width:100%}
+.pay-pick .spacer{flex:1}
+.pay-pick-period{display:grid;gap:3px;font-size:12px;font-weight:600;color:var(--muted)}
+.pay-pick-period select{min-width:230px;min-height:36px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:14px}
+.pay-pick .payroll-custom-range{flex-basis:100%}
+.payroll-foot-note{border-top:1px solid var(--line);padding:12px 14px}
+#page-payroll .payroll-state{cursor:default}
+#page-dashboard .bento-kpi.is-plain{cursor:default}
+#page-dashboard .bento-kpi.is-plain:hover{border-color:var(--line)}
+#page-owner .timesheet-page-head{flex-wrap:wrap;gap:10px}
+#page-owner .sheet-tools{display:flex;flex-wrap:wrap;gap:6px}
+#page-owner .sheet-pick{max-width:250px;min-height:34px;border:0;background:transparent;color:inherit;font:inherit;font-weight:600;text-align:center}
+html:root #page-settings .settings-payroll-check-actions .ready-mark{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;font-size:12px}
+#page-settings .ready-mark span{display:grid;place-items:center;width:20px;height:20px}
+#page-settings .ready-mark svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+#page-settings .ready-mark b{font-weight:600;white-space:nowrap}
+#page-settings .ready-mark em{font-style:normal;font-weight:700;color:var(--muted)}
+#page-settings .ready-mark.is-set em{color:#17784f}
+:root[data-theme="dark"] #page-settings .ready-mark.is-set em{color:#77ebbc}
+:root[data-theme="dark"] .pay-pick-period select{background:var(--dark-raised);border-color:var(--dark-line);color:#f1f7ff}
+@media(max-width:620px){.pay-pick .pay-group-bar,.pay-pick .pay-group-tabs{width:100%}.pay-pick .pay-group-tabs button{flex:1 1 auto}.pay-pick-period,.pay-pick-period select{width:100%}.pay-pick .spacer{display:none}.pay-pick .btn{flex:1 1 auto}#page-settings #settingsReady{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -6177,8 +6155,7 @@ function go(page){
   if(state.page==="owner" && page==="payroll") _payrollLastRange=timesheetPayrollRange();
   if(state.page==="payroll" && page==="owner"){
     const start=$("#pStart")?.value,end=$("#pEnd")?.value;
-    if(!start||!end||start>end){ toast("ตรวจสอบช่วงวันที่ก่อนตรวจเวลา","bad");return; }
-    reviewPayrollRange(start,end);
+    if(start&&end&&start<=end) reviewPayrollRange(start,end);
   }
   state.page=page;
   // Keep the URL hash in sync so Back/Forward, refresh and shared deep-links work.
@@ -6531,12 +6508,12 @@ function dashboardTeamCalendarHtml(month, team, attendanceDays, workdays, leaves
   }).join("");
   const matrixHtml=`<div class="team-matrix-wrap"><table class="team-matrix"><thead><tr><th class="tm-name">พนักงาน</th>${matrixHead}</tr></thead><tbody>${matrixRows||`<tr><td colspan="${last+1}">ยังไม่มีพนักงาน</td></tr>`}</tbody></table><div class="team-matrix-legend"><span class="m-ok">✓ ครบ</span><span class="m-run">● กำลังทำงาน</span><span class="m-warn">! ไม่เช็กเอาต์</span><span class="m-warn m-miss">✕ ขาด</span><span class="m-leave">ลา</span><span class="m-off">– วันหยุด</span></div></div>`;
   const eventDetails=`<section class="calendar-event-details" aria-label="รายละเอียดวันหยุด OT และลา"><div class="calendar-event-head"><b>เดือนนี้มีใครลาวันไหน</b><span>วันหยุด · OT · การลา</span></div>${eventRows||`<div class="calendar-event-empty">ไม่มีวันหยุด, OT หรือการลาในเดือนนี้</div>`}</section>`;
-  return `<section class="panel dashboard-team-calendar team-calendar-split" aria-label="ปฏิทินทีม"><div class="head"><div><b>ปฏิทินทีม</b><span class="team-cal-presence">วันนี้มาเข้างาน <strong>${fmtInt(presentToday)}/${fmtInt(team.length)}</strong> คน</span><span class="team-cal-today-leave">วันนี้มีคนลา <strong>${fmtInt(todayLeaveCount)}</strong> คน</span><span class="sub" style="margin-left:8px">คลิกดูทีม · คลิกขวาเพื่อกำหนด OT</span></div><div class="spacer"></div>${state.role==="owner"?`<button class="btn sub sm" id="planOt">จัดการ OT</button>`:""}<div class="team-cal-viewtoggle" role="group" aria-label="มุมมองปฏิทิน"><button type="button" data-team-cal-view="month">ปฏิทิน</button><button type="button" data-team-cal-view="matrix">รายคน</button></div><div class="team-cal-head"><button class="btn sub sm" data-team-cal-nav="prev" aria-label="เดือนก่อน">‹</button><b class="team-cal-label">${CAL_TH_MON[m]} ${y+543}</b><button class="btn sub sm" data-team-cal-nav="next" aria-label="เดือนถัดไป">›</button></div></div><div class="body team-cal-split-body"><div class="team-cal-month"><div class="team-cal-summary-line"><span>วันทำงาน <b>${fmtInt(mWorkdays)}</b></span><span class="s-ok">ครบ <b>${fmtInt(mComplete)}</b></span>${mRunning?`<span class="s-run">กำลังทำงาน <b>${fmtInt(mRunning)}</b></span>`:""}<span class="s-warn">ต้องตรวจ <b>${fmtInt(mReview)}</b></span><span class="s-leave">ลา <b>${fmtInt(monthLeave)}</b> คน-วัน</span><span class="s-ot">เปิด OT <b>${fmtInt(mOtConfigured)}</b> วัน</span></div><div class="team-cal-view-month"><div class="team-cal-grid">${grid}</div></div><div class="team-cal-view-matrix">${matrixHtml}</div>${eventDetails}</div></div></section>`;
+  return `<section class="panel dashboard-team-calendar team-calendar-split" aria-label="ปฏิทินทีม"><div class="head"><div><b>ปฏิทินทีม</b><span class="team-cal-presence">วันนี้มาเข้างาน <strong>${fmtInt(presentToday)}/${fmtInt(team.length)}</strong> คน</span><span class="team-cal-today-leave">วันนี้มีคนลา <strong>${fmtInt(todayLeaveCount)}</strong> คน</span><span class="sub" style="margin-left:8px">คลิกดูทีม · คลิกขวาเพื่อกำหนด OT</span></div><div class="spacer"></div><div class="team-cal-viewtoggle" role="group" aria-label="มุมมองปฏิทิน"><button type="button" data-team-cal-view="month">ปฏิทิน</button><button type="button" data-team-cal-view="matrix">รายคน</button></div><div class="team-cal-head"><button class="btn sub sm" data-team-cal-nav="prev" aria-label="เดือนก่อน">‹</button><b class="team-cal-label">${CAL_TH_MON[m]} ${y+543}</b><button class="btn sub sm" data-team-cal-nav="next" aria-label="เดือนถัดไป">›</button></div></div><div class="body team-cal-split-body"><div class="team-cal-month"><div class="team-cal-summary-line"><span>วันทำงาน <b>${fmtInt(mWorkdays)}</b></span><span class="s-ok">ครบ <b>${fmtInt(mComplete)}</b></span>${mRunning?`<span class="s-run">กำลังทำงาน <b>${fmtInt(mRunning)}</b></span>`:""}<span class="s-warn">ต้องตรวจ <b>${fmtInt(mReview)}</b></span><span class="s-leave">ลา <b>${fmtInt(monthLeave)}</b> คน-วัน</span><span class="s-ot">เปิด OT <b>${fmtInt(mOtConfigured)}</b> วัน</span></div><div class="team-cal-view-month"><div class="team-cal-grid">${grid}</div></div><div class="team-cal-view-matrix">${matrixHtml}</div>${eventDetails}</div></div></section>`;
 }
 function bonusTable(rows,date,employees){
   const counts=kind=>rows.filter(row=>row.status===kind).length;
   const stats=[["เข้าเกณฑ์ ณ วันนี้",counts("eligible")+" / "+rows.length,"✓"],["ยอดประมาณการ",fmtBaht(rows.reduce((sum,r)=>sum+r.amount,0)),"฿"],["รอข้อมูล",counts("waiting"),"…"],["มาสาย / ขาดงาน",counts("late")+counts("absent"),"×"]];
-  return `<div class="head"><div><h2>เบี้ยขยันประจำเดือน</h2><span class="sub">ณ ${fmtDate(date)} · ยืนยันยอดจริงหลังสิ้นเดือน</span></div><div class="spacer"></div><button class="btn sub sm" data-bonus-review>ตรวจเวลา</button></div>
+  return `<div class="head"><div><h2>เบี้ยขยันประจำเดือน</h2><span class="sub">ณ ${fmtDate(date)} · ยืนยันยอดจริงหลังสิ้นเดือน</span></div></div>
     <div class="bonus-stats">${stats.map(([label,n,icon])=>`<div><i>${icon}</i><span>${label}<b>${n}</b></span></div>`).join('')}</div>
     <div class="bonus-list"><table><thead><tr><th>พนักงาน</th><th>ระดับ</th><th>ขั้นเบี้ยขยัน</th><th>สถานะ</th><th class="num" title="ประมาณการเบี้ยขยัน">ยอด (฿)</th></tr></thead><tbody>
     ${rows.slice().sort((a,b)=>b.level-a.level).map(r=>{
@@ -6553,7 +6530,6 @@ async function loadBonusPanel(panel){
     const {rows,date}=await api("admin_bonus");
     if(!panel.isConnected)return;
     panel.innerHTML=bonusTable(rows,date,state.employees);
-    panel.querySelector("[data-bonus-review]").onclick=()=>go("owner");
   }catch(err){panel.textContent="โหลดเบี้ยขยันไม่สำเร็จ · "+err.message;}
 }
 async function renderDashboard(data, preloaded={}){
@@ -6730,7 +6706,7 @@ async function renderDashboard(data, preloaded={}){
       let _acc=0; const _stops=_segs.filter(s=>s[1]>0).map(([c,v])=>{const a0=_acc/_attendanceTotal*360;_acc+=v;const a1=_acc/_attendanceTotal*360;return `${c} ${a0.toFixed(1)}deg ${a1.toFixed(1)}deg`;}).join(",")||"#e5e9f0 0deg 360deg";
       // Ring states (mutually exclusive slices) and the overlapping review alert
       // are presented as two distinct groups so no legend colour looks like a ring
-      // slice that isn't there; the alert is a real shortcut into the review desk.
+      // slice that isn't there. Numbers only: the people are listed in the queue.
       const _ringLegend=_overviewLegend.filter(i=>!i.alert);
       const _alertLegend=_overviewLegend.filter(i=>i.alert&&i.value>0);
       const overviewLegendHtml=
@@ -6739,7 +6715,7 @@ async function renderDashboard(data, preloaded={}){
         +`</div>`
         +(_alertLegend.length
           ?`<div class="oal-group oal-alert"><small class="oal-cap">ต้องจัดการแยก (ไม่อยู่ในวง)</small>`
-            +_alertLegend.map(item=>`<button type="button" class="${item.tone} is-alert" data-nav="owner"><i></i>${item.label} <b>${fmtInt(item.value)}</b><em>ตรวจ ›</em></button>`).join("")
+            +_alertLegend.map(item=>`<span class="${item.tone}"><i></i>${item.label} <b>${fmtInt(item.value)}</b></span>`).join("")
             +`</div>`
           :"");
       const _acts=[];
@@ -6781,14 +6757,8 @@ async function renderDashboard(data, preloaded={}){
       // before it becomes a payroll or staffing issue?  It is intentionally a
       // compact summary of live data, not a second generic notification panel.
       const priorityAttention=[];
-      // One summary line, not one row per person: the per-person list with
-      // its actions lives in "งานที่ต้องจัดการ" (owner review: no duplicates).
-      if(incompleteRows.length) priorityAttention.push({
-        tone:"review", icon:"clock", priority:0,
-        name:`เวลาเข้า–ออกไม่ครบ ${fmtInt(incompleteRows.length)} รายการ`,
-        detail:`${fmtInt(new Set(incompleteRows.map(d=>d.employeeId)).size)} คน · รายชื่ออยู่ในงานที่ต้องจัดการ`,
-        impact:"อาจตัดจากงวดเงินเดือน", cta:"ตรวจเวลา", target:"owner", filter:"review", emp:incompleteRows[0].employeeId, day:incompleteRows[0].date
-      });
+      // Late and on leave only. Missing times are listed person by person in
+      // "งานที่ต้องจัดการ", so they are not repeated here.
       team.filter(e=>tstat(e)==="late").forEach(e=>{
         const t=todayByEmp[e.id]||{};
         priorityAttention.push({tone:"late",icon:"alert",priority:1,name:e.name||e.id,detail:`เข้างาน ${t.checkIn||"—"} · มาสาย`,impact:"ตรวจเหตุผลก่อนปิดวัน",cta:"ดูเวลา",target:"owner",filter:"",emp:e.id,day:todayAtt});
@@ -6801,7 +6771,7 @@ async function renderDashboard(data, preloaded={}){
       priorityAttention.sort((a,b)=>a.priority-b.priority||String(a.name).localeCompare(String(b.name),"th"));
       const priorityAttentionHtml=priorityAttention.length
         ? `<div class="focused-attention-list">${priorityAttention.slice(0,3).map(item=>`<button type="button" class="focused-attention-row is-${item.tone}" ${goAttrs(item)}><span class="focused-attention-icon">${lineIcon(item.icon)}</span><span class="focused-attention-copy"><b>${esc(item.name)}</b><span>${esc(item.detail)}</span></span><span class="focused-attention-impact"><small>ผลกระทบ</small><b>${esc(item.impact)}</b></span><span class="focused-attention-cta">${esc(item.cta)} <i>›</i></span></button>`).join("")}</div>`
-        : `<div class="focused-attention-empty"><span>${lineIcon("approve")}</span><b>วันนี้ไม่มีเรื่องต้องติดตาม</b><small>เวลาและกำลังคนอยู่ในสถานะปกติ</small></div>`;
+        : `<div class="focused-attention-empty"><span>${lineIcon("approve")}</span><b>วันนี้ไม่มีคนสายหรือลา</b><small>${incompleteRows.length?`เวลาไม่ครบ ${fmtInt(incompleteRows.length)} รายการ อยู่ในงานที่ต้องจัดการ`:"เวลาและกำลังคนอยู่ในสถานะปกติ"}</small></div>`;
       const priorityAttentionLabel=priorityAttention.length?`${fmtInt(priorityAttention.length)} เรื่องที่ควรดู`:"สถานะปกติ";
       const queueStyle={time:"red",ot:"amber",profile:"blue",leave:"blue",payroll:"green"};
       const queueGroups=[
@@ -6869,12 +6839,12 @@ async function renderDashboard(data, preloaded={}){
             <div class="focused-attendance-legend">${overviewLegendHtml}</div>
           </section>
           <section class="bento-card bento-kpis" aria-label="ตัวเลขสำคัญ">
-            <button type="button" class="bento-kpi" data-jump-queue><small>งานค้าง</small><b>${fmtInt(actionQueue.length)}</b><span>${esc(queueBreakdown)}</span></button>
+            <div class="bento-kpi is-plain"><small>งานค้าง</small><b>${fmtInt(actionQueue.length)}</b><span>${esc(queueBreakdown)}</span></div>
             ${canFinance?`<button type="button" class="bento-kpi" data-nav="advances"><small>เงินเบิกค้างคืน</small><b>${fmtBaht(advOwed)}</b><span>${fmtInt(advOwedPeople)} คน${advToPay.length?` · รอจ่าย ${fmtInt(advToPay.length)} รายการ`:""}</span></button>`:""}
           </section>
           <section class="panel team-register hr-team bento-team"><div class="head"><div><b>ทีมวันนี้</b><span class="sub" style="margin-left:8px">คลิกชื่อเพื่อดูประวัติ · ปุ่ม ⋯ เพื่อบันทึกเวลาหรือแก้ข้อมูล</span></div></div><div class="body"><div class="team-register-head"><span></span><span>พนักงาน</span><span>เข้างาน</span><span>ออกงาน</span><span>สถานะ</span><span>การทำงาน</span></div><div class="team-grid">${teamHtml}</div></div></section>
-          <section class="panel cc-decide cc-work-queue-left bento-queue"><div class="head"><div class="wq-title"><b>งานที่ต้องจัดการ</b><span>${fmtInt(actionQueue.length)} รายการ</span></div><div class="spacer"></div><button class="btn ok sm" type="button" data-act="ot">+ บันทึก OT</button></div><div class="body flush work-queue">${workQueueHtml}</div></section>
-          <aside class="panel focused-attention bento-alert" aria-label="ประเด็นที่ต้องดูแลก่อน"><div class="focused-attention-head"><div><b>เรื่องผิดปกติวันนี้</b><span>สาย · ลา · เวลาไม่ครบ</span></div><em>${priorityAttentionLabel}</em></div>${priorityAttentionHtml}</aside>
+          <section class="panel cc-decide cc-work-queue-left bento-queue"><div class="head"><div class="wq-title"><b>งานที่ต้องจัดการ</b><span>${fmtInt(actionQueue.length)} รายการ</span></div><div class="spacer"></div><button class="btn ok sm" type="button" id="dashOt">${state.role==="owner"?"OT ▾":"บันทึก OT"}</button></div><div class="body flush work-queue">${workQueueHtml}</div></section>
+          <aside class="panel focused-attention bento-alert" aria-label="ประเด็นที่ต้องดูแลก่อน"><div class="focused-attention-head"><div><b>เรื่องผิดปกติวันนี้</b><span>สาย · ลา</span></div><em>${priorityAttentionLabel}</em></div>${priorityAttentionHtml}</aside>
           <section class="dash-cal-full bento-cal">
             ${canOperations?`<aside class="dashboard-calendar-rail" aria-label="ปฏิทินทีม">${dashboardTeamCalendarHtml(calendarMonth, team, calendarDays, String(dashSettings.workdays||"1,2,3,4,5"), leaves, holidayD.holidays||[], times)}</aside>`:""}
           </section>
@@ -6978,7 +6948,6 @@ async function renderDashboard(data, preloaded={}){
     });
     node.querySelectorAll('[data-act="clock"]').forEach(b=>b.onclick=()=>adminAttendanceDialog());
     node.querySelectorAll('[data-act="emp"]').forEach(b=>b.onclick=()=>employeeDialog(null));
-    node.querySelectorAll('[data-act="ot"]').forEach(b=>b.onclick=()=>addOvertimeDialog());
     node.querySelectorAll("[data-team-cal-nav]").forEach(b=>b.onclick=()=>{
       const base=_dashCalendarMonth||new Date();
       const offset=b.dataset.teamCalNav==="prev"?-1:1;
@@ -6992,11 +6961,16 @@ async function renderDashboard(data, preloaded={}){
       setView(saved==="matrix"?"matrix":"month");
       node.querySelectorAll("[data-team-cal-view]").forEach(b=>b.onclick=()=>setView(b.dataset.teamCalView));
     }
-    const jump=node.querySelector("[data-jump-queue]");
-    if(jump)jump.onclick=()=>node.querySelector(".cc-work-queue-left")?.scrollIntoView({block:"center",behavior:"smooth"});
     const dashboardHolidayByDate=Object.fromEntries((holidayD.holidays||[]).filter(h=>h.date).map(h=>[h.date,h]));
-    const plan=node.querySelector("#planOt");
-    if(plan) plan.onclick=()=>planTeamOt(node,dashboardHolidayByDate,dashSettings.workdays);
+    const otMenu=node.querySelector("#dashOt");
+    if(otMenu){
+      const one=()=>addOvertimeDialog();
+      if(state.role==="owner") bindMenuButton(otMenu,()=>[
+        {label:"บันทึก OT ให้พนักงาน 1 คน",fn:one},
+        {label:"เปิด OT หลายวัน / หลายคน",fn:()=>planTeamOt(node,dashboardHolidayByDate,dashSettings.workdays)},
+      ]);
+      else otMenu.onclick=one;
+    }
     node.querySelectorAll("[data-team-day]").forEach(b=>{
       b.onclick=()=>openTeamDayDialog(b.dataset.teamDay, dashboardHolidayByDate[b.dataset.teamDay], isCompanyDayOff(b.dataset.teamDay, dashSettings.workdays));
       b.oncontextmenu=e=>openTeamHolidayOtMenu(e, b.dataset.teamDay, dashboardHolidayByDate[b.dataset.teamDay], isCompanyDayOff(b.dataset.teamDay, dashSettings.workdays));
@@ -7294,7 +7268,7 @@ async function renderPeople(){
           <div class="head">
             <div class="people-directory-title"><h2>ทะเบียนพนักงาน</h2><span class="sub">จัดการข้อมูลและสิทธิการใช้งาน</span></div>
             <div class="spacer"></div>
-            <button class="btn sub sm" id="pRefresh" title="อัปเดตข้อมูลทะเบียนพนักงาน">รีเฟรช</button><button class="btn sub sm" id="pDemo">ดูตัวอย่าง 3 เดือน</button><button class="btn" id="pAdd">เพิ่มพนักงาน</button>
+            <button class="btn" id="pAdd">เพิ่มพนักงาน</button>
           </div>
           <div class="people-tools">
             <input class="people-search" type="search" id="pSearch" placeholder="ค้นหาชื่อ รหัส ตำแหน่ง หรือแผนก">
@@ -7317,9 +7291,9 @@ async function renderPeople(){
         ${tile("ลาพักร้อน",u.usedVacation,q.vacation,`ใช้ ${fmtInt(u.usedVacation||0)} · สะสม ${fmtInt(q.vacation||0)}/12`)}
       </div>${(u.usedOther||0)>0?`<small class="pc-leave-other">ลาอื่น ๆ (ไม่ได้รับค่าจ้าง) ${fmtInt(u.usedOther)} วัน</small>`:""}</div>`;
     };
-      const menuFor=(id)=>{ const emp=state.empById[id]; if(!emp) return []; return [
-        {label:"ดูปฏิทินรายคน", fn:()=>openAttendanceCalendar(id)},
-        {label:"แก้ไขข้อมูล", fn:()=>employeeDialog(emp)},
+      // The detail card already has calendar and edit buttons, so its menu leaves them out.
+      const menuFor=(id,inDetail=false)=>{ const emp=state.empById[id]; if(!emp) return []; return [
+        ...(inDetail?[]:[{label:"ดูปฏิทินรายคน", fn:()=>openAttendanceCalendar(id)},{label:"แก้ไขข้อมูล", fn:()=>employeeDialog(emp)}]),
         {label:"รีเซ็ตรหัสผ่าน", fn:()=>resetPassword(emp)},
         ...(canResign()&&(emp.status==="active"||emp.lastWorkDate)?[{label:emp.lastWorkDate?"แก้ไข / ยกเลิกการลาออก…":"พนักงานลาออก…", fn:()=>resignDialog(emp)}]:[]),
         ...(emp.status==="active"?[{label:"ปิดใช้งาน", danger:true, fn:()=>deactivate(emp)}]:[]),
@@ -7333,7 +7307,6 @@ async function renderPeople(){
       const usage=(usageD.rows||[]).find(x=>x.employeeId===e.id)||{};
       const todo=[]; if(!e.phone) todo.push(["โทรศัพท์","เพิ่มช่องทางติดต่อ"]); if(!e.nationalId) todo.push(["เอกสาร","บันทึกเลขบัตรประชาชน"]); if(!e.role||e.role==="Employee") todo.push(["ตำแหน่ง","ระบุตำแหน่งงาน"]); if(pending) todo.push(["งานค้าง",`รอจัดการ ${pending} รายการ`]);
       host.innerHTML=`<div class="people-dossier-header"><div class="pc-identity"><div class="employee-avatar">${esc((e.name||e.id).trim().slice(0,2))}</div><div><b>${esc(e.name||e.id)}</b><span>${esc(e.id)} · ${active?"ใช้งาน":"ปิดใช้งาน"}</span><small>${esc(e.role||"ยังไม่ระบุตำแหน่ง")}${e.department?` · ${esc(e.department)}`:""}</small></div></div><div class="people-dossier-facts"><span><small>ข้อมูลติดต่อ</small><b>${e.phone?esc(e.phone):"ยังไม่ระบุ"}</b></span><span><small>เอกสาร</small><b class="${e.nationalId?"good":"warn"}">${e.nationalId?"ครบแล้ว":"รอติดตาม"}</b></span><span><small>การลงเวลา</small><b>${e.locationRequired?"เช็กตามพื้นที่":"ไม่บังคับพื้นที่"}</b></span></div><div class="pc-actions"><button class="btn sub sm" id="pDetailCalendar">ปฏิทินเวลา</button>${allowedPages().includes("payrules")?`<button class="btn sub sm" id="pDetailSalary">แก้ไขเงินเดือน</button>`:""}<button class="btn sm" id="pDetailEdit">แก้ไขข้อมูล</button><button class="btn sub sm" id="pDetailMenu" aria-haspopup="true">จัดการ ▾</button></div></div>
-        <div class="people-dossier-tabs people-dossier-actions" aria-label="ทางลัดของพนักงาน"><button type="button" id="pDetailAttendance" title="เปิดปฏิทินเวลาเข้างานรายวัน">ปฏิทินเวลาเข้างาน ↗</button><button type="button" id="pDetailRequests" title="ไปหน้าหลักเพื่ออนุมัติคำขอ" ${pending?"":"disabled"}>คำขอรออนุมัติ <b>${fmtInt(pending)}</b>${pending?" ↗":""}</button><button type="button" id="pDetailDocuments" title="แก้ชื่อ ตำแหน่ง เบอร์โทร เลขบัตร">แก้ข้อมูล / เอกสาร ↗</button></div>
         <div class="people-dossier-body"><div class="pc-complete"><div><span>ความครบถ้วนของโปรไฟล์</span><b>${percent}%</b></div><i><em style="width:${percent}%"></em></i><small>กรอกแล้ว ${complete} จาก ${fields.length} รายการหลัก</small></div>
         <div class="pc-section"><div class="pc-section-head"><b>ข้อมูลการจ้าง</b><span>${active?"ใช้งาน":"ปิดใช้งาน"}</span></div><dl class="people-facts">
           <dt>ค่าจ้าง</dt><dd>${payCell(e.id).replace('employee-meta','employee-meta inline')}</dd>
@@ -7343,7 +7316,7 @@ async function renderPeople(){
           <dt>การลงเวลา</dt><dd>${e.locationRequired?"เช็กอินตามพื้นที่":"ไม่บังคับตำแหน่ง"}</dd>
         </dl></div>
         ${leaveQuotaHtml(usage, usageD.quota||{})}
-        <div class="pc-section"><div class="pc-section-head"><b>งานที่ต้องจัดการ</b><span>${todo.length?`${todo.length} รายการ`:"พร้อม"}</span></div>${todo.length?`<div class="pc-todos">${todo.map(x=>`<button type="button" data-pc-action="edit"><i>!</i><span><b>${x[0]}</b><small>${x[1]}</small></span><em>›</em></button>`).join("")}</div>`:`<div class="pc-clear"><i>✓</i><span>ข้อมูลสำคัญพร้อมใช้งาน</span></div>`}</div></div>`;
+        <div class="pc-section"><div class="pc-section-head"><b>งานที่ต้องจัดการ</b><span>${todo.length?`${todo.length} รายการ`:"พร้อม"}</span></div>${todo.length?`<div class="pc-todos">${todo.map(x=>`<button type="button" data-pc-action="${x[0]==="งานค้าง"?"queue":"edit"}"><i>!</i><span><b>${x[0]}</b><small>${x[1]}</small></span><em>›</em></button>`).join("")}</div>`:`<div class="pc-clear"><i>✓</i><span>ข้อมูลสำคัญพร้อมใช้งาน</span></div>`}</div></div>`;
       const salary=host.querySelector("#pDetailSalary");
       if(salary) salary.onclick=()=>withBtn(salary,async()=>{
         try{
@@ -7353,12 +7326,8 @@ async function renderPeople(){
         }catch(err){ toast(err.message,"bad"); }
       });
       $("#pDetailEdit").onclick=()=>employeeDialog(e); $("#pDetailCalendar").onclick=()=>openAttendanceCalendar(e.id);
-      $("#pDetailAttendance").onclick=()=>openAttendanceCalendar(e.id); $("#pDetailRequests").onclick=()=>{ if(pending) go("dashboard"); }; $("#pDetailDocuments").onclick=()=>employeeDialog(e);
-      host.querySelectorAll("[data-pc-action]").forEach(b=>b.onclick=()=>employeeDialog(e));
-      $("#pDetailMenu").onclick=event=>{
-        const rect=event.currentTarget.getBoundingClientRect();
-        openRowMenu(rect.left,rect.bottom,menuFor(e.id));
-      };
+      host.querySelectorAll("[data-pc-action]").forEach(b=>b.onclick=()=>b.dataset.pcAction==="queue"?go("dashboard"):employeeDialog(e));
+      bindMenuButton($("#pDetailMenu"),()=>menuFor(e.id,true));
     };
     const selectEmployee=(id)=>{
       if(!id||_peopleSel===id) return;
@@ -7433,9 +7402,7 @@ async function renderPeople(){
     drawList(); drawDetail(); loadPwRequests(); loadIdentityRequests();
     $("#pSearch").oninput=e=>{ drawList(e.target.value); drawDetail(); };
     node.querySelectorAll("[data-profile-filter]").forEach(button=>button.onclick=()=>{ _peopleProfileFilter=button.dataset.profileFilter; node.querySelectorAll("[data-profile-filter]").forEach(x=>x.classList.toggle("active",x===button)); drawList($("#pSearch").value); drawDetail(); });
-    $("#pRefresh").onclick=()=>{ clearApiReadCache(); state.employees=[]; state.empById={}; renderPeople().then(()=>toast("อัปเดตทะเบียนพนักงานแล้ว","good")); };
     $("#pAdd").onclick=()=>employeeDialog(null);
-    $("#pDemo").onclick=()=>openThreeMonthPayrollDemo();
     $("#pExport").onclick=()=>exportEmployeesCSV();
   }catch(err){ errorBox(node, err, renderPeople); }
 }
@@ -7628,36 +7595,6 @@ async function employeeOnboardingDialog(){
     $("#obBasis").onchange=syncPayCopy; $("#obRate").oninput=syncPayCopy; syncPayCopy();
   };
   showIdentity();
-}
-
-// Local-only reference data for explaining the pay setup.  It is intentionally
-// never sent to the API or database.
-function openThreeMonthPayrollDemo(){
-  const names=["มนัสวี","กิตติ","พลอย","ธนกร"];
-  const body=el(`<div><div class="notice blue">ข้อมูลจำลอง ก.ย.–พ.ย. 2569 · ทำงานจันทร์–ศุกร์ครบทุกวัน<br>ลองเปลี่ยนฐานเงินเดือนเดือน พ.ย. เพื่อดูยอดก่อนหักได้ทันที ไม่มีการบันทึกลงระบบ</div>
-    <div style="overflow:auto;margin-top:14px"><table><thead><tr><th>พนักงาน</th><th>ก.ย. · 22 วัน</th><th>ต.ค. · 22 วัน</th><th>พ.ย. · 21 วัน</th><th>รวม 3 เดือน</th></tr></thead>
-    <tbody></tbody></table></div><div class="notice" aria-live="polite"></div></div>`);
-  const amounts=names.map((_,i)=>15000+3000*i);
-  const inputs=names.map((name,i)=>{
-    const row=el(`<tr><td>${name} ตัวอย่าง<span class="sub">PPP-000${i+1}</span></td>
-      <td>${fmtBaht(amounts[i])}</td><td>${fmtBaht(amounts[i])}</td>
-      <td><input type="number" aria-label="เงินเดือน พ.ย. ของ${name}" style="width:108px" min="0.01" step="0.01" required value="${amounts[i]}"></td><td></td></tr>`);
-    body.querySelector("tbody").append(row);
-    return row.querySelector("input");
-  });
-  function update(){
-    const totals=inputs.map((input,i)=>{
-      const total=input.validity.valid ? amounts[i]*2+input.valueAsNumber : NaN;
-      input.closest("tr").lastElementChild.textContent=Number.isFinite(total)?fmtBaht(total):"—";
-      return total;
-    });
-    body.querySelector("[aria-live]").textContent=totals.every(Number.isFinite)
-      ?"รวมค่าแรงฐาน 4 คน ตลอด 3 เดือน  "+fmtBaht(totals.reduce((a,b)=>a+b,0))
-      :"กรอกเงินเดือนมากกว่า 0 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง";
-  }
-  body.oninput=update; update();
-  const close=el('<button class="btn">ปิดตัวอย่าง</button>'); close.onclick=closeModal;
-  openModal("ตัวอย่างพนักงาน 4 คน · 3 เดือน",body,[close]);
 }
 
 // Thai national ID: 13 digits, last digit = (11 - Σ digit_i × (13 - i)) mod 11, mod 10.
@@ -8050,14 +7987,47 @@ async function bulkPayItemsDialog(){
   });
   openModal("เพิ่ม / หักรายการหลายคน",body,[cancel,save]); sum();
 }
+// The runs that follow a period, in the same shape: week, half month or month.
+// Any other length has no predictable next run.
+function nextPayRuns(cur,n){
+  const out=[]; let p={start:cur.start,end:cur.end};
+  const days=(Date.parse(p.end)-Date.parse(p.start))/864e5+1, whole=payrollMonthRange(p.start.slice(0,7));
+  for(let i=0;i<n;i++){
+    const month=payrollMonthRange(p.start.slice(0,7)), from=prAdd(p.end,1);
+    if(payWeekly()&&days===7) p={start:from,end:prAdd(from,6)};
+    else if(whole.start===cur.start&&whole.end===cur.end) p=payrollMonthRange(from.slice(0,7));
+    else if(p.start===month.start&&p.end.endsWith("-15")) p={start:from,end:month.end};
+    else if(p.start.endsWith("-16")&&p.end===month.end) p={start:from,end:from.slice(0,8)+"15"};
+    else break;
+    out.push({start:p.start,end:p.end});
+  }
+  return out;
+}
 async function addPayrollAdjustmentDialog(){
-  await loadEmployees().catch(()=>{}); const start=$("#pStart")?.value,end=$("#pEnd")?.value;
-  const opts=(state.employees||[]).filter(e=>e.status==="active").map(e=>`<option value="${esc(e.id)}">${esc(e.name)} (${esc(e.id)})</option>`).join("");
-  const body=el(`<div><div class="notice blue">ใช้สำหรับชดเชยหรือหักใน<b>งวดที่ยังไม่ล็อก</b> โดยไม่แก้ไขสลิปของงวดก่อน</div><div class="grid2"><div class="field"><label>พนักงาน</label><select id="adjEmp">${opts}</select></div><div class="field"><label>ประเภท</label><select id="adjType"><option value="earning">เพิ่มเงิน</option><option value="deduction">หักเงิน</option></select></div><div class="field"><label>จำนวนเงิน (บาท)</label><input id="adjAmount" type="number" min="0.01" step="0.01"></div><div class="field"><label>งวดปลายทาง</label><input id="adjPeriod" type="month" value="${esc((start||todayISO()).slice(0,7))}"></div></div></div>`);
-  body.append(field("เหตุผล",`<input id="adjReason" maxlength="500" placeholder="เช่น ชดเชย OT รอบก่อนที่ปิดงวดแล้ว">`));
-  const cancel=el(`<button class="btn sub">ยกเลิก</button>`);cancel.onclick=closeModal;const save=el(`<button class="btn ok">บันทึกรายการปรับ</button>`);
-  save.onclick=()=>withBtn(save,async()=>{const r=payrollMonthRange($("#adjPeriod",body).value);const amount=Number($("#adjAmount",body).value);if(!r||!(amount>0)||!$("#adjReason",body).value.trim()){toast("กรอกงวด จำนวนเงิน และเหตุผลให้ครบ","bad");return;}try{await api("admin_create_payroll_adjustment",{employeeId:$("#adjEmp",body).value,targetStart:r.start,targetEnd:r.end,type:$("#adjType",body).value,amount,reason:$("#adjReason",body).value.trim()});closeModal();toast("บันทึกรายการปรับยอดงวดถัดไปแล้ว","good");if(start===r.start&&end===r.end)doPreview($("#previewBtn"));}catch(err){toast(err.message,"bad");}});
-  openModal("ปรับยอดไปงวดถัดไป",body,[cancel,save]);
+  await loadEmployees().catch(()=>{});
+  const cur=lastPreview?.period||_payrollLastRange;
+  if(!cur?.start||!cur?.end) return toast("เลือกงวดก่อน","bad");
+  // An item is paid only by the run with exactly these dates, so offer real
+  // runs of this pay group (a week for weekly staff), never a plain month.
+  const targets=[], locked=!!(lastPreview?.payrollId&&lastPreview.status&&lastPreview.status!=="draft");
+  if(!locked) targets.push({start:cur.start,end:cur.end,name:"งวดนี้"});
+  nextPayRuns(cur,2).forEach((p,i)=>targets.push({...p,name:i?"ถัดไปอีกงวด":"งวดถัดไป"}));
+  if(!targets.length) return toast("งวดนี้ล็อกแล้ว เลือกงวดที่ยังไม่ล็อกก่อน","bad");
+  const inRun=new Set((lastPreview?.lines||[]).map(l=>l.employeeId));
+  const opts=(state.employees||[]).filter(e=>inRun.size?inRun.has(e.id):e.status==="active").map(e=>`<option value="${esc(e.id)}">${esc(e.name)} (${esc(e.id)})</option>`).join("");
+  const body=el(`<div><div class="grid2"><div class="field"><label for="adjEmp">พนักงาน</label><select id="adjEmp">${opts}</select></div><div class="field"><label for="adjType">ประเภท</label><select id="adjType"><option value="earning">เพิ่มเงิน</option><option value="deduction">หักเงิน</option></select></div><div class="field"><label for="adjAmount">จำนวนเงิน (บาท)</label><input id="adjAmount" type="number" min="0.01" step="0.01"></div><div class="field"><label for="adjPeriod">ใส่ในงวด</label><select id="adjPeriod">${targets.map((p,i)=>`<option value="${i}">${p.name} · ${fmtDate(p.start)} – ${fmtDate(p.end)}</option>`).join("")}</select></div></div></div>`);
+  body.append(field("รายการ / เหตุผล",`<input id="adjReason" maxlength="500" placeholder="เช่น ชดเชย OT รอบก่อนที่ปิดงวดแล้ว">`));
+  const cancel=el(`<button class="btn sub">ยกเลิก</button>`);cancel.onclick=closeModal;const save=el(`<button class="btn ok">บันทึกรายการ</button>`);
+  save.onclick=()=>withBtn(save,async()=>{
+    const p=targets[Number($("#adjPeriod",body).value)], amount=Number($("#adjAmount",body).value), reason=$("#adjReason",body).value.trim();
+    if(!p||!$("#adjEmp",body).value||!(amount>0)||!reason) return toast("กรอกจำนวนเงินและรายการให้ครบ","bad");
+    try{
+      await api("admin_create_payroll_adjustment",{employeeId:$("#adjEmp",body).value,targetStart:p.start,targetEnd:p.end,type:$("#adjType",body).value,amount,reason});
+      closeModal(); toast("บันทึกแล้ว · "+p.name,"good");
+      if(p.name==="งวดนี้") await refreshPayrollPreviewInPlace();
+    }catch(err){ toast(err.message,"bad"); }
+  });
+  openModal("เพิ่ม / หักเงินรายคน",body,[cancel,save]);
 }
 
 async function addOvertimeDialog(){
@@ -8145,13 +8115,11 @@ async function dueWeekOffset(){
 }
 function payGroupBarHtml(){
   if(!payGroupsOn()) return "";
-  const w=weeklyPayRange(_payWeekOffset);
   return `<div class="pay-group-tabs" role="tablist" aria-label="กลุ่มการจ่าย">
       <button type="button" role="tab" data-pay-group="monthly" aria-selected="${_payGroup==="monthly"}">${_payWeeklyOn?"พนักงานรายเดือน":"พนักงาน"}</button>
       ${_payWeeklyOn?`<button type="button" role="tab" data-pay-group="daily" aria-selected="${_payGroup==="daily"}">พนักงานรายวัน · จ่ายรายสัปดาห์</button>`:""}
       ${_payHasOutsource?`<button type="button" role="tab" data-pay-group="outsource" aria-selected="${_payGroup==="outsource"}">Outsource</button>`:""}
-    </div>
-    ${payWeekly()?`<div class="pay-week-bar"><button type="button" class="btn sub sm" data-pay-week="1">‹ สัปดาห์ก่อน</button><b>${esc(w.label)}</b><button type="button" class="btn sub sm" data-pay-week="-1" ${_payWeekOffset<=0?"disabled":""}>สัปดาห์ถัดไป ›</button></div><div class="pay-week-open" id="payWeekOpen"></div>`:""}`;
+    </div>`;
 }
 function bindPayGroupBar(){
   const host=$("#payGroupBar"); if(!host) return;
@@ -8160,23 +8128,49 @@ function bindPayGroupBar(){
     _payGroup=b.dataset.payGroup; try{ sessionStorage.setItem("ppp_pay_group",_payGroup); }catch(_){}
     if(payWeekly()){ _payWeekPicked=false; const g=_payGroup, o=await dueWeekOffset(); if(g!==_payGroup||!b.isConnected) return; _payWeekOffset=o; syncPayrollPeriod(weeklyPayRange(o),"week"); }
     else { const r=payrollRange("previous"); syncPayrollPeriod(r,"previous"); }
-    bindPayGroupBar(); void doPreview($("#previewBtn"));
+    bindPayGroupBar(); void doPreview();
   });
-  // Weeks not yet locked (owner 2026-12-21): up to 12 back, from the first
-  // weekly run on; click one to open it.
-  const openBox=$("#payWeekOpen",host);
-  if(openBox) api("admin_list_payrolls").then(d=>{
-    const runs=(d.periods||[]).filter(x=>(x.payGroup||"all")==="daily"||(x.payGroup||"all")==="all");
-    const first=runs.map(x=>x.startDate).sort()[0]; if(!first) return;
-    const open=[]; for(let o=0;o<=12;o++){ const w=weeklyPayRange(o); if(w.start<first) break; if(!runs.some(x=>x.startDate<=w.end&&x.endDate>=w.start)) open.push({o,w}); }
-    openBox.innerHTML=open.length?`<span class="sub">ยังไม่ปิด ${open.length} สัปดาห์:</span> ${open.map(x=>`<button type="button" class="btn ${x.o===_payWeekOffset?"":"sub "}sm" data-open-week="${x.o}">${fmtDate(x.w.start)} – ${fmtDate(x.w.end)}</button>`).join(" ")}`:'<span class="badge good">ปิดครบทุกสัปดาห์แล้ว</span>';
-    openBox.querySelectorAll("[data-open-week]").forEach(b=>b.onclick=()=>{ _payWeekPicked=true; _payWeekOffset=Number(b.dataset.openWeek); syncPayrollPeriod(weeklyPayRange(_payWeekOffset),"week"); bindPayGroupBar(); void doPreview($("#previewBtn")); });
-  }).catch(()=>{});
-  host.querySelectorAll("[data-pay-week]").forEach(b=>b.onclick=()=>{
-    _payWeekPicked=true; _payWeekOffset=Math.max(0,_payWeekOffset+Number(b.dataset.payWeek));
-    const w=weeklyPayRange(_payWeekOffset); syncPayrollPeriod(w,"week");
-    bindPayGroupBar(); void doPreview($("#previewBtn"));
-  });
+}
+// Every period the current group can open, newest first. One list replaces the
+// old month/year selects, week arrows and presets.
+function payPeriodOptions(){
+  const list=[];
+  if(payWeekly()){
+    for(let o=0;o<=12;o++){ const w=weeklyPayRange(o); list.push({start:w.start,end:w.end,week:o,text:`${fmtDate(w.start)} – ${fmtDate(w.end)}`}); }
+    return [{label:"สัปดาห์",list}];
+  }
+  const t=todayISO(), y=+t.slice(0,4), m=+t.slice(5,7);
+  const half=[], ym=i=>new Date(Date.UTC(y,m-1-i,1)).toISOString().slice(0,7);
+  list.push({start:t.slice(0,8)+"01",end:t,text:"เดือนนี้ถึงวันนี้"});
+  for(let i=0;i<=12;i++){ const r=payrollMonthRange(ym(i)), name=`${OTCAL_TH_MON[+ym(i).slice(5,7)-1]} ${+ym(i).slice(0,4)+543}`;
+    list.push({start:r.start,end:r.end,text:name});
+    if(i<2) half.push({start:ym(i)+"-16",end:r.end,text:"16–สิ้นเดือน "+name},{start:r.start,end:ym(i)+"-15",text:"1–15 "+name}); }
+  return [{label:"เต็มเดือน (พ.ศ.)",list},{label:"ครึ่งเดือน",list:half}];
+}
+let _payClosed=[];
+function paintPayPeriods(){
+  const sel=$("#payPeriodSel"); if(!sel) return false;
+  const cur=_payrollLastRange, key=cur?.start?cur.start+"|"+cur.end:"", groups=payPeriodOptions(), g=payGroupsOn()?_payGroup:"all";
+  const closed=o=>_payClosed.some(p=>p.startDate<=o.end&&p.endDate>=o.start&&(g==="all"||(p.payGroup||"all")==="all"||p.payGroup===g));
+  const known=groups.some(x=>x.list.some(o=>o.start+"|"+o.end===key));
+  sel.innerHTML=(key?"":'<option value="">เลือกงวด…</option>')
+    +(key&&!known?`<option value="${key}">กำหนดเอง ${fmtDate(cur.start)} – ${fmtDate(cur.end)}</option>`:"")
+    +groups.map(x=>`<optgroup label="${x.label}">${x.list.map(o=>`<option value="${o.start}|${o.end}"${o.week!=null?` data-week="${o.week}"`:""}>${esc(o.text)}${closed(o)?" · ปิดแล้ว":""}</option>`).join("")}</optgroup>`).join("");
+  sel.value=key;
+  return known||!key;
+}
+function bindPayPeriods(){
+  const sel=$("#payPeriodSel"); if(!sel) return;
+  paintPayPeriods();
+  sel.onchange=()=>{
+    if(!sel.value) return;
+    const [start,end]=sel.value.split("|"), week=sel.selectedOptions[0].dataset.week;
+    if(week!=null){ _payWeekPicked=true; _payWeekOffset=Number(week); }
+    $("#pCustomRange").hidden=true;
+    syncPayrollPeriod({start,end},week!=null?"week":"");
+    void doPreview();
+  };
+  api("admin_list_payrolls").then(d=>{ _payClosed=(d.periods||[]).filter(p=>p.status==="locked"); if(sel.isConnected&&document.activeElement!==sel) paintPayPeriods(); }).catch(()=>{});
 }
 async function loadPayWeeklySetting(){
   try{ const pol=(await api("admin_get_ot_policy")).policy||{}; _payWeeklyOn=pol.daily_weekly_pay==="true"; _payWeekday=String(pol.daily_pay_weekday||"1"); }
@@ -8200,9 +8194,6 @@ function payrollRange(kind="current", reference=todayISO()){
 // Payroll opens on the last completed month every time.  It is safer than a
 // partial current-month calculation; an owner can still select the current
 // month or type any custom dates without losing this predictable default.
-function defaultPayrollPeriod(reference=todayISO()){
-  return "previous";
-}
 function payrollMonthRange(value){
   const match=String(value||"").match(/^(\d{4})-(\d{2})$/);
   if(!match) return null;
@@ -8212,109 +8203,40 @@ function payrollMonthRange(value){
   const padded=String(month).padStart(2,"0");
   return {start:`${year}-${padded}-01`,end:`${year}-${padded}-${String(endDay).padStart(2,"0")}`,label:`${month}/${year+543} (เต็มเดือน)`};
 }
-// เลือกงวดเป็นเดือน/ปี พ.ศ. เอง — native <input type=month/date> ถูก browser บังคับแสดงเป็น ค.ศ.
-// เสมอ ทำให้ปีปนกันในหน้าจอ.  เราจึงสร้าง <select> เดือน (ชื่อไทย) + ปี (พ.ศ.) ที่คุมข้อความได้.
-function payrollMonthYearOptions(selYYYYMM){
-  const sel=/^(\d{4})-(\d{2})$/.test(selYYYYMM||"")?selYYYYMM:todayISO().slice(0,7);
-  const selY=Number(sel.slice(0,4)), selM=Number(sel.slice(5,7)), nowY=Number(todayISO().slice(0,4));
-  let months="",years="";
-  for(let i=0;i<12;i++) months+=`<option value="${String(i+1).padStart(2,"0")}"${i+1===selM?" selected":""}>${OTCAL_TH_MON[i]}</option>`;
-  for(let y=nowY+1;y>=nowY-4;y--) years+=`<option value="${y}"${y===selY?" selected":""}>${y+543}</option>`;
-  return {months,years};
-}
 // Payroll flow return path (owner review 2026-12-14): remember the period the
 // operator is working on so a trip to ตรวจเวลา and back keeps it.
 let _payrollLastRange=null, _payrollReturnBanner=false;
 function syncPayrollPeriod(range, activeKind=""){
   if(range&&range.start&&range.end){ _payrollLastRange={start:range.start,end:range.end,label:range.label||"",kind:activeKind}; try{ sessionStorage.setItem(PAY_PERIOD_KEY,JSON.stringify(_payrollLastRange)); }catch(_){} }
-  const start=$("#pStart"),end=$("#pEnd"),mSel=$("#pMonthSel"),ySel=$("#pYearSel"),label=$("#payrollPeriodLabel");
+  const start=$("#pStart"),end=$("#pEnd");
   if(!start||!end) return;
   start.value=range.start; end.value=range.end;
-  const exactMonth=payrollMonthRange(range.start.slice(0,7));
-  const isWholeMonth=exactMonth&&exactMonth.start===range.start&&exactMonth.end===range.end;
-  if($("#pCustomRange")) $("#pCustomRange").hidden=!!isWholeMonth;
-  if(mSel&&ySel){ mSel.value=range.start.slice(5,7); ySel.value=range.start.slice(0,4); }
   const startEcho=$("#pStartEcho"), endEcho=$("#pEndEcho");
   if(startEcho) startEcho.textContent=fmtDate(range.start);
   if(endEcho) endEcho.textContent=fmtDate(range.end);
-  if(label) label.textContent=`${fmtDate(range.start)} – ${fmtDate(range.end)}`;
-  const head=$("#payPeriodHeadLabel"); if(head) head.textContent=`${fmtDate(range.start)} – ${fmtDate(range.end)}`;
-  document.querySelectorAll("[data-payroll-period]").forEach(button=>button.classList.toggle("active",button.dataset.payrollPeriod===activeKind));
+  // Dates outside the list stay visible, so the open period is never a mystery.
+  if(!paintPayPeriods()&&$("#pCustomRange")) $("#pCustomRange").hidden=false;
 }
-// Step 1 of payroll: the admin sets the pay period (from – to) before anything
-// is calculated. Remembered for the browser session; "เปลี่ยนงวด" reopens it.
+// The chosen period is remembered for the browser session.
 const PAY_PERIOD_KEY="ppp_pay_period";
 function savedPayPeriod(){ try{ const v=JSON.parse(sessionStorage.getItem(PAY_PERIOD_KEY)||"null"); return v&&/^\d{4}-\d{2}-\d{2}$/.test(v.start)&&/^\d{4}-\d{2}-\d{2}$/.test(v.end)&&v.start<=v.end?v:null; }catch(_){ return null; } }
-function payPeriodDialog(current){
-  return new Promise(resolve=>{
-    let done=false; const finish=v=>{ if(done) return; done=true; resolve(v); };
-    const t=todayISO(), y=+t.slice(0,4), m=+t.slice(5,7);
-    const iso=(yy,mm,dd)=>`${yy}-${String(mm).padStart(2,"0")}-${String(dd).padStart(2,"0")}`;
-    const lastOf=(yy,mm)=>new Date(Date.UTC(yy,mm,0)).getUTCDate();
-    const pv=new Date(Date.UTC(y,m-2,1)), py=pv.getUTCFullYear(), pmo=pv.getUTCMonth()+1;
-    const presets=[
-      ["เดือนก่อนเต็มเดือน",iso(py,pmo,1),iso(py,pmo,lastOf(py,pmo))],
-      ["เดือนนี้ 1 – วันนี้",iso(y,m,1),t],
-      ["ครึ่งแรกเดือนนี้ 1–15",iso(y,m,1),iso(y,m,15)],
-      ["ครึ่งหลังเดือนก่อน 16–สิ้นเดือน",iso(py,pmo,16),iso(py,pmo,lastOf(py,pmo))],
-      ["ครึ่งแรกเดือนก่อน 1–15",iso(py,pmo,1),iso(py,pmo,15)],
-    ];
-    const cur=current||{start:presets[0][1],end:presets[0][2]};
-    const body=el(`<div class="pay-period-dlg">
-      <p class="sub" style="margin:0 0 12px">เลือกช่วงวันที่ของงวดนี้ก่อน ระบบจะคิดเวลาเข้า–ออก OT การขาด/ลา เบี้ยขยัน และการหักเงินเบิก เฉพาะช่วงนี้</p>
-      <div class="pay-period-presets" role="group" aria-label="งวดที่ใช้บ่อย">${presets.map(([l,a,b],i)=>`<button type="button" class="btn sub sm" data-pp="${i}">${esc(l)}<small>${fmtDate(a)} – ${fmtDate(b)}</small></button>`).join("")}</div>
-      <div class="grid2" style="margin-top:14px"><div class="field"><label for="ppStart">ตั้งแต่วันที่</label><input id="ppStart" type="date" value="${cur.start}"></div><div class="field"><label for="ppEnd">ถึงวันที่</label><input id="ppEnd" type="date" value="${cur.end}"></div></div>
-      <div class="notice blue" id="ppSummary" role="status"></div></div>`);
-    const ok=el('<button class="btn">ใช้งวดนี้และคำนวณ</button>'), cancel=el('<button class="btn sub">ยกเลิก</button>');
-    const sEl=body.querySelector("#ppStart"), eEl=body.querySelector("#ppEnd"), sum=body.querySelector("#ppSummary");
-    const upd=()=>{
-      const a=sEl.value,b=eEl.value; const bad=!a||!b||a>b;
-      ok.disabled=bad;
-      body.querySelectorAll("[data-pp]").forEach(btn=>{ const [,pa,pb]=presets[+btn.dataset.pp]; btn.classList.toggle("active",pa===a&&pb===b); });
-      if(bad){ sum.className="notice amber"; sum.textContent="วันที่เริ่มต้องไม่หลังวันที่สิ้นสุด"; return; }
-      const days=Math.round((Date.parse(b)-Date.parse(a))/864e5)+1;
-      const future=b>t?" · มีวันที่ยังมาไม่ถึง ยอดเป็นประมาณการและยังล็อกงวดไม่ได้จนถึงวันสุดท้าย":"";
-      sum.className="notice "+(future?"amber":"blue"); sum.textContent=`งวด ${fmtDate(a)} – ${fmtDate(b)} · ${days} วัน${future}`;
-    };
-    body.querySelectorAll("[data-pp]").forEach(btn=>btn.onclick=()=>{ const [,a,b]=presets[+btn.dataset.pp]; sEl.value=a; eEl.value=b; upd(); });
-    sEl.oninput=eEl.oninput=upd; upd();
-    cancel.onclick=()=>{ closeModal(); finish(null); };
-    ok.onclick=()=>{ const v={start:sEl.value,end:eEl.value,label:"",kind:""}; finish(v); closeModal(); };
-    openModal("ตั้งงวดคิดเงินเดือน",body,[cancel,ok]);
-    modalCloseHook=()=>finish(null);
-  });
-}
-async function choosePayPeriod(){
-  const v=await payPeriodDialog(_payrollLastRange||savedPayPeriod());
-  if(!v) return false;
-  try{ sessionStorage.setItem(PAY_PERIOD_KEY,JSON.stringify(v)); }catch(_){}
-  syncPayrollPeriod(v,"");
-  void doPreview($("#previewBtn"));
-  return true;
-}
-function applyPayrollPeriod(kind){
-  const range=payrollRange(kind);
-  syncPayrollPeriod(range,kind);
-  void doPreview($("#previewBtn"));
-}
 async function renderPayroll(){
   const node=$("#page-payroll");
   _payrollReturnBanner=false;
   setRouteShell(node,"payroll");
-  const initialKind=defaultPayrollPeriod(), current=payrollRange(initialKind), t=current.end, first=current.start;
-  const moOpts=payrollMonthYearOptions(first.slice(0,7));
-  const periodHint=_payrollLastRange?"ตรวจสอบช่วงวันที่ก่อนออกเอกสาร":"เปิดงวดเดือนก่อนเต็มเดือนให้แล้ว · เลือกเดือนได้ทันที หรือกำหนดช่วงเองได้";
+  if(!_payrollLastRange&&savedPayPeriod()) _payrollLastRange=savedPayPeriod();
+  const {start:first="",end:t=""}=_payrollLastRange||{};
   node.innerHTML=`
     ${groupTabsHtml("payroll")}
-    <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">ศูนย์เงินเดือน</div><h2>สลิปเงินเดือนและบิลค่าจ้าง</h2><p>เลือกงวด → ตรวจ Timesheet รายคน → ออกเอกสาร</p></div><div class="pay-period-head"><span>งวดเงินเดือน</span><b id="payPeriodHeadLabel">${fmtDate(first)} – ${fmtDate(t)}</b><button type="button" class="btn sm" id="changePayPeriod">เปลี่ยนงวด</button></div></div>
-    <div id="payGroupBar" class="pay-group-bar"></div>
-    <div class="payroll-control-desk">
-    <section class="payroll-workbench finance-workbench compact" aria-label="กำหนดงวดเงินเดือน">
-      <div><div class="payroll-kicker"><i></i>งวดเงินเดือน</div><p style="margin:3px 0 0;font-size:12px;color:var(--muted)">${periodHint}</p></div>
-      <div class="payroll-period"><div class="period-presets" role="group" aria-label="เลือกงวด"><button class="${initialKind==="current"?"active":""}" data-payroll-period="current">1–วันนี้</button><button class="${initialKind==="previous"?"active":""}" data-payroll-period="previous">เดือนก่อนเต็มเดือน</button></div><label class="payroll-month-picker">เลือกเดือน (พ.ศ.)<span class="th-month-pick"><select id="pMonthSel">${moOpts.months}</select><select id="pYearSel">${moOpts.years}</select></span></label><button type="button" class="payroll-custom-toggle" id="pCustomToggle">กำหนดช่วงเอง ▾</button><div class="payroll-custom-range" id="pCustomRange" hidden><label>เริ่ม<input type="date" id="pStart" value="${first}"><small class="th-date-echo" id="pStartEcho">${fmtDate(first)}</small></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"><small class="th-date-echo" id="pEndEcho">${fmtDate(t)}</small></label></div><button class="btn sub sm" id="previewBtn">คำนวณงวด</button><button class="btn sub sm" id="addPayrollAdjustment">ปรับยอดงวดนี้</button><button class="btn sub sm" id="bulkPayItems">เพิ่ม/หักหลายคน</button><button class="btn sm" id="autoCheckRun" title="ตรวจทุกคนในงวดนี้ครั้งเดียว">ตรวจทั้งงวด</button><small class="payroll-period-label" id="payrollPeriodLabel">${esc(current.label)}</small></div>
+    <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">ศูนย์เงินเดือน</div><h2>สลิปเงินเดือนและบิลค่าจ้าง</h2><p>งวดปกติออกสลิปที่รอบจ่าย · หน้านี้ใช้กับงวดพิเศษ เอกสารยื่นภาษี และงวดที่ล็อกแล้ว</p></div></div>
+    <section class="pay-pick" aria-label="เลือกงวดเงินเดือน">
+      <div id="payGroupBar" class="pay-group-bar"></div>
+      <label class="pay-pick-period">เลือกงวด<select id="payPeriodSel"></select></label>
+      <button type="button" class="btn sub sm" id="pCustomToggle">กำหนดช่วงเอง</button>
+      <div class="spacer"></div>
+      <button type="button" class="btn sub sm" id="payItemsMenu">เพิ่ม / หักเงิน ▾</button><button type="button" class="btn sub sm" id="payDocsMenu">เอกสาร ▾</button>
+      <div class="payroll-custom-range" id="pCustomRange" hidden><label>เริ่ม<input type="date" id="pStart" value="${first}"><small class="th-date-echo" id="pStartEcho">${first?fmtDate(first):""}</small></label><label>สิ้นสุด<input type="date" id="pEnd" value="${t}"><small class="th-date-echo" id="pEndEcho">${t?fmtDate(t):""}</small></label></div>
     </section>
-    <section class="payroll-flow" id="payrollFlow" aria-label="ขั้นตอนการออกเอกสาร"><button type="button" class="payroll-flow-step active" data-flow-focus="period"><span>1</span><div><b>เลือกงวด</b><small>กำหนดวันเริ่มและสิ้นสุด</small></div></button><button type="button" class="payroll-flow-step" data-flow-nav="owner"><span>2</span><div><b>ตรวจเวลา</b><small>แก้เวลาที่ขาดและตรวจ OT ก่อนออกเอกสาร · เปิดหน้าตรวจเวลา</small></div></button><button type="button" class="payroll-flow-step" data-flow-focus="result"><span>3</span><div><b>ตรวจยอด</b><small>ตรวจและปรับยอดรายคน</small></div></button><button type="button" class="payroll-flow-step" id="flowIssue" disabled><span>4</span><div><b>ออกเอกสาร</b><small>พร้อมเมื่อไม่มีรายการค้าง</small></div></button></section>
-    </div>
     <div id="payrollCashHero"></div>
     <section class="payroll-summary" id="payrollSummary"><div class="payroll-loading">กำลังคำนวณงวดปัจจุบัน…</div></section>
     <div class="notice">สุทธิที่แสดงคือ <b>ยอดโอนจริง</b> — รายได้รวม − เบิกล่วงหน้า − ประกันสังคม − <b>ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)</b> − หักอื่นๆ · คำนวณภาษีแบบขั้นบันไดแล้ว</div>
@@ -8325,49 +8247,34 @@ async function renderPayroll(){
       <div class="body flush" id="histResult"><div class="empty">กำลังโหลด…</div></div>
     </div>`;
   void loadPayrollHistory();
-  $("#previewBtn").onclick=e=>doPreview(e.target);
-  $("#addPayrollAdjustment").onclick=()=>addPayrollAdjustmentDialog();
-  $("#bulkPayItems").onclick=()=>bulkPayItemsDialog();
-  $("#autoCheckRun").onclick=()=>autoCheckRunDialog();
-  const chooseStaff=el('<button class="btn sub" id="acPickStaff">เลือกกลุ่ม / รายคน</button>');
-  $("#autoCheckRun").after(chooseStaff);
-  chooseStaff.onclick=()=>lastPreview?.period?acChoose(lastPreview.period,null):toast("คำนวณงวดก่อนเลือกพนักงาน","bad");
-  node.querySelectorAll("[data-payroll-period]").forEach(b=>b.onclick=()=>applyPayrollPeriod(b.dataset.payrollPeriod));
-  const onMonthYear=()=>{
-    const range=payrollMonthRange(`${$("#pYearSel").value}-${$("#pMonthSel").value}`);
-    if(!range) return;
-    syncPayrollPeriod(range);
-    void doPreview($("#previewBtn"));
-  };
-  $("#pMonthSel").onchange=onMonthYear;
-  $("#pYearSel").onchange=onMonthYear;
-  $("#pCustomToggle").onclick=()=>{ const box=$("#pCustomRange"); if(box){ box.hidden=!box.hidden; } };
-  node.querySelectorAll("[data-flow-focus]").forEach(button=>button.onclick=()=>{
-    const target=button.dataset.flowFocus==="period"?$("#pMonthSel"):$("#previewResult");
-    target?.scrollIntoView({behavior:"smooth",block:"center"});
-    if(button.dataset.flowFocus==="period") $("#pMonthSel")?.focus();
-  });
-  node.querySelectorAll("[data-flow-nav]").forEach(button=>button.onclick=()=>{
-    ownerState.filter="review";
-    const st=$("#pStart")?.value, en=$("#pEnd")?.value;
-    if(!st||!en||st>en){toast("กรุณาตรวจสอบช่วงวันที่","bad");return;} reviewPayrollRange(st,en);
-    go(button.dataset.flowNav);
-  });
-  $("#changePayPeriod").onclick=()=>choosePayPeriod();
-  if(!_payrollLastRange&&savedPayPeriod()) _payrollLastRange=savedPayPeriod();
+  const withPreview=fn=>()=>lastPreview?fn(lastPreview):toast("เลือกงวดและรอให้คำนวณเสร็จก่อน","bad");
+  bindMenuButton($("#payItemsMenu"),()=>[
+    {label:"คนเดียว",fn:withPreview(()=>addPayrollAdjustmentDialog())},
+    {label:"หลายคนพร้อมกัน",fn:withPreview(()=>bulkPayItemsDialog())},
+  ]);
+  bindMenuButton($("#payDocsMenu"),()=>[
+    {label:"ส่งออก Excel (CSV)",fn:withPreview(p=>exportCSV(p,"preview"))},
+    {label:"สปส.1-10 (CSV)",fn:withPreview(exportSsoFiling)},
+    {label:"ภ.ง.ด.1 (CSV)",fn:withPreview(exportPndFiling)},
+    {label:"เทียบยอดสุทธิกับงวดก่อน",fn:withPreview(payrollNetDiffDialog)},
+    {label:"พิมพ์สรุป (PDF)",fn:withPreview(printMonthlySummary)},
+  ]);
+  $("#pCustomToggle").onclick=()=>{ const box=$("#pCustomRange"); box.hidden=!box.hidden; };
+  bindPayPeriods();
   if(_payrollLastRange&&_payrollLastRange.start&&_payrollLastRange.end) syncPayrollPeriod(_payrollLastRange,_payrollLastRange.kind||"");
   [$("#pStart"),$("#pEnd")].forEach(input=>input.onchange=()=>{
-    const range={start:$("#pStart").value,end:$("#pEnd").value,label:"กำหนดช่วงเอง"};
-    if(range.start&&range.end&&range.start<=range.end){ syncPayrollPeriod(range); void doPreview($("#previewBtn")); } else { lastPreview=null; $("#flowIssue").disabled=true; $("#previewResult").replaceChildren(); $("#payrollSummary").textContent="ตรวจสอบวันเริ่มและสิ้นสุด"; }
+    const range={start:$("#pStart").value,end:$("#pEnd").value};
+    if(range.start&&range.end&&range.start<=range.end){ syncPayrollPeriod(range); void doPreview(); }
+    else if(range.start&&range.end){ previewVersion++; lastPreview=null; $("#previewResult").replaceChildren(); $("#payrollCashHero").replaceChildren(); $("#payrollSummary").innerHTML='<div class="payroll-loading">วันสิ้นสุดต้องไม่ก่อนวันเริ่ม</div>'; }
   });
   // Weekly pay: daily staff open on last week's run; switching tabs swaps the period.
   if(await loadPayWeeklySetting()){
     if(payWeekly()){ _payWeekOffset=await dueWeekOffset(); if(!node.isConnected||state.page!=="payroll") return; const w=weeklyPayRange(_payWeekOffset); _payrollLastRange={...w,kind:"week"}; syncPayrollPeriod(w,"week"); }
-    bindPayGroupBar();
+    bindPayGroupBar(); $("#pCustomRange").hidden=paintPayPeriods();
   }
-  // Nothing is calculated until a period is set: first visit opens the dialog.
-  if(_payrollLastRange) void doPreview($("#previewBtn"));
-  else { $("#payrollSummary").innerHTML='<div class="payroll-loading">ตั้งงวดคิดเงินเดือนก่อน · <button type="button" class="btn sm" id="setPayPeriodNow">ตั้งงวด</button></div>'; $("#setPayPeriodNow").onclick=()=>choosePayPeriod(); void choosePayPeriod(); }
+  // Nothing is calculated until a period is chosen from the list.
+  if(_payrollLastRange) void doPreview();
+  else $("#payrollSummary").innerHTML='<div class="payroll-loading">เลือกงวดด้านบน ระบบจะคำนวณให้ทันที</div>';
 }
 
 // #8 Monthly summary report (print → PDF): payroll net + leave days + OT per employee.
@@ -8421,13 +8328,13 @@ function incompleteWarningHtml(incompleteDays){
 }
 
 let previewVersion=0;
-async function doPreview(btn){
+async function doPreview(){
+  const host=$("#previewResult"); if(!host) return;
   const startDate=$("#pStart").value, endDate=$("#pEnd").value;
   const version=++previewVersion;
-  const stale=()=>version!==previewVersion||!btn.isConnected||startDate!==$("#pStart")?.value||endDate!==$("#pEnd")?.value;
+  const stale=()=>version!==previewVersion||!host.isConnected||startDate!==$("#pStart")?.value||endDate!==$("#pEnd")?.value;
   $("#previewResult").replaceChildren();
   lastPreview=null;
-  if($("#flowIssue")) $("#flowIssue").disabled=true;
   if(startDate>endDate){ toast("วันสิ้นสุดต้องไม่ก่อนวันเริ่ม","bad");return; }
   if(!startDate||!endDate){ toast("เลือกช่วงวันที่ก่อน","bad"); return; }
   const summary=$("#payrollSummary");
@@ -8455,7 +8362,7 @@ async function doPreview(btn){
         data={...locked,incompleteDays:[],totalWht:locked.lines.reduce((n,l)=>n+Number(l.wht||0),0)};
       }
       const nextFree=lockedOverlap.length?(()=>{ const d=new Date(String(lockedOverlap[0].endDate).slice(0,10)+"T00:00:00Z"); d.setUTCDate(d.getUTCDate()+1); return d.toISOString().slice(0,10); })():"";
-      lastPreview={startDate:data.startDate, endDate:data.endDate, lines:data.lines, totalGross:data.totalGross, totalAdvance:data.totalAdvance, totalNet:data.totalNet, incompleteDays:data.incompleteDays||[], reviewIssues:data.reviewIssues||[], payrollId:data.payrollId, status:data.status, period:{start:data.startDate, end:data.endDate, label:""}};
+      lastPreview={startDate:data.startDate, endDate:data.endDate, lines:data.lines, totalGross:data.totalGross, totalAdvance:data.totalAdvance, totalNet:data.totalNet, totalSso:data.totalSso, totalOther:data.totalOther, totalWht:data.totalWht, incompleteDays:data.incompleteDays||[], reviewIssues:data.reviewIssues||[], payrollId:data.payrollId, status:data.status, period:{start:data.startDate, end:data.endDate, label:""}};
       const box=$("#previewResult");
       // Today's check-in without check-out is a shift still running, not a
       // problem to fix (owner 2026-12-21): keep it out of the action counts.
@@ -8515,27 +8422,6 @@ async function doPreview(btn){
       const readyPayrollRows=periodBlocked?[]:payrollRows.filter(r=>r.state==="ready"&&r.target==="slip"&&r.line);
       const readyCount=payrollRows.filter(r=>r.state==="ready").length;
       const missingRateCount=payrollRows.filter(r=>r.target==="payrules").length;
-      const flow=$("#payrollFlow"), flowSteps=flow?.querySelectorAll(".payroll-flow-step");
-      if(flowSteps){
-        flowSteps[0]?.classList.add("complete");
-        flowSteps[1]?.classList.toggle("needs-action",periodBlocked);
-        flowSteps[1]?.classList.toggle("complete",!periodBlocked);
-        flowSteps[2]?.classList.toggle("needs-action",missingRateCount>0);
-        flowSteps[2]?.classList.toggle("complete",missingRateCount===0);
-      }
-      const flowIssue=$("#flowIssue");
-      if(flowIssue){
-        // Issue slips for everyone who is ready now — don't wait for the whole
-        // period to be complete. Blocked/waiting employees are simply skipped.
-        flowIssue.disabled=!readyPayrollRows.length;
-        flowIssue.classList.toggle("ready",!flowIssue.disabled);
-        const notReady=payrollRows.length-readyPayrollRows.length;
-        const sm=flowIssue.querySelector("small");
-        if(sm) sm.textContent=readyPayrollRows.length?`ออกได้ ${fmtInt(readyPayrollRows.length)} คนที่พร้อม${notReady>0?` · อีก ${fmtInt(notReady)} ติดเงื่อนไข`:""}`:"ยังไม่มีคนพร้อมออกสลิป";
-        // ขั้น 4 ของแถบขั้นตอนทำหน้าที่นำทางไปยังปุ่มออกสลิปจริง (บนการ์ดพร้อมดำเนินการ)
-        // เพื่อไม่ให้มีปุ่มเปิด dialog ซ้ำหลายจุดในหน้าเดียว.
-        flowIssue.onclick=flowIssue.disabled?null:()=>{ const b=summary?.querySelector('[data-payroll-desk-action="issue"]'); if(b){ b.scrollIntoView({behavior:"smooth",block:"center"}); b.focus(); } };
-      }
       const lateAbsenceHasDeduct=Number(data.totalLateAbsenceDeduction||0)>0;
       const lateAbsenceNotice=Number(data.totalLateMinutes||0)>0?`<div class="notice" style="margin:0 0 12px;border-color:#f0d49a;background:#fff7ea"><div><b>นโยบายมาสาย:</b> มาสายเกินเวลาผ่อนผันรวม ${fmtInt(data.totalLateMinutes||0)} นาทีในงวดนี้${lateAbsenceHasDeduct?` · หักค่าแรงตามนาทีจริงรวม −${fmtBaht(data.totalLateAbsenceDeduction)}`:" · ไม่มีการหัก (นโยบายไม่ครบกะคิดตามเวลาทำงานจริงอยู่แล้ว)"}<br><span style="font-size:11px;color:#51657b">หักเฉพาะนาทีที่มาสายจริง (เทียบสัดส่วนกับค่าจ้างต่อวัน) ไม่ใช่หักเต็มวัน — สอดคล้อง พ.ร.บ.คุ้มครองแรงงาน ม.76</span></div></div>`:"";
       const cashPending=incompleteCount||pendingOtCount||missingRateCount;
@@ -8545,14 +8431,14 @@ async function doPreview(btn){
           <div class="pch-side"><div><span>นำส่งสรรพากร (ภ.ง.ด.1)</span><b>${fmtBaht(data.totalWht||0)}</b></div><div><span>นำส่ง ปกส. (สปส.1-10)</span><b>${fmtBaht((data.totalSso||0)*2)}</b></div></div>
         </section>`;
       if(summary) summary.innerHTML=`
-        <section class="payroll-readiness-desk ${readyPayrollRows.length?"is-ready":"is-blocked"}"><div class="payroll-readiness-copy"><span>${readyPayrollRows.length?"พร้อมดำเนินการ":`ยังออก${payDoc}ไม่ได้`}</span><b>${readyPayrollRows.length?`ออก${payDoc}ได้ ${fmtInt(readyPayrollRows.length)} คน`:"ตรวจ Timesheet และตั้งเรตก่อน"}</b><small>${payrollRows.length?`ทั้งหมด ${fmtInt(payrollRows.length)} คน · ต้องตรวจเพิ่ม ${fmtInt(payrollRows.length-readyPayrollRows.length)} คน · ยืนยันก่อนออก${payDoc}`:"ยังไม่มีข้อมูลในงวดนี้"}</small></div><div class="payroll-readiness-action">${readyPayrollRows.length?`<button class="btn" data-payroll-desk-action="issue">ตรวจและออก${payDoc} ${fmtInt(readyPayrollRows.length)} คน</button>`:`<button class="btn sub" data-payroll-desk-action="review">ดูรายการที่ต้องแก้</button>`}</div></section>
+        <section class="payroll-readiness-desk ${readyPayrollRows.length?"is-ready":"is-blocked"}"><div class="payroll-readiness-copy"><span>${readyPayrollRows.length?"พร้อมดำเนินการ":`ยังออก${payDoc}ไม่ได้`}</span><b>${readyPayrollRows.length?`ออก${payDoc}ได้ ${fmtInt(readyPayrollRows.length)} คน`:"ตรวจ Timesheet และตั้งเรตก่อน"}</b><small>${payrollRows.length?`ทั้งหมด ${fmtInt(payrollRows.length)} คน · ต้องตรวจเพิ่ม ${fmtInt(payrollRows.length-readyPayrollRows.length)} คน · ยืนยันก่อนออก${payDoc}`:"ยังไม่มีข้อมูลในงวดนี้"}</small></div><div class="payroll-readiness-action">${readyPayrollRows.length?`<button class="btn" data-payroll-desk-action="issue">ตรวจและออก${payDoc} ${fmtInt(readyPayrollRows.length)} คน</button>`:""}</div></section>
         <div class="payroll-metric"><span>พนักงานที่คำนวณได้</span><b>${fmtInt((data.lines||[]).length)} คน</b><em>มีเรตค่าจ้างและเวลาเข้าครบ</em></div>
         <div class="payroll-metric"><span>รายได้รวม</span><b>${fmtBaht(data.totalGross)}</b><em>ก่อนหักรายการ</em></div>
         <div class="payroll-metric"><span>ยอดหักรวม</span><b>${fmtBaht((data.totalAdvance||0)+(data.totalSso||0)+(data.totalWht||0)+(data.totalOther||0))}</b><em>เบิก / ปกส. / ภาษี / อื่นๆ</em></div>`;
       const thB={monthly:"รายเดือน",daily:"รายวัน",hourly:"รายชั่วโมง"};
       const basisWarn=(data.basisChanges||[]).length?`<div class="notice amber"><b>ล็อกงวดนี้ไม่ได้: มีคนเปลี่ยนประเภทค่าจ้างกลางงวด</b> · ${data.basisChanges.map(c=>`${esc(empName(c.employeeId))} เปลี่ยนจาก${thB[c.from]||esc(c.from)}เป็น${thB[c.to]||esc(c.to)} วันที่ ${fmtDate(c.date)}`).join(" · ")}<br>ให้แยกงวด: งวดแรกจบก่อนวันเปลี่ยน แล้วเริ่มงวดใหม่ตั้งแต่วันเปลี่ยน</div>`:"";
-      box.innerHTML=basisWarn+overlapWarn+rateWarn+absWarn+`<div class="payroll-readiness ${readyCount?"":"is-blocked"}"><div><span class="ready-dot"></span><b>${periodBlocked?`รอแก้เวลาและตรวจ OT ก่อนออก${payDoc}`:payrollReady?`พร้อมออก${payDoc}ทั้งงวด`:readyCount?`ออก${payDoc}ได้ ${fmtInt(readyCount)} คนที่พร้อม`:`ยังไม่มีคนพร้อมออก${payDoc}`}</b><span class="sub"> · ${incompleteCount?`เวลาไม่ครบ ${fmtInt(incompleteCount)} วัน`:pendingOtCount?`OT รออนุมัติ ${fmtInt(pendingOtCount)} คน`:"ตรวจสถานะรายบุคคลด้านล่าง"}</span></div>${payrollReady?"":`<div class="toolbar"><button class="btn ghost sm" data-nav="owner">ดู Timesheet</button><button class="btn ghost sm" data-nav="payrules">ตั้งเรต</button></div>`}</div><section class="payroll-action-queue" aria-label="งานที่ต้องจัดการก่อนออก${payDoc}"><div class="payroll-action-queue-head"><div><b>งานที่ต้องจัดการ</b><small>แก้เฉพาะรายการที่ทำให้งวดหยุดหรือรออนุมัติ</small></div><span>${fmtInt(Math.max(0,payrollRows.length-readyCount))} รายการ</span></div><div class="payroll-status-rail"><div class="payroll-state ready"><span>พร้อมออก${payDoc}</span><b>${fmtInt(readyCount)}</b><small>คำนวณจากเวลาเข้าครบ</small></div><button class="payroll-state review" data-payroll-nav="owner"><span>ตัดออกอัตโนมัติ</span><b>${fmtInt(incompleteCount)}</b><small>ยังแสดงใน Timesheet</small></button><button class="payroll-state waiting" data-payroll-nav="otq:"><span>OT รออนุมัติ</span><b>${fmtInt(pendingOtList.length)} วัน</b><small>${fmtInt(pendingOtCount)} คน · กดเพื่ออนุมัติรายวัน</small></button><button class="payroll-state blocked" data-payroll-nav="payrules"><span>ต้องตั้งเรต</span><b>${fmtInt(missingRateCount)}</b><small>แก้ก่อนออก${payDoc}</small></button></div></section>`+lateAbsenceNotice+((data.shortfallPolicy&&data.shortfallPolicy!=="none"&&(data.shortDaysCount||0)>0)?`<div class="notice" style="margin:0 0 12px;border-color:#f0d49a;background:#fff7ea"><div><b>นโยบายไม่ครบกะ:</b> ${data.shortfallPolicy==="deduct_wage"?"ตัดค่าแรงตามสัดส่วน":"หัก OT เท่าชั่วโมงที่ขาด"} · มี ${fmtInt(data.shortDaysCount)} วันที่ไม่ครบกะในงวดนี้${(data.totalShortfallDeduction||0)>0?` · ตัดค่าแรงรวม −${fmtBaht(data.totalShortfallDeduction)}`:""}</div></div>`:"")+incWarn+`
-        <div class="payroll-table-tools"><span class="table-caption">${fmtDate(startDate)} – ${fmtDate(endDate)} · รายการในงวด <b>${fmtInt(payrollRows.length)}</b> คน · เรียงตามผู้ที่ต้องดำเนินการ</span><div class="payroll-filter-set" role="group" aria-label="กรองรายการเงินเดือน"><button class="active" data-payroll-filter="all">ทั้งหมด ${fmtInt(payrollRows.length)}</button><button data-payroll-filter="action">ต้องจัดการ ${fmtInt(Math.max(0,payrollRows.length-readyCount))}</button><button data-payroll-filter="ready">พร้อมออก${payDoc} ${fmtInt(readyCount)}</button></div></div>
+      box.innerHTML=basisWarn+overlapWarn+rateWarn+absWarn+`<div class="payroll-readiness ${readyCount?"":"is-blocked"}"><div><span class="ready-dot"></span><b>${periodBlocked?`รอแก้เวลาและตรวจ OT ก่อนออก${payDoc}`:payrollReady?`พร้อมออก${payDoc}ทั้งงวด`:readyCount?`ออก${payDoc}ได้ ${fmtInt(readyCount)} คนที่พร้อม`:`ยังไม่มีคนพร้อมออก${payDoc}`}</b><span class="sub"> · ${incompleteCount?`เวลาไม่ครบ ${fmtInt(incompleteCount)} วัน`:pendingOtCount?`OT รออนุมัติ ${fmtInt(pendingOtCount)} คน`:"ตรวจสถานะรายบุคคลด้านล่าง"}</span></div></div><section class="payroll-action-queue" aria-label="งานที่ต้องจัดการก่อนออก${payDoc}"><div class="payroll-action-queue-head"><div><b>งานที่ต้องจัดการ</b><small>แก้เฉพาะรายการที่ทำให้งวดหยุดหรือรออนุมัติ</small></div><span>${fmtInt(Math.max(0,payrollRows.length-readyCount))} รายการ</span></div><div class="payroll-status-rail"><div class="payroll-state ready"><span>พร้อมออก${payDoc}</span><b>${fmtInt(readyCount)}</b><small>คำนวณจากเวลาเข้าครบ</small></div><div class="payroll-state review"><span>เวลาไม่ครบ</span><b>${fmtInt(incompleteCount)} วัน</b><small>ยังแสดงใน Timesheet</small></div><div class="payroll-state waiting"><span>OT รออนุมัติ</span><b>${fmtInt(pendingOtList.length)} วัน</b><small>${fmtInt(pendingOtCount)} คน</small></div><div class="payroll-state blocked"><span>ต้องตั้งเรต</span><b>${fmtInt(missingRateCount)}</b><small>แก้ก่อนออก${payDoc}</small></div></div></section>`+lateAbsenceNotice+((data.shortfallPolicy&&data.shortfallPolicy!=="none"&&(data.shortDaysCount||0)>0)?`<div class="notice" style="margin:0 0 12px;border-color:#f0d49a;background:#fff7ea"><div><b>นโยบายไม่ครบกะ:</b> ${data.shortfallPolicy==="deduct_wage"?"ตัดค่าแรงตามสัดส่วน":"หัก OT เท่าชั่วโมงที่ขาด"} · มี ${fmtInt(data.shortDaysCount)} วันที่ไม่ครบกะในงวดนี้${(data.totalShortfallDeduction||0)>0?` · ตัดค่าแรงรวม −${fmtBaht(data.totalShortfallDeduction)}`:""}</div></div>`:"")+incWarn+`
+        <div class="payroll-table-tools"><span class="table-caption">${fmtDate(startDate)} – ${fmtDate(endDate)} · รายการในงวด <b>${fmtInt(payrollRows.length)}</b> คน · เรียงตามผู้ที่ต้องดำเนินการ</span><div class="payroll-filter-set" role="group" aria-label="กรองรายการเงินเดือน"><button class="active" data-payroll-filter="all">ทั้งหมด ${fmtInt(payrollRows.length)}</button><button data-payroll-filter="action">ต้องจัดการ ${fmtInt(Math.max(0,payrollRows.length-readyCount))}</button></div></div>
         <div class="payroll-pay-scroll"><table class="payroll-pay-table"><thead><tr><th>พนักงาน</th><th>ความพร้อม</th><th class="num">วันทำงาน</th><th class="num">ชม.ปกติ</th><th class="num">OT</th>
           <th class="num">รวม gross</th><th class="num">หักรวม</th><th class="num net-col">สุทธิที่ต้องจ่าย</th><th data-nosort></th></tr></thead>
         <tbody>${payrollRows.map((row,idx)=>{ const l=row.line||{}; const badge=row.state==="ready"?"green":row.state==="waiting"?"amber":"red"; return `
@@ -8568,21 +8454,13 @@ async function doPreview(btn){
           <td class="num" style="padding:13px 14px">${fmtBaht(data.totalGross)}</td>
           <td class="num" style="padding:13px 14px">${((data.totalAdvance||0)+(data.totalSso||0)+(data.totalWht||0)+(data.totalOther||0))?"-"+fmtBaht((data.totalAdvance||0)+(data.totalSso||0)+(data.totalWht||0)+(data.totalOther||0)):"—"}</td>
           <td class="num net-col" style="font-weight:800;padding:13px 14px">${fmtBaht(data.totalNet!=null?data.totalNet:data.totalGross)}</td><td></td></tr></tfoot></table></div><div class="payroll-table-empty" id="payrollTableEmpty">ไม่มีรายการในตัวกรองนี้</div>
-        <div class="body toolbar" style="border-top:1px solid var(--line)">
-          <button class="btn sub sm" id="exportPrev">ส่งออก Excel (CSV)</button>
-          <button class="btn sub sm" id="exportSso">สปส.1-10 (CSV)</button>
-          <button class="btn sub sm" id="exportPnd">ภ.ง.ด.1 (CSV)</button>
-          <button class="btn sub sm" id="diffPrev">เทียบงวดก่อน (ส่วนต่างสุทธิ)</button>
-          <button class="btn sub sm" id="printSum">พิมพ์สรุป (PDF)</button>
-          <div class="spacer"></div>
-          ${payrollReady?`<span class="sub">เปิด Timesheet เพื่อแก้รายการและออก${payDoc}เป็นรายพนักงาน</span>`:`<button class="btn sub" disabled>แก้ Timesheet ก่อนออก${payDoc}</button>`}
-        </div>`;
+        <div class="body payroll-foot-note sub">${payrollReady?`กดตรวจเวลารายคนเพื่อแก้รายการและออก${payDoc}`:`แก้รายการที่ต้องจัดการให้ครบก่อนออก${payDoc}`}</div>`;
       if(!lockedPeriod && data.reviewIssues?.length){
         const warn=el('<div class="notice amber"></div>');
         warn.textContent="ระงับการปิดงวด · "+[...new Set(data.reviewIssues.map(x=>x.employeeId+" "+x.message.replace(/^\d{4}-\d{2}-\d{2} มีเวลา/,"มีเวลา")))].join(" • ");
         box.prepend(warn);
       }
-      const fixOv=box.querySelector("#pFixOverlap"); if(fixOv) fixOv.onclick=()=>{ $("#pStart").value=nextFree; doPreview($("#previewBtn")); };
+      const fixOv=box.querySelector("#pFixOverlap"); if(fixOv) fixOv.onclick=()=>{ syncPayrollPeriod({start:nextFree,end:endDate}); void doPreview(); };
       box.querySelectorAll("[data-timesheet]").forEach(b=>b.onclick=()=>{
         const line=payrollRows[+b.dataset.timesheet].line;
         if(lockedPeriod)return openLockedPerson(lockedPeriod.payrollId,line.employeeId);
@@ -8604,21 +8482,15 @@ async function doPreview(btn){
           desk.innerHTML=`<div class="payroll-readiness-copy"><span>${label}</span><b>ตรวจและพิมพ์เอกสารจากงวดเดิม</b></div><button class="btn" type="button">ดูงวดที่ล็อกแล้ว</button>`;
           desk.querySelector("button").onclick=()=>viewSnapshot(lockedPeriod.payrollId);
         }
-        if(flowIssue){
-          flowIssue.disabled=false;
-          const hint=flowIssue.querySelector("small");
-          if(hint)hint.textContent=label+" · พิมพ์จากงวดเดิม";
-          flowIssue.onclick=()=>viewSnapshot(lockedPeriod.payrollId);
-        }
         box.querySelectorAll("[data-adv-skip]").forEach(cb=>cb.disabled=true);
       }else{
-        summary?.querySelectorAll("[data-payroll-desk-action]").forEach(button=>button.onclick=()=>{ if(button.dataset.payrollDeskAction==="issue") readyPayslipReviewDialog(readyPayrollRows,lastPreview.period); else box.scrollIntoView({behavior:"smooth",block:"start"}); });
+        summary?.querySelectorAll("[data-payroll-desk-action]").forEach(button=>button.onclick=()=>readyPayslipReviewDialog(readyPayrollRows,lastPreview.period));
       }
       box.querySelectorAll("[data-payroll-filter]").forEach(button=>button.onclick=()=>{
         const filter=button.dataset.payrollFilter;
         box.querySelectorAll("[data-payroll-filter]").forEach(x=>x.classList.toggle("active",x===button));
         let shown=0;
-        box.querySelectorAll("tr[data-payroll-state]").forEach(row=>{ const visible=filter==="all"||(filter==="ready"&&row.dataset.payrollState==="ready")||(filter==="action"&&row.dataset.payrollState!=="ready"); row.hidden=!visible; if(visible)shown++; });
+        box.querySelectorAll("tr[data-payroll-state]").forEach(row=>{ const visible=filter==="all"||(filter==="action"&&row.dataset.payrollState!=="ready"); row.hidden=!visible; if(visible)shown++; });
         $("#payrollTableEmpty",box).classList.toggle("show",shown===0);
       });
       box.querySelectorAll("[data-payroll-nav]").forEach(b=>b.onclick=()=>{
@@ -8626,12 +8498,6 @@ async function doPreview(btn){
         if(b.dataset.payrollNav==="owner") reviewPayrollRange(startDate,endDate);
         go(b.dataset.payrollNav);
       });
-      $("#exportPrev").onclick=()=>exportCSV(lastPreview, "preview");
-      $("#exportSso").onclick=()=>exportSsoFiling(lastPreview);
-      $("#exportPnd").onclick=()=>exportPndFiling(lastPreview);
-      $("#diffPrev").onclick=()=>payrollNetDiffDialog(lastPreview);
-      $("#printSum").onclick=()=>printMonthlySummary(data);
-      box.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{ if(b.dataset.nav==="owner")reviewPayrollRange(startDate,endDate);go(b.dataset.nav); });
     }catch(err){ if(stale())return; toast(err.message,"bad"); $("#previewResult").innerHTML=`<div class="empty">${esc(err.message)}</div>`; if(summary) summary.innerHTML=`<div class="payroll-loading">ยังคำนวณงวดนี้ไม่ได้: ${esc(err.message)}</div>`; }
   });
 }
@@ -8712,8 +8578,7 @@ async function setAdvanceSkip(period, employeeId, skip){
 async function refreshPayrollPreviewInPlace(){
   // Recalculate only the existing preview panel.  Inputs, selected period and
   // scroll position stay in place so editing feels like a desktop app.
-  const previewButton=$("#previewBtn");
-  if(previewButton) await doPreview(previewButton);
+  await doPreview();
 }
 
 // Payroll review is deliberately a read-only, per-person timesheet.  It makes
@@ -8865,7 +8730,7 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
     const refreshPayrollReview=()=>{ closeModal(); void reopen(); };
     // Per-person OT and slip items (owner 2026-12-21): decide OT day by day
     // and add named earnings/deductions without leaving this review.
-    const reopen=async()=>{ if(period.fromSheet){ void refreshOwnerTimesheetInPlace(); return refreshSheetPayroll(period,line.employeeId); } await refreshPayrollPreviewInPlace();
+    const reopen=async()=>{ await refreshPayrollPreviewInPlace();
       // A realtime refresh can start a second recalculation that cancels this
       // one; wait for whichever finishes instead of giving up (owner 2026-12-22).
       const findLine=()=>(lastPreview?.lines||[]).find(x=>x.employeeId===line.employeeId);
@@ -9009,16 +8874,12 @@ async function payrollTimesheetDialog(line, period, snapshot=null, opts={}){
         if(!applyOt||dirtyAmount()||unsavedOt())return toast("บันทึกยอดและ OT ก่อนยืนยัน","bad");
         await saveSheetReview(line,period);
         // Go straight to the next person who still needs review (owner 2026-12-22).
-        if(!period.fromSheet){
           await refreshPayrollPreviewInPlace();
           const lines=(lastPreview?.lines||[]).filter(l=>l&&l.employeeId);
           const at=lines.findIndex(l=>l.employeeId===line.employeeId);
           const next=[...lines.slice(at+1),...lines.slice(0,Math.max(0,at))].find(l=>!l.reviewedAt);
           if(next){ toast("ยืนยันแล้ว · ไปคนถัดไป: "+empName(next.employeeId),"good"); return payrollTimesheetDialog(next,{...period,periodBlocked:true},null,{inPlace:true}); }
           toast("ยืนยันครบทุกคนแล้ว · ออกสลิปได้","good"); return payrollTimesheetDialog((lastPreview.lines||[]).find(l=>l.employeeId===line.employeeId)||line,{...period,periodBlocked:false},null,{inPlace:true});
-        }
-        closeModal();
-        await refreshOwnerTimesheetInPlace();
       }catch(e){toast(e.message,"bad");}
     });
     const issue=el(`<button class="btn">บันทึกและออกสลิป</button>`);
@@ -9455,26 +9316,6 @@ async function lockThenIssue(period, employeeId){
 }
 // Lock the run and issue every slip in one go (owner 2026-12-22): same
 // checklist + 3-step review as a single slip, then issueAllPayslips.
-async function lockThenIssueAll(period){
-  let win=null, locked=false;
-  try{
-    clearApiReadCache();
-    const list=await api("admin_list_payrolls");
-    const grp=payGroupsOn()?_payGroup:"all";
-    let payrollId=(list.periods||[]).find(x=>x.startDate===period.start&&x.endDate===period.end&&(grp==="all"||(x.payGroup||"all")===grp||(x.payGroup||"all")==="all"))?.payrollId;
-    if(!payrollId){
-      if(!await prelockChecklist(period)) return false;
-      if(!await preIssueReview(period,null,()=>win=openIssueWindow())) return false;
-      const d=await api("admin_lock_payroll",{startDate:period.start,endDate:period.end,lockedBy:state.reviewer||"Admin",...payGroupArg()});
-      payrollId=d.payrollId; locked=true; toast("ล็อกงวด "+payrollId+" แล้ว","good"); await runAfterLock(payrollId);
-      try{ loadPayrollHistory(); }catch(_){}
-    }
-    const data=await api("admin_get_payroll",{payrollId});
-    await issueAllPayslips({...data,payrollId,startDate:data.startDate||period.start,endDate:data.endDate||period.end},win);
-    await viewSnapshot(payrollId);
-    return true;
-  }catch(err){ if(!locked) try{ win?.close(); }catch(_){} toast(err.message||"ออกสลิปไม่สำเร็จ","bad"); return false; }
-}
 // ---------- Admin edit / delete of request records (owner, manager) ----------
 const canEditRecords=()=>["owner","manager"].includes(state.role);
 const REQ_STATUS={pending:"รออนุมัติ",approved:"อนุมัติแล้ว",rejected:"ไม่อนุมัติ",paid:"จ่ายแล้ว",settled:"หักคืนครบ"};
@@ -10442,37 +10283,6 @@ async function overtimeWarnings(period,lines){
   const ids=new Set(lines.map(l=>l.employeeId)),requests=reviewRequests(ot.requests||[]);
   return (att.days||[]).filter(d=>ids.has(d.employeeId)&&reviewOvertime(d,config.settings||{},requests.get(d.employeeId+"|"+d.date)).check);
 }
-async function openSheetPayroll(m,r){
-  if(pmDirty())return toast("บันทึกเวลาก่อนตรวจยอด","bad");
-  try{
-    await loadPayWeeklySetting();
-    const id=m.e.id;
-    if(m.pl.lockedId)return openLockedPerson(m.pl.lockedId,id);
-    _payGroup=isOutsourceEmp(id)?"outsource":_payWeeklyOn&&m.pl.payBasis==="daily"?"daily":"monthly";
-    const period={start:r.start,end:r.end,fromSheet:true};
-    const {periods=[]}=await api("admin_list_payrolls");
-    const overlap=periods.filter(p=>p.startDate<=r.end&&p.endDate>=r.start&&(!payGroupsOn()||!p.payGroup||p.payGroup==="all"||p.payGroup===_payGroup));
-    if(overlap.length){
-      const exact=overlap.find(p=>p.startDate===r.start&&p.endDate===r.end);
-      if(!exact){
-        const body=el('<div><p>เลือกงวดที่ล็อกแล้วเพื่อพิมพ์เอกสารตามยอดเดิม</p></div>');
-        for(const p of overlap){
-          const b=el('<button class="btn sub"></button>');
-          b.textContent=fmtDate(p.startDate)+" – "+fmtDate(p.endDate);
-          b.onclick=()=>openLockedPerson(p.payrollId,id);
-          body.append(b);
-        }
-        openModal("เลือกงวด · "+empName(id),body,[]);return;
-      }
-      return await openLockedPerson(exact.payrollId,id);
-    }
-    if(payWeekly()&&(Date.parse(r.end)-Date.parse(r.start)!==6*864e5)){
-      $("#pmNav")?.parentNode.querySelector(".sheet-tools select")?.focus();
-      toast("เลือกสัปดาห์ที่ด้านบนของหน้าตรวจเวลา","bad");return;
-    }
-    await refreshSheetPayroll(period,id);
-  }catch(err){toast(err.message,"bad");}
-}
 async function openLockedPerson(payrollId,id){
   try{
     clearApiReadCache();
@@ -10482,14 +10292,6 @@ async function openLockedPerson(payrollId,id){
     await payrollTimesheetDialog(line,{start:snap.startDate,end:snap.endDate},snap);
   }catch(err){toast(err.message,"bad");}
 }
-async function refreshSheetPayroll(period,id){
-  clearApiReadCache();
-  const pv=await api("admin_preview_payroll",{startDate:period.start,endDate:period.end,...payGroupArg()});
-  const line=pv.lines.find(l=>l.employeeId===id);
-  if(!line)return toast("ไม่พบยอดในงวดนี้ ตรวจเรตและกลุ่มจ่ายเงิน","bad");
-  await payrollTimesheetDialog(line,{...period,people:pv.lines},null,{inPlace:modalOpen()});
-}
-
 let pmDetailView="table";
 let monthVersion=0;
 async function loadPersonMonth(){
@@ -10563,13 +10365,14 @@ async function loadPersonMonth(){
     });
     const nav=$("#pmNav");
     if(nav){
-      nav.querySelector(".sheet-tools")?.remove();
-      const tools=el('<span class="sheet-tools" style="display:flex;flex-wrap:wrap;gap:6px"></span>');
-      nav.before(tools);
-      nav.parentNode.querySelectorAll(".sheet-tools").forEach(n=>{if(n!==tools)n.remove()});
+      nav.parentNode.querySelectorAll(".sheet-tools,.sheet-pick").forEach(n=>n.remove());
+      const tools=el('<span class="sheet-tools"></span>');
+      nav.after(tools);
+      $("#pmLabel").hidden=false;
       if(settings.daily_weekly_pay==="true"){
-        const pick=el('<select aria-label="เลือกงวดตรวจเวลา" style="max-width:240px"><option value="">ทั้งเดือน</option></select>');
+        const pick=el('<select class="sheet-pick" aria-label="เลือกช่วงตรวจเวลา"></select>');
         const month=pmRange();
+        pick.add(new Option("ทั้งเดือน "+PM_TH_MON[month.m]+" "+(month.y+543),""));
         for(let t=Date.parse(month.start);t<=Date.parse(month.end)+6*864e5;t+=864e5){
           const day=new Date(t);
           if(day.getUTCDay()!==Number(settings.daily_pay_weekday||1))continue;
@@ -10583,22 +10386,28 @@ async function loadPersonMonth(){
           if(pick.value){const [start,end]=pick.value.split("|");_payrollLastRange={start,end};}
           loadPersonMonth();
         };
-        tools.append(pick);
+        $("#pmLabel").hidden=true;
+        nav.insertBefore(pick,$("#pmNext"));
       }
       const missing=pmModel.filter(m=>!m.pl.lockedId).flatMap(m=>m.cells.filter(c=>c.d?.checkIn&&!c.d.checkOut&&c.iso<today&&m.e.status==="active").map(c=>({m,c})));
-      if(missing.length&&hasBackendCapability("attendanceEdit")){
-        const btn=el('<button class="btn sub sm">เติมเวลาออกที่ขาด ('+missing.length+')</button>');
-        btn.onclick=()=>{if(!pmDirty())missingCheckout(missing);else toast("บันทึกเวลาก่อน","bad");};
-        tools.append(btn);
-      }
+      const clean=(fn,what="ก่อน")=>()=>pmDirty()?toast("บันทึกเวลา"+what,"bad"):fn();
       if(hasBackendCapability("attendanceEdit")){
-        const edit=el('<button class="btn sub sm">แก้เวลาหลายคน</button>');
-        edit.onclick=()=>pmDirty()?toast("บันทึกเวลาก่อน","bad"):chooseTeamEdit(r);
-        tools.append(edit);
+        const many=el('<button type="button" class="btn sub sm" id="pmMany">ทำหลายคน ▾</button>');
+        bindMenuButton(many,()=>[
+          ...(missing.length?[{label:"เติมเวลาออกที่ขาด ("+missing.length+")",fn:clean(()=>missingCheckout(missing))}]:[]),
+          {label:"แก้เวลาหลายคน",fn:clean(()=>chooseTeamEdit(r))},
+        ]);
+        tools.append(many);
       }
-      const batch=el('<button class="btn sub sm">พิมพ์ใบเวลาหลายคน</button>');
-      batch.onclick=()=>pmDirty()?toast("บันทึกเวลาก่อน","bad"):batchSheets(pmModel.map(m=>({...m.pl,employeeId:m.e.id})),r);
-      tools.append(batch);
+      const print=el('<button type="button" class="btn sub sm" id="pmPrint">พิมพ์ ▾</button>');
+      bindMenuButton(print,()=>{
+        const m=pmModel.find(x=>x.e.id===ownerState.pmSel);
+        return [
+          ...(m?[{label:"ใบเวลา "+esc(m.e.name||m.e.id),fn:clean(()=>pmPrintSheet(m,r),"ก่อนพิมพ์")}]:[]),
+          {label:"ใบเวลาหลายคน",fn:clean(()=>batchSheets(pmModel.map(x=>({...x.pl,employeeId:x.e.id})),r),"ก่อนพิมพ์")},
+        ];
+      });
+      tools.append(print);
     }
     { const sn=$("#pmShiftNote"); if(sn) sn.textContent=`เกณฑ์สาย: เข้าหลัง ${ownerState.pmShift}`; }
     if(!pmModel.some(m=>m.e.id===ownerState.pmSel)){ const best=pmOrder(pmModel)[0]; ownerState.pmSel=best?best.e.id:null; }
@@ -10664,6 +10473,10 @@ function pmRenderMatrix(){
   });
 }
 function pmSelectEmployee(id){ if(!pmLeave())return; ownerState.pmSel=id; pmRenderMatrix(); pmRenderDetail(); }
+function pmPrintSheet(m,r){
+  const days=m.cells.map(c=>({date:c.iso,checkIn:c.d?c.d.checkIn:"",checkOut:c.d?c.d.checkOut:"",workedMinutes:c.d?c.d.workedMinutes:0,status:c.d?c.d.status:"",base:c.base,holName:c.holName}));
+  printTimesheet({employeeId:m.e.id,role:m.e.role,regularMinutes:(m.pl.regularMinutes!=null?m.pl.regularMinutes:m.workedMin),otMinutes:(m.pl.otMinutes||0)},{start:r.start,end:r.end},days,{});
+}
 function pmRenderDetail(){
   const host=$("#pmDetail"); if(!host) return;
   const m=pmModel.find(x=>x.e.id===ownerState.pmSel); if(!m){ host.innerHTML=""; return; }
@@ -10699,12 +10512,11 @@ function pmRenderDetail(){
   const isTable=pmDetailView==="table";
   const toggle=`<span class="pm-view-toggle" role="group" aria-label="สลับมุมมอง"><button type="button" data-pmview="calendar" class="${isTable?"":"active"}">ปฏิทิน</button><button type="button" data-pmview="table" class="${isTable?"active":""}">ใบลงเวลา</button></span>`;
   const bodyView=isTable
-    ? `${canEdit?`<div class="pm-ts-toolbar"><button id="pmSaveAll" class="btn sm" type="button" disabled>บันทึกทุกวันที่แก้ไข</button><button type="button" class="btn sub sm" id="pmFill">กรอกหลายวัน</button><span role="status" class="pm-ts-dirty" id="pmDirtyCount">ยังไม่มีการแก้ไข</span></div>`:""}<div class="pm-ts-table-wrap"><table class="pm-ts-table"><thead><tr><th>วันที่</th><th>เข้า</th><th>ออก</th><th class="num">สุทธิ</th><th>OT / อัตรา</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>${tableRows}</tbody></table></div>`
+    ? `${canEdit?`<div class="pm-ts-toolbar"><button id="pmSaveAll" class="btn sm" type="button" disabled>บันทึกทุกวันที่แก้ไข</button><button type="button" class="btn sub sm" id="pmFill" hidden></button><span role="status" class="pm-ts-dirty" id="pmDirtyCount">ยังไม่มีการแก้ไข</span></div>`:""}<div class="pm-ts-table-wrap"><table class="pm-ts-table"><thead><tr><th>วันที่</th><th>เข้า</th><th>ออก</th><th class="num">สุทธิ</th><th>OT / อัตรา</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>${tableRows}</tbody></table></div>`
     : `<div class="pm-cal-legend" aria-label="คำอธิบายสีสถานะ"><span class="pm-lg present">ครบ</span><span class="pm-lg ot">OT</span><span class="pm-lg late">สาย / ต้องตรวจ</span><span class="pm-lg absent">ขาด</span><span class="pm-lg off">หยุด</span><span class="pm-lg waiting">รอ</span><span class="pm-lg today">วันนี้</span></div><div class="pm-recent-days">${days}</div>`;
   const hint=canEdit?(isTable?"แก้เวลาในช่องแล้วกดบันทึก · รวมแถวที่ซ่อนด้วยตัวกรอง":"คลิกวันเพื่อแก้ไข/ลบเวลา"):"คลิกวันเพื่อดูรายละเอียด";
   host.innerHTML=`<div class="pm-detail-head"><div class="pm-av">${esc((m.e.name||m.e.id).slice(0,2))}</div><div><b>${esc(m.e.name||m.e.id)}</b><span>${esc(m.e.id)}${m.e.role?` · ${esc(m.e.role)}`:""}</span></div><div class="pm-detail-total"><small>ประมาณการงวดนี้</small><b>${m.previewOk?fmtBaht(net):"โหลดไม่สำเร็จ"}</b></div></div>
-    <div class="pm-actions" role="toolbar" aria-label="จัดการ Timesheet"><button class="btn sub sm" id="pmOtReview" type="button">ตรวจและอนุมัติ OT</button><button class="btn sub sm" id="pmPrintTs" type="button">พิมพ์ Timesheet</button><button class="btn sm" id="pmPrintSlip" type="button">พิมพ์สลิปเงินเดือน</button></div>
-    <div class="pm-detail-readiness ${readiness.tone}"><span class="pm-readiness-mark">${blocked||attentionCount?"!":"✓"}</span><div><b>${readiness.title}</b><small>${readiness.copy}</small></div>${attentionCount?'<button type="button" class="btn sm" id="showIssues">ดูวันที่ต้องตรวจ</button>':""}<span class="pm-readiness-period">งวด ${r.label}</span></div>
+    <div class="pm-detail-readiness ${readiness.tone}"><span class="pm-readiness-mark">${blocked||attentionCount?"!":"✓"}</span><div><b>${readiness.title}</b><small>${readiness.copy}</small></div><span class="pm-readiness-period">งวด ${r.label}</span></div>
     <div class="pm-detail-stats"><span class="worked"><small>มาทำงาน</small><b>${m.present+m.late}</b><em>วัน</em></span><span class="late"><small>เข้างานสาย</small><b>${m.late}</b><em>วัน</em></span><span class="absent"><small>ขาด/ไม่มีเวลา</small><b>${m.absent}</b><em>วัน</em></span><span class="hours"><small>เวลาทำงาน</small><b>${fmtHours(m.workedMin)}</b><em>รวม</em></span></div>
     ${m.alerts.length?'<div class="notice amber">'+esc(m.alerts[0].message)+' · ระงับปิดงวด</div>':""}
     <div class="paper-pay" style="flex-wrap:wrap">
@@ -10715,7 +10527,7 @@ function pmRenderDetail(){
       <span>เบี้ยขยัน <b>${m.previewOk?fmtBaht(pl.attendanceBonus||0):"—"}</b></span>
       <span>หักเบิก <b>${m.previewOk?fmtBaht(pl.advanceDeduction||0):"—"}</b></span>
       ${pl.advanceOwed?'<span>เหลือหลังหัก <b>'+fmtBaht(Math.max(0,pl.advanceOwed-pl.advanceDeduction))+'</b></span>':""}
-      <button class="btn sub sm" id="markSheet" data-reviewed="${reviewed}" type="button" title="บันทึกผลตรวจของงวดนี้ · ยอดหรือเวลาเปลี่ยนต้องตรวจใหม่">${reviewed?"✓ ตรวจแล้ว · ยกเลิก":"บันทึกผลตรวจและไปคนถัดไป"}</button>
+      <button class="btn ${reviewed?"sub ":""}sm" id="markSheet" data-reviewed="${reviewed}" type="button" title="บันทึกผลตรวจของงวดนี้ · ยอดหรือเวลาเปลี่ยนต้องตรวจใหม่">${reviewed?"✓ ตรวจแล้ว · ยกเลิก":"ตรวจแล้ว ไปคนถัดไป"}</button>
     </div>
     <div class="desk-tools" id="pmFilters" aria-label="กรองวัน"></div>
     <div class="pm-recent-label">${r.label} ${toggle}<span>${hint}</span></div>${bodyView}`;
@@ -10739,22 +10551,13 @@ function pmRenderDetail(){
       await refreshOwnerTimesheetInPlace();
     }catch(e){toast(e.message,"bad");}
   });
-  const filters=[
-    ["all","ทั้งหมด",()=>true],
-    ["leave","ลา",c=>c.base==="leave"],
-    ["issues","ต้องตรวจ",needsCheck],
-    ["missing","ไม่ครบ",c=>c.d&&c.d.status!=="complete"&&!c.working],
-    ["late","สาย",c=>c.base==="late"&&c.d?.status==="complete"],
-    ["absent","ไม่มีเวลา",c=>c.base==="absent"],
-    ["checkot","ตรวจ OT",c=>c.ot],["ot","เปิด OT",c=>c.plan>0]
-  ];
+  const filters=[["issues","ต้องตรวจ",needsCheck],["all","ทั้งหมด",()=>true]];
   const bar=host.querySelector("#pmFilters");
   function applyFilter(key){
     pmFilter=key;
     const dates=new Set(m.cells.filter(filters.find(f=>f[0]===key)[2]).map(c=>c.iso));
     host.querySelectorAll("[data-detail-iso],.pm-ts-row").forEach(row=>row.hidden=!dates.has(row.dataset.detailIso||row.dataset.iso));
     bar.querySelectorAll("[data-filter]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.filter===key)));
-    const jump=host.querySelector("#showIssues"); if(jump) jump.hidden=key==="issues";
     bar.querySelector("output").textContent=dates.size?"":"ไม่มีวันที่ตรงกับตัวกรอง";
   }
   // Start on the days with a problem; fall back to every day once they are fixed.
@@ -10765,27 +10568,13 @@ function pmRenderDetail(){
   if(focusDay&&!m.cells.some(c=>c.iso===focusDay&&filters.find(f=>f[0]===pmFilter)[2](c))) pmFilter="all";
   bar.innerHTML=filters.filter(([key])=>key==="all"||sizes[key]).map(([key,label])=>`<button type="button" data-filter="${key}">${label} · ${sizes[key]}</button>`).join("")+"<output></output>";
   bar.querySelectorAll("button").forEach(b=>b.onclick=()=>applyFilter(b.dataset.filter));
-  const queue=pmOrder(pmModel), at=queue.indexOf(m);
-  const next=[...queue.slice(at+1),...queue.slice(0,at)].find(x=>x!==m&&!sheetReviewed(x,r)&&x.cells.some(needsCheck));
-  if(next){
-    const b=el('<button type="button" class="next-review">ตรวจคนถัดไป →</button>');
-    b.onclick=()=>pmSelectEmployee(next.e.id);
-    bar.append(b);
-  }
   applyFilter(pmFilter);
-  const showIssues=host.querySelector("#showIssues");
-  if(showIssues) showIssues.onclick=()=>{
-    applyFilter("issues");
-    bar.querySelector('[data-filter="issues"]').focus();
-    bar.scrollIntoView({block:"center"});
-  };
   host.querySelectorAll("[data-pmview]").forEach(b=>b.onclick=()=>{ if(!pmLeave())return; pmDetailView=b.dataset.pmview; pmRenderDetail(); });
   loadPmRequests(host,m.e.id,r);
   pendingOtFor(m.e.id,r.start,r.end).then(list=>{
     if(!list.length||ownerState.pmSel!==m.e.id||host.querySelector(".pm-ot-pending")) return;
-    const otBtn=host.querySelector("#pmOtReview"); if(otBtn){ otBtn.textContent=`อนุมัติ OT (${fmtInt(list.length)})`; otBtn.classList.remove("sub"); otBtn.classList.add("warn-btn"); }
     const bar=el(`<div class="notice pm-ot-pending" role="status"><span><b>OT รออนุมัติ ${fmtInt(list.length)} รายการ</b> · ต้องตัดสินใจก่อนล็อกงวด</span><button class="btn sm" type="button">ตรวจ OT</button></div>`);
-    bar.querySelector("button").onclick=()=>otReviewDialog(m.e.id,r.start,r.end,()=>softReload());
+    bar.querySelector("button").onclick=()=>pmDirty()?toast("บันทึกเวลาก่อนตรวจ OT","bad"):otReviewDialog(m.e.id,r.start,r.end,()=>softReload());
     host.querySelector(".pm-detail-head")?.after(bar);
   }).catch(()=>{});
   if(!isTable){
@@ -10871,9 +10660,13 @@ function pmRenderDetail(){
       await refreshOwnerTimesheetInPlace();
     }
     const fill=host.querySelector("#pmFill");
+    // Shown only while days are ticked.
+    const syncFill=()=>{ if(!fill)return; const n=rows.filter(row=>!row.hidden&&row.querySelector(".pm-pick:checked")).length; fill.hidden=!n; fill.textContent="กรอก "+n+" วันที่เลือก"; };
+    host.querySelectorAll(".pm-pick").forEach(box=>box.addEventListener("change",syncFill));
+    bar.addEventListener("click",syncFill);
     if(fill)fill.onclick=()=>{
       const picked=rows.filter(row=>!row.hidden&&row.querySelector(".pm-pick:checked"));
-      if(!picked.length)return toast("เลือกวันที่หน้าตารางก่อนกรอกเวลา","bad");
+      if(!picked.length)return;
       const body=el('<div><p></p><div class="desk-tools"><label>เข้า <input type="time"></label><label>ออก <input type="time"></label></div><small>เว้นว่างเพื่อคงค่าเดิม · ตรวจตารางก่อนกดบันทึก</small></div>');
       body.querySelector("p").textContent=m.e.name+" · "+picked.map(row=>fmtDate(row.dataset.iso)).join(", ");
       const apply=el('<button class="btn">ใส่ในตาราง</button>'),cancel=el('<button class="btn sub">ยกเลิก</button>');
@@ -10886,7 +10679,7 @@ function pmRenderDetail(){
           if(end)row.querySelector(".pm-ts-out").value=end;
           row.querySelector(".pm-pick").checked=false;
         }
-        syncDirty();closeModal();
+        syncDirty();syncFill();closeModal();
       };
       openModal("กรอกเวลา "+picked.length+" วัน",body,[cancel,apply]);
     };
@@ -10919,17 +10712,6 @@ function pmRenderDetail(){
       const box=target.querySelector(target.dataset.oin?".pm-ts-out":".pm-ts-in");
       target.classList.add("is-open"); target.scrollIntoView({block:"center"}); (box||target).focus?.({preventScroll:true});
     }
-  }
-  const pb=host.querySelector("#pmPrintTs");
-  if(pb) pb.onclick=()=>{ if(pmDirty())return toast("บันทึกเวลาก่อนพิมพ์","bad"); const days=m.cells.map(c=>({date:c.iso,checkIn:c.d?c.d.checkIn:"",checkOut:c.d?c.d.checkOut:"",workedMinutes:c.d?c.d.workedMinutes:0,status:c.d?c.d.status:"",base:c.base,holName:c.holName})); printTimesheet({employeeId:m.e.id,role:m.e.role,regularMinutes:(pl.regularMinutes!=null?pl.regularMinutes:m.workedMin),otMinutes:(pl.otMinutes||0)},{start:r.start,end:r.end},days,{}); };
-  // Issue a payslip for this employee straight from Timesheet (review → adjust → ออกสลิป).
-  const ob=host.querySelector("#pmOtReview");
-  if(ob) ob.onclick=()=>pmDirty()?toast("บันทึกเวลาก่อนตรวจ OT","bad"):otReviewDialog(m.e.id,r.start,r.end,()=>softReload());
-  const ps=host.querySelector("#pmPrintSlip");
-  if(ps){
-    ps.disabled=false;
-    ps.textContent=isOutsourceEmp(m.e.id)?"ตรวจและพิมพ์บิล":"ตรวจยอดหัก / พิมพ์สลิป";
-    ps.onclick=()=>withBtn(ps,()=>openSheetPayroll(m,r));
   }
 }
 
@@ -11328,7 +11110,7 @@ async function renderAdvances(){
         <div class="card"><div class="label">คำขอทั้งหมด</div><div class="value">${fmtInt(adv.length)}</div><div class="note">ทุกสถานะ</div></div>
       </div>
       ${advanceRepaySummary(adv)}
-      <div class="panel"><div class="head"><div><h2>ทะเบียนเงินล่วงหน้า</h2><span class="sub">เรียงรายการที่ต้องดำเนินการก่อน</span></div><div class="spacer"></div><button class="btn ok sm" id="newAdvance">+ บันทึกเงินเบิก</button><button class="btn sub sm" id="advToPayroll">เปิดรอบจ่าย</button><div class="toolbar" id="advFilters" style="gap:4px"><button class="btn sm active" data-adv-filter="action">ต้องดำเนินการ ${fmtInt(pending.length+approved.length)}</button><button class="btn sub sm" data-adv-filter="paid">รอตรวจ ${fmtInt(paid.length)}</button><button class="btn sub sm" data-adv-filter="all">ทั้งหมด ${fmtInt(adv.length)}</button></div></div>
+      <div class="panel"><div class="head"><div><h2>ทะเบียนเงินล่วงหน้า</h2><span class="sub">เรียงรายการที่ต้องดำเนินการก่อน</span></div><div class="spacer"></div><button class="btn ok sm" id="newAdvance">+ บันทึกเงินเบิก</button><div class="toolbar" id="advFilters" style="gap:4px"><button class="btn sm active" data-adv-filter="action">ต้องดำเนินการ ${fmtInt(pending.length+approved.length)}</button><button class="btn sub sm" data-adv-filter="all">ทั้งหมด ${fmtInt(adv.length)}</button></div></div>
         <div class="body flush"><table>
           <thead><tr><th>พนักงาน</th><th class="num">จำนวน</th><th>เหตุผล</th><th>วันที่ขอ</th><th>ผลกระทบเงินเดือน</th><th>สถานะ</th><th></th></tr></thead>
           <tbody id="advRows"></tbody></table></div>
@@ -11341,7 +11123,7 @@ async function renderAdvances(){
     const tb=$("#advRows");
     const drawAdv=(filter=state.advFilter||"action")=>{ state.advFilter=filter;
       $("#advFilters").querySelectorAll("[data-adv-filter]").forEach(b=>b.classList.toggle("active",b.dataset.advFilter===filter));
-      const rows=filter==="action"?adv.filter(a=>a.status==="pending"||a.status==="approved"):filter==="paid"?adv.filter(a=>a.status==="paid"):adv;
+      const rows=filter==="action"?adv.filter(a=>a.status==="pending"||a.status==="approved"):adv;
       tb.innerHTML=rows.length? rows.map(a=>{
       const acts=[];
       if(a.status==="pending"){ acts.push(`<button class="btn ok sm" data-ap="${esc(a.advanceId)}">อนุมัติ</button>`); acts.push(`<button class="btn danger sm" data-rj="${esc(a.advanceId)}">ปฏิเสธ</button>`); }
@@ -11389,7 +11171,6 @@ async function renderAdvances(){
         openModal("เบิกเงินล่วงหน้า",body,[cancel,save]);
       }catch(e){toast(e.message,"bad");}
     };
-    $("#advToPayroll").onclick=()=>go("rounds");
     drawAdv();
   }catch(err){ errorBox(node, err, renderAdvances); }
 }
@@ -12138,13 +11919,13 @@ async function renderSettings(){
     ${groupTabsHtml("settings")}
     <div class="settings-workspace">
     <div class="directory-page-head bvn-page-head settings-page-head"><div><div class="route-eyebrow">การควบคุมระบบ</div><h2>ตั้งค่าบริษัทและนโยบาย</h2><p>กำหนดเอกสาร กะงาน และสิทธิ์ที่ใช้ทั้งบริษัท</p></div><div class="directory-count">สิทธิ์<br><b>${esc(ROLE_LABEL[state.role]||"ผู้ดูแล")}</b></div></div>
-    <section class="settings-owner-control-center settings-payroll-checkline" aria-label="สิ่งที่ต้องตรวจสอบก่อนเปิดรอบเงินเดือน"><div class="settings-payroll-check-copy"><span class="settings-owner-kicker">PAYROLL READINESS</span><b>สิ่งที่ต้องตรวจสอบก่อนเปิดรอบเงินเดือน</b><small>แก้ไขเฉพาะค่าที่มีผลต่อเงินเดือน</small></div><span class="settings-owner-live"><i></i>นโยบายพร้อมใช้งาน</span><div class="settings-owner-actions settings-payroll-check-actions"><button type="button" data-settings-action="document"><span>${lineIcon("bill")}</span><b>บริษัท</b></button><button type="button" data-settings-action="work"><span>${lineIcon("clock")}</span><b>กะงาน</b></button><button type="button" data-settings-action="social"><span>${lineIcon("shield")}</span><b>ประกันสังคม</b></button><button type="button" id="settingsGoSites"><span>${lineIcon("pin")}</span><b>พื้นที่</b></button></div></section>
+    <section class="settings-owner-control-center settings-payroll-checkline" aria-label="สิ่งที่ต้องตรวจสอบก่อนเปิดรอบเงินเดือน"><div class="settings-payroll-check-copy"><span class="settings-owner-kicker">PAYROLL READINESS</span><b>สิ่งที่ต้องตรวจสอบก่อนเปิดรอบเงินเดือน</b><small>แก้ไขเฉพาะค่าที่มีผลต่อเงินเดือน</small></div><div class="settings-owner-actions settings-payroll-check-actions" id="settingsReady">${[["document","bill","บริษัท"],["work","clock","กะงาน"],["social","shield","ประกันสังคม"],["sites","pin","พื้นที่"]].map(([key,icon,label])=>`<div class="ready-mark" data-ready="${key}"><span>${lineIcon(icon)}</span><b>${label}</b><em>…</em></div>`).join("")}</div></section>
     <nav class="settings-section-nav" aria-label="หมวดการตั้งค่า"><button type="button" class="active" data-settings-section="policy"><span>01</span><b>นโยบายบริษัท</b><small>กะงาน ประกันสังคม และพื้นที่เช็กอิน</small></button><button type="button" data-settings-section="admins"><span>02</span><b>ทีมผู้ดูแล</b><small>บัญชีและสิทธิ์การเข้าถึง</small></button><button type="button" data-settings-section="calendar"><span>03</span><b>ปฏิทินบริษัท</b><small>วันหยุดที่ใช้คำนวณรอบงาน</small></button><button type="button" data-settings-section="system"><span>04</span><b>สำรองและระบบ</b><small>กู้คืนข้อมูลและคำสั่งเสี่ยง</small></button></nav>
     <div class="set-tab active" data-tabpanel="policy">
     <div class="setting-group-label">นโยบายและเวลา</div>
-    <section class="settings-command settings-policy-console settings-simple-layout" aria-label="สิ่งที่มีผลต่อเวลาและสลิป"><header class="settings-policy-console-head"><div><span class="settings-kicker">ค่าที่ใช้งานจริง</span><h3>นโยบายที่ใช้คำนวณรอบงาน</h3><p>ตรวจค่าเวลาและเงินสมทบที่มีผลต่อ Timesheet และสลิป</p></div><button type="button" class="btn sub sm" data-settings-action="document">ข้อมูลบริษัท</button></header><div class="settings-core-grid settings-policy-grid policy-snapshot-grid" aria-label="สรุปนโยบาย"><article class="panel settings-policy-item policy-snapshot-item is-work"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("clock")}</span><div><h2>กะงานและเวลา</h2><small>เวลาเข้าออกและเกณฑ์ OT</small></div></div><div class="spacer"></div><button class="btn sub sm settings-edit-btn" id="editWorkRules" data-settings-action="work">${lineIcon("edit")} แก้ไขและบันทึก</button></div><div class="body"><span class="settings-policy-status" id="settingsWorkStatus">กำลังโหลดนโยบาย…</span><div id="workRulesSummary"><div class="empty">กำลังโหลดการตั้งค่าเวลาทำงาน…</div></div></div></article><article class="panel settings-policy-item policy-snapshot-item is-social"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("bill")}</span><div><h2>ประกันสังคม</h2><small>อัตราหักและเพดานต่อเดือน</small></div></div><div class="spacer"></div><button class="btn sub sm settings-edit-btn" id="editSocialSecurity" data-settings-action="social">${lineIcon("edit")} แก้ไขและบันทึก</button></div><div class="body"><span class="settings-policy-status" id="settingsSsoStatus">กำลังโหลดนโยบาย…</span><div id="socialSecuritySummary"><div class="empty">กำลังโหลดนโยบายประกันสังคม…</div></div></div></article></div></section>
+    <section class="settings-command settings-policy-console settings-simple-layout" aria-label="สิ่งที่มีผลต่อเวลาและสลิป"><header class="settings-policy-console-head"><div><span class="settings-kicker">ค่าที่ใช้งานจริง</span><h3>นโยบายที่ใช้คำนวณรอบงาน</h3><p>ตรวจค่าเวลาและเงินสมทบที่มีผลต่อ Timesheet และสลิป</p></div><button type="button" class="btn sub sm" data-settings-action="document">แก้ไขข้อมูลบริษัท</button></header><div class="settings-core-grid settings-policy-grid policy-snapshot-grid" aria-label="สรุปนโยบาย"><article class="panel settings-policy-item policy-snapshot-item is-work"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("clock")}</span><div><h2>กะงานและเวลา</h2><small>เวลาเข้าออกและเกณฑ์ OT</small></div></div><div class="spacer"></div><button class="btn sub sm settings-edit-btn" id="editWorkRules" data-settings-action="work">${lineIcon("edit")} แก้ไขกะงาน</button></div><div class="body"><span class="settings-policy-status" id="settingsWorkStatus">กำลังโหลดนโยบาย…</span><div id="workRulesSummary"><div class="empty">กำลังโหลดการตั้งค่าเวลาทำงาน…</div></div></div></article><article class="panel settings-policy-item policy-snapshot-item is-social"><div class="head"><div><span class="settings-policy-icon" aria-hidden="true">${lineIcon("bill")}</span><div><h2>ประกันสังคม</h2><small>อัตราหักและเพดานต่อเดือน</small></div></div><div class="spacer"></div><button class="btn sub sm settings-edit-btn" id="editSocialSecurity" data-settings-action="social">${lineIcon("edit")} แก้ไขประกันสังคม</button></div><div class="body"><span class="settings-policy-status" id="settingsSsoStatus">กำลังโหลดนโยบาย…</span><div id="socialSecuritySummary"><div class="empty">กำลังโหลดนโยบายประกันสังคม…</div></div></div></article></div></section>
     <div class="setting-group-label">จุดเช็กอินที่อนุญาต</div>
-    <section class="panel site-policy" aria-label="จุดเช็กอินที่อนุญาต"><div class="head"><div><b>จุดเช็กอินที่อนุญาต</b><span class="sub" style="margin-left:8px">นโยบายพื้นที่สำหรับการลงเวลา</span></div><div class="spacer"></div><button class="btn ok sm" id="siteAddBtn">เพิ่มจุด</button></div><div class="site-policy-note">พนักงานเช็กอินและเช็กเอาต์ได้เมื่ออยู่ในรัศมีของจุดที่เปิดใช้งาน</div><div class="body flush"><table id="siteTable"><thead><tr><th>พื้นที่</th><th class="num">รัศมี</th><th>สถานะ</th><th data-nosort></th></tr></thead><tbody id="siteRows"><tr><td colspan="4"><div class="empty">กำลังโหลดจุดเช็กอิน…</div></td></tr></tbody></table></div></section>
+    <section class="panel site-policy" aria-label="จุดเช็กอินที่อนุญาต"><div class="head"><div><b>จุดเช็กอินที่อนุญาต</b><span class="sub" style="margin-left:8px">นโยบายพื้นที่สำหรับการลงเวลา</span></div><div class="spacer"></div><button class="btn ok sm" id="siteAddBtn">เพิ่มจุดเช็กอิน</button></div><div class="site-policy-note">พนักงานเช็กอินและเช็กเอาต์ได้เมื่ออยู่ในรัศมีของจุดที่เปิดใช้งาน</div><div class="body flush"><table id="siteTable"><thead><tr><th>พื้นที่</th><th class="num">รัศมี</th><th>สถานะ</th><th data-nosort></th></tr></thead><tbody id="siteRows"><tr><td colspan="4"><div class="empty">กำลังโหลดจุดเช็กอิน…</div></td></tr></tbody></table></div></section>
     </div>
     <div class="set-tab settings-admin-simple" data-tabpanel="admins">
     <div class="setting-group-label">ทีมผู้ดูแล</div>
@@ -12227,10 +12008,6 @@ async function renderSettings(){
     if(action==="work") openWorkRules();
     if(action==="social") openSocialSecurity();
   });
-  const settingsGoSites=$("#settingsGoSites"); if(settingsGoSites) settingsGoSites.onclick=()=>{
-    selectSettingsSection("policy");
-    requestAnimationFrame(()=>node.querySelector(".site-policy")?.scrollIntoView({behavior:"smooth",block:"start"}));
-  };
   $("#addHoliday").onclick=()=>holidayDialog();
 
   $("#backupBtn").onclick=(e)=>withBtn(e.target, exportFullBackup);
@@ -12242,7 +12019,27 @@ async function renderSettings(){
   loadSettingsCommandSummary(); loadSocialSecuritySummary(); loadWorkRulesSummary(); loadAdminUsers(); loadHolidays();
 }
 
+// ✓ = set, – = not set yet, ? = could not read. Read-only marks, not buttons.
+async function markSettingsReady(){
+  const host=$("#settingsReady"); if(!host) return;
+  const [cfg,doc,sites]=await Promise.allSettled([api("admin_get_settings"),api("admin_get_invoice_settings"),api("admin_list_sites")]);
+  const s=cfg.value?.settings, d=doc.value?.settings;
+  const marks={
+    document:d&&!!(invoiceIssuer(d).name&&invoiceIssuer(d).taxId),
+    work:s&&!!(s.shift_start&&s.shift_end),
+    social:s&&String(s.sso_enabled).toLowerCase()==="true",
+    sites:sites.value&&(sites.value.sites||[]).some(x=>x.active),
+  };
+  host.querySelectorAll("[data-ready]").forEach(node=>{
+    const v=marks[node.dataset.ready], em=node.querySelector("em");
+    node.classList.toggle("is-set",v===true);
+    em.textContent=v===true?"✓":v===false?"–":"?";
+    em.title=v===true?"ตั้งค่าแล้ว":v===false?"ยังไม่ได้ตั้งค่า":"โหลดไม่สำเร็จ";
+    em.setAttribute("aria-label",em.title);
+  });
+}
 async function loadSettingsCommandSummary(){
+  void markSettingsReady();
   const sso=$("#settingsSsoStatus"), work=$("#settingsWorkStatus");
   if(!sso&&!work) return;
   try{
@@ -12513,7 +12310,6 @@ function syncQuickAction(){
   const b=$("#quickBtn"); if(!b) return;
   const page=state.page||"dashboard";
   const actions={
-    owner:{label:"ลงเวลาแทน", fn:()=>adminAttendanceDialog()},
     employees:{label:"+ เพิ่มพนักงาน", fn:()=>employeeDialog(null)},
     approvals:{label:"งานรออนุมัติ", fn:()=>go("approvals")},
   };
@@ -12542,9 +12338,19 @@ function openRowMenu(x, y, items){
   const w=menu.offsetWidth, h=menu.offsetHeight;
   menu.style.left=Math.min(x, window.innerWidth-w-8)+"px";
   menu.style.top=Math.min(y, window.innerHeight-h-8)+"px";
-  setTimeout(()=>document.addEventListener("click", closeRowMenu, {once:true}),0);
+  setTimeout(()=>document.addEventListener("click", ()=>menu.remove(), {once:true}),0); // only this menu, never a newer one
 }
 function closeRowMenu(){ const m=$(".ctxmenu"); if(m) m.remove(); }
+// "ชื่อ ▾" buttons: one button that opens the related actions as a menu.
+function bindMenuButton(btn, items){
+  if(!btn) return;
+  btn.setAttribute("aria-haspopup","menu");
+  btn.onclick=()=>{
+    const rect=btn.getBoundingClientRect(); openRowMenu(rect.left,rect.bottom+4,items());
+    const menu=$(".ctxmenu"); menu.querySelector("button")?.focus();
+    menu.onkeydown=e=>{ if(e.key==="Escape"){ e.stopPropagation(); closeRowMenu(); btn.focus(); } };
+  };
+}
 
 // Holiday work is deliberately owner-controlled.  Right-click is used here so
 // the normal click keeps its existing role of opening the daily team detail.
@@ -13023,7 +12829,7 @@ function prDashHtml(){
   if(!_prDash||_prDash.token!==state.token) return "";
   const today=todayISO(), soon=_prDash.rounds.filter(r=>r.state!=="early"||(r.payday&&prAdd(today,3)>=r.payday)); if(!soon.length) return "";
   const late=soon.some(r=>r.state!=="early");
-  return `<div class="pa-ico">${lineIcon("clock")}</div><div class="pa-body"><b>${late?"รอบจ่ายที่ยังไม่เสร็จ "+fmtInt(soon.filter(r=>r.state!=="early").length)+" รอบ":"ใกล้ถึงวันจ่าย"}</b>${soon.slice(0,4).map(r=>`<button type="button" class="pa-round" data-pr-open="${esc(prKey(r))}">${esc(PR_GROUP[r.group])} ${fmtDate(r.start)} – ${fmtDate(r.end)} · ${esc(prDue(r,today).text)} ›</button>`).join("")}${soon.length>4?`<span>และอีก ${fmtInt(soon.length-4)} รอบ</span>`:""}</div><div class="pa-actions"><button class="btn sm" data-nav="rounds">เปิดรอบจ่าย</button></div>`;
+  return `<div class="pa-ico">${lineIcon("clock")}</div><div class="pa-body"><b>${late?"รอบจ่ายที่ยังไม่เสร็จ "+fmtInt(soon.filter(r=>r.state!=="early").length)+" รอบ":"ใกล้ถึงวันจ่าย"}</b>${soon.slice(0,4).map(r=>`<button type="button" class="pa-round" data-pr-open="${esc(prKey(r))}">${esc(PR_GROUP[r.group])} ${fmtDate(r.start)} – ${fmtDate(r.end)} · ${esc(prDue(r,today).text)} ›</button>`).join("")}${soon.length>4?`<span>และอีก ${fmtInt(soon.length-4)} รอบ</span>`:""}</div><div class="pa-actions"><button class="btn sm" data-nav="rounds">ดูทุกรอบ</button></div>`;
 }
 function prDashFill(){
   const paint=()=>{ const box=$("#dashRounds"); if(!box) return; const html=prDashHtml(); if(box.dataset.html===html) return; box.dataset.html=html; box.innerHTML=html; box.hidden=!html; box.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>go(b.dataset.nav)); box.querySelectorAll("[data-pr-open]").forEach(b=>b.onclick=()=>{ _prSel=b.dataset.prOpen; go("rounds"); }); };
@@ -13048,211 +12854,8 @@ function reviewCalendarGaps(id,period,days,rule,settings,holidays,leave,today){
   }
   return gaps;
 }
-const acGroups={monthly:"รายเดือน",daily:"รายวัน",outsource:"Outsource"};
-function acGroup(id,rule,end){
-  if(isOutsourceEmp(id))return "outsource";
-  const v=(rule?.history||[]).filter(x=>!x.effectiveFrom||x.effectiveFrom<=end).sort((a,b)=>String(b.effectiveFrom||"").localeCompare(String(a.effectiveFrom||"")))[0];
-  return ["daily","hourly"].includes(v?.payBasis||rule?.payBasis)?"daily":"monthly";
-}
-async function acChoose(period,selected){
-  const body=el('<div class="ac-review">กำลังโหลดรายชื่อ…</div>');
-  const cancel=el('<button class="btn sub">กลับ</button>');
-  cancel.onclick=closeModal; cancel.textContent="ปิด";
-  const run=el('<button class="btn ok" disabled>ตรวจคนที่เลือก</button>');
-  openModal("เลือกพนักงาน · "+fmtDate(period.start)+" – "+fmtDate(period.end),body,[cancel,run]);
-  try{
-    const [data,rules,people]=await Promise.all([api("admin_preview_payroll",{startDate:period.start,endDate:period.end}),api("admin_list_pay_rules"),loadEmployees()]);
-    if(!body.isConnected)return;
-    const ids=new Set([...(data.lines||[]),...(data.incompleteDays||[])].map(l=>l.employeeId));
-    for(const e of people)if(e.status==="active"&&!payWindow(rules.rules?.find(r=>r.employeeId===e.id),e)(period.end))ids.add(e.id);
-    const group=id=>acGroup(id,rules.rules?.find(r=>r.employeeId===id),period.end);
-    const chosen=new Set(selected||[...(lastPreview.lines||[]),...(lastPreview.incompleteDays||[])].map(l=>l.employeeId));
-    body.innerHTML=`<p>เลือกได้หลายกลุ่มในช่วงวันที่เดียวกัน · การออกเอกสารแยกตามงวดจ่าย</p>
-      <div class="ac-pick"><button class="btn sub sm" data-set="all">เลือกทั้งหมด</button>
-      ${Object.entries(acGroups).map(([g,name])=>`<button class="btn sub sm" data-set="${g}">${name} · ${[...ids].filter(id=>group(id)===g).length}</button>`).join("")}
-      <button class="btn sub sm" data-set="none">ล้างที่เลือก</button></div>
-      <input type="search" placeholder="ค้นหาชื่อหรือรหัส" aria-label="ค้นหาคนในงวด">
-      <div class="ac-people">${[...ids].sort().map(id=>`<label><input type="checkbox" value="${esc(id)}" ${chosen.has(id)?"checked":""}><span>${esc(empName(id))} · ${esc(id)}</span><b>${acGroups[group(id)]}</b></label>`).join("")}</div>
-      <small>ค้นหาเพื่อดูรายชื่อเท่านั้น คนที่เลือกไว้ยังคงอยู่</small>`;
-    const checks=[...body.querySelectorAll('input[type=checkbox]')];
-    const update=()=>{
-      const n=checks.filter(b=>b.checked).length;
-      run.disabled=!n;run.textContent="ตรวจคนที่เลือก ("+n+")";
-      body.querySelectorAll("[data-set]").forEach(b=>{
-        const matching=checks.filter(x=>b.dataset.set==="all"||group(x.value)===b.dataset.set);
-        if(b.dataset.set==="none")return;
-        b.disabled=!matching.length;b.setAttribute("aria-pressed",String(matching.length>0&&matching.every(x=>x.checked)));
-      });
-    };
-    body.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>{
-      const g=b.dataset.set;
-      checks.forEach(x=>{if(g==="all"||g==="none"||group(x.value)===g)x.checked=g==="all"||g!=="none"&&b.getAttribute("aria-pressed")!=="true";});update();
-    });
-    body.querySelector("input[type=search]").oninput=e=>checks.forEach(x=>x.parentElement.hidden=!x.parentElement.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase()));
-    body.onchange=update;update();
-    run.onclick=()=>autoCheckRunDialog(checks.filter(b=>b.checked).map(b=>b.value));
-  }catch(e){body.textContent=e.message;}
-}
-async function autoCheckRunDialog(selected=null){
-  let pv=lastPreview, period=pv?.period||(pv?{start:pv.startDate,end:pv.endDate}:null);
-  if(!pv||!period?.start) return toast("กดคำนวณงวดก่อน","bad");
-  const locked=!!(pv.payrollId&&pv.status&&pv.status!=="draft");
-  if(locked&&!selected)return acChoose(period,[]);
-  const body=el('<div class="ac-review"><div class="empty">กำลังตรวจข้อมูลในงวด…</div></div>');
-  const close=el('<button class="btn sub">ปิด</button>'); close.onclick=closeModal;
-  openModal("ตรวจทั้งงวด · "+fmtDate(period.start)+" – "+fmtDate(period.end),body,[close]);
-  try{
-    clearApiReadCache();
-    if(selected)pv=await api("admin_preview_payroll",{startDate:period.start,endDate:period.end});
-    const [lv,hl,tr,se,rules,plist]=await Promise.all([api("admin_list_leave_requests"),api("admin_list_holidays"),api("admin_list_time_requests",{startDate:period.start,endDate:period.end}),api("admin_get_settings"),api("admin_list_pay_rules").catch(()=>({rules:[]})),api("admin_list_payrolls").catch(()=>({periods:[]}))]);
-    const grp=payGroupsOn()?_payGroup:"all";
-    const prior=(plist.periods||[]).filter(p=>["locked","paid"].includes(String(p.status))&&String(p.endDate||"")<period.start&&(grp==="all"||(p.payGroup||"all")===grp)).sort((a,b)=>String(b.endDate).localeCompare(String(a.endDate)))[0];
-    // Only compare like with like: same number of days, or both whole months.
-    const dayN=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5)+1;
-    const eom=d=>{ const [y,m]=d.split('-').map(Number); return d.slice(0,8)+String(new Date(y,m,0).getDate()).padStart(2,'0'); }; const wholeMonth=(a,b)=>a.slice(8)==='01'&&b===eom(a);
-    const comparable=!selected&&prior&&(dayN(period.start,period.end)===dayN(prior.startDate,prior.endDate)||(wholeMonth(period.start,period.end)&&wholeMonth(prior.startDate,prior.endDate)));
-    const prev=comparable?await api("admin_get_payroll",{payrollId:prior.payrollId}).catch(()=>null):null;
-    const prevBy={}; (prev?.lines||[]).forEach(l=>prevBy[l.employeeId]=l);
-    const set=se.settings||{}, mode=set.ot_rounding||"hour", shiftEnd=set.shift_end||"17:00";
-    const ruleBy={}; (rules.rules||[]).forEach(r=>ruleBy[r.employeeId]=r);
-    const reqs=(tr.requests||[]).filter(r=>r.requestType==="overtime");
-    const lines=(pv.lines||[]).filter(l=>l&&l.employeeId&&(!selected||selected.includes(l.employeeId)));
-    const days=await Promise.all(lines.map(l=>api("admin_attendance_days",{employeeId:l.employeeId,startDate:period.start,endDate:period.end}).then(d=>d.days||[]).catch(()=>null)));
-    const today=todayISO();
-    const leave=pmLeaveDates(lv.requests||[],period.start,period.end);
-    const rows=lines.map((l,i)=>{
-      const must=[], warn=[], id=l.employeeId, ds=days[i];
-      const group=acGroup(id,ruleBy[id],period.end);
-      const overlaps=selected&&(plist.periods||[]).some(p=>p.startDate<=period.end&&p.endDate>=period.start&&(!p.payGroup||p.payGroup==="all"||p.payGroup===group));
-      if(overlaps)must.push("มีงวดล็อกทับช่วงนี้");
-      if(ds==null) must.push("โหลดเวลาไม่สำเร็จ");
-      const inc=(ds||[]).filter(d=>d.status!=="complete"&&(d.checkIn||d.checkOut)&&!(d.date===today&&d.checkIn&&!d.checkOut));
-      if(inc.length) must.push("เวลาไม่ครบ "+inc.length+" วัน");
-      const pend=reqs.filter(r=>r.employeeId===id&&r.status==="pending");
-      if(pend.length) must.push("OT รออนุมัติ "+pend.length+" วัน");
-      if(!ruleBy[id]?.hasRule&&!isOutsourceEmp(id)) must.push("ยังไม่ตั้งเรต");
-      (l.reviewIssues||[]).forEach(x=>must.push(String(x)));
-      const appr={}; reqs.filter(r=>r.employeeId===id&&r.status==="approved").forEach(r=>appr[r.workDate]=(appr[r.workDate]||0)+Number(r.requestedMinutes||0));
-      let overNoOt=0, otTooMuch=0, unpaidOver=0; const otCand=[];
-      (ds||[]).forEach(d=>{ if(!d.checkOut) return; const extra=Math.max(0,pmHM(d.checkOut)-pmHM(shiftEnd)), full=otRoundMin(extra,mode);
-        if(extra>0) unpaidOver+=Math.max(0,extra-(appr[d.date]||0));
-        // OT suggestions for the tick list (owner 2026-12-22)
-        const pr=pend.find(r=>r.workDate===d.date);
-        if(pr){ const give=Math.min(otRoundMin(Number(pr.requestedMinutes||0),mode),full); otCand.push({kind:"pending",date:d.date,out:d.checkOut,extra,give,asked:Number(pr.requestedMinutes||0),requestId:pr.requestId,reason:pr.reason||""}); }
-        else if(full>=60&&!appr[d.date]) otCand.push({kind:"new",date:d.date,out:d.checkOut,extra,give:full});
-        if(full>=60&&!appr[d.date]&&!pend.some(r=>r.workDate===d.date)) overNoOt++;
-        if(appr[d.date]&&appr[d.date]>extra) otTooMuch++; });
-      if(otTooMuch) warn.push("OT ที่ให้เกินเวลาจริง "+otTooMuch+" วัน");
-      if(overNoOt) warn.push("อยู่เกินกะ ≥1 ชม. แต่ไม่มี OT "+overNoOt+" วัน");
-      if(Number(l.lateMinutes||0)>0) warn.push("สาย "+fmtInt(l.lateMinutes)+" นาที · หัก "+fmtBaht(l.lateAbsenceDeduction||0));
-      const missing=ds&&!isOutsourceEmp(id)?reviewCalendarGaps(id,period,ds,ruleBy[id],set,hl.holidays||[],leave,today).filter(d=>d.status==="missing"):[];
-      if(missing.length)warn.push("ไม่มีบันทึก "+missing.length+" วัน · ตรวจ "+missing.slice(0,3).map(d=>fmtDate(d.date)).join(", ")+(missing.length>3?" …":""));
-      else if(Number(l.absentDays||0)>0)warn.push("ตรวจวันขาด "+fmtInt(l.absentDays)+" วัน");
-      if(Number(l.advanceDeduction)>0)warn.push("ตรวจยอดเบิก "+fmtBaht(l.advanceDeduction));
-      if(!l.advanceSkipped&&Number(l.advanceDue||0)>0&&Number(l.advanceDeduction||0)<Number(l.advanceDue||0)) warn.push("หักเงินเบิกได้ไม่ครบงวด");
-      if(Number(l.netPay||0)<=0) warn.push("สุทธิ ฿0");
-      if(!Number(l.workDays||0)&&!Number(l.regularMinutes||0)) warn.push("ไม่มีวันทำงานในงวด");
-      const pl=prevBy[id]; let diff=null;
-      if(pl&&Number(pl.netPay||0)>0){ diff=(Number(l.netPay||0)-Number(pl.netPay))/Number(pl.netPay); if(Math.abs(diff)>=0.2) warn.push("สุทธิ"+(diff>0?"เพิ่ม":"ลด")+" "+Math.round(Math.abs(diff)*100)+"% จากงวดก่อน ("+fmtBaht(pl.netPay)+")"); }
-      const level=must.length?"must":warn.length?"warn":"ok";
-      return {l,must,warn,level,reviewed:!!l.reviewedAt,unpaidOver,prevNet:pl?Number(pl.netPay||0):null,otCand:overlaps?[]:otCand};
-    });
-    // People with only incomplete days have no pay line yet; list them too.
-    const incBy={}; (pv.incompleteDays||[]).forEach(d=>{ if((!selected||selected.includes(d.employeeId))&&!lines.some(l=>l.employeeId===d.employeeId)) incBy[d.employeeId]=(incBy[d.employeeId]||0)+1; });
-    Object.entries(incBy).forEach(([id,n])=>rows.push({l:{employeeId:id,netPay:0},must:['เวลาไม่ครบ '+n+' วัน · ยังคิดเงินไม่ได้'],warn:[],level:'must',reviewed:false,noLine:true}));
-    for(const id of selected||[])if(!rows.some(r=>r.l.employeeId===id))rows.push({l:{employeeId:id},must:["ไม่มีรายการคำนวณในช่วงนี้"],warn:[],level:"must",noLine:true});
-    if(!body.isConnected)return;
-    const order={must:0,warn:1,ok:2}; rows.sort((a,b)=>order[a.level]-order[b.level]||Number(a.reviewed)-Number(b.reviewed));
-    const c={must:0,warn:0,ok:0}; rows.forEach(r=>c[r.level]++);
-    const okTodo=rows.filter(r=>r.level==="ok"&&!r.reviewed);
-    const warnTodo=rows.filter(r=>r.level==="warn"&&!r.reviewed);
-    const chip=(t,cls)=>'<span class="ac-chip '+cls+'">'+esc(t)+'</span>';
-    body.innerHTML=`<div class="ac-scope"><button class="btn" data-choose>เลือกกลุ่ม / รายคน</button><strong>${selected?"เฉพาะที่เลือก":acGroups[grp]||"ทุกกลุ่ม"} · ${rows.length} คน</strong><span>${selected?"ตรวจร่วมกันได้ · กลับงวดจ่ายเพื่อออกเอกสาร":"ตรวจเวลาและยอดหักก่อนยืนยัน"}</span></div>`
-      +'<div class="ac-summary"><div class="ac-stat must"><b>'+c.must+'</b><span>ต้องแก้ก่อนออกสลิป</span></div><div class="ac-stat warn"><b>'+c.warn+'</b><span>ควรดู</span></div><div class="ac-stat ok"><b>'+c.ok+'</b><span>พร้อม</span></div><div class="ac-stat"><b>'+rows.filter(r=>r.reviewed).length+'/'+rows.length+'</b><span>ยืนยันผลตรวจแล้ว</span></div></div>'
-      +acSummaryHtml(rows.filter(r=>!r.noLine),comparable?prior:null,!selected&&prior&&!comparable)
-      +'<p class="sub" style="margin:8px 0">ตรวจให้แล้ว: เวลาไม่ครบ · OT รออนุมัติ · OT เกินเวลาจริง · อยู่เกินกะไม่มี OT · สาย/ขาด · ไม่มีเรต · เงินเบิกหักไม่ครบ · สุทธิ ฿0</p>'
-      +'<div class="table-wrap"><table class="ac-table"><thead><tr><th>พนักงาน</th><th>ผลตรวจ</th><th>สุทธิ</th><th></th></tr></thead><tbody>'
-      +rows.map(r=>'<tr class="ac-'+r.level+'"><td><b>'+esc(empName(r.l.employeeId))+'</b><br><span class="sub">'+esc(r.l.employeeId)+(r.reviewed?' · ✓ ยืนยันแล้ว':'')+'</span></td><td>'+(r.must.map(t=>chip(t,"must")).join("")+r.warn.map(t=>chip(t,"warn")).join("")||chip("ไม่พบปัญหา","ok"))+acOtListHtml(r)+'</td><td class="num">'+fmtBaht(r.l.netPay||0)+'</td><td><button class="btn sub sm" data-ac-open="'+esc(r.l.employeeId)+'">เปิด Timesheet</button></td></tr>').join("")
-      +'</tbody></table></div>';
-    body.querySelector("[data-choose]").onclick=()=>acChoose(period,selected);
-    body.querySelectorAll("[data-ac-open]").forEach(b=>b.onclick=()=>{ const ln=lines.find(x=>x.employeeId===b.dataset.acOpen); if(!ln||selected){ closeModal();reviewPayrollRange(period.start,period.end); ownerState.emp=b.dataset.acOpen; ownerState.pmSel=b.dataset.acOpen; return go("owner"); } payrollTimesheetDialog(ln,{...period,periodBlocked:true}); });
-    const bulk=async(list,btn)=>withBtn(btn,async()=>{ let ok=0; const fail=[];
-      for(const r of list){ try{ await api("admin_review_sheet",{employeeId:r.l.employeeId,startDate:period.start,endDate:period.end,token:r.l.reviewToken,undo:false}); ok++; }catch(e){ fail.push(empName(r.l.employeeId)+": "+e.message); } }
-      clearApiReadCache(); toast("ยืนยันผลตรวจ "+ok+" คน"+(fail.length?" · ไม่สำเร็จ "+fail.length:""),fail.length?"bad":"good"); if(fail.length) console.warn(fail);
-      await refreshPayrollPreviewInPlace(); autoCheckRunDialog(selected); });
-    const foot=[close];
-    const otBoxes=[...body.querySelectorAll("[data-ac-ot]")];
-    if(otBoxes.length){
-      const allT=el('<label class="check ac-ot-all"><input type="checkbox"> ติ๊กทั้งหมด</label>');
-      const otBtn=el('<button class="btn">ให้ OT ที่ติ๊ก</button>');
-      const otSum=()=>{ const on=otBoxes.filter(b=>b.checked), give=on.filter(b=>b.dataset.mode!=="reject"), rej=on.length-give.length;
-        const min=give.reduce((t,b)=>t+Number(b.closest(".ac-ot").querySelector("[data-ac-min]")?.value||0),0);
-        otBtn.textContent=on.length?"บันทึก OT ที่ติ๊ก · ให้ "+give.length+" วัน "+fmtHours(min)+(rej?" · ปฏิเสธ "+rej:""):"ยังไม่ได้ติ๊ก OT"; otBtn.disabled=!on.length; };
-      allT.querySelector("input").onchange=e=>{ otBoxes.forEach(b=>b.checked=e.target.checked); otSum(); };
-      body.addEventListener("input",otSum); body.addEventListener("change",otSum); otSum();
-      otBtn.onclick=()=>withBtn(otBtn,async()=>{ let ok=0; const fail=[];
-        for(const b of otBoxes.filter(x=>x.checked)){ const box=b.closest(".ac-ot"), emp=box.dataset.emp, date=box.dataset.date, kind=box.dataset.kind, rid=box.dataset.rid;
-          const min=Math.max(0,Math.round(Number(box.querySelector("[data-ac-min]")?.value||0)));
-          try{
-            if(b.dataset.mode==="reject"){ await api("admin_review_time_request",{requestId:rid,decision:"rejected",reviewer:state.reviewer||"Admin",reviewerNote:"ไม่ครบ 1 ชม. · ตรวจทั้งงวด"}); }
-            else if(kind==="pending"){ if(min!==Number(box.dataset.asked)) await api("admin_update_time_request",{requestId:rid,workDate:date,minutes:min,reason:box.dataset.reason||"OT"}); await api("admin_review_time_request",{requestId:rid,decision:"approved",reviewer:state.reviewer||"Admin",reviewerNote:"อนุมัติจากตรวจทั้งงวด"}); }
-            else { if(!(min>0)) continue; await api("admin_add_overtime",{employeeId:emp,workDate:date,requestedMinutes:min,reason:"เกินกะ · ให้จากตรวจทั้งงวด",reviewer:state.reviewer||"Admin"}); const q=(await pendingOtFor(emp,date,date))[0]; if(q) await api("admin_review_time_request",{requestId:q.requestId,decision:"approved",reviewer:state.reviewer||"Admin",reviewerNote:"ให้จากตรวจทั้งงวด"}); }
-            ok++;
-          }catch(e){ fail.push(empName(emp)+" "+fmtDate(date)+": "+e.message); } }
-        clearApiReadCache(); toast("บันทึก OT "+ok+" รายการ"+(fail.length?" · ไม่สำเร็จ "+fail.length:""),fail.length?"bad":"good"); if(fail.length) console.warn(fail);
-        await refreshPayrollPreviewInPlace(); autoCheckRunDialog(selected); });
-      foot.push(allT,otBtn);
-    }
-    if(warnTodo.length){ const b=el('<button class="btn sub">ยืนยันคนที่ควรดูด้วย ('+warnTodo.length+')</button>'); b.title="ยืนยันว่าดูรายการที่ควรดูแล้ว ไม่ต้องแก้"; b.onclick=()=>{ if(confirm("ยืนยันผลตรวจ "+warnTodo.length+" คนที่มีรายการควรดู (สาย/ขาด/อยู่เกินกะ) ว่าตรวจแล้ว ไม่ต้องแก้?")) bulk(warnTodo,b); }; foot.push(b); }
-    const allReviewed=rows.length>0&&rows.every(r=>r.reviewed&&!r.noLine)&&!c.must;
-    if(allReviewed&&!selected){
-      const go2=el('<button class="btn ok">ล็อกงวดและออกสลิปทุกคน ('+rows.length+' ใบ)</button>');
-      go2.title="ล็อกยอดทุกคนในงวดนี้ แล้วออกสลิปครบทุกใบ · ยังไม่มีการจ่ายเงิน";
-      go2.onclick=()=>withBtn(go2,async()=>{ closeModal(); const ok=await lockThenIssueAll(period); if(ok) void refreshPayrollPreviewInPlace(); });
-      foot.push(go2);
-    }else{
-      const okBtn=el('<button class="btn ok">ยืนยันคนที่พร้อม ('+okTodo.length+')</button>'); okBtn.disabled=!okTodo.length; okBtn.onclick=()=>bulk(okTodo,okBtn); foot.push(okBtn);
-      const why=c.must?c.must+" คนต้องแก้ก่อน":rows.filter(r=>!r.reviewed).length+" คนยังไม่ยืนยันผลตรวจ";
-      if(selected){const back=el('<button class="btn sub">กลับงวดจ่าย</button>');back.onclick=closeModal;foot.push(back);}
-      else{const lockHint=el('<button class="btn sub" disabled>ออกสลิปทุกคน · '+why+'</button>'); foot.push(lockHint);}
-    }
-    const mf=$("#modal .m-foot"); if(body.isConnected&&mf){ mf.innerHTML=""; foot.forEach(x=>mf.append(x)); }
-  }catch(err){ body.innerHTML='<div class="notice bad">'+esc(err.message||"ตรวจไม่สำเร็จ")+'</div>'; }
-}
 
-// Period totals + what the rules cut automatically (owner 2026-12-22).
-function acSummaryHtml(rows,prior,partial){
-  const L=rows.map(r=>r.l), sum=k=>L.reduce((t,l)=>t+Number(l[k]||0),0), n=L.length;
-  if(!n) return "";
-  const base=sum("baseGross"), ot=sum("otGross"), bonus=sum("attendanceBonus"), gross=sum("grossPay");
-  const late=sum("lateAbsenceDeduction"), sso=sum("sso"), wht=sum("wht"), adv=sum("advanceDeduction"), other=sum("otherDeduction"), net=sum("netPay");
-  const lateMin=sum("lateMinutes"), absent=sum("absentDays"), unpaid=rows.reduce((t,r)=>t+(r.unpaidOver||0),0);
-  const advDue=L.reduce((t,l)=>t+(!l.advanceSkipped&&Number(l.advanceDue||0)>Number(l.advanceDeduction||0)?Number(l.advanceDue)-Number(l.advanceDeduction||0):0),0);
-  const skipped=L.filter(l=>l.advanceSkipped).reduce((t,l)=>t+Number(l.advanceDue||0),0);
-  const prevNet=rows.filter(r=>r.prevNet!=null).reduce((t,r)=>t+r.prevNet,0), cmpN=rows.filter(r=>r.prevNet!=null).length;
-  const curCmp=rows.filter(r=>r.prevNet!=null).reduce((t,r)=>t+Number(r.l.netPay||0),0);
-  const row=(k,v,cls="")=>'<div class="ac-li '+cls+'"><span>'+k+'</span><b>'+v+'</b></div>';
-  const cuts=[(lateMin||absent||late)?row("หักสาย"+(lateMin?" "+fmtInt(lateMin)+" นาที":"")+(absent?" / ขาด "+fmtInt(absent)+" วัน":""),"−"+fmtBaht(late)):"",
-    unpaid>=1?row("เวลาเกินกะที่ยังไม่รวมในยอด "+fmtHours(unpaid),"ตรวจคำขอและเกณฑ์ OT"):"", advDue?row("เงินเบิกที่หักไม่ได้ (ค่าจ้างไม่พอ)","เลื่อน "+fmtBaht(advDue)):"", skipped?row("เงินเบิกที่เลือกไม่หักงวดนี้","เลื่อน "+fmtBaht(skipped)):""].join("");
-  return '<div class="ac-sumgrid">'
-    +'<section class="ac-box"><h4>สรุปยอดงวด · '+n+' คน</h4>'+row("ค่าแรง / เงินเดือน",fmtBaht(base))+(ot?row("ค่า OT",fmtBaht(ot)):"")+(bonus?row("เบี้ยขยัน",fmtBaht(bonus)):"")+row("รายได้รวม",fmtBaht(gross),"strong")
-      +(sso?row("ประกันสังคม","−"+fmtBaht(sso)):"")+(wht?row("ภาษี ณ ที่จ่าย","−"+fmtBaht(wht)):"")+(adv?row("หักเงินเบิก","−"+fmtBaht(adv)):"")+(other?row("หักอื่นๆ","−"+fmtBaht(other)):"")
-      +row("ยอดโอนรวม",fmtBaht(net),"total")
-      +(prior&&cmpN?'<div class="sub" style="margin-top:6px">เทียบงวดก่อน ('+esc(prior.payrollId)+', '+cmpN+' คนที่มีทั้งสองงวด): '+(curCmp>=prevNet?"+":"−")+fmtBaht(Math.abs(curCmp-prevNet))+'</div>':'<div class="sub" style="margin-top:6px">'+(partial?'งวดนี้จำนวนวันไม่เท่างวดก่อน · ไม่เทียบยอด':'ยังไม่มีงวดก่อนที่ล็อกไว้ให้เทียบ')+'</div>')+'</section>'
-    +'<section class="ac-box"><h4>รายการหักและเวลาที่ต้องทวน</h4>'+(cuts||'<div class="sub">ไม่มีรายการที่ต้องทวนในส่วนนี้</div>')+'<div class="sub" style="margin-top:6px">ตามกฎในหน้าตั้งค่า (กะงาน · ปัด OT เต็มชั่วโมง · หักสาย) · ถ้าต้องการจ่ายส่วนที่ตัด ให้เปิด Timesheet ของคนนั้น</div></section>'
-    +'</div>';
-}
 
-function acOtListHtml(r){
-  if(!r.otCand||!r.otCand.length) return "";
-  return '<div class="ac-ot-list">'+r.otCand.map(c=>{
-    const short=c.kind==="pending"&&c.give<60;
-    return '<label class="ac-ot'+(short?' is-reject':'')+'" data-emp="'+esc(r.l.employeeId)+'" data-date="'+esc(c.date)+'" data-kind="'+c.kind+'" data-rid="'+esc(c.requestId||"")+'" data-asked="'+(c.asked||0)+'" data-reason="'+esc(c.reason||"")+'">'
-      +'<input type="checkbox" data-ac-ot'+(short?' data-mode="reject"':'')+'>'
-      +'<span class="ac-ot-d">'+fmtDate(c.date)+'</span><span class="sub">ออก '+esc(c.out)+' · เกินกะ '+fmtHours(c.extra)+(c.kind==="pending"?' · ขอ '+fmtHours(c.asked):'')+'</span>'
-      +(short?'<span class="ac-ot-tag">ไม่ถึง 1 ชม. → ปฏิเสธ</span>':'<span class="ac-ot-give">ให้ <input type="number" data-ac-min min="0" step="30" value="'+c.give+'"> นาที</span>')
-      +'</label>'; }).join("")+'</div>';
-}
 </script>
 </body>
 </html>
