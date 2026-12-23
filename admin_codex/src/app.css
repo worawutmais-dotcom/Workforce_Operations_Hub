@@ -5459,3 +5459,15 @@ html:root #page-rounds :is(.pr-card,.pr-item,.pr-item b,.pr-acts label,.pr-bar s
 @media(max-width:700px){#page-rounds .pr-item{grid-template-columns:1fr}#page-rounds .pr-acts{justify-content:flex-start}#page-rounds .pr-bar{flex-direction:column;align-items:stretch}#page-rounds .pr-bar .btn{width:100%;min-height:44px}#page-rounds .pr-acts .btn:not(.sm),#page-rounds .pr-acts input{min-height:44px}}
 html:root[data-theme="dark"] #page-rounds :is(.table-wrap,.pr-table tr,.pr-table td){background:transparent!important}
 @media(max-width:700px){#page-rounds .pr-cards{gap:6px}#page-rounds .pr-card{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:9px 12px;column-gap:10px}#page-rounds .pr-card strong{grid-column:2;grid-row:1/4;margin:0;font-size:16px}}
+/* Bonus table: 13px text and fixed columns wide enough for their headings (owner 2026-12-23). */
+html:root #app #page-dashboard .bonus-list :is(th,td,td b,.badge){font-size:13px!important;line-height:1.45!important}
+html:root #app #page-dashboard .bonus-list :is(th,td .sub,.badge){font-size:12px!important}
+html:root #app #page-dashboard .bonus-list td .sub{display:block;margin:0}
+html:root #app #page-dashboard .bonus-list :is(th,td){padding:7px 8px!important;vertical-align:middle}
+html:root #app #page-dashboard .bonus-list td:first-child b{display:block;overflow:hidden;text-overflow:ellipsis}
+html:root #app #page-dashboard .bonus-list :is(th,td):nth-child(2){width:58px;text-align:center}
+html:root #app #page-dashboard .bonus-list :is(th,td):nth-child(3){width:112px}
+html:root #app #page-dashboard .bonus-list :is(th,td):nth-child(4){width:92px;text-align:center}
+html:root #app #page-dashboard .bonus-list :is(th,td):nth-child(5){width:84px;text-align:right;font-family:inherit!important}
+html:root #app #page-dashboard .bonus-panel>p.sub{font-size:12px!important;line-height:1.6!important}
+@media(max-width:560px){html:root #app #page-dashboard .bonus-list :is(th,td):nth-child(3){display:none}}
