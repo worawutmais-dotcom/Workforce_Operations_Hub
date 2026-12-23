@@ -5410,7 +5410,10 @@ tr.ac-must td:first-child{box-shadow:inset 3px 0 0 #ea580c}tr.ac-warn td:first-c
   html:root :is(#app,#modal) button:focus-visible {outline:3px solid #498fff!important;outline-offset:2px}
 }
 @media screen and (min-width:960px) and (pointer:fine) {
-  html:root #app #page-people #pList :is(.employee-meta,.employee-meta b,.employee-name strong),
+  html:root #app #page-people #pList :is(th,td,.employee-meta,.employee-meta b,.employee-name,.employee-name strong),
+  html:root #app #page-people :is([data-profile-filter],.people-search,.pc-section-head,.pc-actions .btn),
+  html:root #app #page-owner :is([data-pm-type],.pm-view-toggle button,.pm-line small),
+  html:root #app main :is(.payroll-flow-step small,.payroll-readiness-desk small),
   html:root #app :is(.side small,.topbar small,.panel label,.panel th,.panel td,.panel .sub,.panel .btn,.panel input,.panel select,.pm-detail-readiness small,.desk-tools button),
   html:root #scrim #modal :is(label,input,select,textarea,button,small,.sub,.notice,.field,td,th) {
     font-size:15px!important;line-height:1.45!important;
