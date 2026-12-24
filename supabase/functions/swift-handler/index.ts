@@ -1615,7 +1615,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     await verify(p.adminToken, FIN);
     const s = await settingsMap();
     const keys = ["ot_auto_apply", "ot_multiplier", "ot_sunday_multiplier", "ot_saturday_enabled", "ot_saturday_multiplier", "holiday_multiplier", "daily_weekly_pay", "daily_pay_weekday",
-      "shift_start", "shift_end", "shift_grace_min", "workdays", "ot_rounding", "pay_frequency", "pay_day_1", "pay_day_2"];
+      "shift_start", "shift_end", "shift_grace_min", "lunch_break_min", "ot_threshold_hours", "workdays", "ot_rounding", "pay_frequency", "pay_day_1", "pay_day_2"];
     const policy: Record<string, string> = {}; keys.forEach((k) => (policy[k] = s[k] || ""));
     Object.keys(s).filter((k) => k.startsWith("shift:")).forEach((k) => (policy[k] = s[k]));
     return reply(true, "OT policy loaded", { policy });
@@ -2797,7 +2797,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       // so the employee app can distinguish an Admin-open day from an automatic
       // Sunday/Saturday rule without exposing money amounts.
       const adminOtOpen = num(holMult[dateStr]) > 0;
-      days.push({ date: dateStr, day: dn, dow, status, checkIn: inStr, checkOut: outStr, workedMinutes: worked, otMinutes: ot, late, holidayName: isHoliday ? holidayName : "", holidayOpen, holidayMultiplier: holidayOpen ? num(holMult[dateStr]) : 0, adminOtOpen, leaveType, multiplier: dayMult });
+      days.push({ date: dateStr, day: dn, dow, status, checkIn: inStr, checkOut: outStr, workedMinutes: Math.max(0, worked - lunch), otMinutes: ot, late, holidayName: isHoliday ? holidayName : "", holidayOpen, holidayMultiplier: holidayOpen ? num(holMult[dateStr]) : 0, adminOtOpen, leaveType, multiplier: dayMult });
     }
     const lastDate = `${year}-${mm}-${String(daysInMonth).padStart(2, "0")}`, own = shiftOn(s, e.employee_id, lastDate < todayStr ? lastDate : todayStr);
     return reply(true, "ok", { year, month, shiftStart: own.start, shiftEnd: own.end, shift_start: own.start, shift_end: own.end, days });

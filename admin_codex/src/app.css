@@ -5721,3 +5721,42 @@ html:root #app #page-rounds .pg-ask :is(.pg-fact,.pg-calc p){color:var(--ink)!im
 html:root:not([data-theme="dark"]) #app #page-rounds .pg-ask .pg-tip{color:#0b4b40!important}
 #page-rounds .pr-bar{position:static}
 @media(max-width:700px){#page-rounds .pr-card[aria-pressed="false"] span:not(.pr-due){display:none}#page-rounds .pr-card[aria-pressed="false"] strong{grid-row:1/3}}
+
+/* ==== เวลาทำงานรายคน: hours after the break, exceptions stand out (2026-12-24) ==== */
+html:root #modal.employee-review-modal:has(.wt){width:min(1000px,calc(100vw - 24px))!important;max-width:1000px!important}
+.wt{display:grid;gap:14px;color:var(--ink)}
+.wt-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+html:root #modal .wt-head h3{margin:0;font-size:20px;line-height:1.4;font-weight:700;color:var(--ink)}
+.wt-head p,.wt-rule,.wt-hint{margin:0;font-size:15px;line-height:1.5;color:var(--muted)}
+.wt-today{display:grid;text-align:right;font-size:15px}.wt-today span{color:var(--muted)}
+.wt-rule b{color:var(--ink)}
+.wt-month{display:flex;align-items:center;gap:8px}.wt-month b{min-width:110px;text-align:center;font-size:17px}
+html:root #modal .wt-month .btn{min-width:44px;min-height:44px;font-size:18px!important}
+.wt-sum{display:grid;grid-template-columns:repeat(4,1fr);margin:0 0 14px;border-block:1px solid var(--line)}
+.wt-sum div{padding:10px 14px 10px 0}.wt-sum dt{font-size:14px;color:var(--muted)}.wt-sum dd{margin:0;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.wt-sum .is-check dd{color:#a34700}
+.wt-week,.wt-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wt-week{margin-bottom:6px;text-align:center;font-size:14px;color:var(--muted)}
+.wt-day{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:92px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;line-height:1.45;text-align:left;font-variant-numeric:tabular-nums}
+button.wt-day{cursor:pointer}button.wt-day:hover{border-color:#006d60}
+.wt-day i{font-style:normal;color:var(--muted)}.wt-day i em{display:none;font-style:normal}
+.wt-day strong{font-size:15px;font-weight:700}.wt-day span{color:var(--muted)}
+.wt-day small{font-size:13px;font-weight:600;color:#a34700}
+.wt-day.is-off{background:transparent}.wt-day.is-future{border-style:dashed}
+.wt-day.is-check{background:#fff4e5;border-color:#e6b878}.wt-day.is-check span{color:#7a3800}
+.wt-day.is-today{border:2px solid #006d60}
+.wt-hint{margin-top:10px}
+:root[data-theme="dark"] :is(.wt-day small,.wt-sum .is-check dd,.wt-day.is-check span){color:#ffc07a}
+:root[data-theme="dark"] .wt-day.is-check{background:#35260f;border-color:#7a5626}
+@media(max-width:700px){
+  .wt-head{flex-direction:column;gap:6px}.wt-today{text-align:left}
+  .wt-sum{grid-template-columns:1fr 1fr}
+  .wt-week{display:none}.wt-grid{grid-template-columns:1fr;gap:0;border-top:1px solid var(--line)}
+  .wt-day{grid-column-start:auto!important;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 10px;width:100%;min-height:48px;border-width:0 0 1px;border-radius:0}
+  .wt-day i{width:52px;color:var(--ink)}.wt-day i em{display:inline}.wt-day strong{order:2;margin-left:auto}.wt-day small{order:3;flex-basis:100%;padding-left:62px}
+  .wt-day.is-today{border:0;border-left:3px solid #006d60;border-bottom:1px solid var(--line)}
+  .wt-day.is-future{display:none}
+}
+html:root #modal.employee-review-modal .btn[hidden]{display:none!important}
+html:root #modal .wt-day small{color:#a34700!important}
+html:root[data-theme="dark"] #modal .wt-day small{color:#ffc07a!important}

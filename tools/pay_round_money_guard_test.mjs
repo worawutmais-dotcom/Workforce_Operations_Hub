@@ -43,4 +43,17 @@ assert.deepEqual(status(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']
   assert.equal(ot({ plain: false }), undefined);
   assert.equal(guide.prAsk({ kind: 'over', give: 120 }).pick, undefined);
 }
+// Worked time shown to people leaves the break out (customer 2026-12-24:
+// 09:00-17:00 with a one-hour break is 7 hours, not 8).
+{
+  const view = new Function(cut(app, 'const breakMin=', 'const workRules=') + cut(app, 'function calDay(', 'let _calSeq=') + cut(app, 'function empShift(', 'function pmRange(') + '\nreturn {calDay,hourMin}')();
+  const shop = { shift_start: '09:00', shift_end: '17:00', shift_grace_min: '10', lunch_break_min: '60', ot_threshold_hours: '7' };
+  const day = (checkIn, checkOut, workedMinutes) => view.calDay({ date: '2026-12-01', checkIn, checkOut, workedMinutes, status: checkIn && checkOut ? 'complete' : 'incomplete' }, shop, 'A', '2026-12-24');
+  assert.deepEqual(day('09:00', '17:00', 480), { net: 420, late: false, tags: [] });
+  assert.deepEqual(day('09:10', '17:00', 470).tags, []);
+  assert.deepEqual(day('09:20', '16:30', 430).tags, ['สาย 20 นาที', 'ออกก่อน 30 นาที']);
+  assert.deepEqual(day('09:00', '18:00', 540).tags, ['เกิน 1 ชม.']);
+  assert.ok(day('09:00', '', 0).check);
+  assert.match(api, /checkOut: outStr, workedMinutes: Math\.max\(0, worked - lunch\)/);
+}
 console.log('PAY_ROUND_MONEY_GUARD=PASS');

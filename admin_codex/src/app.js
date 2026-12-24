@@ -1471,7 +1471,7 @@ async function openTeamDayDialog(date, holiday=null, saturdayOff=false){
   if(openOt) openOt.onclick=()=>{ closeModal(); openTeamHolidayOtMenu(null, date, holiday, saturdayOff); };
   openModal(`สถานะทีม · ${fmtDate(date)}`,body,[...(openOt?[openOt]:[]),manual,close]);
   try{
-    const response=await api("admin_attendance_days",{startDate:date,endDate:date});
+    const [response,rules]=await Promise.all([api("admin_attendance_days",{startDate:date,endDate:date}),workRules()]);
     const byEmployee={}; (response.days||[]).forEach(day=>{ byEmployee[day.employeeId]=day; });
     const active=(state.employees||[]).filter(emp=>String(emp.status||"").toLowerCase()==="active");
     const completeCount=active.filter(emp=>{const r=byEmployee[emp.id]; return !!(r?.checkIn&&r?.checkOut);}).length;
@@ -1481,7 +1481,7 @@ async function openTeamDayDialog(date, holiday=null, saturdayOff=false){
       const row=byEmployee[emp.id], complete=!!(row?.checkIn&&row?.checkOut), started=!!row?.checkIn;
       const status=complete?"ครบแล้ว":started?"กำลังทำงาน":"ยังไม่มีบันทึก";
       const tone=complete?"ok":started?"working":"amber";
-      return `<tr class="team-day-row is-${tone}" data-team-employee="${esc(emp.id)}" tabindex="0" role="button" aria-label="ดูรายละเอียด ${esc(emp.name)}"><td><span class="pm-av">${esc((emp.name||emp.id).trim().slice(0,2))}</span><span class="team-day-name"><b>${esc(emp.name)}</b><small>${esc(emp.employeeId||emp.id)}</small></span></td><td class="num">${esc(row?.checkIn||"—")}</td><td class="num">${esc(row?.checkOut||"—")}</td><td class="num">${row?.workedMinutes?fmtHours(row.workedMinutes):"—"}</td><td><span class="badge ${tone==="amber"?"amber":""}">${status}</span></td><td class="team-day-open">ดู ›</td></tr>`;
+      return `<tr class="team-day-row is-${tone}" data-team-employee="${esc(emp.id)}" tabindex="0" role="button" aria-label="ดูรายละเอียด ${esc(emp.name)}"><td><span class="pm-av">${esc((emp.name||emp.id).trim().slice(0,2))}</span><span class="team-day-name"><b>${esc(emp.name)}</b><small>${esc(emp.employeeId||emp.id)}</small></span></td><td class="num">${esc(row?.checkIn||"—")}</td><td class="num">${esc(row?.checkOut||"—")}</td><td class="num">${row?.workedMinutes?fmtHours(netWork(row.workedMinutes,rules)):"—"}</td><td><span class="badge ${tone==="amber"?"amber":""}">${status}</span></td><td class="team-day-open">ดู ›</td></tr>`;
     }).join("")}</tbody></table></div>`:`<div class="empty">ยังไม่มีพนักงานที่ใช้งานอยู่</div>`;
     const host=body.querySelector("#teamDayRows"); if(host) host.innerHTML=html;
     body.querySelectorAll("[data-team-employee]").forEach(row=>{row.onclick=()=>openAttendanceCalendar(row.dataset.teamEmployee);row.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openAttendanceCalendar(row.dataset.teamEmployee);}};});
@@ -1544,74 +1544,89 @@ function bar(label,val,total,color){
 // day) and lets the admin page to other months — fetches that month on demand.
 let _calEmp=null, _calMonth=null;
 const CAL_TH_MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
-function openAttendanceCalendar(employeeId){
-  _calEmp=employeeId; _calMonth=new Date();
+// The server sends the plain span from check-in to check-out. Pay leaves the
+// break out, so every place that shows worked time goes through netWork.
+const breakMin=s=>Number(s?.lunch_break_min)||60;
+const netWork=(minutes,s)=>Math.max(0,(Number(minutes)||0)-breakMin(s));
+const hourMin=n=>{ const h=Math.floor(n/60), m=Math.round(n%60); return [h?h+" ชม.":"",m||!h?m+" นาที":""].filter(Boolean).join(" "); };
+const workRules=()=>api("admin_get_settings").then(d=>d.settings||{}).catch(()=>api("admin_get_ot_policy").then(d=>d.policy||{}));
+// What one recorded day says next to that person's own shift.
+function calDay(rec,s,id,today){
+  const shift=empShift(s,id,rec.date), start=pmHM(shift.shift_start||"09:00"), end=pmHM(shift.shift_end||"18:00"), tags=[];
+  if(!rec.checkOut) return rec.date===today&&rec.checkIn?{net:0,working:true,tags}:{net:0,check:true,tags:["ไม่มีเวลาออก"]};
+  if(!rec.checkIn) return {net:0,check:true,tags:["ไม่มีเวลาเข้า"]};
+  if(rec.status!=="complete") return {net:0,check:true,tags:["เวลาสั้นผิดปกติ"]};
+  const net=netWork(rec.workedMinutes,s), inAt=pmHM(rec.checkIn), outAt=pmHM(rec.checkOut), late=inAt>empLateMin(s,id,rec.date);
+  const full=shift===s?(Number(s.ot_threshold_hours)||8)*60:Math.max(0,end-start-breakMin(s));
+  if(late) tags.push("สาย "+hourMin(inAt-start));
+  if(outAt<end) tags.push("ออกก่อน "+hourMin(end-outAt));
+  if(net-full>=30) tags.push("เกิน "+hourMin(net-full));
+  return {net,late,tags};
+}
+let _calSeq=0;
+function openAttendanceCalendar(employeeId,month){
+  _calEmp=employeeId; _calMonth=month instanceof Date?month:new Date();
   const emp=state.empById[employeeId]||{id:employeeId,name:employeeId,role:""};
-  const body=el(`<div>
-    <section class="employee-review-summary">
-      <div class="employee-review-identity"><div class="profile-line"><div class="pm-av">${esc((emp.name||emp.id).trim().slice(0,2))}</div><div><h4>${esc(emp.name)}</h4><p>${esc(emp.id)}${emp.role?` · ${esc(emp.role)}`:""}</p></div></div>
-        <div id="calToday" class="employee-review-today"><div><span>สถานะวันนี้</span><b>กำลังโหลด…</b></div></div>
-      </div>
-      <div class="employee-review-history"><h4>7 วันล่าสุด</h4><div id="employeeReviewHistory"><span>กำลังโหลดข้อมูล…</span></div></div>
-    </section>
-    <section class="employee-review-calendar"><div style="display:flex;align-items:center;gap:6px;margin-bottom:10px"><b style="font-size:14px">ใบลงเวลารายเดือน</b><div class="spacer"></div><button class="btn sub sm" id="calPrev" type="button" aria-label="เดือนก่อน">‹</button><b id="calLabel" style="min-width:98px;text-align:center;font-size:14px">—</b><button class="btn sub sm" id="calNext" type="button" aria-label="เดือนถัดไป">›</button></div>
+  const body=el(`<div class="wt">
+    <header class="wt-head"><div><h3>${esc(emp.name)}</h3><p>${esc(emp.id)}${emp.role?` · ${esc(emp.role)}`:""}</p></div><div id="calToday" class="wt-today"></div></header>
+    <p class="wt-rule" id="calRule"></p>
+    <div class="wt-month"><button class="btn sub" id="calPrev" type="button" aria-label="เดือนก่อน">‹</button><b id="calLabel" aria-live="polite">—</b><button class="btn sub" id="calNext" type="button" aria-label="เดือนถัดไป">›</button></div>
     <div id="calBody"><div class="empty">กำลังโหลด…</div></div>
-    <div class="calendar-legend" style="display:flex;gap:14px;font-size:14px;color:var(--muted);flex-wrap:wrap">
-      <span><span class="lgd" style="background:#047857"></span>ลงเวลาครบ</span>
-      <span><span class="lgd" style="background:#ef8b1f"></span>ไม่ครบ</span>
-      <span><span class="lgd" style="background:repeating-linear-gradient(45deg,#eef0f3,#eef0f3 2px,#dfe3e9 2px,#dfe3e9 4px);border:1px solid var(--line)"></span>หยุด/ไม่มีบันทึก</span>
-    </div></section>
   </div>`);
-  const checkIn=el(`<button class="btn ok" id="calCheckIn">บันทึกเข้างาน</button>`);
-  const checkOut=el(`<button class="btn ghost" id="calCheckOut">บันทึกออกงาน</button>`);
+  const checkIn=el(`<button class="btn ok" id="calCheckIn" hidden>บันทึกเข้างานตอนนี้</button>`);
+  const checkOut=el(`<button class="btn ok" id="calCheckOut" hidden>บันทึกออกงานตอนนี้</button>`);
   const close=el(`<button class="btn sub">ปิด</button>`); close.onclick=closeModal;
   checkIn.onclick=()=>calendarQuickClock(employeeId,"check_in",checkIn);
   checkOut.onclick=()=>calendarQuickClock(employeeId,"check_out",checkOut);
-  openModal("ตรวจสอบเวลาทำงาน", body, [checkIn,checkOut,close]);
+  openModal("เวลาทำงานรายคน", body, [checkIn,checkOut,close]);
   $("#modal").classList.add("employee-review-modal");
-  body.querySelector("#calPrev").onclick=()=>{ _calMonth=new Date(_calMonth.getFullYear(),_calMonth.getMonth()-1,1); calRender(); };
-  body.querySelector("#calNext").onclick=()=>{ _calMonth=new Date(_calMonth.getFullYear(),_calMonth.getMonth()+1,1); calRender(); };
+  const step=n=>{ _calMonth=new Date(_calMonth.getFullYear(),_calMonth.getMonth()+n,1); calRender(); };
+  body.querySelector("#calPrev").onclick=()=>step(-1);
+  body.querySelector("#calNext").onclick=()=>step(1);
   calRender();
 }
 async function calRender(){
-  const y=_calMonth.getFullYear(), m=_calMonth.getMonth();
-  const lbl=$("#calLabel"); if(lbl) lbl.textContent=`${CAL_TH_MON[m]} ${y+543}`;
-  const host=$("#calBody"); if(!host) return;
-  const pad=n=>String(n).padStart(2,"0");
-  const start=`${y}-${pad(m+1)}-01`, end=`${y}-${pad(m+1)}-${pad(new Date(y,m+1,0).getDate())}`;
-  let days=[];
-  try{ const d=await api("admin_attendance_days",{employeeId:_calEmp,startDate:start,endDate:end}); days=d.days||[]; }
-  catch(e){ host.innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; }
-  const byDate={}; days.forEach(x=>byDate[x.date]=x);
-  const today=todayISO(), head=["จ","อ","พ","พฤ","ศ","ส","อา"];
-  const todayRec=byDate[today], inToday=!!todayRec?.checkIn, outToday=!!todayRec?.checkOut, currentMonth=y===new Date().getFullYear()&&m===new Date().getMonth();
-  const statusHost=$("#calToday");
-  if(statusHost) statusHost.innerHTML=`<div><span>สถานะวันนี้</span><b>${currentMonth?(outToday?"ลงเวลาครบ":inToday?"กำลังทำงาน":"ยังไม่เข้า"):"ดูย้อนหลัง"}</b></div><div><span>เวลาเข้า</span><b>${inToday?esc(todayRec.checkIn):"—"}</b></div><div><span>เวลาออก</span><b>${outToday?esc(todayRec.checkOut):"—"}</b></div>`;
-  const historyHost=$("#employeeReviewHistory");
-  if(historyHost){
-    const recent=[...days].filter(d=>d.date<=today).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,7);
-    historyHost.innerHTML=recent.length?recent.map(d=>{ const complete=d.status==="complete"||!!(d.checkIn&&d.checkOut); const label=complete?"ครบ":d.checkIn?"รอออก":"ไม่มีบันทึก"; return `<div><span>${esc(fmtDate(d.date))}</span><b class="${complete?"":"review-warn"}">${label}</b></div>`; }).join(""):`<div><span>ยังไม่มีประวัติ</span></div>`;
-  }
-  const inBtn=$("#calCheckIn"), outBtn=$("#calCheckOut");
-  if(inBtn){ inBtn.disabled=!currentMonth||inToday; inBtn.title=!currentMonth?"ลงเวลาได้เฉพาะเดือนปัจจุบัน":inToday?"ลงเวลาเข้าแล้ว":""; }
-  if(outBtn){ outBtn.disabled=!currentMonth||!inToday||outToday; outBtn.title=!currentMonth?"ลงเวลาได้เฉพาะเดือนปัจจุบัน":!inToday?"ต้องเข้างานก่อน":outToday?"ลงเวลาออกแล้ว":""; }
-  let cal=`<div class="calm calendar-rich">`+head.map((d,i)=>`<div class="dh" style="color:${i===5?"#2b5a86":i===6?"#8f322d":"var(--muted)"}">${d}</div>`).join("");
-  const lead=(new Date(y,m,1).getDay()+6)%7; for(let b=0;b<lead;b++) cal+=`<div></div>`;
-  const lastD=new Date(y,m+1,0).getDate();
+  const seq=++_calSeq, id=_calEmp, host=$("#calBody"); if(!host) return;
+  const y=_calMonth.getFullYear(), m=_calMonth.getMonth(), pad=n=>String(n).padStart(2,"0"), lastD=new Date(y,m+1,0).getDate();
+  const start=`${y}-${pad(m+1)}-01`, end=`${y}-${pad(m+1)}-${pad(lastD)}`, today=todayISO(), thisMonth=today.slice(0,7)===start.slice(0,7);
+  $("#calLabel").textContent=`${CAL_TH_MON[m]} ${y+543}`; $("#calNext").disabled=start.slice(0,7)>=today.slice(0,7);
+  let days, s, hol, leave, rules;
+  try{
+    [days,s,hol,leave,rules]=await Promise.all([api("admin_attendance_days",{employeeId:id,startDate:start,endDate:end}).then(d=>d.days||[]), workRules(),
+      api("admin_list_holidays").then(d=>d.holidays||[]).catch(()=>[]), api("admin_list_leave_requests").then(d=>d.requests||[]).catch(()=>[]), api("admin_list_pay_rules").then(d=>d.rules||[]).catch(()=>[])]);
+  }catch(e){ if(seq===_calSeq&&host.isConnected) host.innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; }
+  if(seq!==_calSeq||!host.isConnected) return;
+  const emp=state.empById[id]||{id}, by=Object.fromEntries(days.map(d=>[d.date,d])), leaves=pmLeaveDates(leave,start,end), outside=payWindow(rules.find(r=>r.employeeId===id),emp);
+  const offName=Object.fromEntries(hol.filter(h=>h.name!==DAY_OT_OVERRIDE_NAME).map(h=>[h.date,h.name||"วันหยุด"])), workdays=String(s.workdays||"1,2,3,4,5").split(",").filter(Boolean).map(Number);
+  const canEdit=(state.role==="owner"||state.role==="manager")&&hasBackendCapability("attendanceEdit"), shift=empShift(s,id,thisMonth?today:end), brk=breakMin(s);
+  const from=shift.shift_start||"09:00", to=shift.shift_end||"18:00";
+  $("#calRule").innerHTML=`เวลางาน <b>${esc(from)}–${esc(to)}</b> หักพัก ${hourMin(brk)} เหลือวันละ <b>${hourMin(Math.max(0,pmHM(to)-pmHM(from)-brk))}</b>`;
+  const now=by[today], inBtn=$("#calCheckIn"), outBtn=$("#calCheckOut");
+  $("#calToday").innerHTML=thisMonth?`<span>วันนี้</span><b>${now?.checkOut?`${esc(now.checkIn||"—")}–${esc(now.checkOut)}`:now?.checkIn?`เข้า ${esc(now.checkIn)} · กำลังทำงาน`:"ยังไม่เข้างาน"}</b>`:"";
+  if(inBtn) inBtn.hidden=!thisMonth||!!now?.checkIn;
+  if(outBtn) outBtn.hidden=!thisMonth||!now?.checkIn||!!now?.checkOut;
+  let sum=0, came=0, late=0, check=0, cells="";
+  const names=["อา","จ","อ","พ","พฤ","ศ","ส"];
   for(let dn=1;dn<=lastD;dn++){
-    const ds=`${y}-${pad(m+1)}-${pad(dn)}`, rec=byDate[ds], isToday=ds===today, dow=new Date(ds+"T00:00:00+07:00").getDay();
-    const todayClass=isToday?" today":"";
+    const iso=`${start.slice(0,8)}${pad(dn)}`, dow=new Date(y,m,dn).getDay(), rec=by[iso], future=iso>today;
+    let cls="", text="", tags=[];
     if(rec){
-      const complete=rec.status==="complete", anomaly=rec.status==="anomaly", ink=complete?"#047857":"#b45309", label=complete?"ครบ":anomaly?"ผิดปกติ":"รอออก";
-      cal+=`<div class="cd ${complete?"complete":"incomplete"}${todayClass}" style="border-left:3px solid ${ink}"><div class="cal-date"><span class="d">${dn}</span><span class="cal-kind">${label}</span></div><div class="io">${esc(rec.checkIn||"—")} <span style="color:var(--muted)">→</span> ${esc(rec.checkOut||"—")}</div><div class="hp"><span class="sub">${rec.workedMinutes?fmtHours(rec.workedMinutes):"ยังไม่ครบ"}</span></div></div>`;
-    } else {
-      const future=ds>today, off=(dow===0||dow===6);
-      cal+=`<div class="cd off ${off?"weekend":""}${todayClass}"><div class="cal-date"><span class="d" style="color:${dow===0?"#8f322d":dow===6?"#2b5a86":"var(--muted)"};font-weight:500">${dn}</span>${isToday?'<span class="cal-kind" style="color:var(--blue)">วันนี้</span>':""}</div><span class="cal-off">${future?"รอวันมาถึง":off?"วันหยุด":"ไม่มีบันทึก"}</span></div>`;
+      const c=calDay(rec,s,id,today); tags=c.tags; came++; sum+=c.net; if(c.late) late++; if(c.check) check++;
+      cls=c.check?"is-check":c.working?"is-working":""; 
+      text=`${c.net?`<strong>${hourMin(c.net)}</strong>`:c.working?"<strong>กำลังทำงาน</strong>":""}<span>${rec.checkIn&&rec.checkOut?`${esc(rec.checkIn)}–${esc(rec.checkOut)}`:rec.checkIn?`เข้า ${esc(rec.checkIn)}`:`ออก ${esc(rec.checkOut)}`}</span>`;
+    }else{
+      const work=workdays.includes(dow)&&!offName[iso]&&!outside(iso), away=leaves.has(id+":"+iso), missing=work&&!away&&iso<today;
+      if(missing) check++;
+      cls=missing?"is-check":"is-off"; text=`<span>${outside(iso)?"—":work&&away?"ลา":missing?"ไม่มีเวลา":work?(future?"":"ยังไม่เข้างาน"):esc(offName[iso]||"วันหยุด")}</span>`;
     }
+    const tag=canEdit&&!future?"button":"div";
+    cells+=`<${tag} ${tag==="button"?`type="button" data-cal-day="${iso}" aria-label="แก้เวลา ${esc(fmtDate(iso))}"`:""} class="wt-day ${cls} ${iso===today?"is-today":""} ${future?"is-future":""}" ${dn===1?`style="grid-column-start:${(dow+6)%7+1}"`:""}><i><em>${names[dow]} </em>${dn}</i>${text}${tags.map(t=>`<small>${esc(t)}</small>`).join("")}</${tag}>`;
   }
-  host.innerHTML=cal+`</div>`;
-  // Guard: right-click on a calendar day must not delete/clear recorded times.
-  host.oncontextmenu=e=>{ if(e.target.closest(".cd")) e.preventDefault(); };
+  host.innerHTML=`<dl class="wt-sum"><div><dt>ชั่วโมงทำงานรวม</dt><dd>${hourMin(sum)}</dd></div><div><dt>มาทำงาน</dt><dd>${came} วัน</dd></div><div><dt>มาสาย</dt><dd>${late} วัน</dd></div><div class="${check?"is-check":""}"><dt>ต้องตรวจ</dt><dd>${check} วัน</dd></div></dl>
+    <div class="wt-week" aria-hidden="true">${["จ","อ","พ","พฤ","ศ","ส","อา"].map(d=>`<b>${d}</b>`).join("")}</div><div class="wt-grid">${cells}</div>${canEdit?'<p class="wt-hint">กดวันที่เพื่อแก้เวลาเข้า–ออก</p>':""}`;
+  const month=_calMonth, back=()=>openAttendanceCalendar(id,month);
+  host.querySelectorAll("[data-cal-day]").forEach(b=>b.onclick=()=>{ const iso=b.dataset.calDay, d=by[iso];
+    openAttendanceRecordDialog(d?{...d,name:emp.name,workedMinutes:d.status==="complete"?netWork(d.workedMinutes,s):0}:{employeeId:id,name:emp.name,date:iso,checkIn:"",checkOut:"",status:"incomplete"},back,back); });
 }
 
 async function calendarQuickClock(employeeId,eventType,button){
@@ -4227,13 +4242,13 @@ function exportEmployeesCSV(){
 // Export attendance days for a date range (uses the same admin_attendance_days
 // feed as the calendar, so the export always matches what the console shows).
 async function exportAttendanceCSV(startDate, endDate){
-  const data=await api("admin_attendance_days",{startDate,endDate});
+  const [data,rules]=await Promise.all([api("admin_attendance_days",{startDate,endDate}),workRules()]);
   const list=(data&&data.days)||[];
   if(!list.length){ toast("ไม่มีข้อมูลเวลาในช่วงที่เลือก","bad"); return; }
   const rows=[["date","employee_id","employee_name","check_in","check_out","worked_minutes","status"]];
   list.forEach(r=>rows.push([
     r.date||"", r.employeeId||"", r.name||empName(r.employeeId)||"",
-    r.checkIn||"", r.checkOut||"", r.workedMinutes||0, r.status||""]));
+    r.checkIn||"", r.checkOut||"", netWork(r.workedMinutes,rules), r.status||""]));
   downloadCSV("attendance_"+startDate+"_"+endDate+".csv", rows, "ส่งออกเวลาเข้าออกแล้ว");
 }
 // Date-range picker for the attendance export; defaults to the current month.
@@ -4690,14 +4705,14 @@ function addLeaveDialog(pre, refresh){
   ok.onclick=()=>withBtn(ok,async()=>{ try{ await api("admin_add_leave",{employeeId:pre.employeeId,startDate:pre.date,endDate:$("#lvEnd",body).value||pre.date,leaveType:$("#lvType",body).value,reason:$("#lvReason",body).value}); clearApiReadCache(); closeModal(); toast("บันทึกวันลาแล้ว","good"); if(typeof refresh==="function") refresh(); }catch(err){ toast(err.message,"bad"); } });
   openModal("บันทึกเป็นวันลา",body,[cancel,ok]);
 }
-function openAttendanceRecordDialog(day, refresh){
+function openAttendanceRecordDialog(day, refresh, back){
   if(!day) return;
   const today=todayISO(), isToday=day.date===today;
   const status=day.status==="complete"?"เวลาครบ":day.checkIn?"รอเช็กเอาต์":"ไม่มีเวลาเข้า";
-  const body=el(`<div><section class="employee-review-summary"><div class="employee-review-identity"><div class="profile-line"><div class="pm-av">${esc((day.name||day.employeeId||"?").trim().slice(0,2))}</div><div><h4>${esc(day.name||empName(day.employeeId)||day.employeeId)}</h4><p>${esc(day.employeeId||"")} · ${fmtDate(day.date)}</p></div></div></div><div class="employee-review-history"><h4>สถานะใบลงเวลา</h4><div><span>${esc(status)}</span><b>${day.status==="complete"?"ครบ":"ต้องตรวจ"}</b></div></div></section><section class="employee-review-calendar"><div class="employee-review-today"><div><span>เวลาเข้า</span><b>${esc(day.checkIn||"—")}</b></div><div><span>เวลาออก</span><b>${esc(day.checkOut||"—")}</b></div><div><span>ชั่วโมงทำงาน</span><b>${day.workedMinutes?fmtHours(day.workedMinutes):"—"}</b></div><div><span>แหล่งข้อมูล</span><b>บันทึกเวลา</b></div></div><div class="notice blue" style="margin-top:12px"><div><b>การแก้ไขต้องทำจากรายการที่จำเป็นเท่านั้น</b><br><span class="sub">ระบบจะไม่แก้ยอดเงินเดือนย้อนหลังจนกว่าจะคำนวณเงินเดือนงวดนั้นใหม่</span></div></div></section></div>`);
+  const body=el(`<div><section class="employee-review-summary"><div class="employee-review-identity"><div class="profile-line"><div class="pm-av">${esc((day.name||day.employeeId||"?").trim().slice(0,2))}</div><div><h4>${esc(day.name||empName(day.employeeId)||day.employeeId)}</h4><p>${esc(day.employeeId||"")} · ${fmtDate(day.date)}</p></div></div></div><div class="employee-review-history"><h4>สถานะใบลงเวลา</h4><div><span>${esc(status)}</span><b>${day.status==="complete"?"ครบ":"ต้องตรวจ"}</b></div></div></section><section class="employee-review-calendar"><div class="employee-review-today"><div><span>เวลาเข้า</span><b>${esc(day.checkIn||"—")}</b></div><div><span>เวลาออก</span><b>${esc(day.checkOut||"—")}</b></div><div><span>ชั่วโมงทำงาน (หักพักแล้ว)</span><b>${day.workedMinutes?fmtHours(day.workedMinutes):"—"}</b></div><div><span>แหล่งข้อมูล</span><b>บันทึกเวลา</b></div></div><div class="notice blue" style="margin-top:12px"><div><b>การแก้ไขต้องทำจากรายการที่จำเป็นเท่านั้น</b><br><span class="sub">ระบบจะไม่แก้ยอดเงินเดือนย้อนหลังจนกว่าจะคำนวณเงินเดือนงวดนั้นใหม่</span></div></div></section></div>`);
   const empId=day.employeeId, name=day.name||empName(day.employeeId)||day.employeeId, curIn=day.checkIn||"", curOut=day.checkOut||"";
   const refreshAfter=()=>{ if(typeof refresh==="function") refresh(); if(state.page==="dashboard") void renderDashboard(); };
-  const close=el(`<button class="btn sub">ปิด</button>`); close.onclick=closeModal;
+  const close=el(`<button class="btn sub">${back?"กลับ":"ปิด"}</button>`); close.onclick=back||closeModal;
   if(hasBackendCapability("attendanceEdit")){
     const editor=el(`<section class="att-edit" style="margin-top:4px">
       <div style="display:flex;align-items:center;gap:10px;margin:10px 0"><label style="width:72px;font-size:14px;color:var(--muted)">เวลาเข้า</label><input id="edIn" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(curIn)}" style="width:150px;flex:none"><button type="button" class="btn danger sm" data-clr="check_in"${curIn?"":" disabled"}>ลบ</button></div>
