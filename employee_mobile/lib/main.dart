@@ -1163,31 +1163,172 @@ String thaiBaht(num v) {
   return parts.length > 1 ? '$i.${parts[1]}' : i;
 }
 
-class BonusBadge extends StatelessWidget {
-  final Object? level;
-  const BonusBadge(this.level, {super.key});
+/// Bonus card on the home page (owner chose the metal card, 2026-12-24).
+/// Colours follow the level: gold, silver, bronze, green, grey.
+class BonusCard extends StatelessWidget {
+  const BonusCard(this.bonus, {super.key});
+  final Map<String, dynamic> bonus;
+
+  static String note(Map<String, dynamic> bonus) {
+    final level = (bonus['level'] as num?)?.toInt() ?? 0;
+    return switch (bonus['status']) {
+      'waiting' =>
+        bonus['partial'] == true
+            ? 'เริ่มนับเดือนเต็มเดือนแรก'
+            : 'รอข้อมูลการลงเวลา',
+      'late' => 'เดือนนี้มาสาย · เดือนหน้าเริ่มใหม่',
+      'absent' => 'เดือนนี้ขาดงาน · เดือนหน้าเริ่มใหม่',
+      _ when level >= 4 => 'ระดับสูงสุดแล้ว รักษาไว้นะ',
+      _ when level > 0 =>
+        'ครบเดือนหน้า ได้ LV${level + 1} ฿${200 + 100 * (level + 1)}',
+      _ => 'ไม่สาย ไม่ขาดทั้งเดือน ได้ ฿300',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    final (background, ink) = switch (level) {
-      4 => (0xffffd358, 0xff513300),
-      3 => (0xffd2dae6, 0xff233449),
-      2 => (0xffeaa66c, 0xff482000),
-      1 => (0xff00765c, 0xffffffff),
-      _ => (0xff475569, 0xffffffff),
+    final level = (bonus['level'] as num?)?.toInt() ?? 0;
+    final waiting = bonus['status'] == 'waiting';
+    final (hi, mid, lo, edge, ink) = switch (level) {
+      4 => (0xfffff0b0, 0xfff6bf34, 0xffd9980f, 0xff8a5200, 0xff432800),
+      3 => (0xffffffff, 0xffc3cedb, 0xff97a6b8, 0xff5c6b7f, 0xff1f2e41),
+      2 => (0xffffd9b5, 0xffe39a5c, 0xffcb7f42, 0xff6f3509, 0xff3a1900),
+      1 => (0xff0f8a68, 0xff0a7a5b, 0xff04694e, 0xff03442f, 0xffffffff),
+      _ => (0xffeef2f6, 0xffc3ccd6, 0xffa3afbc, 0xff64717f, 0xff25323f),
     };
+    final color = Color(ink);
+    final still = MediaQuery.disableAnimationsOf(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      // The darker strip below the card is its thickness.
+      padding: const EdgeInsets.only(bottom: 3),
       decoration: BoxDecoration(
-        color: Color(background),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Color(ink).withAlpha(60)),
+        color: Color(edge),
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x331b3452),
+            blurRadius: 12,
+            offset: Offset(0, 5),
+          ),
+        ],
       ),
-      child: Text(
-        level == null || (level is num && (level as num) <= 0) ? 'ยังไม่ได้' : 'LV$level',
-        style: TextStyle(
-          color: Color(ink),
-          fontWeight: FontWeight.w800,
-          fontSize: 13,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: const Alignment(-1, -.8),
+              end: const Alignment(1, .8),
+              colors: [Color(mid), Color(hi), Color(mid), Color(lo), Color(mid)],
+              stops: const [0, .28, .5, .74, 1],
+            ),
+          ),
+          child: Stack(
+            children: [
+              if (!still)
+                Positioned.fill(
+                  // One pass of light when the card appears, then it rests.
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey(level),
+                    tween: Tween(begin: -1.6, end: 1.6),
+                    duration: const Duration(milliseconds: 1500),
+                    curve: Curves.easeInOut,
+                    builder: (_, x, _) => FractionalTranslation(
+                      translation: Offset(x, 0),
+                      child: const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment(-.35, -.2),
+                            end: Alignment(.35, .2),
+                            colors: [
+                              Color(0x00ffffff),
+                              Color(0x80ffffff),
+                              Color(0x00ffffff),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      level > 0 ? 'LV$level' : 'LV–',
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 32,
+                        height: 1.1,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -.5,
+                        shadows: const [
+                          Shadow(color: Color(0x59ffffff), offset: Offset(0, 1)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'เบี้ยขยันเดือนนี้',
+                            style: TextStyle(
+                              color: color,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            note(bonus),
+                            style: TextStyle(
+                              color: color,
+                              fontSize: 12,
+                              height: 1.35,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (level > 0 && !waiting)
+                          Text(
+                            'ประมาณ',
+                            style: TextStyle(
+                              color: color,
+                              fontSize: 11,
+                              height: 1.1,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        Text(
+                          waiting ? '฿–' : '฿${bonus['amount'] ?? 0}',
+                          style: TextStyle(
+                            color: color,
+                            fontSize: 22,
+                            height: 1.2,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1368,58 +1509,7 @@ class _Today extends StatelessWidget {
                 if (bonus != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xffe1f7ef),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          Wrap(
-                            spacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              const Icon(
-                                Icons.workspace_premium_outlined,
-                                color: Color(0xff00674c),
-                                size: 21,
-                              ),
-                              const Text(
-                                'เบี้ยขยัน',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                  color: Color(0xff064d3c),
-                                ),
-                              ),
-                              BonusBadge(bonus!['level']),
-                            ],
-                          ),
-                          Text(
-                            bonus!["status"] == "waiting"
-                                ? "รอข้อมูล"
-                                : bonus!["status"] == "late"
-                                ? "มาสาย · ฿0"
-                                : bonus!["status"] == "absent"
-                                ? "ขาดงาน · ฿0"
-                                : "ประมาณ ฿${bonus!["amount"]}",
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                              color: Color(0xff064d3c),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    child: BonusCard(bonus!),
                   ),
                 Container(
                   padding: const EdgeInsets.all(15),
