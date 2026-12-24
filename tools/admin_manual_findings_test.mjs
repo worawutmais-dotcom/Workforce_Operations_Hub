@@ -48,5 +48,5 @@ assert.match(app, /<label class="check"><input type="checkbox" id="bpAll"/);
 // 4. Vacation is not offered in the admin console (owner 2026-12-24); old records still show.
 const vac = app.split('\n').filter((l) => /พักร้อน/.test(l) && !/^\s*\/\//.test(l));
 assert.equal(vac.length, 1);
-assert.match(vac[0], /!u\.usedVacation\?""/);
+assert.match(vac[0], /u\.usedVacation\?tile\(/);
 console.log(`ADMIN_MANUAL_FINDINGS=PASS (7 comparisons, ${codes.size} audit actions named)`);

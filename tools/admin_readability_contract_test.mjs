@@ -8,8 +8,8 @@ const required = [
   '--ui-success:#08704e',
   '.page table thead th',
   '.page table tbody td',
-  '.page .btn{min-height:32px;font-size:12px',
-  '#page-dashboard .cc-work .tc-pill{font-size:11px!important}',
+  '.page .btn{min-height:32px;font-size:14px',
+  '#page-dashboard .cc-work .tc-pill{font-size:13px!important}',
   '#page-dashboard .cc-summary-tiles .cc-stat small{color:#071824!important}',
   '#page-dashboard .wq-copy span{color:#314a61!important}',
   '#page-owner .pm-person small',
@@ -40,6 +40,13 @@ const required = [
   '.bvn-route,.ledger-dashboard,.hr-command-center,.owner-time-workspace{max-width:none!important}',
   '#page-settings .settings-workspace{max-width:none!important}',
 ];
+
+// Owner 2026-12-24: customer could not read the small text. Nothing under 13px, and no page shrink.
+const tiny = css.match(/(?<!style\*=")font-size:\s*1[0-2](?:\.\d+)?px/g) || [];
+if (tiny.length || /#(?:app|modal)[^{}]*\{[^}]*\bzoom:/.test(css)) {
+  console.error(`ADMIN_READABILITY_CONTRACT=FAIL text under 13px or page zoom: ${tiny.slice(0, 5)}`);
+  process.exit(1);
+}
 
 const missing = required.filter((token) => !css.includes(token));
 if (missing.length) {

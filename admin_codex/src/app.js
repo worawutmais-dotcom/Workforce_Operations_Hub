@@ -1554,9 +1554,9 @@ function openAttendanceCalendar(employeeId){
       </div>
       <div class="employee-review-history"><h4>7 วันล่าสุด</h4><div id="employeeReviewHistory"><span>กำลังโหลดข้อมูล…</span></div></div>
     </section>
-    <section class="employee-review-calendar"><div style="display:flex;align-items:center;gap:6px;margin-bottom:10px"><b style="font-size:12px">ใบลงเวลารายเดือน</b><div class="spacer"></div><button class="btn sub sm" id="calPrev" type="button" aria-label="เดือนก่อน">‹</button><b id="calLabel" style="min-width:98px;text-align:center;font-size:11px">—</b><button class="btn sub sm" id="calNext" type="button" aria-label="เดือนถัดไป">›</button></div>
+    <section class="employee-review-calendar"><div style="display:flex;align-items:center;gap:6px;margin-bottom:10px"><b style="font-size:14px">ใบลงเวลารายเดือน</b><div class="spacer"></div><button class="btn sub sm" id="calPrev" type="button" aria-label="เดือนก่อน">‹</button><b id="calLabel" style="min-width:98px;text-align:center;font-size:14px">—</b><button class="btn sub sm" id="calNext" type="button" aria-label="เดือนถัดไป">›</button></div>
     <div id="calBody"><div class="empty">กำลังโหลด…</div></div>
-    <div class="calendar-legend" style="display:flex;gap:14px;font-size:11px;color:var(--muted);flex-wrap:wrap">
+    <div class="calendar-legend" style="display:flex;gap:14px;font-size:14px;color:var(--muted);flex-wrap:wrap">
       <span><span class="lgd" style="background:#047857"></span>ลงเวลาครบ</span>
       <span><span class="lgd" style="background:#ef8b1f"></span>ไม่ครบ</span>
       <span><span class="lgd" style="background:repeating-linear-gradient(45deg,#eef0f3,#eef0f3 2px,#dfe3e9 2px,#dfe3e9 4px);border:1px solid var(--line)"></span>หยุด/ไม่มีบันทึก</span>
@@ -1748,13 +1748,8 @@ async function renderPeople(){
     // used and the entitlement underneath. Vacation is not offered any more (owner
     // 2026-12-24); it shows only for somebody who already has some on record.
     const leaveQuotaHtml=(u,q)=>{
-      const tile=(label,used,quota,note)=>{ const rem=Math.max(0,(quota||0)-(used||0));
-        return `<span class="${quota&&rem===0?"is-out":""}"><small>${label}</small><b>${quota?fmtInt(rem):fmtInt(used||0)}<em>${quota?"วันคงเหลือ":"วันที่ใช้"}</em></b><small>${note}</small></span>`; };
-      return `<div class="pc-section"><div class="pc-section-head"><b>สิทธิการลาปี ${new Date().getFullYear()+543}</b><span>นับเฉพาะวันทำงาน</span></div><div class="pc-leave pc-leave-quota">
-        ${tile("ลาป่วย",u.usedSick,q.sick,`ใช้ ${fmtInt(u.usedSick||0)} จาก ${fmtInt(q.sick||0)} วัน`)}
-        ${tile("ลากิจ",u.usedPersonal,q.personal,`ใช้ ${fmtInt(u.usedPersonal||0)} จาก ${fmtInt(q.personal||0)} วัน`)}
-        ${!u.usedVacation?"":tile("ลาพักร้อน",u.usedVacation,q.vacation,`ใช้ ${fmtInt(u.usedVacation||0)} · สะสม ${fmtInt(q.vacation||0)}/12`)}
-      </div>${(u.usedOther||0)>0?`<small class="pc-leave-other">ลาอื่น ๆ (ไม่ได้รับค่าจ้าง) ${fmtInt(u.usedOther)} วัน</small>`:""}</div>`;
+      const tile=(name,used,limit)=>{ const n=Number(used||0),m=Number(limit||0),left=Math.max(0,m-n); return `<div class="${m&&!left?"is-out":""}"><b>${name}</b><strong>${m?`เหลือ ${fmtInt(left)} วัน`:`ใช้ ${fmtInt(n)} วัน`}</strong><span>${m?`ใช้ ${fmtInt(n)} จาก ${fmtInt(m)} วัน`:"ไม่ได้กำหนดโควตา"}</span></div>`; };
+      return `<section class="emp-sec"><h3>สิทธิการลาปี ${new Date().getFullYear()+543}<small>นับเฉพาะวันทำงาน</small></h3><div class="emp-leave">${tile("ลาป่วย",u.usedSick,q.sick)}${tile("ลากิจ",u.usedPersonal,q.personal)}${u.usedVacation?tile("ลาพักร้อน",u.usedVacation,q.vacation):""}</div>${(u.usedOther||0)>0?`<p class="emp-note">ลาอื่น ๆ (ไม่ได้รับค่าจ้าง) ${fmtInt(u.usedOther)} วัน</p>`:""}</section>`;
     };
       // The detail card already has calendar and edit buttons, so its menu leaves them out.
       const menuFor=(id,inDetail=false)=>{ const emp=state.empById[id]; if(!emp) return []; return [
@@ -1769,21 +1764,25 @@ async function renderPeople(){
       const host=$("#pDetail"), e=emps.find(x=>x.id===_peopleSel); if(!host) return;
       if(!e){ host.innerHTML=`<div class="empty">เลือกพนักงานเพื่อดูรายละเอียด</div>`; return; }
       const active=String(e.status||"").toLowerCase()==="active", pending=pendBy[e.id]||0;
-      const fields=[e.name,e.role,e.department,e.phone,e.nationalId]; const complete=fields.filter(Boolean).length, percent=Math.round(complete/fields.length*100);
       const usage=(usageD.rows||[]).find(x=>x.employeeId===e.id)||{};
       const todo=[]; if(!e.phone) todo.push(["โทรศัพท์","เพิ่มช่องทางติดต่อ"]); if(!e.nationalId) todo.push(["เอกสาร","บันทึกเลขบัตรประชาชน"]); if(!e.role||e.role==="Employee") todo.push(["ตำแหน่ง","ระบุตำแหน่งงาน"]); if(pending) todo.push(["งานค้าง",`รอจัดการ ${pending} รายการ`]);
-      host.innerHTML=`<div class="people-dossier-header"><div class="pc-identity"><div class="employee-avatar">${esc((e.name||e.id).trim().slice(0,2))}</div><div><b>${esc(e.name||e.id)}</b><span>${esc(e.id)} · ${active?"ใช้งาน":"ปิดใช้งาน"}</span><small>${esc(e.role||"ยังไม่ระบุตำแหน่ง")}${e.department?` · ${esc(e.department)}`:""}</small></div></div><div class="people-dossier-facts"><span><small>ข้อมูลติดต่อ</small><b>${e.phone?esc(e.phone):"ยังไม่ระบุ"}</b></span><span><small>เอกสาร</small><b class="${e.nationalId?"good":"warn"}">${e.nationalId?"ครบแล้ว":"รอติดตาม"}</b></span><span><small>การลงเวลา</small><b>${e.locationRequired?"เช็กตามพื้นที่":"ไม่บังคับพื้นที่"}</b></span></div><div class="pc-actions"><button class="btn sub sm" id="pDetailCalendar">ปฏิทินเวลา</button>${allowedPages().includes("payrules")?`<button class="btn sub sm" id="pDetailSalary">แก้ไขเงินเดือน</button>`:""}<button class="btn sm" id="pDetailEdit">แก้ไขข้อมูล</button><button class="btn sub sm" id="pDetailMenu" aria-haspopup="true">จัดการ ▾</button></div></div>
-        <div class="people-dossier-body"><div class="pc-complete"><div><span>ความครบถ้วนของโปรไฟล์</span><b>${percent}%</b></div><i><em style="width:${percent}%"></em></i><small>กรอกแล้ว ${complete} จาก ${fields.length} รายการหลัก</small></div>
-        <div class="pc-section"><div class="pc-section-head"><b>ข้อมูลการจ้าง</b><span>${active?"ใช้งาน":"ปิดใช้งาน"}</span></div><dl class="people-facts">
-          <dt>ค่าจ้าง</dt><dd>${payCell(e.id).replace('employee-meta','employee-meta inline')}</dd>
-          <dt>เงินเบิกค้าง</dt><dd>${oweBy[e.id]?fmtBaht(oweBy[e.id]):"ไม่มี"}</dd>
-          <dt>เบอร์โทร</dt><dd>${e.phone?esc(e.phone):'<span class="people-missing">ยังไม่มี</span>'}</dd>
-          <dt>บัตรประชาชน</dt><dd>${e.nationalId?"•••••••••"+esc(String(e.nationalId).slice(-4)):'<span class="people-missing">ยังไม่มี</span>'}</dd>
-          <dt>เวลาทำงาน</dt><dd>${esc(shiftText(e))} <button type="button" class="btn ghost sm" id="pDetailShift">แก้เวลา</button></dd>
-          <dt>การลงเวลา</dt><dd>${e.locationRequired?"เช็กอินตามพื้นที่":"ไม่บังคับตำแหน่ง"}</dd>
-        </dl></div>
-        ${leaveQuotaHtml(usage, usageD.quota||{})}
-        <div class="pc-section"><div class="pc-section-head"><b>งานที่ต้องจัดการ</b><span>${todo.length?`${todo.length} รายการ`:"พร้อม"}</span></div>${todo.length?`<div class="pc-todos">${todo.map(x=>`<button type="button" data-pc-action="${x[0]==="งานค้าง"?"queue":"edit"}"><i>!</i><span><b>${x[0]}</b><small>${x[1]}</small></span><em>›</em></button>`).join("")}</div>`:`<div class="pc-clear"><i>✓</i><span>ข้อมูลสำคัญพร้อมใช้งาน</span></div>`}</div></div>`;
+      const canPay=allowedPages().includes("payrules"), missing='<span class="people-missing">ยังไม่มี</span>';
+      const job=[e.id,e.role&&e.role!=="Employee"?e.role:"ยังไม่ระบุตำแหน่ง",e.department].filter(Boolean).map(esc).join(" · ");
+      const todoHtml=todo.length?`<section class="emp-sec emp-todo"><h3>ต้องจัดการ ${todo.length} เรื่อง</h3>${todo.map(x=>`<button type="button" data-pc-action="${x[0]==="งานค้าง"?"queue":"edit"}"><b>${x[0]}</b><span>${x[1]}</span><i aria-hidden="true">›</i></button>`).join("")}</section>`:"";
+      host.innerHTML=`<div class="emp-card people-dossier">
+        <header class="emp-head"><div class="employee-avatar" aria-hidden="true">${esc((e.name||e.id).trim().slice(0,2))}</div>
+          <div class="emp-who"><h2>${esc(e.name||e.id)}</h2><p>${job}</p></div><span class="badge ${active?"good":"grey"}">${active?"ใช้งาน":"ปิดใช้งาน"}</span></header>
+        <div class="emp-acts"><button class="btn sm" id="pDetailEdit">แก้ไขข้อมูล</button>${canPay?`<button class="btn sub sm" id="pDetailSalary">แก้ไขเงินเดือน</button>`:""}<button class="btn sub sm" id="pDetailCalendar">ปฏิทินเวลา</button><button class="btn sub sm" id="pDetailMenu" aria-haspopup="true">จัดการ ▾</button></div>
+        ${todoHtml}
+        <section class="emp-sec"><h3>ข้อมูลการจ้าง</h3><dl class="emp-facts">
+          <div><dt>ค่าจ้าง</dt><dd>${payCell(e.id).replace('employee-meta','employee-meta inline')}</dd></div>
+          <div><dt>เงินเบิกค้าง</dt><dd>${oweBy[e.id]?fmtBaht(oweBy[e.id]):"ไม่มี"}</dd></div>
+          <div><dt>เบอร์โทร</dt><dd>${e.phone?esc(e.phone):missing}</dd></div>
+          <div><dt>บัตรประชาชน</dt><dd>${e.nationalId?"•••••••••"+esc(String(e.nationalId).slice(-4)):missing}</dd></div>
+          <div><dt>เวลาทำงาน</dt><dd>${esc(shiftText(e))} <button type="button" class="emp-link" id="pDetailShift">แก้เวลา</button></dd></div>
+          <div><dt>การลงเวลา</dt><dd>${e.locationRequired?"เช็กอินตามพื้นที่":"ไม่บังคับตำแหน่ง"}</dd></div>
+        </dl></section>
+        ${leaveQuotaHtml(usage, usageD.quota||{})}</div>`;
       const salary=host.querySelector("#pDetailSalary");
       if(salary) salary.onclick=()=>withBtn(salary,async()=>{
         try{
@@ -1922,7 +1921,7 @@ async function renderEmployees(){
           <td>${(()=>{const pw=e.password;
             if(!pw) return '<span class="sub">•••• ซ่อนไว้</span>';
             if(/^(pbkdf2|scrypt|argon2|\$2[aby]\$)/i.test(pw)) return '<span class="badge"><span class="dot"></span>ตั้งรหัสแล้ว</span>';
-            return `<code style="font-size:11px">${esc(pw)}</code>`;})()}</td>
+            return `<code style="font-size:14px">${esc(pw)}</code>`;})()}</td>
           <td>${esc(e.role||"—")}<span class="sub">${esc(e.department||"")}</span></td>
           <td>${e.locationRequired?'<span class="badge blue">บังคับ GPS</span>':'<span class="badge grey">ไม่บังคับ</span>'}</td>
           <td>${e.lastWorkDate?`<span class="badge amber" title="วันทำงานวันสุดท้าย">ลาออก ${fmtDate(e.lastWorkDate)}</span>`:e.status==="active"?'<span class="badge"><span class="dot"></span>ใช้งาน</span>':'<span class="badge grey">ปิดใช้งาน</span>'}</td>
@@ -4315,13 +4314,13 @@ async function renderPayrules(){
       <div class="panel" id="otCalPanel"><div class="head"><h2>ปฏิทินตัวคูณ OT</h2><span class="sub" style="margin-left:8px">คลิกวัน = ตั้งตัวคูณ · คลิกขวา = เมนูด่วน</span>
         <div class="spacer"></div><button class="btn sub sm" id="otCalPrev" aria-label="เดือนก่อน" style="margin-left:8px">‹</button><b id="otCalLabel" style="min-width:120px;text-align:center">—</b><button class="btn sub sm" id="otCalNext" aria-label="เดือนถัดไป">›</button></div>
         <div class="body">
-          <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px;font-size:12px;color:var(--muted)">
+          <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px;font-size:14px;color:var(--muted)">
             <span><span class="lgd" style="background:#eef0f3;border:.5px solid var(--line)"></span> ปกติ ×1</span>
             <span><span class="lgd" style="background:#e4f6ea;border:1px solid #12834b"></span> ×1.5</span>
             <span><span class="lgd" style="background:#fbeed9;border:1px solid #a95e00"></span> ×2</span>
             <span><span class="lgd" style="background:#fce7ea;border:1px solid #b7354c"></span> ×3 / วันหยุด</span>
           </div>
-          <div class="otcal-dow" style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;font-size:11px;color:var(--muted);margin-bottom:5px">
+          <div class="otcal-dow" style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;font-size:14px;color:var(--muted);margin-bottom:5px">
             <div>อา</div><div>จ</div><div>อ</div><div>พ</div><div>พฤ</div><div>ศ</div><div>ส</div></div>
           <div id="otCalGrid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px"></div>
         </div>
@@ -4439,9 +4438,9 @@ function otCalRender(){
     const dayLabel=(h&&h.name)?h.name:(eff.derived?(eff.isHoliday?"วันหยุด":dow===0?"อาทิตย์":"เสาร์"):"");
     html+=`<div class="otcal-day" data-date="${iso}" tabindex="0" role="button"
       style="position:relative;min-height:46px;border-radius:8px;padding:5px 6px;cursor:pointer;background:${bg};border:.5px solid ${col?"transparent":"var(--line)"}">
-      <div style="font-size:12px;color:${col?fg:(dow===0?"var(--c-red)":dow===6?"var(--c-blue)":"var(--ink)")}">${d}</div>
+      <div style="font-size:14px;color:${col?fg:(dow===0?"var(--c-red)":dow===6?"var(--c-blue)":"var(--ink)")}">${d}</div>
       ${m>1?`<div style="position:absolute;right:5px;bottom:4px;font-size:13px;font-weight:600;color:${fg};opacity:${eff.derived?.72:1}">×${m}</div>`:""}
-      ${dayLabel?`<div style="font-size:12px;line-height:1.15;margin-top:1px;padding-right:30px;color:${col?fg:"var(--muted)"};overflow:hidden;max-height:24px">${esc(dayLabel)}</div>`:""}
+      ${dayLabel?`<div style="font-size:14px;line-height:1.15;margin-top:1px;padding-right:30px;color:${col?fg:"var(--muted)"};overflow:hidden;max-height:36px">${esc(dayLabel)}</div>`:""}
     </div>`;
   }
   grid.innerHTML=html;
@@ -4469,7 +4468,7 @@ async function otSetDay(iso, mult, name){
 function otDayQuickMenu(e, iso, h){
   closeOtMenu();
   const menu=el(`<div class="otcal-menu" style="position:fixed;z-index:9999;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);overflow:hidden;font-size:13px;min-width:180px">
-    <div style="padding:7px 12px;color:var(--muted);font-size:11px;border-bottom:1px solid var(--line)">${esc(iso)}${h&&h.name?" · "+esc(h.name):""}</div>
+    <div style="padding:7px 12px;color:var(--muted);font-size:14px;border-bottom:1px solid var(--line)">${esc(iso)}${h&&h.name?" · "+esc(h.name):""}</div>
     <button class="otm" data-m="0" style="display:block;width:100%;text-align:left;padding:8px 12px;border:0;background:none;cursor:pointer;color:var(--ink)">ปกติ ×1 (ล้าง)</button>
     <button class="otm" data-m="1.5" style="display:block;width:100%;text-align:left;padding:8px 12px;border:0;background:var(--blue-soft);cursor:pointer;color:var(--ink)">OT ×1.5</button>
     <button class="otm" data-m="2" style="display:block;width:100%;text-align:left;padding:8px 12px;border:0;background:none;cursor:pointer;color:var(--ink)">OT ×2</button>
@@ -4701,8 +4700,8 @@ function openAttendanceRecordDialog(day, refresh){
   const close=el(`<button class="btn sub">ปิด</button>`); close.onclick=closeModal;
   if(hasBackendCapability("attendanceEdit")){
     const editor=el(`<section class="att-edit" style="margin-top:4px">
-      <div style="display:flex;align-items:center;gap:10px;margin:10px 0"><label style="width:72px;font-size:12px;color:var(--muted)">เวลาเข้า</label><input id="edIn" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(curIn)}" style="width:150px;flex:none"><button type="button" class="btn danger sm" data-clr="check_in"${curIn?"":" disabled"}>ลบ</button></div>
-      <div style="display:flex;align-items:center;gap:10px;margin:10px 0"><label style="width:72px;font-size:12px;color:var(--muted)">เวลาออก</label><input id="edOut" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(curOut)}" style="width:150px;flex:none"><button type="button" class="btn danger sm" data-clr="check_out"${curOut?"":" disabled"}>ลบ</button></div>
+      <div style="display:flex;align-items:center;gap:10px;margin:10px 0"><label style="width:72px;font-size:14px;color:var(--muted)">เวลาเข้า</label><input id="edIn" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(curIn)}" style="width:150px;flex:none"><button type="button" class="btn danger sm" data-clr="check_in"${curIn?"":" disabled"}>ลบ</button></div>
+      <div style="display:flex;align-items:center;gap:10px;margin:10px 0"><label style="width:72px;font-size:14px;color:var(--muted)">เวลาออก</label><input id="edOut" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(curOut)}" style="width:150px;flex:none"><button type="button" class="btn danger sm" data-clr="check_out"${curOut?"":" disabled"}>ลบ</button></div>
       <div class="notice blue" style="margin-top:6px">แก้ไข/ลบเวลาจะบันทึกโดย ${esc(state.reviewer||"Admin")} และเก็บประวัติเดิมไว้เพื่อตรวจสอบย้อนหลัง (ไม่ลบจริงจากฐานข้อมูล)</div></section>`);
     body.appendChild(editor);
     editor.querySelectorAll("[data-clr]").forEach(btn=>btn.onclick=async()=>{
@@ -5402,7 +5401,7 @@ function settingsDialog(s){
     field("เวลาเข้างาน", `<input id="sShift" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(normaliseTime(s.shift_start,"09:00"))}">`),
     field("เวลาเลิกงาน", `<input id="sShiftEnd" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(normaliseTime(s.shift_end,"18:00"))}">`),
     field("ผ่อนผันสาย (นาที)", `<input id="sGrace" type="number" min="0" step="1" value="${esc(s.shift_grace_min||"5")}">`),
-    field("การมาสาย", `<div style="padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel,#f7f9fc);font-size:12px;color:#51657b">หักตามนาทีที่สายจริง</div>`, "มาสายเกินเวลาผ่อนผันข้างต้น จะหักค่าจ้างเฉพาะนาทีที่สายจริง (เทียบสัดส่วนค่าจ้างต่อวัน) ไม่ใช่เต็มวัน — สอดคล้อง ม.76 · ถ้าตั้ง “ไม่ครบกะ = ตัดค่าแรงตามสัดส่วน” ด้านล่าง ระบบจะคิดจากเวลาทำงานจริงแทน ไม่หักซ้ำ"),
+    field("การมาสาย", `<div style="padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel,#f7f9fc);font-size:14px;color:#51657b">หักตามนาทีที่สายจริง</div>`, "มาสายเกินเวลาผ่อนผันข้างต้น จะหักค่าจ้างเฉพาะนาทีที่สายจริง (เทียบสัดส่วนค่าจ้างต่อวัน) ไม่ใช่เต็มวัน — สอดคล้อง ม.76 · ถ้าตั้ง “ไม่ครบกะ = ตัดค่าแรงตามสัดส่วน” ด้านล่าง ระบบจะคิดจากเวลาทำงานจริงแทน ไม่หักซ้ำ"),
     field("พักเที่ยง (นาที)", `<input id="sLunch" type="number" min="0" step="5" value="${esc(s.lunch_break_min||"60")}">`),
     field("เริ่มคิด OT เมื่อเกิน (ชม.)", `<input id="sOtTh" type="number" min="1" max="24" step="0.5" value="${esc(s.ot_threshold_hours||"8")}">`),
     field("ปัดเศษ OT ตอนอนุมัติ", `<select id="sOtRound"><option value="hour"${(s.ot_rounding||"hour")==="hour"?" selected":""}>นับเฉพาะชั่วโมงเต็ม (1:40 → 1:00)</option><option value="half"${s.ot_rounding==="half"?" selected":""}>ปัดลงทีละ 30 นาที (1:40 → 1:30)</option><option value="none"${s.ot_rounding==="none"?" selected":""}>ไม่ปัด (ตามนาทีจริง)</option></select>`, "ระบบเสนอจำนวนนาทีหลังปัด · แก้เองได้ก่อนอนุมัติ"),
@@ -6407,7 +6406,7 @@ async function renderErrorPanel(node){
   const list=data.errors||[], src={edge:"ระบบหลังบ้าน",admin:"หน้าแอดมิน",employee:"แอปพนักงาน"};
   const day=Date.now()-86400000, recent=list.filter(e=>new Date(e.lastAt).getTime()>day).length;
   const panel=el(`<div class="panel" id="errorPanel"><div class="head"><h2>ข้อผิดพลาดของระบบ</h2><span class="sub" style="margin-left:8px">${list.length?`${fmtInt(list.length)} รายการ · 24 ชม.ล่าสุด ${fmtInt(recent)}`:"ไม่มีข้อผิดพลาด"}</span><div class="spacer"></div>${list.length?'<button class="btn sub sm" id="errClear">ล้างทั้งหมด</button>':""}</div>
-    ${list.length?`<div class="body flush"><table><thead><tr><th>ล่าสุด</th><th>ที่มา</th><th>ข้อความ</th><th class="num">ครั้ง</th><th>ผู้ใช้ / หน้า</th></tr></thead><tbody>${list.map(e=>`<tr><td>${fmtDateTime(e.lastAt)}</td><td>${esc(src[e.source]||e.source)}${e.action?`<br><span class="sub">${esc(e.action)}</span>`:""}</td><td><details><summary>${esc(e.message)}</summary><pre style="white-space:pre-wrap;font-size:12px;margin:6px 0 0">${esc(e.detail||"—")}${e.userAgent?"\n\n"+esc(e.userAgent):""}</pre></details></td><td class="num">${fmtInt(e.count)}</td><td>${esc(e.actor||"—")}<br><span class="sub">${esc(e.url||"")}</span></td></tr>`).join("")}</tbody></table></div>`:'<div class="body"><p class="sub">ระบบจะบันทึกข้อผิดพลาดที่ไม่คาดคิดจากหลังบ้าน หน้าแอดมิน และแอปพนักงานไว้ที่นี่</p></div>'}</div>`);
+    ${list.length?`<div class="body flush"><table><thead><tr><th>ล่าสุด</th><th>ที่มา</th><th>ข้อความ</th><th class="num">ครั้ง</th><th>ผู้ใช้ / หน้า</th></tr></thead><tbody>${list.map(e=>`<tr><td>${fmtDateTime(e.lastAt)}</td><td>${esc(src[e.source]||e.source)}${e.action?`<br><span class="sub">${esc(e.action)}</span>`:""}</td><td><details><summary>${esc(e.message)}</summary><pre style="white-space:pre-wrap;font-size:14px;margin:6px 0 0">${esc(e.detail||"—")}${e.userAgent?"\n\n"+esc(e.userAgent):""}</pre></details></td><td class="num">${fmtInt(e.count)}</td><td>${esc(e.actor||"—")}<br><span class="sub">${esc(e.url||"")}</span></td></tr>`).join("")}</tbody></table></div>`:'<div class="body"><p class="sub">ระบบจะบันทึกข้อผิดพลาดที่ไม่คาดคิดจากหลังบ้าน หน้าแอดมิน และแอปพนักงานไว้ที่นี่</p></div>'}</div>`);
   node.querySelector("#errorPanel")?.remove(); node.append(panel);
   const c=panel.querySelector("#errClear"); if(c) c.onclick=()=>withBtn(c,async()=>{ try{ await api("admin_clear_errors"); toast("ล้างแล้ว","good"); renderErrorPanel(node); }catch(err){ toast(err.message,"bad"); } });
 }
@@ -6681,7 +6680,7 @@ async function loadAdminUsers(){
     const data=await api("admin_list_admin_users");
     const users=data.users||[];
     tb.innerHTML = users.length? users.map(u=>`<tr data-user="${esc(u.username)}">
-        <td class="person">${esc(u.username)}</td><td><code style="font-size:11px">${esc(u.password||"ต้องตั้งใหม่")}</code></td><td>${esc(u.displayName)}</td>
+        <td class="person">${esc(u.username)}</td><td><code style="font-size:14px">${esc(u.password||"ต้องตั้งใหม่")}</code></td><td>${esc(u.displayName)}</td>
         <td><span class="badge grey">${esc(ROLE_LABEL[u.role]||u.role||"เจ้าของระบบ")}</span></td>
         <td>${u.active?'<span class="badge">ใช้งาน</span>':'<span class="badge red">ปิด</span>'}</td>
         <td><div class="row-actions">
