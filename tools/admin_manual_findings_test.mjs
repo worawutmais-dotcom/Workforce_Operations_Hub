@@ -45,4 +45,8 @@ assert.deepEqual([...codes].filter((c) => !/[\u0E00-\u0E7F]/.test(label[c] || ''
 // 3. The bill preview header and the select-all box.
 assert.match(fs.readFileSync('admin_codex/src/app.css', 'utf8'), /#modal \.obill-preview th\{background:#173a63!important;color:#fff!important/);
 assert.match(app, /<label class="check"><input type="checkbox" id="bpAll"/);
+// 4. Vacation is not offered in the admin console (owner 2026-12-24); old records still show.
+const vac = app.split('\n').filter((l) => /พักร้อน/.test(l) && !/^\s*\/\//.test(l));
+assert.equal(vac.length, 1);
+assert.match(vac[0], /!u\.usedVacation\?""/);
 console.log(`ADMIN_MANUAL_FINDINGS=PASS (7 comparisons, ${codes.size} audit actions named)`);

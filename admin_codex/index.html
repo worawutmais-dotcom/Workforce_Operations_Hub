@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-Qdg5qfTfdk+5dlRQPHBBj+TRIcBeVVtCuFWoz9Wc0ao=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-rTAO3CJ8vfLXYI8Xt0Zg0ORSQ0p3A2zotYG097kRrgc=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -7380,14 +7380,15 @@ async function renderPeople(){
         <section class="panel people-dossier-top" style="margin:0"><div id="pDetail"></div></section>
       </div>`;
     // Leave rights for the selected employee: remaining days first, with what was
-    // used and the entitlement underneath. Vacation accrues 1 day per month.
+    // used and the entitlement underneath. Vacation is not offered any more (owner
+    // 2026-12-24); it shows only for somebody who already has some on record.
     const leaveQuotaHtml=(u,q)=>{
       const tile=(label,used,quota,note)=>{ const rem=Math.max(0,(quota||0)-(used||0));
         return `<span class="${quota&&rem===0?"is-out":""}"><small>${label}</small><b>${quota?fmtInt(rem):fmtInt(used||0)}<em>${quota?"วันคงเหลือ":"วันที่ใช้"}</em></b><small>${note}</small></span>`; };
       return `<div class="pc-section"><div class="pc-section-head"><b>สิทธิการลาปี ${new Date().getFullYear()+543}</b><span>นับเฉพาะวันทำงาน</span></div><div class="pc-leave pc-leave-quota">
         ${tile("ลาป่วย",u.usedSick,q.sick,`ใช้ ${fmtInt(u.usedSick||0)} จาก ${fmtInt(q.sick||0)} วัน`)}
         ${tile("ลากิจ",u.usedPersonal,q.personal,`ใช้ ${fmtInt(u.usedPersonal||0)} จาก ${fmtInt(q.personal||0)} วัน`)}
-        ${tile("ลาพักร้อน",u.usedVacation,q.vacation,`ใช้ ${fmtInt(u.usedVacation||0)} · สะสม ${fmtInt(q.vacation||0)}/12`)}
+        ${!u.usedVacation?"":tile("ลาพักร้อน",u.usedVacation,q.vacation,`ใช้ ${fmtInt(u.usedVacation||0)} · สะสม ${fmtInt(q.vacation||0)}/12`)}
       </div>${(u.usedOther||0)>0?`<small class="pc-leave-other">ลาอื่น ๆ (ไม่ได้รับค่าจ้าง) ${fmtInt(u.usedOther)} วัน</small>`:""}</div>`;
     };
       // The detail card already has calendar and edit buttons, so its menu leaves them out.
@@ -7486,10 +7487,10 @@ async function renderPeople(){
         const q=usageD.quota||{}, rows=usageD.rows||[];
         const cell=(u,qt)=>qt?`${fmtInt(u||0)}<span class="sub"> /${fmtInt(qt)}</span>`:fmtInt(u||0);
         after=`<div style="margin-top:14px"><div class="sub" style="margin:0 0 6px;font-weight:600">โควตาวันลา (ปีนี้)</div>
-          <table><thead><tr><th>พนักงาน</th><th class="num">ป่วย</th><th class="num">กิจ</th><th class="num">พักร้อน</th><th class="num">อื่นๆ</th></tr></thead>
+          <table><thead><tr><th>พนักงาน</th><th class="num">ป่วย</th><th class="num">กิจ</th><th class="num">อื่นๆ</th></tr></thead>
           <tbody>${rows.length?rows.map(r=>`<tr><td class="person">${esc(r.name)}<span class="sub">${esc(r.employeeId)}</span></td>
             <td class="num">${cell(r.usedSick,q.sick)}</td><td class="num">${cell(r.usedPersonal,q.personal)}</td>
-            <td class="num">${cell(r.usedVacation,q.vacation)}</td><td class="num">${fmtInt(r.usedOther||0)}</td></tr>`).join(""):`<tr><td colspan="5"><div class="empty">ไม่มีข้อมูลโควตา</div></td></tr>`}</tbody></table></div>`;
+            <td class="num">${fmtInt((r.usedOther||0)+(r.usedVacation||0))}</td></tr>`).join(""):`<tr><td colspan="4"><div class="empty">ไม่มีข้อมูลโควตา</div></td></tr>`}</tbody></table></div>`;
       }
       box.innerHTML=extra+(items.length?items.map((i,idx)=>peopleRow(i,idx)).join(""):`<div class="empty">ไม่มีคำขอรออนุมัติ</div>`)+after;
       box.querySelectorAll("[data-ap]").forEach(b=>b.onclick=(e)=>items[+b.dataset.ap].review(e.target,"approved"));
@@ -7987,8 +7988,8 @@ async function renderApprovals(){
           <div class="body" id="leaveCalWrap"></div>
         </div>
         <div class="panel" style="margin-top:0"><div class="head"><h2>โควตาวันลา (ปีนี้)</h2></div>
-          <div class="body flush"><table id="quotaTable"><thead><tr><th>พนักงาน</th><th class="num">ป่วย</th><th class="num">กิจ</th><th class="num">พักร้อน</th><th class="num">อื่นๆ</th></tr></thead>
-          <tbody id="quotaRows"><tr><td colspan="5"><div class="empty">กำลังโหลด…</div></td></tr></tbody></table></div>
+          <div class="body flush"><table id="quotaTable"><thead><tr><th>พนักงาน</th><th class="num">ป่วย</th><th class="num">กิจ</th><th class="num">อื่นๆ</th></tr></thead>
+          <tbody id="quotaRows"><tr><td colspan="4"><div class="empty">กำลังโหลด…</div></td></tr></tbody></table></div>
         </div>
       </div>`;
 
@@ -8052,10 +8053,10 @@ async function renderApprovals(){
       tb.innerHTML=(u.rows||[]).length? u.rows.map(r=>`<tr>
         <td class="person">${esc(r.name)}<span class="sub">${esc(r.employeeId)}</span></td>
         <td class="num">${cell(r.usedSick,q.sick)}</td><td class="num">${cell(r.usedPersonal,q.personal)}</td>
-        <td class="num">${cell(r.usedVacation,q.vacation)}</td><td class="num">${fmtInt(r.usedOther)}</td></tr>`).join("")
-        : `<tr><td colspan="5"><div class="empty">ไม่มีข้อมูล</div></td></tr>`;
+        <td class="num">${fmtInt((r.usedOther||0)+(r.usedVacation||0))}</td></tr>`).join("")
+        : `<tr><td colspan="4"><div class="empty">ไม่มีข้อมูล</div></td></tr>`;
       attachSort($("#quotaTable"));
-    }).catch(()=>{ const tb=$("#quotaRows"); if(tb) tb.innerHTML=`<tr><td colspan="5"><div class="empty">โหลดโควตาไม่ได้ (ต้องอัปเดตระบบหลังบ้าน)</div></td></tr>`; });
+    }).catch(()=>{ const tb=$("#quotaRows"); if(tb) tb.innerHTML=`<tr><td colspan="4"><div class="empty">โหลดโควตาไม่ได้ (ต้องอัปเดตระบบหลังบ้าน)</div></td></tr>`; });
     $("#addOtBtn").onclick=()=>addOvertimeDialog();
     const bulk=$("#bulkApproveOt"); if(bulk) bulk.onclick=()=>bulkApproveOt(pendT);
   }catch(err){ errorBox(node, err, renderApprovals); }
@@ -9494,7 +9495,7 @@ async function editRecordDialog(kind,id,onDone){
     save=()=>api("admin_update_time_request",{requestId:id,workDate:$("#eDate",body).value,minutes:Number($("#eMin",body).value),reason:$("#eReason",body).value});
   }else{
     title="แก้ไขคำขอลา";
-    const types=[...new Set(["ลาป่วย","ลากิจ","ลาพักร้อน","อื่นๆ",r.leaveType].filter(Boolean))];
+    const types=[...new Set(["ลาป่วย","ลากิจ","อื่นๆ",r.leaveType].filter(Boolean))];
     body.innerHTML=`<div class="notice blue">${who} · ${esc(REQ_STATUS[r.status]||r.status)} · สถานะคงเดิมหลังแก้ไข</div>
       <div class="field"><label>ประเภทการลา</label><select id="eType">${types.map(t=>`<option${t===r.leaveType?" selected":""}>${esc(t)}</option>`).join("")}</select></div>
       <div class="grid2"><div class="field"><label>ตั้งแต่</label><input id="eStart" type="date" value="${esc(r.startDate||"")}"></div>
@@ -10270,7 +10271,7 @@ async function renderOwner(){
 // Record approved leave for a missed day (owner 2026-12-21).
 function addLeaveDialog(pre, refresh){
   const body=el(`<div><div class="notice blue"><b>${esc(pre.name||empName(pre.employeeId))} (${esc(pre.employeeId)})</b> · บันทึกเป็นวันลาที่อนุมัติแล้ว วันนี้จะไม่ถูกนับเป็นขาดงาน</div>
-    <div class="grid2"><div class="field"><label>ประเภท</label><select id="lvType"><option>ลาป่วย</option><option>ลากิจ</option><option>ลาพักร้อน</option></select></div>
+    <div class="grid2"><div class="field"><label>ประเภท</label><select id="lvType"><option>ลาป่วย</option><option>ลากิจ</option></select></div>
     <div class="field"><label>ถึงวันที่</label><input id="lvEnd" type="date" value="${esc(pre.date)}" min="${esc(pre.date)}"></div></div>
     <div class="field"><label>เหตุผล (ไม่บังคับ)</label><input id="lvReason" maxlength="300" placeholder="เช่น แจ้งทางโทรศัพท์"></div>
     <p class="sub">เริ่มวันที่ ${fmtDate(pre.date)} · ระบบนับสิทธิลาตามโควตาเหมือนใบลาปกติ</p></div>`);
@@ -10975,7 +10976,6 @@ function settingsDialog(s){
   qg.append(
     field("ลาป่วย", `<input id="sQSick" type="number" min="0" step="1" value="${esc(s.quota_sick||"30")}">`),
     field("ลากิจ", `<input id="sQPer" type="number" min="0" step="1" value="${esc(s.quota_personal||"6")}">`),
-    field("ลาพักร้อน", `<span>สะสม 1 วันต้นเดือน สูงสุด 12 วันต่อปี</span>`),
   );
   body.append(qg);
   body.append(el(`<div style="border-top:1px solid var(--line);margin:14px 0 2px;padding-top:12px"><div class="label">เวลาทำงาน / OT</div></div>`));
