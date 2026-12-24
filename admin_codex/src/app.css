@@ -5789,3 +5789,4 @@ html:root[data-theme="dark"] #app #page-owner #pmDetail .ot-in .ot-no{color:#ffa
   html:root #app #page-owner #pmDetail .ot-in{width:100%}
   html:root #app #page-owner #pmDetail .ot-in .btn{min-height:40px;padding:6px 12px}
 }
+.typed-secret{-webkit-text-security:disc}

@@ -2305,6 +2305,12 @@ async function deactivate(emp){
   }catch(err){ toast(err.message,"bad"); }
 }
 
+// A password the owner must type each time. A real password box makes the browser
+// fill it in, and put the saved user name in the search box behind it.
+function typedSecret(id){
+  const hide=window.CSS?.supports?.("-webkit-text-security","disc");
+  return `<input id="${id}" type="${hide?"text":"password"}" class="typed-secret" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true">`;
+}
 async function deleteEmployee(emp){
   if(state.role!=="owner"){ toast("เฉพาะเจ้าของร้านเท่านั้นที่ลบพนักงานถาวรได้", "bad"); return; }
   if(!hasBackendCapability("employeeDelete")){ toast("ลบถาวรใช้ได้หลังอัปเดตระบบหลังบ้าน — ตอนนี้ใช้ “ปิดใช้งาน” ได้ตามปกติ", "bad"); return; }
@@ -2326,8 +2332,8 @@ async function deleteEmployee(emp){
   const logs=check?.items?.find(x=>x.label==="บันทึกเข้า-ออกงาน")?.count||0;
   const body=el(`<div><div class="notice bad"><b>ลบถาวร</b> จะลบบัญชี ค่าจ้าง${logs?` และบันทึกเข้า-ออกงาน <b>${fmtInt(logs)} รายการ</b>`:""}ของคนนี้ · กู้คืนไม่ได้</div>
     <p style="line-height:1.6;margin:12px 0 8px">พิมพ์รหัส <b>${esc(emp.id)}</b> และ<b>รหัสผ่านผู้ดูแล</b>เพื่อยืนยันการลบ <b>${esc(emp.name)}</b></p></div>`);
-  body.append(field("ยืนยันรหัสพนักงาน", `<input id="deleteEmployeeId" type="text" autocomplete="one-time-code" spellcheck="false" placeholder="${esc(emp.id)}">`));
-  body.append(field("รหัสผ่านผู้ดูแล", `<input id="deleteAdminPw" type="password" autocomplete="off" placeholder="รหัสผ่านของคุณ">`));
+  body.append(field("ยืนยันรหัสพนักงาน", `<input id="deleteEmployeeId" type="text" autocomplete="off" spellcheck="false">`));
+  body.append(field("รหัสผ่านผู้ดูแล", typedSecret("deleteAdminPw")));
   const confirm=el(`<button class="btn danger" disabled>ลบถาวร</button>`);
   const idInput=body.querySelector("#deleteEmployeeId"), pwInput=body.querySelector("#deleteAdminPw");
   const recheck=()=>{ confirm.disabled=!(idInput.value.trim().toUpperCase()===emp.id && pwInput.value.length>0); };
@@ -6852,7 +6858,7 @@ async function deleteAdminUser(u){
 }
 
 function factoryResetDialog(){
-  const firstPassword=el(`<input id="resetPasswordOne" type="password" autocomplete="current-password" placeholder="รหัสผ่านเจ้าของร้านปัจจุบัน">`);
+  const firstPassword=el(typedSecret("resetPasswordOne"));
   const phrase=el(`<input id="resetPhraseOne" type="text" autocomplete="off" placeholder="พิมพ์ RESET BVN">`);
   const body=el(`<div>
     <div class="notice" style="border-color:#fecaca;background:#fff7f7;color:#991b1b"><b>โปรดอ่านก่อนดำเนินการ</b><br>การดำเนินการนี้ลบข้อมูลปฏิบัติการทั้งหมดและย้อนกลับไม่ได้ หากยังไม่ได้สำรองข้อมูล ให้ปิดหน้าต่างนี้และดาวน์โหลดไฟล์สำรองก่อน</div>
@@ -6876,7 +6882,7 @@ function factoryResetConfirmDialog(challengeId,expiresAt){
   const body=el(`<div>
     <div class="notice" style="border-color:#fecaca;background:#fff7f7;color:#991b1b"><b>ยืนยันชั้นที่ 2</b><br>รายการนี้จะหมดอายุ ${fmtDateTime(expiresAt)} เมื่อกดยืนยัน ระบบจะล้างข้อมูลทันที</div>
   </div>`);
-  body.append(field("รหัสผ่านเจ้าของร้านอีกครั้ง",`<input id="resetPasswordTwo" type="password" autocomplete="current-password" placeholder="กรอกรหัสผ่านอีกครั้ง">`));
+  body.append(field("รหัสผ่านเจ้าของร้านอีกครั้ง",typedSecret("resetPasswordTwo")));
   body.append(field("ข้อความยืนยันอีกครั้ง",`<input id="resetPhraseTwo" type="text" autocomplete="off" placeholder="พิมพ์ RESET BVN">`));
   const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
   const confirm=el(`<button class="btn danger">ล้างข้อมูลถาวร</button>`);
@@ -6940,7 +6946,7 @@ function openAttendanceArchiveReader(){
 function purgeOldAttendanceDialog(){
   if(!attendanceArchiveSession?.verified){ toast("ต้องดาวน์โหลดและตรวจไฟล์สำรองก่อน","bad"); return; }
   const body=el(`<div><div class="notice" style="border-color:#fecaca;background:#fff7f7;color:#991b1b"><b>ล้างเวลาเข้าออกที่เกิน 1 ปี</b><br>ตรวจไฟล์สำรองแล้ว ${fmtInt(attendanceArchiveSession.recordCount)} รายการ · ระบบจะลบเฉพาะรายการก่อน ${fmtDateTime(attendanceArchiveSession.cutoff)}</div></div>`);
-  body.append(field("รหัสผ่านเจ้าของร้าน",`<input id="purgeAttendancePassword" type="password" autocomplete="current-password">`));
+  body.append(field("รหัสผ่านเจ้าของร้าน",typedSecret("purgeAttendancePassword")));
   body.append(field("ข้อความยืนยัน",`<input id="purgeAttendancePhrase" type="text" placeholder="พิมพ์ PURGE 1 YEAR">`));
   const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
   const purge=el(`<button class="btn danger">ล้างเวลาเก่า</button>`);
