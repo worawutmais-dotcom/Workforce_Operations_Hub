@@ -2472,8 +2472,8 @@ async function bulkPayItemsDialog(){
       <div class="field"><label>ประเภท</label><select id="bpType"><option value="earning">เพิ่มเงิน</option><option value="deduction">หักเงิน</option></select></div>
       <div class="field"><label>บาท / คน</label><input id="bpAmt" type="number" min="0.01" step="0.01"></div></div>
     <label class="check"><input type="checkbox" id="bpRec"> ทำเป็นรายการประจำ ใส่ให้อัตโนมัติทุกงวด</label>
-    <div class="field" style="margin-top:8px"><label><input type="checkbox" id="bpAll" checked> เลือกทั้งหมด (${emps.length} คน)</label>
-      <div class="bp-list" style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px">${emps.map(e=>`<label class="check" style="display:flex;gap:8px;padding:3px 0"><input type="checkbox" data-bp="${esc(e.id)}" checked> ${esc(e.name)} <span class="sub">${esc(e.id)}</span></label>`).join("")}</div></div>
+    <label class="check"><input type="checkbox" id="bpAll" checked> เลือกทั้งหมด (${emps.length} คน)</label>
+    <div class="bp-list" style="margin-top:8px;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px">${emps.map(e=>`<label class="check" style="display:flex;gap:8px;padding:3px 0"><input type="checkbox" data-bp="${esc(e.id)}" checked> ${esc(e.name)} <span class="sub">${esc(e.id)}</span></label>`).join("")}</div>
     <p class="sub" id="bpSum"></p></div>`);
   const boxes=[...body.querySelectorAll("[data-bp]")];
   const sum=()=>{ const n=boxes.filter(b=>b.checked).length, a=Number($("#bpAmt",body).value)||0; $("#bpSum",body).textContent=n&&a?`รวม ${n} คน · ${fmtBaht(n*a)}${$("#bpRec",body).checked?" ต่องวด":""}`:""; };
@@ -3032,10 +3032,13 @@ async function payrollNetDiffDialog(preview){
   const curStart=preview.startDate||preview.period?.start||"";
   try{
     const list=await api("admin_list_payrolls");
+    // Compare with the same pay group only: a daily week next to an outsource
+    // week makes everybody look new.
+    const grp=payGroupsOn()?_payGroup:"all";
     const prior=(list.periods||[])
-      .filter(p=>String(p.status)==="locked" && String(p.endDate||"")<String(curStart))
+      .filter(p=>String(p.status)==="locked" && prRunKey(p).split("|")[0]===grp && String(p.endDate||"")<String(curStart))
       .sort((a,b)=>String(b.endDate).localeCompare(String(a.endDate)))[0];
-    if(!prior){ toast("ไม่มีงวดก่อนหน้าที่ปิดไว้ให้เทียบ","bad"); return; }
+    if(!prior){ toast("ยังไม่มีงวดก่อนหน้าของกลุ่มนี้ที่ปิดไว้ให้เทียบ","bad"); return; }
     const prev=await api("admin_get_payroll",{payrollId:prior.payrollId});
     const prevByEmp={}; (prev.lines||[]).forEach(l=>prevByEmp[l.employeeId]=l);
     const curByEmp={}; (preview.lines||[]).forEach(l=>curByEmp[l.employeeId]=l);
@@ -3060,7 +3063,7 @@ async function payrollNetDiffDialog(preview){
     const reconcile=Math.round(sumDiff)===Math.round(sumNew-sumOld);
     const body=el(`<div>
       <div class="notice blue">เทียบยอดสุทธิรายคน · งวดนี้ ${fmtDate(curStart)} เทียบกับงวดก่อน <b>${esc(prior.payrollId)}</b> (${fmtDate(prior.startDate)} – ${fmtDate(prior.endDate)})<br><span class="sub">เหตุผลมาจากรายการคำนวณที่เปลี่ยน (ผลต่อยอดสุทธิ) · งวดต่างกันยอดจึงต่างได้ตามปกติ</span></div>
-      <div style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px">
+      <div class="net-diff" style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px">
       <table><thead><tr><th>พนักงาน</th><th class="num">สุทธิงวดก่อน</th><th class="num">สุทธิงวดนี้</th><th class="num">ส่วนต่าง</th><th>เหตุผล</th></tr></thead>
       <tbody>${rows.map(r=>`<tr><td class="person">${esc(empName(r.id))}<span class="sub">${esc(r.id)}</span></td>
         <td class="num">${r.nOld?fmtBaht(r.nOld):"—"}</td><td class="num">${r.nNew?fmtBaht(r.nNew):"—"}</td>
@@ -6335,7 +6338,17 @@ const AUDIT_LABEL={
   employee_resignation_set:"บันทึกลาออก",employee_resignation_cleared:"ยกเลิกการลาออก",employee_resigned_deactivated:"ปิดบัญชีพนักงานที่ลาออก",
   invoice_created:"สร้างใบแจ้งหนี้",invoice_issued:"ออกใบแจ้งหนี้",invoice_paid:"ชำระใบแจ้งหนี้",invoice_void:"ยกเลิกใบแจ้งหนี้",
   leave_deleted:"ลบคำขอลา",leave_edited:"แก้ไขคำขอลา",payroll_paid:"จ่ายงวดเงินเดือน",payroll_unlocked:"เปิดงวดเงินเดือนกลับมาแก้",payslip_issued:"ออกสลิปเงินเดือน",
-  time_request_deleted:"ลบคำขอ OT/เวลา",time_request_edited:"แก้ไขคำขอ OT/เวลา",employee_deleted:"ลบพนักงาน",employee_deactivated:"ปิดใช้งานพนักงาน"};
+  time_request_deleted:"ลบคำขอ OT/เวลา",time_request_edited:"แก้ไขคำขอ OT/เวลา",employee_deleted:"ลบพนักงาน",employee_deactivated:"ปิดใช้งานพนักงาน",
+  admin_login:"เข้าสู่ระบบหลังบ้าน",admin_password_upgraded:"ปรับรหัสผ่านให้ปลอดภัยขึ้น",employee_saved:"บันทึกข้อมูลพนักงาน",
+  employee_identity_approved:"ยืนยันข้อมูลส่วนตัว",employee_identity_rejected:"ไม่รับข้อมูลส่วนตัว",
+  invoice_logo_uploaded:"เปลี่ยนโลโก้เอกสาร",holiday_saved:"บันทึกวันหยุด",holiday_deleted:"ลบวันหยุด",site_saved:"บันทึกจุดเช็กอิน",
+  leave_added:"บันทึกวันลาให้",overtime_requested:"บันทึก OT รออนุมัติ",time_request_cancelled:"ยกเลิก OT/เวลา",
+  outsource_bill_issued:"ออกบิลผู้รับเหมา",outsource_bill_paid:"จ่ายบิลผู้รับเหมา",outsource_bill_void:"ยกเลิกบิลผู้รับเหมา",
+  payroll_adjustment_created:"เพิ่ม/หักเงิน",payroll_adjustment_edited:"แก้รายการเพิ่ม/หักเงิน",payroll_adjustment_deleted:"ลบรายการเพิ่ม/หักเงิน",
+  recurring_item_saved:"บันทึกรายการประจำ",recurring_item_deleted:"ลบรายการประจำ",
+  sheet_reviewed:"ตรวจใบลงเวลาแล้ว",sheet_unreviewed:"ยกเลิกการตรวจใบลงเวลา",
+  advance_submitted:"บันทึกคำขอเบิก",advance_rule_override:"อนุญาตเบิกเกินกติกา",advance_cash_repaid:"คืนเงินเบิกเป็นเงินสด",
+  advance_skip_set:"เลื่อนหักเงินเบิก",advance_skip_cleared:"ยกเลิกการเลื่อนหัก",error_log_cleared:"ล้างรายการข้อผิดพลาด"};
 async function renderErrorPanel(node){
   let data; try{ data=await api("admin_list_errors"); }catch(_){ return; }
   const list=data.errors||[], src={edge:"ระบบหลังบ้าน",admin:"หน้าแอดมิน",employee:"แอปพนักงาน"};

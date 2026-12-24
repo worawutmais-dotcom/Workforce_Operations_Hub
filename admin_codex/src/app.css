@@ -5160,7 +5160,10 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 .obill-preview{position:sticky;top:0;border:1px solid var(--line,#dfe6ee);border-radius:12px;padding:16px;background:#fff;font-size:12.5px}
 .obp-top{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid #173a63;padding-bottom:8px}.obp-top b{color:#173a63;font-size:15px}.obp-top span{color:var(--muted,#6b7a8c);font-size:11.5px;text-align:right}
 .obp-meta{display:flex;justify-content:space-between;gap:10px;margin:10px 0}.obp-meta span{color:var(--muted,#6b7a8c)}
-.obill-preview table{width:100%;border-collapse:collapse}.obill-preview th{background:#173a63;color:#fff;font-weight:500;text-align:left;padding:6px 8px}.obill-preview td{padding:6px 8px;border-bottom:1px solid var(--line,#dfe6ee)}.obill-preview .num{text-align:right;font-variant-numeric:tabular-nums}
+.obill-preview table{width:100%;border-collapse:collapse}#modal .obill-preview th{background:#173a63!important;color:#fff!important;font-weight:500;text-align:left;padding:6px 8px}.obill-preview td{padding:6px 8px;border-bottom:1px solid var(--line,#dfe6ee)}.obill-preview .num{text-align:right;font-variant-numeric:tabular-nums}
+/* The preview is paper: dark text on white in both themes. */
+:root[data-theme="dark"] #modal .obill-preview{background:#fff!important;color:#1b2b3f!important}:root[data-theme="dark"] #modal .obill-preview :is(tr,td,b,div,span,.sub){background:transparent!important;color:#1b2b3f!important;border-color:#dfe6ee!important}
+.net-diff .num{white-space:nowrap}
 .obp-sum{margin:10px 0 0 auto;width:100%;max-width:280px}.obp-sum div{display:flex;justify-content:space-between;padding:3px 0}.obp-sum .t{border-top:2px solid #173a63;margin-top:4px;padding-top:6px;font-weight:700;font-size:15px}
 .pay-week-open{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
 

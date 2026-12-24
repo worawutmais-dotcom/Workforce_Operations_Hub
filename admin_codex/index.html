@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-+by7awsSkjyqXaXrCb+tWkF3iydpANNVERBn8kzEd90=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-Qdg5qfTfdk+5dlRQPHBBj+TRIcBeVVtCuFWoz9Wc0ao=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5175,7 +5175,10 @@ html:root[data-theme="dark"] #pmDetail .pm-req-head,html:root[data-theme="dark"]
 .obill-preview{position:sticky;top:0;border:1px solid var(--line,#dfe6ee);border-radius:12px;padding:16px;background:#fff;font-size:12.5px}
 .obp-top{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid #173a63;padding-bottom:8px}.obp-top b{color:#173a63;font-size:15px}.obp-top span{color:var(--muted,#6b7a8c);font-size:11.5px;text-align:right}
 .obp-meta{display:flex;justify-content:space-between;gap:10px;margin:10px 0}.obp-meta span{color:var(--muted,#6b7a8c)}
-.obill-preview table{width:100%;border-collapse:collapse}.obill-preview th{background:#173a63;color:#fff;font-weight:500;text-align:left;padding:6px 8px}.obill-preview td{padding:6px 8px;border-bottom:1px solid var(--line,#dfe6ee)}.obill-preview .num{text-align:right;font-variant-numeric:tabular-nums}
+.obill-preview table{width:100%;border-collapse:collapse}#modal .obill-preview th{background:#173a63!important;color:#fff!important;font-weight:500;text-align:left;padding:6px 8px}.obill-preview td{padding:6px 8px;border-bottom:1px solid var(--line,#dfe6ee)}.obill-preview .num{text-align:right;font-variant-numeric:tabular-nums}
+/* The preview is paper: dark text on white in both themes. */
+:root[data-theme="dark"] #modal .obill-preview{background:#fff!important;color:#1b2b3f!important}:root[data-theme="dark"] #modal .obill-preview :is(tr,td,b,div,span,.sub){background:transparent!important;color:#1b2b3f!important;border-color:#dfe6ee!important}
+.net-diff .num{white-space:nowrap}
 .obp-sum{margin:10px 0 0 auto;width:100%;max-width:280px}.obp-sum div{display:flex;justify-content:space-between;padding:3px 0}.obp-sum .t{border-top:2px solid #173a63;margin-top:4px;padding-top:6px;font-weight:700;font-size:15px}
 .pay-week-open{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
 
@@ -8104,8 +8107,8 @@ async function bulkPayItemsDialog(){
       <div class="field"><label>ประเภท</label><select id="bpType"><option value="earning">เพิ่มเงิน</option><option value="deduction">หักเงิน</option></select></div>
       <div class="field"><label>บาท / คน</label><input id="bpAmt" type="number" min="0.01" step="0.01"></div></div>
     <label class="check"><input type="checkbox" id="bpRec"> ทำเป็นรายการประจำ ใส่ให้อัตโนมัติทุกงวด</label>
-    <div class="field" style="margin-top:8px"><label><input type="checkbox" id="bpAll" checked> เลือกทั้งหมด (${emps.length} คน)</label>
-      <div class="bp-list" style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px">${emps.map(e=>`<label class="check" style="display:flex;gap:8px;padding:3px 0"><input type="checkbox" data-bp="${esc(e.id)}" checked> ${esc(e.name)} <span class="sub">${esc(e.id)}</span></label>`).join("")}</div></div>
+    <label class="check"><input type="checkbox" id="bpAll" checked> เลือกทั้งหมด (${emps.length} คน)</label>
+    <div class="bp-list" style="margin-top:8px;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px">${emps.map(e=>`<label class="check" style="display:flex;gap:8px;padding:3px 0"><input type="checkbox" data-bp="${esc(e.id)}" checked> ${esc(e.name)} <span class="sub">${esc(e.id)}</span></label>`).join("")}</div>
     <p class="sub" id="bpSum"></p></div>`);
   const boxes=[...body.querySelectorAll("[data-bp]")];
   const sum=()=>{ const n=boxes.filter(b=>b.checked).length, a=Number($("#bpAmt",body).value)||0; $("#bpSum",body).textContent=n&&a?`รวม ${n} คน · ${fmtBaht(n*a)}${$("#bpRec",body).checked?" ต่องวด":""}`:""; };
@@ -8664,10 +8667,13 @@ async function payrollNetDiffDialog(preview){
   const curStart=preview.startDate||preview.period?.start||"";
   try{
     const list=await api("admin_list_payrolls");
+    // Compare with the same pay group only: a daily week next to an outsource
+    // week makes everybody look new.
+    const grp=payGroupsOn()?_payGroup:"all";
     const prior=(list.periods||[])
-      .filter(p=>String(p.status)==="locked" && String(p.endDate||"")<String(curStart))
+      .filter(p=>String(p.status)==="locked" && prRunKey(p).split("|")[0]===grp && String(p.endDate||"")<String(curStart))
       .sort((a,b)=>String(b.endDate).localeCompare(String(a.endDate)))[0];
-    if(!prior){ toast("ไม่มีงวดก่อนหน้าที่ปิดไว้ให้เทียบ","bad"); return; }
+    if(!prior){ toast("ยังไม่มีงวดก่อนหน้าของกลุ่มนี้ที่ปิดไว้ให้เทียบ","bad"); return; }
     const prev=await api("admin_get_payroll",{payrollId:prior.payrollId});
     const prevByEmp={}; (prev.lines||[]).forEach(l=>prevByEmp[l.employeeId]=l);
     const curByEmp={}; (preview.lines||[]).forEach(l=>curByEmp[l.employeeId]=l);
@@ -8692,7 +8698,7 @@ async function payrollNetDiffDialog(preview){
     const reconcile=Math.round(sumDiff)===Math.round(sumNew-sumOld);
     const body=el(`<div>
       <div class="notice blue">เทียบยอดสุทธิรายคน · งวดนี้ ${fmtDate(curStart)} เทียบกับงวดก่อน <b>${esc(prior.payrollId)}</b> (${fmtDate(prior.startDate)} – ${fmtDate(prior.endDate)})<br><span class="sub">เหตุผลมาจากรายการคำนวณที่เปลี่ยน (ผลต่อยอดสุทธิ) · งวดต่างกันยอดจึงต่างได้ตามปกติ</span></div>
-      <div style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px">
+      <div class="net-diff" style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px">
       <table><thead><tr><th>พนักงาน</th><th class="num">สุทธิงวดก่อน</th><th class="num">สุทธิงวดนี้</th><th class="num">ส่วนต่าง</th><th>เหตุผล</th></tr></thead>
       <tbody>${rows.map(r=>`<tr><td class="person">${esc(empName(r.id))}<span class="sub">${esc(r.id)}</span></td>
         <td class="num">${r.nOld?fmtBaht(r.nOld):"—"}</td><td class="num">${r.nNew?fmtBaht(r.nNew):"—"}</td>
@@ -11967,7 +11973,17 @@ const AUDIT_LABEL={
   employee_resignation_set:"บันทึกลาออก",employee_resignation_cleared:"ยกเลิกการลาออก",employee_resigned_deactivated:"ปิดบัญชีพนักงานที่ลาออก",
   invoice_created:"สร้างใบแจ้งหนี้",invoice_issued:"ออกใบแจ้งหนี้",invoice_paid:"ชำระใบแจ้งหนี้",invoice_void:"ยกเลิกใบแจ้งหนี้",
   leave_deleted:"ลบคำขอลา",leave_edited:"แก้ไขคำขอลา",payroll_paid:"จ่ายงวดเงินเดือน",payroll_unlocked:"เปิดงวดเงินเดือนกลับมาแก้",payslip_issued:"ออกสลิปเงินเดือน",
-  time_request_deleted:"ลบคำขอ OT/เวลา",time_request_edited:"แก้ไขคำขอ OT/เวลา",employee_deleted:"ลบพนักงาน",employee_deactivated:"ปิดใช้งานพนักงาน"};
+  time_request_deleted:"ลบคำขอ OT/เวลา",time_request_edited:"แก้ไขคำขอ OT/เวลา",employee_deleted:"ลบพนักงาน",employee_deactivated:"ปิดใช้งานพนักงาน",
+  admin_login:"เข้าสู่ระบบหลังบ้าน",admin_password_upgraded:"ปรับรหัสผ่านให้ปลอดภัยขึ้น",employee_saved:"บันทึกข้อมูลพนักงาน",
+  employee_identity_approved:"ยืนยันข้อมูลส่วนตัว",employee_identity_rejected:"ไม่รับข้อมูลส่วนตัว",
+  invoice_logo_uploaded:"เปลี่ยนโลโก้เอกสาร",holiday_saved:"บันทึกวันหยุด",holiday_deleted:"ลบวันหยุด",site_saved:"บันทึกจุดเช็กอิน",
+  leave_added:"บันทึกวันลาให้",overtime_requested:"บันทึก OT รออนุมัติ",time_request_cancelled:"ยกเลิก OT/เวลา",
+  outsource_bill_issued:"ออกบิลผู้รับเหมา",outsource_bill_paid:"จ่ายบิลผู้รับเหมา",outsource_bill_void:"ยกเลิกบิลผู้รับเหมา",
+  payroll_adjustment_created:"เพิ่ม/หักเงิน",payroll_adjustment_edited:"แก้รายการเพิ่ม/หักเงิน",payroll_adjustment_deleted:"ลบรายการเพิ่ม/หักเงิน",
+  recurring_item_saved:"บันทึกรายการประจำ",recurring_item_deleted:"ลบรายการประจำ",
+  sheet_reviewed:"ตรวจใบลงเวลาแล้ว",sheet_unreviewed:"ยกเลิกการตรวจใบลงเวลา",
+  advance_submitted:"บันทึกคำขอเบิก",advance_rule_override:"อนุญาตเบิกเกินกติกา",advance_cash_repaid:"คืนเงินเบิกเป็นเงินสด",
+  advance_skip_set:"เลื่อนหักเงินเบิก",advance_skip_cleared:"ยกเลิกการเลื่อนหัก",error_log_cleared:"ล้างรายการข้อผิดพลาด"};
 async function renderErrorPanel(node){
   let data; try{ data=await api("admin_list_errors"); }catch(_){ return; }
   const list=data.errors||[], src={edge:"ระบบหลังบ้าน",admin:"หน้าแอดมิน",employee:"แอปพนักงาน"};
