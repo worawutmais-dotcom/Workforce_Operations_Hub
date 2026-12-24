@@ -29,4 +29,18 @@ const abs = { workdays: new Set('123456'), offHolidays: new Set(), leave: {}, un
 const status = (days, hired) => { const v = view(days.map(at), '2026-12-18', { shift_start: '08:30' }, ['A'], abs, undefined, new Map([['A', hired]]))[0]; return [v.status, v.partial, v.amount]; };
 assert.deepEqual(status(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17'], '2026-12-14'), ['waiting', true, 0]);
 assert.deepEqual(status(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17'], '2026-12-01'), ['absent', false, 0]);
+// The guided page: its total box must end on the transfer total, OT is only
+// recommended when the clock supports it, and unasked OT is never recommended.
+{
+  const guide = new Function('fmtBaht', 'fmtHours', cut(app, 'const prSum=', 'const prSame=') + cut(app, 'function prAsk(x){', 'function prSteps(') + cut(app, 'function prTotals(', 'function prDrawCheck(').split('\nfunction prNote')[0] + '\nreturn {prAsk,prTotals}')((n) => '฿' + n, (m) => m / 60 + ' ชม.');
+  const box = guide.prTotals([{ baseGross: 3000, otGross: 200, sso: 150, netPay: 3050 }, { baseGross: 500, advanceDeduction: 300, otherDeduction: 400, netPay: 0 }]);
+  assert.match(box, /ต้องโอน<\/dt><dd>฿3050</);
+  assert.match(box, /รายได้ไม่พอ<\/dt><dd>฿200</);
+  const ot = (o) => guide.prAsk({ kind: 'ot', out: true, plain: true, asked: 180, give: 180, ...o }).pick;
+  assert.equal(ot({}), 'yes');
+  assert.equal(ot({ give: 0 }), 'no');
+  assert.equal(ot({ out: false }), undefined);
+  assert.equal(ot({ plain: false }), undefined);
+  assert.equal(guide.prAsk({ kind: 'over', give: 120 }).pick, undefined);
+}
 console.log('PAY_ROUND_MONEY_GUARD=PASS');
