@@ -63,7 +63,7 @@ const ded=line(await previewPayroll("2027-01-01","2027-01-31"));
 check("absence 1 day = 500",()=>{ assert.equal(ded.absentDays,1); assert.equal(ded.absenceDeduction,500); });
 check("late 30 min = 31.25",()=>assert.equal(ded.lateAbsenceDeduction,31.25));
 check("base after deductions = 14,468.75",()=>assert.equal(ded.baseGross,14468.75));
-check("OT 2 h ×1.5 = 187.50",()=>assert.equal(ded.otGross,187.5));
+check("OT 2 h ×1.5 = 200 (floor 100)",()=>assert.equal(ded.otGross,200));
 
 // ---- 5. Unpaid leave over quota: personal leave quota 3, 4 days taken → 1 day (500) deducted.
 records={payroll_rules:[rule(15000,"2026-01-01")],employees:[{employee_id:"A",status:"active"}],settings:[...baseSettings,{key:"quota_personal",value:"3"}],
@@ -106,7 +106,7 @@ const otCase=async(fixed)=>{ records={payroll_rules:[rule(13500,"2026-01-01",{st
   return line(await previewPayroll("2027-01-01","2027-01-31")); };
 const fixedOt=await otCase(100), wageOt=await otCase(null);
 check("fixed OT 100/h: 2 h normal + 1 h at x2 = 200 + 133.33",()=>assert.equal(fixedOt.otGross,333.33));
-check("no fixed OT keeps wage formula: 2 h x 96.43 + 1 h x 128.57 = 321.43",()=>assert.equal(wageOt.otGross,321.43));
+check("no fixed OT keeps wage formula: 2 h x 100 (floor) + 1 h x 128.57 = 328.57",()=>assert.equal(wageOt.otGross,328.57));
 // ---- 9. Daily staff are not charged SSO unless sso_daily_enabled is on.
 const ssoCase=async(basis,dailyOn)=>{ records={payroll_rules:[rule(basis==="daily"?500:15000,"2026-01-01",{pay_basis:basis})],employees:[{employee_id:"A",status:"active"}],
   settings:[...baseSettings.filter(x=>x.key!=="sso_enabled"),{key:"sso_enabled",value:"true"},...(dailyOn?[{key:"sso_daily_enabled",value:"true"}]:[])],attendance_log:shifts("A",weekdays(2027,1))};

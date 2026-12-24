@@ -368,7 +368,10 @@ async function autoOvertime(employeeId: string, checkoutMs: number) {
   if (!ins || !ins.length) return null;
   const inMs = Math.min(...ins.map((r: any) => new Date(r.event_time).getTime()));
   const net = Math.max(0, Math.round((checkoutMs - inMs) / 60000) - lunch);
-  const overage = isOpenedHoliday && holOt ? net : net - thr;
+  // On a working day the time must also be past the finishing time.
+  const workday = !isOpenedHoliday && (s.workdays || "1,2,3,4,5").split(",").map((x) => x.trim()).includes(String(weekdayOf(day)));
+  const past = Math.floor((checkoutMs - Date.parse(day + "T" + shiftOn(s, employeeId, day).end.slice(0, 5) + ":00+07:00")) / 60000);
+  const overage = otCounted(isOpenedHoliday && holOt ? net : workday ? Math.min(net - thr, past) : net - thr, s);
   if (overage < 15) return null;
   const { data: already } = await db.from("time_requests").select("request_id").eq("employee_id", employeeId).eq("request_type", "overtime").eq("work_date", day).limit(1);
   if (already && already.length) return { overtimeMinutes: overage, status: "already_requested" };
@@ -405,6 +408,23 @@ function otHourly(rule: any): number {
   if (basis === "monthly") return rate / (num(rule.days_per_month) || 30) / hours;
   if (basis === "daily") return rate / hours;
   return rate;
+}
+// OT rules (customer 2026-12-24): only whole hours count, and one OT hour never
+// pays less than the shop's floor. A salary whose own rate x multiplier is
+// higher keeps that. Setting ot_min_hourly: missing = 100 baht, 0 = no floor.
+function otPerHour(rule: any, mult: number, s: Record<string, string>): number {
+  const floor = String(s.ot_min_hourly ?? "").trim() === "" ? 100 : num(s.ot_min_hourly);
+  return Math.max(otHourly(rule) * mult, floor);
+}
+function otCounted(minutes: number, s: Record<string, string>): number {
+  const step = s.ot_rounding === "none" ? 1 : s.ot_rounding === "half" ? 30 : 60;
+  return Math.floor(Math.max(0, minutes) / step) * step;
+}
+// Social security for one person. Settings key "sso:<id>" holds the tick made
+// on the employee form; without it the shop's rule for the pay type applies.
+function ssoFor(s: Record<string, string>, id: string, basis: string): boolean {
+  const own = s["sso:" + id];
+  return own === "true" || own === "false" ? own === "true" : s.sso_daily_enabled === "true" || lc(basis) !== "daily";
 }
 // Select once per preview. Locking must settle exactly the rows used for net pay.
 type PaidAdvance = { advance_id: string; amount: number; installment: number; installments: number; remaining: number; final?: boolean };
@@ -1025,16 +1045,20 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
       flag(id,date+" · "+why);
     }
   }
+  const otDay = new Map<string, number>();
   approved.forEach((r: any) => {
     const rule = rate(r.employee_id,r.work_date); if (!rule) return;
     const line = result[r.employee_id] || { employeeId: r.employee_id, regularMinutes: 0, workDays: 0, otMinutes: 0, baseGross: 0, otGross: 0, shortfallMinutes: 0, shortDays: 0, shortfallDeduction: 0, otTrimmedMinutes: 0, lateDays: 0, lateAbsenceDays: 0, lateAbsenceDeduction: 0 };
     const mult = rule.ot_enabled
       ? resolveOtMultiplier(r.work_date, holMult, holidayDays.has(r.work_date), settings, rule)
       : 0;
-    const m = num(r.requested_minutes);
+    // Whole hours are counted on the day's total, so 30 + 30 minutes is one hour.
+    const dayKey = r.employee_id + "|" + r.work_date, before = otDay.get(dayKey) || 0, asked = before + num(r.requested_minutes);
+    otDay.set(dayKey, asked);
+    const m = otCounted(asked, settings) - otCounted(before, settings);
     // A request on a holiday closed by the owner stays visible in Timesheet
     // but contributes no money or OT minutes to the payroll run.
-    if (mult > 0) { line.otMinutes += m; line.otGross += (m / 60) * otHourly(rule) * mult; }
+    if (mult > 0) { line.otMinutes += m; line.otGross += (m / 60) * otPerHour(rule, mult, settings); }
     result[r.employee_id] = line;
   });
   (adjustmentRes.data || []).forEach((r: any) => {
@@ -1078,7 +1102,6 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   }
   // Company policy (2026-12-16): daily-paid staff are not charged SSO unless
   // the owner turns sso_daily_enabled on.
-  const ssoDaily = settings.sso_daily_enabled === "true";
   const ssoEnabled = settings.sso_enabled === "true", ssoRate = num(settings.sso_rate) || 5, ssoCap = num(settings.sso_cap) || 750;
   // ภาษีหัก ณ ที่จ่าย: เปิดโดยปริยาย (ปิดได้ด้วย wht_enabled="false"); ค่าลดหย่อนส่วนตัวตั้งค่าได้.
   // งวดรายเดือน = 12 งวด/ปี; รายได้ต่ำกว่าเกณฑ์จะได้ภาษี 0 บาทโดยอัตโนมัติ.
@@ -1169,9 +1192,9 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     // ประกันสังคม base is the regular wage only — OT is excluded from the SSO base.
     const ssoBase = Math.max(0, baseGross);
     const isOutsource = outsourceIds.has(line.employeeId);
-    const ssoApplies = !isOutsource && ssoEnabled && (ssoDaily || lc(rule.pay_basis) !== "daily");
+    const ssoApplies = !isOutsource && ssoEnabled && ssoFor(settings, line.employeeId, rule.pay_basis);
     const calculatedSso = ssoApplies ? round(Math.min((ssoBase * ssoRate) / 100, runSsoCap)) : 0;
-    // This is a company-wide Settings policy, not a per-payslip option.
+    // Rate and ceiling are company-wide; who is insured is set per employee.
     const sso = calculatedSso;
     const other = (draft.other_deduction != null ? round(num(draft.other_deduction)) : round(num(rule.other_deduction))) + adjustmentDeductions;
     // ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1) — คำนวณจาก gross ของงวดนี้ (ไม่รวม OT ก็ได้ แต่ใช้ gross ตามจริง).
@@ -1303,13 +1326,13 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   async admin_list_employees(p) {
     await verify(p.adminToken, OPS);
     const [{ data, error }, { data: payRows }, s] = await Promise.all([db.from("employees").select("*").order("employee_id"), db.from("payroll_rules").select("*"), settingsMap()]);
-    const hired = hireDates(payRows || []);
+    const hired = hireDates(payRows || []), basisOf = Object.fromEntries((payRows || []).map((r: any) => [r.employee_id, r.pay_basis]));
     if (error) {
       if (/national_id|phone/i.test(error.message || "")) return reply(false, "ฐานข้อมูลยังไม่ได้อัปเดตข้อมูลพนักงาน แจ้งผู้ดูแลระบบให้อัปเดตฐานข้อมูล (patch_employee_identity.sql)");
       return reply(false, error.message || "โหลดรายชื่อพนักงานไม่สำเร็จ");
     }
     return reply(true, "Employees loaded", {
-      employees: (data || []).map((e: any) => ({ id: e.employee_id, name: e.name, shifts: s["shift:" + e.employee_id] || "", startDate: hired.get(e.employee_id) || "", lastWorkDate: e.last_work_date || "", role: e.role || "", department: e.department || "", nationalId: e.national_id || "", phone: e.phone || "", status: e.status || "active", employmentType: e.employment_type === "outsource" ? "outsource" : "employee", taxId: e.tax_id || "", outsourceWhtRate: e.outsource_wht_rate == null ? 3 : num(e.outsource_wht_rate), locationRequired: e.location_required !== false })),
+      employees: (data || []).map((e: any) => ({ id: e.employee_id, name: e.name, shifts: s["shift:" + e.employee_id] || "", ssoEnabled: e.employment_type !== "outsource" && ssoFor(s, e.employee_id, basisOf[e.employee_id] || ""), startDate: hired.get(e.employee_id) || "", lastWorkDate: e.last_work_date || "", role: e.role || "", department: e.department || "", nationalId: e.national_id || "", phone: e.phone || "", status: e.status || "active", employmentType: e.employment_type === "outsource" ? "outsource" : "employee", taxId: e.tax_id || "", outsourceWhtRate: e.outsource_wht_rate == null ? 3 : num(e.outsource_wht_rate), locationRequired: e.location_required !== false })),
     });
   },
   async admin_upsert_employee(p) {
@@ -1356,7 +1379,12 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       return reply(false, error.message);
     }
     // A number can be reused after a permanent delete; never inherit its hours.
-    if (isNew) await db.from("settings").delete().eq("key", "shift:" + id);
+    if (isNew) await db.from("settings").delete().in("key", ["shift:" + id, "sso:" + id]);
+    if (typeof p.ssoEnabled === "boolean") {
+      const { error: ssoError } = await db.from("settings").upsert([{ key: "sso:" + id, value: String(p.ssoEnabled) }], { onConflict: "key" });
+      if (ssoError) return reply(false, "บันทึกพนักงานแล้ว แต่บันทึกประกันสังคมไม่สำเร็จ: " + ssoError.message);
+      audit(a.display_name, "employee_sso_saved", id, p.ssoEnabled ? "หักประกันสังคม" : "ไม่หักประกันสังคม");
+    }
     audit(a.display_name, "employee_saved", id, name);
     return reply(true, "บันทึกพนักงานแล้ว", { id, employee: { id }, initialPassword });
   },
@@ -1455,7 +1483,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       db.from("password_requests").delete().eq("employee_id", id),
       db.from("payroll_rules").delete().eq("employee_id", id),
       db.from("employee_identity_requests").delete().eq("employee_id", id),
-      db.from("settings").delete().eq("key", "shift:" + id),
+      db.from("settings").delete().in("key", ["shift:" + id, "sso:" + id]),
     ]);
     const cleanupError = cleanup.find((r) => r.error)?.error;
     if (cleanupError) return reply(false, cleanupError.message || "ล้างข้อมูลบัญชีพนักงานไม่สำเร็จ");
@@ -1513,6 +1541,10 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     }
     // Labour law: OT on a normal working day pays at least 1.5×. When Saturday
     // is a workday, Saturday OT is workday OT and may not go below that.
+    if (Object.prototype.hasOwnProperty.call(inc, "ot_min_hourly")) {
+      const n = Number(inc.ot_min_hourly);
+      if (String(inc.ot_min_hourly).trim() === "" || !(n >= 0 && n <= 5000)) return reply(false, "OT ขั้นต่ำต้องเป็นตัวเลข 0–5,000 บาทต่อชั่วโมง");
+    }
     if (["ot_saturday_enabled", "ot_saturday_multiplier", "workdays"].some((k) => Object.prototype.hasOwnProperty.call(inc, k))) {
       const cur = await settingsMap(), get = (k: string) => String(Object.prototype.hasOwnProperty.call(inc, k) ? inc[k] : cur[k] ?? "");
       const satWorkday = get("workdays").split(",").map((x) => x.trim()).includes("6");
@@ -1520,7 +1552,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       if (satWorkday && get("ot_saturday_enabled") === "true" && !(satMult >= 1.5))
         return reply(false, "วันเสาร์เป็นวันทำงาน ตัวคูณ OT วันเสาร์ต้องไม่ต่ำกว่า 1.5 เท่า (กฎหมายแรงงาน)");
     }
-    const rows = Object.keys(inc).filter((k) => !["action", "adminToken", "settings"].includes(k) && !k.startsWith("shift:")).map((k) => ({ key: k, value: String(inc[k] ?? "") }));
+    const rows = Object.keys(inc).filter((k) => !["action", "adminToken", "settings"].includes(k) && !/^(shift|sso):/.test(k)).map((k) => ({ key: k, value: String(inc[k] ?? "") }));
     if (rows.length) { const { error } = await db.from("settings").upsert(rows, { onConflict: "key" }); if (error) return reply(false, error.message); }
     return reply(true, "บันทึกการตั้งค่าแล้ว");
   },
@@ -1615,7 +1647,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     await verify(p.adminToken, FIN);
     const s = await settingsMap();
     const keys = ["ot_auto_apply", "ot_multiplier", "ot_sunday_multiplier", "ot_saturday_enabled", "ot_saturday_multiplier", "holiday_multiplier", "daily_weekly_pay", "daily_pay_weekday",
-      "shift_start", "shift_end", "shift_grace_min", "lunch_break_min", "ot_threshold_hours", "workdays", "ot_rounding", "pay_frequency", "pay_day_1", "pay_day_2"];
+      "shift_start", "shift_end", "shift_grace_min", "lunch_break_min", "ot_threshold_hours", "ot_min_hourly", "sso_enabled", "sso_rate", "workdays", "ot_rounding", "pay_frequency", "pay_day_1", "pay_day_2"];
     const policy: Record<string, string> = {}; keys.forEach((k) => (policy[k] = s[k] || ""));
     Object.keys(s).filter((k) => k.startsWith("shift:")).forEach((k) => (policy[k] = s[k]));
     return reply(true, "OT policy loaded", { policy });
@@ -2284,7 +2316,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       p_payroll_id: payrollId, p_start: data.startDate, p_end: data.endDate, p_locked_by: a.display_name,
       p_lines: data.lines.map((l: any) => ({ employee_id: l.employeeId, regular_minutes: l.regularMinutes, ot_minutes: l.otMinutes, base_gross: l.baseGross, ot_gross: l.otGross, gross_pay: l.grossPay, advance_deduction: l.advanceDeduction, net_pay: l.netPay, sso: l.sso, other_deduction: l.otherDeduction, advance_details: l.advanceDetails, work_days: l.workDays, attendance_bonus: l.attendanceBonus, wht: l.wht, breakdown: slipBreakdown(l) })),
       p_settle_ids: settleIds,
-      p_issuer_snapshot: { ...Object.fromEntries(Object.entries(await settingsMap()).filter(([k]) => !k.startsWith("shift:"))), attendance_bonus_version: "1", pay_group: group },
+      p_issuer_snapshot: { ...Object.fromEntries(Object.entries(await settingsMap()).filter(([k]) => !/^(shift|sso):/.test(k))), attendance_bonus_version: "1", pay_group: group },
       p_pay_group: group,
     });
     if (error) {

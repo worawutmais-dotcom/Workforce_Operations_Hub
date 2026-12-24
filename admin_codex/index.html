@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-5GSRKUXjDnlq5HRUaMOxrH9a0mLl2L9WvMDFnEO9cKY=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-l5D12p5wNzIE+PPgcUkDFn4JVLS/mEn2y7fntOF8G1Y=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -7438,6 +7438,15 @@ function calDay(rec,s,id,today){
   if(net-full>=30) tags.push("เกิน "+hourMin(net-full));
   return {net,late,tags};
 }
+// OT floor per hour, the same default as the server (missing = 100, 0 = none).
+const otFloor=s=>String(s?.ot_min_hourly??"").trim()===""?100:Number(s.ot_min_hourly)||0;
+// Tick for social security, with a line that says when the shop rule is off.
+function ssoTick(id,on){
+  const box=el(`<div class="sso-tick"><label class="check"><input type="checkbox" id="${id}" ${on?"checked":""}> <span>อยู่ในประกันสังคม หัก <b>5</b>% ของค่าจ้าง</span></label><small class="sub"></small></div>`);
+  api("admin_get_ot_policy").then(d=>{ const s=d.policy||{}; if(s.sso_rate) box.querySelector("b").textContent=s.sso_rate;
+    if(s.sso_enabled&&s.sso_enabled!=="true") box.querySelector("small").textContent="ตอนนี้ร้านปิดหักประกันสังคมอยู่ เปิดได้ที่หน้าตั้งค่า"; }).catch(()=>{});
+  return box;
+}
 let _calSeq=0;
 function openAttendanceCalendar(employeeId,month){
   _calEmp=employeeId; _calMonth=month instanceof Date?month:new Date();
@@ -7670,6 +7679,7 @@ async function renderPeople(){
           <div><dt>เบอร์โทร</dt><dd>${e.phone?esc(e.phone):missing}</dd></div>
           <div><dt>บัตรประชาชน</dt><dd>${e.nationalId?"•••••••••"+esc(String(e.nationalId).slice(-4)):missing}</dd></div>
           <div><dt>เวลาทำงาน</dt><dd>${esc(shiftText(e))} <button type="button" class="emp-link" id="pDetailShift">แก้เวลา</button></dd></div>
+          ${e.employmentType!=="outsource"&&typeof e.ssoEnabled==="boolean"?`<div><dt>ประกันสังคม</dt><dd>${e.ssoEnabled?"หัก":"ไม่หัก"}</dd></div>`:""}
           <div><dt>การลงเวลา</dt><dd>${e.locationRequired?"เช็กอินตามพื้นที่":"ไม่บังคับตำแหน่ง"}</dd></div>
         </dl></section>
         ${leaveQuotaHtml(usage, usageD.quota||{})}</div>`;
@@ -7893,7 +7903,7 @@ async function issueResetForRequest(employeeId, requestId){
 
 async function employeeOnboardingDialog(){
   let hasSite=null; // null = unknown, so no warning
-  const draft={name:"",role:"",department:"",nationalId:"",phone:"",password:"",locationRequired:true,kind:"",taxId:"",wht:"3",payBasis:"monthly",baseRate:"",standardHours:"8",otEnabled:true,otMultiplier:"1.5",daysPerMonth:"30"};
+  const draft={name:"",role:"",department:"",nationalId:"",phone:"",password:"",locationRequired:true,kind:"",taxId:"",wht:"3",payBasis:"monthly",baseRate:"",standardHours:"8",otEnabled:true,otMultiplier:"1.5",daysPerMonth:"30",sso:true};
   let syncSites=()=>{};
   const checkSites=()=>api("admin_list_sites").then(d=>{ hasSite=(d.sites||[]).some(x=>x.active!==false); syncSites(); }).catch(()=>{});
   const readIdentity=()=>{
@@ -7932,10 +7942,11 @@ async function employeeOnboardingDialog(){
   const showPay=()=>{
     const body=el(`<div><div class="flow-steps"><span class="step"><span class="n">1</span>ชื่อและประเภท</span><span class="line"></span><span class="step"><span class="n">2</span>ค่าจ้าง</span></div><p class="ob-who"><b>${esc(draft.name)}</b> · ${({daily:"รายวัน",monthly:"รายเดือน",outsource:"ผู้รับเหมา"})[draft.kind]}</p></div>`);
     const grid=el(`<div class="grid2"></div>`); grid.append(field("ค่าจ้าง",`<input id="obRate" type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(draft.baseRate)}">`,`<span id="obRateHelp"></span>`),field("วันเริ่มงาน",`<input id="obEff" type="date" value="${esc(draft.effectiveFrom||todayISO())}">`,"เริ่มคิดค่าจ้างตั้งแต่วันนี้")); body.append(grid);
+    if(draft.kind!=="outsource") body.append(ssoTick("obSso",draft.sso));
     const more=el(`<details class="ob-more"><summary><span>เวลาทำงานและ OT</span> <span class="sub" id="obPayPreview"></span></summary></details>`), adv=el(`<div class="grid2"></div>`);
     adv.append(field("เวลาเข้างาน",`<input id="obIn" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(draft.shIn||"")}">`,"เว้นว่าง = เวลาร้าน"),field("เวลาเลิกงาน",`<input id="obOut" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(draft.shOut||"")}">`,"เว้นว่าง = เวลาร้าน"),field("คิดค่าจ้างแบบ",`<select id="obBasis">${draft.kind==="monthly"?'<option value="monthly">รายเดือน</option>':`<option value="daily">รายวัน</option><option value="hourly">รายชั่วโมง</option>${draft.kind==="outsource"?'<option value="monthly">รายเดือน</option>':""}`}</select>`),field("ชั่วโมงทำงานต่อวัน",`<input id="obHours" type="number" min="1" max="24" step="0.5" value="${esc(draft.standardHours)}">`),field("ค่า OT กี่เท่า",`<input id="obOtMul" type="number" min="1" step="0.25" value="${esc(draft.otMultiplier)}">`),field("วันที่ใช้หารเงินเดือน",`<input id="obDays" type="number" min="1" max="31" step="1" value="${esc(draft.daysPerMonth)}">`));
     more.append(adv,el(`<label class="check"><input type="checkbox" id="obOt" ${draft.otEnabled?"checked":""}> พนักงานคนนี้ได้ค่า OT</label>`)); body.append(more);
-    const back=el(`<button class="btn sub">ย้อนกลับ</button>`); back.onclick=()=>{ draft.shIn=$("#obIn").value; draft.shOut=$("#obOut").value; draft.payBasis=$("#obBasis").value; draft.baseRate=$("#obRate").value; draft.standardHours=$("#obHours").value; draft.otMultiplier=$("#obOtMul").value; draft.daysPerMonth=$("#obDays").value; draft.otEnabled=$("#obOt").checked; draft.effectiveFrom=$("#obEff").value; closeModal(); showIdentity(); };
+    const back=el(`<button class="btn sub">ย้อนกลับ</button>`); back.onclick=()=>{ if($("#obSso")) draft.sso=$("#obSso").checked; draft.shIn=$("#obIn").value; draft.shOut=$("#obOut").value; draft.payBasis=$("#obBasis").value; draft.baseRate=$("#obRate").value; draft.standardHours=$("#obHours").value; draft.otMultiplier=$("#obOtMul").value; draft.daysPerMonth=$("#obDays").value; draft.otEnabled=$("#obOt").checked; draft.effectiveFrom=$("#obEff").value; closeModal(); showIdentity(); };
     const save=el(`<button class="btn">สร้างพนักงาน</button>`);
     save.onclick=()=>withBtn(save,async()=>{
       const baseRate=Number($("#obRate").value), standardHours=Number($("#obHours").value), otMultiplier=Number($("#obOtMul").value), daysPerMonth=Number($("#obDays").value);
@@ -7946,7 +7957,7 @@ async function employeeOnboardingDialog(){
       if((shIn||shOut)&&!(/^\d{2}:\d{2}$/.test(shIn)&&/^\d{2}:\d{2}$/.test(shOut)&&shOut>shIn)){fieldBad("#obOut","กรอกเวลาเข้าและเลิกงานให้ครบ และเลิกหลังเข้าในวันเดียวกัน");return;}
       { const warn=rateLooksWrong($("#obBasis").value,baseRate); if(warn&&!confirm(warn)) return; }
       try{
-        const created=await api("admin_upsert_employee",{name:draft.name,role:draft.role,department:draft.department,nationalId:draft.nationalId,phone:draft.phone,locationRequired:draft.locationRequired,employmentType:draft.kind==="outsource"?"outsource":"employee",...(draft.kind==="outsource"?{taxId:draft.taxId,outsourceWhtRate:Number(draft.wht)}:{}),password:draft.password,updatedBy:state.reviewer||"Admin"});
+        const created=await api("admin_upsert_employee",{name:draft.name,role:draft.role,department:draft.department,nationalId:draft.nationalId,phone:draft.phone,locationRequired:draft.locationRequired,employmentType:draft.kind==="outsource"?"outsource":"employee",...(draft.kind==="outsource"?{taxId:draft.taxId,outsourceWhtRate:Number(draft.wht)}:{ssoEnabled:$("#obSso").checked}),password:draft.password,updatedBy:state.reviewer||"Admin"});
         const employeeId=created.employee?.id;
         let payWarning="";
         try{ await api("admin_upsert_pay_rule",{employeeId,payBasis:$("#obBasis").value,baseRate,standardHours,otEnabled:$("#obOt").checked,otMultiplier,daysPerMonth,effectiveFrom,updatedBy:state.reviewer||"Admin"}); }
@@ -8049,7 +8060,8 @@ function employeeDialog(emp){
     <div class="field outs-only" ${outs?"":"hidden"}><label for="fWht">หัก ณ ที่จ่าย (%) · 0 = ไม่หัก</label><input id="fWht" type="number" min="0" max="15" step="0.5" value="${emp?.outsourceWhtRate??3}"></div>
     <div class="field outs-only sub" ${outs?"":"hidden"} style="align-self:end">ผู้รับเหมา: ใช้ลงเวลา ลา OT เบิก เบี้ยขยันเหมือนพนักงาน · ไม่หักประกันสังคม · ออกเป็นบิลค่าจ้าง</div></div>`);
   body.append(typeBox);
-  typeBox.querySelector("#fEmpType").onchange=e=>typeBox.querySelectorAll(".outs-only").forEach(x=>x.hidden=e.target.value!=="outsource");
+  const sso=ssoTick("fSso",emp?.ssoEnabled!==false); sso.hidden=outs; body.append(sso);
+  typeBox.querySelector("#fEmpType").onchange=e=>{ sso.hidden=e.target.value==="outsource"; typeBox.querySelectorAll(".outs-only").forEach(x=>x.hidden=e.target.value!=="outsource"); };
   const chk=el(`<label class="check"><input type="checkbox" id="fLoc" ${(!emp||emp.locationRequired)?"checked":""}> บังคับ GPS ตอนเช็กอิน</label>`);
   body.append(chk);
   if(isEdit){
@@ -8071,6 +8083,8 @@ function employeeDialog(emp){
       employmentType:$("#fEmpType").value, taxId:$("#fTaxId").value.replace(/[^0-9]/g,""), outsourceWhtRate:Number($("#fWht").value||0),
     };
     if(fields.employmentType==="outsource"&&fields.taxId&&!validThaiId(fields.taxId)){ fieldBad("#fTaxId","เลขผู้เสียภาษีไม่ถูกต้อง"); return; }
+    // Saved only when the tick changed, so others keep following the shop rule.
+    if(fields.employmentType!=="outsource"&&typeof emp?.ssoEnabled==="boolean"&&($("#fSso").checked!==emp.ssoEnabled||outs)) fields.ssoEnabled=$("#fSso").checked;
     if(isEdit){ fields.employeeId=emp.id; fields.status=$("#fActive").checked?"active":"inactive"; }
     try{
       const data=await api("admin_upsert_employee", fields);
@@ -10261,10 +10275,14 @@ async function renderOtRules(){
       <div>× <input id="otSat" type="number" min="1" step="0.1" value="${esc(v("ot_saturday_multiplier","1.5"))}" style="width:80px"></div>
       <div><span class="lgd" style="background:#fce7ea;border:1px solid #b7354c"></span> วันหยุดนักขัตฤกษ์</div>
       <div>× <input id="otHol" type="number" min="1" step="0.1" value="${esc(v("holiday_multiplier","2"))}" style="width:80px"></div>
+      <div><label for="otMin">ขั้นต่ำต่อชั่วโมง (บาท)</label></div>
+      <div><input id="otMin" type="number" min="0" max="5000" step="1" value="${otFloor(s)}" style="width:96px"></div>
     </div>
-    <div class="notice blue" style="margin-top:14px">ลำดับ: ตัวคูณในปฏิทิน (รายวัน) → วันหยุดนักขัตฤกษ์ → เสาร์/อาทิตย์ → OT ปกติ</div>
+    <div class="notice blue" style="margin-top:14px">ค่า OT ต่อชั่วโมงใช้ยอดที่สูงกว่า ระหว่างค่าจ้างต่อชั่วโมง × ตัวคูณ กับขั้นต่ำ · 0 = ไม่มีขั้นต่ำ</div>
+    <div class="notice blue" style="margin-top:8px">ลำดับ: ตัวคูณในปฏิทิน (รายวัน) → วันหยุดนักขัตฤกษ์ → เสาร์/อาทิตย์ → OT ปกติ</div>
     <div class="toolbar" style="margin-top:12px"><button class="btn" id="otSave">บันทึกกติกา</button></div>`;
   $("#otSave").onclick=(e)=>withBtn(e.target, async()=>{
+    const min=$("#otMin").value.trim(); if(min===""||!(Number(min)>=0&&Number(min)<=5000)) return fieldBad("#otMin","ใส่ตัวเลข 0–5,000 บาท");
     const satWorkday=String(v("workdays","1,2,3,4,5")).split(",").map(x=>x.trim()).includes("6");
     if(satWorkday && $("#otSatOn").checked && !(Number($("#otSat").value||"1.5")>=1.5))
       return fieldBad("#otSat","วันเสาร์เป็นวันทำงาน ตัวคูณ OT วันเสาร์ต้องไม่ต่ำกว่า 1.5 เท่า (กฎหมายแรงงาน)");
@@ -10273,7 +10291,7 @@ async function renderOtRules(){
         ot_auto_apply:$("#otAuto").checked?"true":"false",
         ot_multiplier:$("#otMul").value||"1.5", ot_sunday_multiplier:$("#otSun").value||"2",
         ot_saturday_enabled:$("#otSatOn").checked?"true":"false", ot_saturday_multiplier:$("#otSat").value||"1.5",
-        holiday_multiplier:$("#otHol").value||"2"}});
+        holiday_multiplier:$("#otHol").value||"2", ot_min_hourly:min}});
       clearApiReadCache(); toast("บันทึกกติกา OT แล้ว","good");
     }catch(err){ toast(err.message,"bad"); }
   });
@@ -10434,6 +10452,7 @@ function payRuleDialog(r){
   const ok=el(`<button class="btn ok">บันทึกค่าจ้าง</button>`);
   const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
   const rateLabelEl=()=>body.querySelector("#rRate").closest(".field").querySelector("label");
+  let min=100;
   const updOt=()=>{
     const basis=body.querySelector("#rBasis").value, rate=parseFloat(body.querySelector("#rRate").value)||0,
       hours=parseFloat(body.querySelector("#rHours").value)||8, days=parseFloat(body.querySelector("#rDays").value)||30,
@@ -10443,10 +10462,11 @@ function payRuleDialog(r){
     const baseHr = basis==="monthly"? rate/days/hours : basis==="daily"? rate/hours : rate;
     const legal=baseHr*1.5;
     otBox.innerHTML = fixed>0
-      ? `ค่า OT วันปกติ <b>${fmtBaht(fixed)}</b>/ชม. (กำหนดเอง) · วันหยุด ×2 = <b>${fmtBaht(fixed*2/mul)}</b>/ชม.${fixed+0.005<legal?`<br><b style="color:#b42318">ต่ำกว่าขั้นต่ำตามกฎหมาย ${fmtBaht(legal)}/ชม.</b> <span class="sub">(1.5 เท่าของค่าจ้างต่อชั่วโมง ${fmtBaht(baseHr)})</span>`:""}`
-      : `ค่าแรง/ชม. (ฐาน) ≈ <b>${fmtBaht(baseHr)}</b> · อัตรา OT/ชม. ≈ <b>${fmtBaht(baseHr*mul)}</b>${basis==="monthly"?` <span class="sub">(${rate} ÷ ${days} ÷ ${hours})</span>`:""}`;
+      ? `ค่า OT วันปกติ <b>${fmtBaht(Math.max(min,fixed))}</b>/ชม. (${fixed<min?"ใช้ขั้นต่ำของร้าน":"กำหนดเอง"}) · วันหยุด ×2 = <b>${fmtBaht(Math.max(min,fixed*2/mul))}</b>/ชม.${Math.max(min,fixed)+0.005<legal?`<br><b style="color:#b42318">ต่ำกว่าขั้นต่ำตามกฎหมาย ${fmtBaht(legal)}/ชม.</b> <span class="sub">(1.5 เท่าของค่าจ้างต่อชั่วโมง ${fmtBaht(baseHr)})</span>`:""}`
+      : `ค่าแรง/ชม. (ฐาน) ≈ <b>${fmtBaht(baseHr)}</b> · อัตรา OT/ชม. ≈ <b>${fmtBaht(Math.max(min,baseHr*mul))}</b>${baseHr>0&&baseHr*mul<min?` (คิดได้ ${fmtBaht(baseHr*mul)} จึงใช้ขั้นต่ำของร้าน)`:""}${basis==="monthly"?` <span class="sub">(${rate} ÷ ${days} ÷ ${hours})</span>`:""}`;
   };
   ["#rBasis","#rRate","#rHours","#rDays","#rOtMul","#rOtFixed"].forEach(s=>body.querySelector(s).oninput=updOt);
+  void workRules().then(s=>{ min=otFloor(s); if(body.isConnected) updOt(); }).catch(()=>{});
   body.querySelector("#rBasis").onchange=()=>{ const rr=body.querySelector("#rRate"); if(rr.value){ rr.value=""; fieldBad("#rRate","เปลี่ยนรูปแบบค่าจ้างแล้ว กรอกยอดใหม่ตามรูปแบบนี้",body); } rr.focus(); updOt(); };
   body.querySelector("#rBasis").value = r.hasRule?r.payBasis:"monthly";
   if(r.hasRule){
@@ -11294,7 +11314,7 @@ function settingsDialog(s){
     field("การมาสาย", `<div style="padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel,#f7f9fc);font-size:14px;color:#51657b">หักตามนาทีที่สายจริง</div>`, "มาสายเกินเวลาผ่อนผันข้างต้น จะหักค่าจ้างเฉพาะนาทีที่สายจริง (เทียบสัดส่วนค่าจ้างต่อวัน) ไม่ใช่เต็มวัน — สอดคล้อง ม.76 · ถ้าตั้ง “ไม่ครบกะ = ตัดค่าแรงตามสัดส่วน” ด้านล่าง ระบบจะคิดจากเวลาทำงานจริงแทน ไม่หักซ้ำ"),
     field("พักเที่ยง (นาที)", `<input id="sLunch" type="number" min="0" step="5" value="${esc(s.lunch_break_min||"60")}">`),
     field("เริ่มคิด OT เมื่อเกิน (ชม.)", `<input id="sOtTh" type="number" min="1" max="24" step="0.5" value="${esc(s.ot_threshold_hours||"8")}">`),
-    field("ปัดเศษ OT ตอนอนุมัติ", `<select id="sOtRound"><option value="hour"${(s.ot_rounding||"hour")==="hour"?" selected":""}>นับเฉพาะชั่วโมงเต็ม (1:40 → 1:00)</option><option value="half"${s.ot_rounding==="half"?" selected":""}>ปัดลงทีละ 30 นาที (1:40 → 1:30)</option><option value="none"${s.ot_rounding==="none"?" selected":""}>ไม่ปัด (ตามนาทีจริง)</option></select>`, "ระบบเสนอจำนวนนาทีหลังปัด · แก้เองได้ก่อนอนุมัติ"),
+    field("ปัดเศษ OT", `<select id="sOtRound"><option value="hour"${(s.ot_rounding||"hour")==="hour"?" selected":""}>นับเฉพาะชั่วโมงเต็ม (1:40 → 1:00)</option><option value="half"${s.ot_rounding==="half"?" selected":""}>ปัดลงทีละ 30 นาที (1:40 → 1:30)</option><option value="none"${s.ot_rounding==="none"?" selected":""}>ไม่ปัด (ตามนาทีจริง)</option></select>`, "ตอนคิดเงินใช้กติกานี้ด้วย เศษที่ไม่ครบไม่ได้ค่า OT"),
     field("วันตัดรอบ OT (เดือนถัดไป)", `<input id="sOtCut" type="number" min="0" max="31" step="1" value="${esc(s.ot_cutoff_day||"0")}">`, "0 = ไม่ตัดรอบ · เช่น 3 = OT ของเดือนก่อนต้องอนุมัติภายในวันที่ 3"),
     field("เตือนก่อนเข้างาน (นาที)", `<input id="sRemBef" type="number" min="0" step="1" value="${esc(s.remind_before_min||"15")}">`),
     field("เตือนเช็กเอาต์หลังเลิก (นาที)", `<input id="sRemOut" type="number" min="0" step="1" value="${esc(s.remind_checkout_after_min||"10")}">`),
@@ -12281,7 +12301,7 @@ const AUDIT_LABEL={
   invoice_created:"สร้างใบแจ้งหนี้",invoice_issued:"ออกใบแจ้งหนี้",invoice_paid:"ชำระใบแจ้งหนี้",invoice_void:"ยกเลิกใบแจ้งหนี้",
   leave_deleted:"ลบคำขอลา",leave_edited:"แก้ไขคำขอลา",payroll_paid:"จ่ายงวดเงินเดือน",payroll_unlocked:"เปิดงวดเงินเดือนกลับมาแก้",payslip_issued:"ออกสลิปเงินเดือน",
   time_request_deleted:"ลบคำขอ OT/เวลา",time_request_edited:"แก้ไขคำขอ OT/เวลา",employee_deleted:"ลบพนักงาน",employee_deactivated:"ปิดใช้งานพนักงาน",
-  admin_login:"เข้าสู่ระบบหลังบ้าน",admin_password_upgraded:"ปรับรหัสผ่านให้ปลอดภัยขึ้น",employee_saved:"บันทึกข้อมูลพนักงาน",employee_shift_saved:"กำหนดเวลาเข้า–ออกรายคน",
+  admin_login:"เข้าสู่ระบบหลังบ้าน",admin_password_upgraded:"ปรับรหัสผ่านให้ปลอดภัยขึ้น",employee_saved:"บันทึกข้อมูลพนักงาน",employee_sso_saved:"ตั้งประกันสังคมรายคน",employee_shift_saved:"กำหนดเวลาเข้า–ออกรายคน",
   employee_identity_approved:"ยืนยันข้อมูลส่วนตัว",employee_identity_rejected:"ไม่รับข้อมูลส่วนตัว",
   invoice_logo_uploaded:"เปลี่ยนโลโก้เอกสาร",holiday_saved:"บันทึกวันหยุด",holiday_deleted:"ลบวันหยุด",site_saved:"บันทึกจุดเช็กอิน",
   leave_added:"บันทึกวันลาให้",overtime_requested:"บันทึก OT รออนุมัติ",time_request_cancelled:"ยกเลิก OT/เวลา",

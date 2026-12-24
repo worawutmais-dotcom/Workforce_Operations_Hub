@@ -16,7 +16,7 @@ const api = new Function('db', stripTypeScriptTypes(core) + '\nreturn {previewPa
 const days = ['2027-01-11', '2027-01-12', '2027-01-13', '2027-01-14', '2027-01-15'];
 const punch = (id, date, a, b) => [['check_in', a], ['check_out', b]].map(([event_type, t]) => ({ employee_id: id, validity: 'accepted', event_type, event_time: `${date}T${t}:00+07:00` }));
 const pay = (id) => ({ employee_id: id, pay_basis: 'daily', base_rate: 480, standard_hours: 8, ot_enabled: true, ot_multiplier: 1.5, effective_from: '2026-01-01' });
-const shop = [['workdays', '1,2,3,4,5'], ['shift_start', '08:30'], ['shift_end', '17:30'], ['shift_grace_min', '5'], ['sso_enabled', 'false'], ['wht_enabled', 'false']].map(([key, value]) => ({ key, value }));
+const shop = [['workdays', '1,2,3,4,5'], ['shift_start', '08:30'], ['shift_end', '17:30'], ['shift_grace_min', '5'], ['sso_enabled', 'false'], ['ot_min_hourly', '0'], ['wht_enabled', 'false']].map(([key, value]) => ({ key, value }));
 const run = async (shift, ot = [], times = ['10:00', '20:00']) => {
   records = { employees: ['A', 'B'].map((employee_id) => ({ employee_id, status: 'active' })), payroll_rules: ['A', 'B'].map(pay), settings: [...shop, ...(shift ? [{ key: 'shift:A', value: JSON.stringify(shift) }] : [])],
     attendance_log: days.flatMap((d) => [...punch('A', d, ...times), ...punch('B', d, '10:00', '20:00')]), time_requests: ot };
@@ -60,5 +60,46 @@ const ui = new Function(app.slice(app.indexOf('function empShift('), app.indexOf
 const mixed = { ...s, 'shift:A': JSON.stringify([{ from: '2027-01-13', start: '10:00', end: '19:00' }, { from: '2027-01-15', start: '', end: '' }]) };
 for (const d of days) { const a = api.shiftOn(mixed, 'A', d), b = ui(mixed, 'A', d); assert.deepEqual([a.start, a.end], [b.shift_start, b.shift_end], d); }
 // Each payroll snapshot is returned with payslips: no colleague's hours in it.
-assert.match(src, /p_issuer_snapshot: \{ \.\.\.Object\.fromEntries\([^\n]*startsWith\("shift:"\)/);
+assert.match(src, /p_issuer_snapshot: \{ \.\.\.Object\.fromEntries\([^\n]*!\/\^\(shift\|sso\):\/\.test\(k\)/);
+
+// OT rules (customer 2026-12-24): 480 a day = 60 an hour, x1.5 = 90, so the
+// shop's floor of 100 applies; 960 a day = 180 an hour stays 180.
+{
+  let base = records.settings; const use = (...x) => { records.settings = [...base.filter((r) => !x.some(([k]) => k === r.key)), ...x.map(([key, value]) => ({ key, value }))]; };
+  const line = async () => (await api.previewPayroll('2027-01-11', '2027-01-15')).lines.find((l) => l.employeeId === 'B');
+  const hours = async (...mins) => { records.time_requests = mins.map((m, i) => ({ ...ot('B', m)[0], request_id: 'r' + i })); const l = await line(); return [l.otMinutes, l.otGross]; };
+  use(['ot_min_hourly', '100']); assert.deepEqual(await hours(60), [60, 100]);
+  base = records.settings = base.filter((r) => r.key !== 'ot_min_hourly'); assert.deepEqual(await hours(60), [60, 100], 'missing setting = 100');
+  assert.deepEqual(await hours(59), [0, 0], 'under one hour pays nothing');
+  assert.deepEqual(await hours(119), [60, 100], '1:59 counts one hour');
+  assert.deepEqual(await hours(30, 30), [60, 100], 'whole hours are counted per day');
+  use(['ot_rounding', 'half']); assert.deepEqual(await hours(100), [90, 150]);
+  use(['ot_rounding', 'none']); assert.deepEqual(await hours(75), [75, 125]);
+  use(['ot_rounding', 'hour']);
+  records.payroll_rules = records.payroll_rules.map((r) => ({ ...r, base_rate: 960 })); assert.deepEqual(await hours(60), [60, 180], 'a higher wage keeps x1.5');
+  records.payroll_rules = records.payroll_rules.map((r) => ({ ...r, ot_enabled: false })); assert.deepEqual(await hours(60), [0, 0], 'the floor never pays somebody without OT');
+  records.time_requests = [];
+
+  // Social security: the tick decides per person; the shop switch still rules.
+  records.payroll_rules = records.payroll_rules.map((r) => ({ ...r, base_rate: 480 }));
+  const sso = async (...x) => { use(...x); return (await api.previewPayroll('2027-01-11', '2027-01-15')).lines.map((l) => [l.employeeId, l.sso > 0]); };
+  const on = ['sso_enabled', 'true'], daily = ['sso_daily_enabled', 'true'];
+  assert.deepEqual(await sso(on, daily), [['A', true], ['B', true]]);
+  assert.deepEqual(await sso(on, daily, ['sso:A', 'false']), [['A', false], ['B', true]]);
+  assert.deepEqual(await sso(on, ['sso_daily_enabled', 'false'], ['sso:A', 'true']), [['A', true], ['B', false]]);
+  assert.deepEqual(await sso(['sso_enabled', 'false'], ['sso:A', 'true']), [['A', false], ['B', false]]);
+}
+// Checking out only raises an OT request for whole hours past the finishing time.
+{
+  let sent = [];
+  const at = (rows) => { const q = { eq: () => q, gte: () => q, lte: () => q, limit: () => q, select: () => q, maybeSingle: async () => ({ data: rows[0] || null }), insert: async (r) => { sent.push(r); return {}; }, then: (f) => f({ data: rows }) }; return q; };
+  const auto = async (into, out, day = '2027-01-12') => { sent = [];
+    const tables = { payroll_rules: [pay('B')], settings: [...shop, { key: 'ot_threshold_hours', value: '8' }], attendance_log: [{ event_time: `${day}T${into}:00+07:00` }] };
+    const fn = new Function('db', stripTypeScriptTypes(core) + '\nreturn autoOvertime')({ from: (t) => at(tables[t] || []) });
+    await fn('B', Date.parse(`${day}T${out}:00+07:00`)); return sent.map((x) => x.requested_minutes); };
+  assert.deepEqual(await auto('08:30', '18:29'), []);
+  assert.deepEqual(await auto('08:30', '18:30'), [60]);
+  assert.deepEqual(await auto('08:30', '20:10'), [120]);
+  assert.deepEqual(await auto('07:00', '17:40'), [], 'an early start is not time past the finishing time');
+}
 console.log('employee shift tests passed');
