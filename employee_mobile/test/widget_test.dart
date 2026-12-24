@@ -103,6 +103,7 @@ void main() {
       );
       expect(find.text('ข้อมูลส่วนตัว'), findsAtLeastNWidgets(1));
       expect(find.text('เปลี่ยนรหัสผ่าน'), findsOneWidget);
+      expect(find.textContaining('สลิป'), findsNothing);
       expect(find.text('ออกจากระบบ'), findsOneWidget);
       expect(find.text('ขอเบิกเงินล่วงหน้า'), findsNothing);
       expect(find.byType(ListView), findsNothing);

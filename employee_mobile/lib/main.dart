@@ -3847,18 +3847,20 @@ class AccountScreen extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     child: Column(
                       children: [
-                        _accountTile(
-                          context,
-                          Icons.receipt_long_outlined,
-                          'สลิปเงินเดือน',
-                          'ดูสลิปที่บริษัทออกให้ย้อนหลัง',
-                          () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => PayslipsScreen(token: token),
+                        if (kShowPayslips) ...[
+                          _accountTile(
+                            context,
+                            Icons.receipt_long_outlined,
+                            'สลิปเงินเดือน',
+                            'ดูสลิปที่บริษัทออกให้ย้อนหลัง',
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => PayslipsScreen(token: token),
+                              ),
                             ),
                           ),
-                        ),
-                        const Divider(height: 1, indent: 52),
+                          const Divider(height: 1, indent: 52),
+                        ],
                         _accountTile(
                           context,
                           Icons.badge_outlined,
@@ -4523,6 +4525,9 @@ class _EmployeeIdentityDialogState extends State<EmployeeIdentityDialog> {
 }
 
 // ---------- Payslips (owner 2026-12-21) ----------
+// Hidden by the owner (2026-12-24) until a customer asks for it.
+const bool kShowPayslips = false;
+
 String _slipDate(String iso) {
   final d = DateTime.tryParse(iso);
   if (d == null) return iso;
