@@ -93,7 +93,7 @@ async function notifyAdminRealtime(): Promise<void> {
 }
 
 const REALTIME_MUTATIONS = new Set([
-  "admin_review_sheet", "admin_set_advance_skip", "admin_review_time_requests_bulk", "admin_update_time_request", "admin_delete_time_request", "admin_upsert_employee", "admin_delete_employee", "admin_review_identity_request", "admin_save_settings",
+  "admin_review_sheet", "admin_set_advance_skip", "admin_review_time_requests_bulk", "admin_update_time_request", "admin_delete_time_request", "admin_upsert_employee", "admin_save_shift", "admin_delete_employee", "admin_review_identity_request", "admin_save_settings",
   "admin_confirm_factory_reset", "admin_save_holiday", "admin_delete_holiday",
   "admin_record_attendance", "admin_record_attendance_correction", "admin_void_attendance_day", "admin_set_attendance_time",
   "admin_review_leave", "admin_review_time_request", "admin_add_overtime", "admin_upsert_pay_rule",
@@ -132,6 +132,25 @@ async function settingsMap(): Promise<Record<string, string>> {
   const m: Record<string, string> = {};
   (data || []).forEach((r: any) => (m[r.key] = r.value ?? ""));
   return m;
+}
+// Working hours of one person (owner 2026-12-24). Settings key "shift:<id>"
+// holds dated entries [{from,start,end}], oldest first; an empty start means
+// back to the shop's hours. Days before the first entry use the shop's hours,
+// so a change never rewrites earlier days.
+function shiftOn(s: Record<string, string>, id: string, date: string): { start: string; end: string; own: boolean } {
+  let hit: any = null;
+  try { for (const x of JSON.parse(s["shift:" + id] || "[]")) if (x.from <= date) hit = x; } catch { hit = null; }
+  return hit?.start && hit?.end ? { start: hit.start, end: hit.end, own: true } : { start: s.shift_start || "09:00", end: s.shift_end || "18:00", own: false };
+}
+const clockMin = (t: string) => { const [h, m] = String(t).split(":").map(Number); return (h || 0) * 60 + (m || 0); };
+function lateAfter(s: Record<string, string>, id: string, date: string): number {
+  return clockMin(shiftOn(s, id, date).start) + num(s.shift_grace_min ?? 5);
+}
+// Net minutes a day must exceed before OT is suggested: own hours less the
+// break for somebody with their own shift, the shop's rule for everyone else.
+function otThresholdMin(s: Record<string, string>, id: string, date: string): number {
+  const own = shiftOn(s, id, date);
+  return own.own ? Math.max(0, clockMin(own.end) - clockMin(own.start) - (num(s.lunch_break_min) || 60)) : (num(s.ot_threshold_hours) || 8) * 60;
 }
 function recurringItems(s: Record<string, string>): any[] {
   try {
@@ -340,8 +359,8 @@ async function autoOvertime(employeeId: string, checkoutMs: number) {
   const rule = rateOn(payTimeline(stored), dayOf(new Date(checkoutMs).toISOString()));
   if (!rule || !rule.ot_enabled) return null;
   const s = await settingsMap();
-  const lunch = num(s.lunch_break_min) || 60, thr = (num(s.ot_threshold_hours) || 8) * 60, holOt = s.holiday_ot_enabled === "true";
-  const day = dayOf(new Date(checkoutMs).toISOString());
+  const lunch = num(s.lunch_break_min) || 60, holOt = s.holiday_ot_enabled === "true";
+  const day = dayOf(new Date(checkoutMs).toISOString()), thr = otThresholdMin(s, employeeId, day);
   const holidayMultipliers = await holidayMultMap(day, day);
   const isOpenedHoliday = Object.prototype.hasOwnProperty.call(holidayMultipliers, day) && holidayMultipliers[day] > 0;
   const { data: ins } = await db.from("attendance_log").select("event_time").eq("employee_id", employeeId).eq("validity", "accepted").eq("event_type", "check_in")
@@ -619,7 +638,7 @@ function bonusHistory(rows: any[]) {
   }
   return { starts, first };
 }
-function bonusTotals(days: any[], months: string[], cutoff: number, absence?: BonusAbsence, starts?: Map<string, string>) {
+function bonusTotals(days: any[], months: string[], cutoff: number | ((id: string, date: string) => number), absence?: BonusAbsence, starts?: Map<string, string>) {
   const monthly = new Map<string, Map<string, number>>();
   const seen = new Map<string, Set<string>>();
   for (const day of days) {
@@ -627,7 +646,7 @@ function bonusTotals(days: any[], months: string[], cutoff: number, absence?: Bo
     const key = day.date.slice(0, 7);
     const history = monthly.get(day.employeeId) || new Map<string, number>();
     const [h, m] = hhmm(day.inTs).split(":").map(Number);
-    if (h * 60 + m > cutoff) history.set(key, -1);
+    if (h * 60 + m > (typeof cutoff === "number" ? cutoff : cutoff(day.employeeId, day.date))) history.set(key, -1);
     else if (day.outTs > day.inTs && !history.has(key)) history.set(key, 1);
     monthly.set(day.employeeId, history);
     (seen.get(day.employeeId) || seen.set(day.employeeId, new Set()).get(day.employeeId)!).add(day.date);
@@ -691,13 +710,12 @@ function payrollDays(logs:any[]) {
 }
 function bonusView(days:any[], date:string, settings:Record<string,string>, ids:string[], absence?: BonusAbsence, starts?: Map<string, string>, hired?: Map<string, string>) {
   const month = date.slice(0,7);
-  const [h,m] = (settings.shift_start || "09:00").split(":").map(Number);
-  const cutoff = h*60 + m + num(settings.shift_grace_min ?? 5);
+  const cutoff = (id:string, day:string) => lateAfter(settings,id,day);
   const totals = bonusTotals(days,[month],cutoff,absence,starts);
   const late = new Set(days.filter(d => {
     if (!d.inTs || !d.date.startsWith(month)) return false;
     const [hour,min] = hhmm(d.inTs).split(":").map(Number);
-    return hour*60+min>cutoff;
+    return hour*60+min>cutoff(d.employeeId,d.date);
   }).map(d=>d.employeeId));
   const absentIds = new Set<string>(), partialIds = new Set<string>();
   // An open shift has not earned a bonus yet. Only elapsed scheduled
@@ -826,9 +844,6 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   // absence-equivalent day using the owner-configured threshold. Keep this
   // server-side so APK and Admin cannot calculate it differently.
   const lateAbsenceThreshold = Math.min(31, Math.max(1, Math.floor(num(settings.late_absence_days) || 4)));
-  const shiftParts = String(settings.shift_start || "09:00").split(":");
-  const shiftMinute = (Number.isFinite(Number(shiftParts[0])) ? Number(shiftParts[0]) : 9) * 60 + (Number(shiftParts[1]) || 0);
-  const shiftGrace = num(settings.shift_grace_min ?? 5);
   Object.values(byDay).forEach((it: any) => {
     if (!it.inTs || !it.outTs || it.outTs <= it.inTs) { incompleteByEmp[it.employeeId] = (incompleteByEmp[it.employeeId] || 0) + 1; return; }
     const rule = rateOn(timelines.get(it.employeeId) || [], it.date); if (!rule) return;
@@ -840,15 +855,15 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     const shortfall = Math.max(0, std - minutes);
     const checkInParts = hhmm(it.inTs).split(":");
     const checkInMinute = (Number(checkInParts[0]) || 0) * 60 + (Number(checkInParts[1]) || 0);
-    const isLate = checkInMinute > shiftMinute + shiftGrace;
+    const lateFrom = lateAfter(settings, it.employeeId, it.date), isLate = checkInMinute > lateFrom;
     line.workDays += 1; line.regularMinutes += workedReg;
-    if (isLate) { line.lateDays += 1; line.lateMinutes = (line.lateMinutes || 0) + Math.max(0, checkInMinute - shiftMinute - shiftGrace); }
+    if (isLate) { line.lateDays += 1; line.lateMinutes = (line.lateMinutes || 0) + Math.max(0, checkInMinute - lateFrom); }
     if (shortfall > 0) { line.shortfallMinutes += shortfall; line.shortDays += 1; }
     if (basis === "monthly" && shortfallPolicy === "deduct_wage") {
       shortDeductions.set(it.employeeId,(shortDeductions.get(it.employeeId)||0)+monthlyDaily(rule)*shortfall/std);
     }
     if (isLate && basis !== "hourly" && shortfallPolicy !== "deduct_wage") {
-      const minutesLate = checkInMinute - shiftMinute - shiftGrace;
+      const minutesLate = checkInMinute - lateFrom;
       lateDeductions.set(it.employeeId,(lateDeductions.get(it.employeeId)||0)+minutesLate*(basis==="monthly"?monthlyDaily(rule):rate)/std);
     }
     if (basis === "daily") {
@@ -998,7 +1013,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     const total=(minutesByDay.get(key)||0)+num(r.requested_minutes);
     minutesByDay.set(key,total);
     const off=offHolidays.has(date)||!scheduled.has(String(weekdayOf(date)));
-    const after=off?0:Date.parse(date+"T"+(settings.shift_end||"18:00").slice(0,5)+":00+07:00");
+    const after=off?0:Date.parse(date+"T"+shiftOn(settings,id,date).end.slice(0,5)+":00+07:00");
     const limit=day?.inTs && day.outTs ? Math.max(0,Math.floor((day.outTs-Math.max(day.inTs,after))/60000)):0;
     let why="";
     if(!activeEmp.has(id)||lastDay[id]&&date>lastDay[id]) why="นอกช่วงจ้าง";
@@ -1106,7 +1121,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   }));
   const autoExcludedIncompleteDays = incompleteDays.map((day: any) => ({ ...day, payrollTreatment: "excluded" }));
   const bonusAbsence = months.length ? await bonusAbsenceInfo(bonusStart, end < todayISO() ? new Date(Date.parse(end + "T00:00:00Z") + 86400000).toISOString().slice(0, 10) : todayISO(), settings) : undefined;
-  const bonuses = bonusTotals(historyDays, months, shiftMinute + shiftGrace, bonusAbsence, starts);
+  const bonuses = bonusTotals(historyDays, months, (id, date) => lateAfter(settings, id, date), bonusAbsence, starts);
   for (const id of bonuses.keys()) {
     if (!result[id] && activeEmp.has(id) && ruleBy[id]) {
       result[id] = { employeeId: id, workDays: 0, regularMinutes: 0, otMinutes: 0, baseGross: 0, otGross: 0 };
@@ -1183,7 +1198,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   await Promise.all(lines.map(async (l:any)=>{
     const id=l.employeeId;
     const rows=(a:any[])=>a.filter(r=>(r.employeeId||r.employee_id)===id).map(r=>JSON.stringify(r)).sort();
-    const token=await sha256Hex(JSON.stringify([start,end,l,rows(Object.values(byDay)),rows(otRes.data||[]),rows(leaveRes.data||[]),rows(issues),lastDay[id],settings.shift_end]));
+    const token=await sha256Hex(JSON.stringify([start,end,l,rows(Object.values(byDay)),rows(otRes.data||[]),rows(leaveRes.data||[]),rows(issues),lastDay[id],settings["shift:"+id]?settings["shift:"+id]+settings.shift_end:settings.shift_end]));
     const stamp=(reviews.data||[]).find((r:any)=>r.employee_id===id&&r.fingerprint===token);
     l.reviewToken=token;
     l.reviewedBy=stamp?.reviewer||"";
@@ -1287,14 +1302,14 @@ const H: Record<string, (p: any) => Promise<Response>> = {
 
   async admin_list_employees(p) {
     await verify(p.adminToken, OPS);
-    const [{ data, error }, { data: payRows }] = await Promise.all([db.from("employees").select("*").order("employee_id"), db.from("payroll_rules").select("*")]);
+    const [{ data, error }, { data: payRows }, s] = await Promise.all([db.from("employees").select("*").order("employee_id"), db.from("payroll_rules").select("*"), settingsMap()]);
     const hired = hireDates(payRows || []);
     if (error) {
       if (/national_id|phone/i.test(error.message || "")) return reply(false, "ฐานข้อมูลยังไม่ได้อัปเดตข้อมูลพนักงาน แจ้งผู้ดูแลระบบให้อัปเดตฐานข้อมูล (patch_employee_identity.sql)");
       return reply(false, error.message || "โหลดรายชื่อพนักงานไม่สำเร็จ");
     }
     return reply(true, "Employees loaded", {
-      employees: (data || []).map((e: any) => ({ id: e.employee_id, name: e.name, startDate: hired.get(e.employee_id) || "", lastWorkDate: e.last_work_date || "", role: e.role || "", department: e.department || "", nationalId: e.national_id || "", phone: e.phone || "", status: e.status || "active", employmentType: e.employment_type === "outsource" ? "outsource" : "employee", taxId: e.tax_id || "", outsourceWhtRate: e.outsource_wht_rate == null ? 3 : num(e.outsource_wht_rate), locationRequired: e.location_required !== false })),
+      employees: (data || []).map((e: any) => ({ id: e.employee_id, name: e.name, shifts: s["shift:" + e.employee_id] || "", startDate: hired.get(e.employee_id) || "", lastWorkDate: e.last_work_date || "", role: e.role || "", department: e.department || "", nationalId: e.national_id || "", phone: e.phone || "", status: e.status || "active", employmentType: e.employment_type === "outsource" ? "outsource" : "employee", taxId: e.tax_id || "", outsourceWhtRate: e.outsource_wht_rate == null ? 3 : num(e.outsource_wht_rate), locationRequired: e.location_required !== false })),
     });
   },
   async admin_upsert_employee(p) {
@@ -1340,8 +1355,32 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       if (/national_id|phone/i.test(error.message || "")) return reply(false, "ฐานข้อมูลยังไม่ได้อัปเดตข้อมูลพนักงาน แจ้งผู้ดูแลระบบให้อัปเดตฐานข้อมูล (patch_employee_identity.sql)");
       return reply(false, error.message);
     }
+    // A number can be reused after a permanent delete; never inherit its hours.
+    if (isNew) await db.from("settings").delete().eq("key", "shift:" + id);
     audit(a.display_name, "employee_saved", id, name);
     return reply(true, "บันทึกพนักงานแล้ว", { id, employee: { id }, initialPassword });
+  },
+  // Own working hours from a date on; empty start and end = the shop's hours.
+  async admin_save_shift(p) {
+    const a = await verify(p.adminToken, OPS);
+    const id = String(p.employeeId || "").trim().toUpperCase(), start = String(p.start || ""), end = String(p.end || ""), from = String(p.from || "");
+    const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !Number.isFinite(Date.parse(from)) || new Date(from).toISOString().slice(0, 10) !== from) return reply(false, "เลือกวันที่เริ่มใช้เวลานี้");
+    if ((start || end) && !(clock.test(start) && clock.test(end))) return reply(false, "กรอกเวลาเข้าและเวลาออกให้ครบ เช่น 10:00 และ 19:00");
+    if (start && end <= start) return reply(false, "เวลาออกต้องหลังเวลาเข้าในวันเดียวกัน ระบบยังไม่รองรับกะข้ามเที่ยงคืน");
+    const { data: emp } = await db.from("employees").select("employee_id").eq("employee_id", id).maybeSingle();
+    if (!emp) return reply(false, "ไม่พบพนักงาน");
+    const locked = await lockedPayrollForDate(from, id, "9999-12-31");
+    if (locked) return reply(false, `งวด ${locked} ปิดแล้ว เลือกวันที่เริ่มใช้หลังวันสุดท้ายของงวดนั้น`);
+    const key = "shift:" + id;
+    let list: any[] = [];
+    try { list = JSON.parse((await settingsMap())[key] || "[]"); } catch { list = []; }
+    list = list.filter((x) => x.from < from);
+    if (start || list.length) list.push({ from, start, end });
+    const { error } = await db.from("settings").upsert([{ key, value: JSON.stringify(list) }], { onConflict: "key" });
+    if (error) return reply(false, error.message);
+    await audit(a.display_name, "employee_shift_saved", id, (start ? `เข้า ${start} ออก ${end}` : "ใช้เวลาร้าน") + ` ตั้งแต่ ${from}`);
+    return reply(true, "บันทึกเวลาทำงานแล้ว");
   },
   // A permanent removal is intentionally much narrower than deactivation.
   // Payroll, attendance and requests are legal/operational records, so staff
@@ -1416,6 +1455,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       db.from("password_requests").delete().eq("employee_id", id),
       db.from("payroll_rules").delete().eq("employee_id", id),
       db.from("employee_identity_requests").delete().eq("employee_id", id),
+      db.from("settings").delete().eq("key", "shift:" + id),
     ]);
     const cleanupError = cleanup.find((r) => r.error)?.error;
     if (cleanupError) return reply(false, cleanupError.message || "ล้างข้อมูลบัญชีพนักงานไม่สำเร็จ");
@@ -1480,7 +1520,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       if (satWorkday && get("ot_saturday_enabled") === "true" && !(satMult >= 1.5))
         return reply(false, "วันเสาร์เป็นวันทำงาน ตัวคูณ OT วันเสาร์ต้องไม่ต่ำกว่า 1.5 เท่า (กฎหมายแรงงาน)");
     }
-    const rows = Object.keys(inc).filter((k) => !["action", "adminToken", "settings"].includes(k)).map((k) => ({ key: k, value: String(inc[k] ?? "") }));
+    const rows = Object.keys(inc).filter((k) => !["action", "adminToken", "settings"].includes(k) && !k.startsWith("shift:")).map((k) => ({ key: k, value: String(inc[k] ?? "") }));
     if (rows.length) { const { error } = await db.from("settings").upsert(rows, { onConflict: "key" }); if (error) return reply(false, error.message); }
     return reply(true, "บันทึกการตั้งค่าแล้ว");
   },
@@ -1577,6 +1617,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const keys = ["ot_auto_apply", "ot_multiplier", "ot_sunday_multiplier", "ot_saturday_enabled", "ot_saturday_multiplier", "holiday_multiplier", "daily_weekly_pay", "daily_pay_weekday",
       "shift_start", "shift_end", "shift_grace_min", "workdays", "ot_rounding", "pay_frequency", "pay_day_1", "pay_day_2"];
     const policy: Record<string, string> = {}; keys.forEach((k) => (policy[k] = s[k] || ""));
+    Object.keys(s).filter((k) => k.startsWith("shift:")).forEach((k) => (policy[k] = s[k]));
     return reply(true, "OT policy loaded", { policy });
   },
   // The console sends a compressed data URL.  Keep the upload inside the trusted
@@ -2243,7 +2284,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       p_payroll_id: payrollId, p_start: data.startDate, p_end: data.endDate, p_locked_by: a.display_name,
       p_lines: data.lines.map((l: any) => ({ employee_id: l.employeeId, regular_minutes: l.regularMinutes, ot_minutes: l.otMinutes, base_gross: l.baseGross, ot_gross: l.otGross, gross_pay: l.grossPay, advance_deduction: l.advanceDeduction, net_pay: l.netPay, sso: l.sso, other_deduction: l.otherDeduction, advance_details: l.advanceDetails, work_days: l.workDays, attendance_bonus: l.attendanceBonus, wht: l.wht, breakdown: slipBreakdown(l) })),
       p_settle_ids: settleIds,
-      p_issuer_snapshot: { ...await settingsMap(), attendance_bonus_version: "1", pay_group: group },
+      p_issuer_snapshot: { ...Object.fromEntries(Object.entries(await settingsMap()).filter(([k]) => !k.startsWith("shift:"))), attendance_bonus_version: "1", pay_group: group },
       p_pay_group: group,
     });
     if (error) {
@@ -2636,10 +2677,10 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   },
   async employee_profile(p) {
     const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");
-    const s = await settingsMap();
+    const s = await settingsMap(), own = shiftOn(s, e.employee_id, todayISO());
     const [bonus] = await bonusForToday([e.employee_id],e.employee_id).catch(()=>[null]);
     return reply(true, "ok", { bonus, employeeId: e.employee_id, name: e.name, role: e.role, locationRequired: e.location_required !== false,
-      shiftStart: s.shift_start || "09:00", shiftEnd: s.shift_end || "18:00", shift_start: s.shift_start || "09:00", shift_end: s.shift_end || "18:00",
+      shiftStart: own.start, shiftEnd: own.end, shift_start: own.start, shift_end: own.end,
       workdays: s.workdays || "1,2,3,4,5", remindBeforeMin: num(s.remind_before_min) || 15, remindCheckoutAfterMin: num(s.remind_checkout_after_min) || 10 });
   },
   async employee_identity_profile(p) {
@@ -2709,8 +2750,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     let year = parseInt(p.year, 10), month = parseInt(p.month, 10);
     if (!year || !month || month < 1 || month > 12) { year = now.getUTCFullYear(); month = now.getUTCMonth() + 1; }
     const s = await settingsMap();
-    const shiftMin = (() => { const q = String(s.shift_start || "09:00").split(":"); return (Number(q[0]) || 9) * 60 + (Number(q[1]) || 0); })();
-    const grace = num(s.shift_grace_min) || 5, lunch = num(s.lunch_break_min) || 60, otThr = (num(s.ot_threshold_hours) || 8) * 60, holOt = s.holiday_ot_enabled === "true";
+    const lunch = num(s.lunch_break_min) || 60, holOt = s.holiday_ot_enabled === "true";
     const workdays = String(s.workdays || "1,2,3,4,5").split(",").map((x) => x.trim());
     const mm = String(month).padStart(2, "0");
     const [holidays, holMult, leaveRows, attRows] = await Promise.all([
@@ -2735,8 +2775,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       if (rec && rec.inTs) {
         inStr = hhmm(rec.inTs);
         const inMin = new Date(rec.inTs + ICT * 60000).getUTCHours() * 60 + new Date(rec.inTs + ICT * 60000).getUTCMinutes();
-        late = !isHoliday && !leaveType && inMin > shiftMin + grace;
-        if (rec.outTs && rec.outTs > rec.inTs) { outStr = hhmm(rec.outTs); worked = Math.round((rec.outTs - rec.inTs) / 60000); const net = Math.max(0, worked - lunch); ot = holidayOpen && holOt ? net : Math.max(0, net - otThr); status = holidayOpen ? "holiday_work" : isHoliday ? "holiday" : late ? "late" : "normal"; }
+        late = !isHoliday && !leaveType && inMin > lateAfter(s, e.employee_id, dateStr);
+        if (rec.outTs && rec.outTs > rec.inTs) { outStr = hhmm(rec.outTs); worked = Math.round((rec.outTs - rec.inTs) / 60000); const net = Math.max(0, worked - lunch); ot = holidayOpen && holOt ? net : Math.max(0, net - otThresholdMin(s, e.employee_id, dateStr)); status = holidayOpen ? "holiday_work" : isHoliday ? "holiday" : late ? "late" : "normal"; }
         else status = "incomplete";
       } else if (leaveType) status = "leave";
       else if (isHoliday) status = holidayOpen ? "holiday_work" : "holiday";
@@ -2759,7 +2799,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       const adminOtOpen = num(holMult[dateStr]) > 0;
       days.push({ date: dateStr, day: dn, dow, status, checkIn: inStr, checkOut: outStr, workedMinutes: worked, otMinutes: ot, late, holidayName: isHoliday ? holidayName : "", holidayOpen, holidayMultiplier: holidayOpen ? num(holMult[dateStr]) : 0, adminOtOpen, leaveType, multiplier: dayMult });
     }
-    return reply(true, "ok", { year, month, shiftStart: s.shift_start, shiftEnd: s.shift_end, shift_start: s.shift_start, shift_end: s.shift_end, days });
+    const lastDate = `${year}-${mm}-${String(daysInMonth).padStart(2, "0")}`, own = shiftOn(s, e.employee_id, lastDate < todayStr ? lastDate : todayStr);
+    return reply(true, "ok", { year, month, shiftStart: own.start, shiftEnd: own.end, shift_start: own.start, shift_end: own.end, days });
   },
   async employee_timeline(p) {
     const e = await authMobile(p.mobileToken); if (!e) return reply(false, "Mobile authentication failed");

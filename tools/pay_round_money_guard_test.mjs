@@ -23,7 +23,7 @@ const c = ui.prCompare(ok, { ...ok, advanceDeduction: 0, netPay: 3337.5 });
 assert.deepEqual([c.diff, c.big, c.why], [-1000, false, 'เงินเบิก −฿1000']);
 assert.ok(ui.prCompare({ ...ok, baseGross: 6000, netPay: 5337.5 }, ok).big);
 
-const view = new Function(stripTypeScriptTypes('const ICT=420;' + api.match(/const hhmm = .*/)[0] + '\nconst num=(v:any)=>Number(v)||0;\n' + api.match(/function weekdayOf.*/)[0] + '\n' + cut(api, 'function bonusTotals(', 'async function payrollLogs(') + cut(api, 'function bonusView(', 'async function bonusForToday(')) + '\nreturn bonusView')();
+const view = new Function(stripTypeScriptTypes('const ICT=420;' + api.match(/const hhmm = .*/)[0] + '\nconst num=(v:any)=>Number(v)||0;\n' + api.match(/function weekdayOf.*/)[0] + '\n' + cut(api, 'function shiftOn(', '// Net minutes a day') + cut(api, 'function bonusTotals(', 'async function payrollLogs(') + cut(api, 'function bonusView(', 'async function bonusForToday(')) + '\nreturn bonusView')();
 const at = (d) => ({ employeeId: 'A', date: d, inTs: Date.parse(d + 'T08:25:00+07:00'), outTs: Date.parse(d + 'T17:30:00+07:00') });
 const abs = { workdays: new Set('123456'), offHolidays: new Set(), leave: {}, until: '2026-12-18' };
 const status = (days, hired) => { const v = view(days.map(at), '2026-12-18', { shift_start: '08:30' }, ['A'], abs, undefined, new Map([['A', hired]]))[0]; return [v.status, v.partial, v.amount]; };

@@ -67,7 +67,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 const ctx = { state:{reviewer:'tester'}, fmtHours:String };
 const oneLine = name => app.split('\n').find(line=>line.startsWith('function '+name+'('));
-vm.runInNewContext([oneLine('pmHM'),oneLine('otRoundMin'),
+vm.runInNewContext([app.slice(app.indexOf('function empShift('),app.indexOf('const empLateMin=')),oneLine('pmHM'),oneLine('otRoundMin'),
   app.slice(app.indexOf('function reviewStamp('),app.indexOf('async function overtimeWarnings('))].join('\n'),ctx);
 const day={status:'complete',checkIn:'09:00',checkOut:'18:15'};
 const policy={shift_end:'17:30',ot_rounding:'half'};
