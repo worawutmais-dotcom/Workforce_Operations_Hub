@@ -5766,7 +5766,14 @@ button.wt-day{cursor:pointer}button.wt-day:hover{background:var(--hover,#f1f7f5)
 }
 html:root #modal.employee-review-modal .btn[hidden]{display:none!important}
 html:root #modal .wt-day small{color:#a34700!important}
+html:root #modal :is(.wt-day.is-full strong,.wt-hint .is-full){color:#0b7a3b!important}
+html:root #modal :is(.wt-day small.is-ot,.wt-sum .is-ot dd,.wt-hint .is-ot){color:#0b6bcb!important}
+html:root #modal .wt-day small.is-no{color:var(--muted)!important}
+html:root #modal .wt-hint b{font-weight:600}
 html:root[data-theme="dark"] #modal .wt-day small{color:#ffc07a!important}
+html:root[data-theme="dark"] #modal :is(.wt-day.is-full strong,.wt-hint .is-full){color:#5fd38d!important}
+html:root[data-theme="dark"] #modal :is(.wt-day small.is-ot,.wt-sum .is-ot dd,.wt-hint .is-ot){color:#7cb8ff!important}
+html:root[data-theme="dark"] #modal .wt-day small.is-no{color:var(--muted)!important}
 /* OT decided in the day row (owner 2026-12-24) */
 html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(1){width:9%}
 html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):is(:nth-child(2),:nth-child(3)){width:11%}
