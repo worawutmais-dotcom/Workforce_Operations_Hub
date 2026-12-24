@@ -6134,7 +6134,9 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null, as
   const earnItems=items.filter(i=>i.type==="earning"), dedItems=items.filter(i=>i.type!=="earning");
   const earnSum=round2(earnItems.reduce((t,i)=>t+Number(i.amount||0),0)), dedSum=round2(dedItems.reduce((t,i)=>t+Number(i.amount||0),0));
   const pureBase=round2(Number(l.baseGross||0)-earnSum);
-  const fullBase=round2(pureBase+attendDed);
+  const holDays=Number(l.holidayPayDays||l.breakdown?.holidayPayDays||0), holPay=round2(Number(l.holidayPay||l.breakdown?.holidayPay||0));
+  const workBase=round2(pureBase-holPay), fullBase=round2(workBase+attendDed);
+  const holRowHtml=holPay>0?`<tr><td>ค่าจ้างวันหยุด</td><td class="num">${fmtInt(holDays)} วัน</td><td class="num">${money(holPay)}</td></tr>`:"";
   const itemRowsHtml=earnItems.map(i=>`<tr><td>${esc(i.label||"รายการเพิ่ม")}</td><td class="num">1 รายการ</td><td class="num">${money(i.amount)}</td></tr>`).join("");
   const otherRest=round2(other-dedSum);
   const subRow=(label,amt)=>`<tr><td style="padding-left:26px;color:#7a2e1a">${label}</td><td class="num">—</td><td class="num" style="color:#7a2e1a">-${money(amt)}</td></tr>`;
@@ -6148,7 +6150,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null, as
       +(absenceDed?subRow(`หักขาดงาน${l.absentDays?` ${fmtInt(l.absentDays)} วัน`:""}`,absenceDed):"")
       +(lateAbsenceDeduction?subRow(`หักมาสาย ${fmtInt(l.lateMinutes||0)} นาที`,lateAbsenceDeduction):"")
       +(shortDed?subRow(`หักชั่วโมงไม่ครบ${l.shortfallMinutes?` ${hrs(l.shortfallMinutes)}`:""}`,shortDed):"")
-    : (pureBase>0||!earnItems.length?`<tr><td>ค่าแรงฐาน · ทำงาน ${fmtInt(l.workDays)} วัน (${hrs(l.regularMinutes)})${leaveTxt}</td><td class="num">${dayCount} วัน</td><td class="num">${money(pureBase)}</td></tr>`:""));
+    : (workBase>0||(!earnItems.length&&!holPay)?`<tr><td>ค่าแรงฐาน · ทำงาน ${fmtInt(l.workDays)} วัน (${hrs(l.regularMinutes)})${leaveTxt}</td><td class="num">${dayCount} วัน</td><td class="num">${money(workBase)}</td></tr>`:""));
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8">
     <title>${documentTitle} ${esc(employeeName)}</title>
     <style>${PRINT_FONTS}
@@ -6183,7 +6185,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null, as
       <div class="paysum"><div><span>วันทำงาน</span><b>${fmtInt(l.workDays)} วัน</b></div><div><span>ชั่วโมงปกติ</span><b>${hrs(l.regularMinutes)}</b></div><div><span>ล่วงเวลา (OT)</span><b>${Number(l.otMinutes||0)?hrs(l.otMinutes):"—"}</b></div></div>
       <table><thead><tr><th>รายการ</th><th class="num">จำนวน</th><th class="num">เงิน (บาท)</th></tr></thead>
         <tbody>
-          ${baseRowsHtml}${itemRowsHtml}
+          ${baseRowsHtml}${holRowHtml}${itemRowsHtml}
           <tr><td>เบี้ยขยัน</td><td class="num">—</td><td class="num">${money(l.attendanceBonus||0)}</td></tr>
           ${Number(l.otGross||0)?`<tr><td>ค่าล่วงเวลา (OT) · ${hrs(l.otMinutes)}</td><td class="num">${hrs(l.otMinutes)}</td><td class="num">${money(l.otGross)}</td></tr>`:""}
         </tbody></table>
@@ -6844,11 +6846,11 @@ async function loadHolidays(){
 function holidayDialog(){
   const body=el(`<div></div>`);
   body.append(field("วันที่", `<input id="hDate" type="date" value="${todayISO()}">`));
-  body.append(field("ชื่อวันหยุด", `<input id="hName" type="text" placeholder="เช่น วันปีใหม่">`));
+  body.append(field("ชื่อวันหยุด", `<input id="hName" type="text" placeholder="เช่น วันปีใหม่">`, "พนักงานรายวันได้ค่าจ้างวันนี้ 1 วัน · ถ้าตรงกับวันหยุดประจำสัปดาห์ ให้ใส่วันหยุดชดเชยแทน"));
   const ok=el(`<button class="btn ok">บันทึก</button>`), cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=closeModal;
   ok.onclick=()=>withBtn(ok, async ()=>{ const date=$("#hDate").value, name=$("#hName").value.trim()||"วันหยุด";
     if(!date){ toast("เลือกวันที่","bad"); return; }
-    try{ await api("admin_save_holiday",{date,name,reviewer:state.reviewer||"Admin"}); closeModal(); toast("บันทึกวันหยุดแล้ว","good"); loadHolidays(); }
+    try{ const d=await api("admin_save_holiday",{date,name,reviewer:state.reviewer||"Admin"}); closeModal(); toast(d?.message||"บันทึกวันหยุดแล้ว",d?.closed?"bad":"good"); loadHolidays(); }
     catch(err){ toast(err.message,"bad"); } });
   openModal("เพิ่มวันหยุด", body, [cancel, ok]);
 }
@@ -7328,7 +7330,7 @@ function prPeriods(group,set,today=todayISO()){
   }
   return out;
 }
-const prHasData=pv=>(pv.lines||[]).some(l=>Number(l.workDays||0)>0||Number(l.paidLeaveDays||0)>0||Number(l.regularMinutes||0)>0)||(pv.incompleteDays||[]).length>0;
+const prHasData=pv=>(pv.lines||[]).some(l=>Number(l.workDays||0)>0||Number(l.paidLeaveDays||0)>0||Number(l.holidayPayDays||0)>0||Number(l.regularMinutes||0)>0)||(pv.incompleteDays||[]).length>0;
 // Owner-only settings are not readable by managers and finance; the payroll
 // policy call returns the shift and pay-day fields every payroll role may see.
 async function prSettings(){
@@ -7505,6 +7507,8 @@ async function prDetail(r){
   const fresh=lines.flatMap(l=>{ const h=(rules[l.employeeId]?.history||[]).slice().sort((a,b)=>String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)));
     const i=h.findLastIndex(v=>v.effectiveFrom&&v.effectiveFrom>=r.start&&v.effectiveFrom<=r.end); return i<0?[]:[prName(l.employeeId)+" "+(i?wage(h[i-1])+" → ":"")+wage(h[i])]; });
   if(fresh.length&&r.state==="check") add({kind:"ack",yes:"ค่าจ้างถูกต้อง",key:["wage",r.group,r.start,r.end,...fresh].join("|"),text:"ค่าจ้างที่เริ่มใช้ในรอบนี้ "+fmtInt(fresh.length)+" คน · "+fresh.join(", ")});
+  const holOnly=r.state==="check"?lines.filter(l=>Number(l.holidayPayDays||0)&&!Number(l.workDays||0)&&!Number(l.paidLeaveDays||0)):[];
+  if(holOnly.length) add({kind:"ack",yes:"ยังทำงานอยู่",key:["holonly",r.group,r.start,r.end,...holOnly.map(l=>l.employeeId)].join("|"),text:"ไม่มีเวลาทำงานเลย "+fmtInt(holOnly.length)+" คน แต่ได้ค่าจ้างวันหยุด · "+holOnly.map(l=>prName(l.employeeId)+" "+fmtBaht(l.holidayPay)).join(", ")});
   const idle=r.group==="outsource"||r.state!=="check"?[]:(pv.noWork||[]);
   if(idle.length) add({kind:"ack",yes:"ไม่ได้มาทำงาน",key:["idle",r.group,r.start,r.end,...idle].join("|"),text:"ไม่มีเวลาทำงานเลย "+fmtInt(idle.length)+" คน จึงไม่มีสลิปรอบนี้ · "+idle.map(prName).join(", ")});
   (pv.strayAdjustments||[]).forEach(x=>add({kind:"ack",id:x.employeeId,yes:"รับทราบ",key:["stray",x.id,r.start,r.end].join("|"),text:(x.type==="earning"?"รายการเพิ่ม ":"รายการหัก ")+fmtBaht(x.amount)+(x.label?" ("+x.label+")":"")+" ตั้งไว้สำหรับ "+fmtDate(x.startDate)+" – "+fmtDate(x.endDate)+" จึงไม่ถูกคิดในรอบนี้"}));
@@ -7543,6 +7547,7 @@ function prAsk(x){
     diff:{q:"ยอดต่างจากรอบก่อนมาก ถูกต้องไหม?",tip:"ถ้าเหตุผลตรงกับที่รู้อยู่แล้ว กดยอดถูกต้องได้เลย"},
     zero:{q:"คนนี้ไม่ได้รับเงินรอบนี้ ถูกต้องไหม?",tip:""},
     wage:{q:"ค่าจ้างใหม่ในรอบนี้ถูกต้องไหม?",tip:"เทียบกับที่ตกลงไว้กับพนักงาน"},
+    holonly:{q:"คนเหล่านี้ยังทำงานกับร้านอยู่ไหม?",tip:"ถ้าลาออกแล้ว ให้ใส่วันทำงานวันสุดท้ายที่หน้าพนักงานก่อน"},
     idle:{q:"คนเหล่านี้ไม่ได้มาทำงานทั้งรอบจริงไหม?",tip:"ถ้ามาทำงาน ให้ไปเติมเวลาที่หน้าตรวจเวลาก่อน"},
     stray:{q:"รายการนี้อยู่นอกช่วงวันที่ รับทราบไหม?",tip:"ถ้าต้องคิดในรอบนี้ ให้แก้วันที่ในแบบละเอียด"},
     fin:{q:"ผู้จัดการยืนยันวันลา วันขาด และเวลาแล้วใช่ไหม?",tip:""}
@@ -7564,6 +7569,7 @@ function prNote(l){
   if(extra) n.push("รายการเพิ่ม "+fmtBaht(extra));
   if(Number(l.otMinutes||0)||Number(l.otGross||0)) n.push("OT "+fmtHours(l.otMinutes)+" "+fmtBaht(l.otGross)+(l.draftOtGrossOverride!=null?" (แก้เอง)":""));
   if(Number(l.attendanceBonus||0)) n.push("เบี้ยขยัน "+fmtBaht(l.attendanceBonus));
+  if(Number(l.holidayPayDays||0)) n.push("รวมค่าจ้างวันหยุด "+fmtInt(l.holidayPayDays)+" วัน "+fmtBaht(l.holidayPay));
   if(Number(l.paidLeaveDays||0)) n.push("ลาได้ค่าจ้าง "+fmtInt(l.paidLeaveDays)+" วัน");
   if(Number(l.absentDays||0)) n.push("หักขาด "+fmtInt(l.absentDays)+" วันแล้ว");
   if(Number(l.lateAbsenceDeduction||0)) n.push("สาย "+fmtInt(l.lateMinutes)+" นาที หัก "+fmtBaht(l.lateAbsenceDeduction)+" แล้ว");

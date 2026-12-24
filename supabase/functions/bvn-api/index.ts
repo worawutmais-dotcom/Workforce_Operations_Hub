@@ -493,7 +493,7 @@ async function advanceBlock(employeeId: string) {
 // What the payslip needs to explain base pay deductions (absence, lateness,
 // short hours) after the run is locked. Stored in payroll_lines.breakdown.
 function slipBreakdown(l: any) {
-  return { absentDays: l.absentDays || 0, absenceDeduction: round(num(l.absenceDeduction)), lateMinutes: Math.round(num(l.lateMinutes)), lateAbsenceDeduction: round(num(l.lateAbsenceDeduction)), shortfallMinutes: Math.round(num(l.shortfallMinutes)), shortfallDeduction: round(num(l.shortfallDeduction)), unpaidLeaveDays: l.unpaidLeaveDays || 0, paidLeaveDays: l.paidLeaveDays || 0, adjustmentItems: l.adjustmentItems || [], adjustmentEarnings: round(num(l.adjustmentEarnings)), adjustmentDeductions: round(num(l.adjustmentDeductions)), payBasis: l.payBasis || "", employmentType: l.employmentType || "employee", whtRate: l.whtRate ?? null, ...(l.prepaid ? { prepaid: l.prepaid } : {}) };
+  return { absentDays: l.absentDays || 0, absenceDeduction: round(num(l.absenceDeduction)), lateMinutes: Math.round(num(l.lateMinutes)), lateAbsenceDeduction: round(num(l.lateAbsenceDeduction)), shortfallMinutes: Math.round(num(l.shortfallMinutes)), shortfallDeduction: round(num(l.shortfallDeduction)), unpaidLeaveDays: l.unpaidLeaveDays || 0, paidLeaveDays: l.paidLeaveDays || 0, holidayPayDays: l.holidayPayDays || 0, holidayPay: round(num(l.holidayPay)), adjustmentItems: l.adjustmentItems || [], adjustmentEarnings: round(num(l.adjustmentEarnings)), adjustmentDeductions: round(num(l.adjustmentDeductions)), payBasis: l.payBasis || "", employmentType: l.employmentType || "employee", whtRate: l.whtRate ?? null, ...(l.prepaid ? { prepaid: l.prepaid } : {}) };
 }
 // Monthly staff paid every week (customer 2026-12-24). Settings key
 // "payweek:<id>" = first month (YYYY-MM) paid this way, "off" once stopped. The
@@ -878,6 +878,12 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   const holidayDays = new Set(Object.keys(holMult));
   // Real day-off holidays (a "กำหนด OT รายวัน" row only sets an OT rate).
   const offHolidays = new Set((holNameRes.data || []).filter((h: any) => String(h.name || "") !== "กำหนด OT รายวัน").map((h: any) => String(h.date)));
+  // Shop decision (2026-12-24): daily staff are paid one day's wage for every
+  // company holiday that falls on a workday, whether or not they come in.
+  // Coming in adds no second day's wage. Not outsource, hourly or monthly.
+  const outsourced = new Set((empRes.data || []).filter((e: any) => e.employment_type === "outsource").map((e: any) => e.employee_id));
+  const payWorkdays = new Set(String(settings.workdays || "1,2,3,4,5").split(",").map((x) => x.trim()));
+  const paidHoliday = (id: string, date: string, rule: any) => lc(rule?.pay_basis) === "daily" && !outsourced.has(id) && offHolidays.has(date) && payWorkdays.has(String(weekdayOf(date)));
   // Resignation: paid up to last_work_date in the period that contains it,
   // even after being deactivated; nothing in later periods.
   const lastDay: Record<string, string> = {};
@@ -954,13 +960,15 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     if (basis === "monthly" && shortfallPolicy === "deduct_wage") {
       shortDeductions.set(it.employeeId,(shortDeductions.get(it.employeeId)||0)+monthlyDaily(rule)*shortfall/std);
     }
-    if (isLate && basis !== "hourly" && shortfallPolicy !== "deduct_wage") {
+    // The holiday is paid in full anyway, so coming in late must not cost money.
+    const holidayWage = paidHoliday(it.employeeId, it.date, rule);
+    if (isLate && !holidayWage && basis !== "hourly" && shortfallPolicy !== "deduct_wage") {
       const minutesLate = checkInMinute - lateFrom;
       lateDeductions.set(it.employeeId,(lateDeductions.get(it.employeeId)||0)+minutesLate*(basis==="monthly"?monthlyDaily(rule):rate)/std);
     }
     if (basis === "daily") {
       const full = rate;
-      const dayPay = (shortfallPolicy === "deduct_wage" && shortfall > 0 && std > 0) ? rate * (workedReg / std) : rate;
+      const dayPay = (!holidayWage && shortfallPolicy === "deduct_wage" && shortfall > 0 && std > 0) ? rate * (workedReg / std) : rate;
       line.baseGross += dayPay;
       if (dayPay < full) line.shortfallDeduction += (full - dayPay);
     } else if (basis === "hourly") {
@@ -1080,6 +1088,19 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
       line.absenceDeduction = ded;
       line.baseGross -= ded;
     });
+  }
+  for (const id of Object.keys(ruleBy)) {
+    if (!activeEmp.has(id)) continue;
+    let days = 0, pay = 0;
+    for (const date of offHolidays) {
+      if (date < start || date > end) continue;
+      const active = rate(id, date);
+      if (!paidHoliday(id, date, active) || completeDaysByEmp[id]?.has(date) || (lastDay[id] && date > lastDay[id])) continue;
+      days += 1; pay += num(active.base_rate);
+    }
+    if (!days) continue;
+    const line = result[id] ||= { employeeId: id, regularMinutes: 0, workDays: 0, otMinutes: 0, baseGross: 0, otGross: 0, shortfallMinutes: 0, shortDays: 0, shortfallDeduction: 0, otTrimmedMinutes: 0, lateDays: 0, lateAbsenceDays: 0, lateAbsenceDeduction: 0 };
+    line.baseGross += pay; line.holidayPay = round(pay); line.holidayPayDays = days;
   }
   const issues: {employeeId:string, message:string}[] = [];
   const flag = (employeeId:string, message:string) => issues.push({employeeId,message});
@@ -1266,6 +1287,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     const adjustmentDeductions = round(num(line.adjustment_deductions));
     // A manual base override replaces base pay only (QA 2026-12-21); listed
     // extra items stay on top so the slip rows always add up to the gross.
+    if (draft.base_gross_override != null) { line.holidayPay = 0; line.holidayPayDays = 0; }
     const baseGross = round((draft.base_gross_override != null ? num(draft.base_gross_override) : line.baseGross) + adjustmentEarnings);
     const otGross = draft.ot_gross_override != null ? round(num(draft.ot_gross_override)) : round(line.otGross);
     const attendanceBonus = bonuses.get(line.employeeId) || 0;
@@ -1817,7 +1839,9 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const row: any = { date, name: String(p.name || "วันหยุด") };
     if (p.multiplier !== undefined && p.multiplier !== null && p.multiplier !== "") row.multiplier = Math.max(0, num(p.multiplier));
     await db.from("holidays").upsert(row, { onConflict: "date" });
-    audit(a.display_name, "holiday_saved", date, String(p.name || "") + (row.multiplier ? " ×" + row.multiplier : "")); return reply(true, "บันทึกวันหยุดแล้ว");
+    audit(a.display_name, "holiday_saved", date, String(p.name || "") + (row.multiplier ? " ×" + row.multiplier : "")); const { data: closed } = await db.from("payroll_periods").select("payroll_id").eq("status", "locked").lte("start_date", date).gte("end_date", date);
+    const message = closed?.length ? `บันทึกวันหยุดแล้ว แต่งวด ${closed.map((r: any) => r.payroll_id).join(", ")} ปิดไปแล้ว ยอดงวดนั้นไม่เปลี่ยน` : "บันทึกวันหยุดแล้ว";
+    return reply(true, message, { message, closed: !!closed?.length });
   },
   async admin_delete_holiday(p) { const a = await verify(p.adminToken, ["owner"]); await db.from("holidays").delete().eq("date", String(p.date || "")); audit(a.display_name, "holiday_deleted", String(p.date || "")); return reply(true, "ลบวันหยุดแล้ว"); },
   // Read-only impact preview (separate action so an older deploy rejects it
@@ -3151,7 +3175,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
         workDays: L.work_days || 0, regularMinutes: L.regular_minutes || 0, otMinutes: L.ot_minutes || 0, baseGross: num(L.base_gross), otGross: num(L.ot_gross), attendanceBonus: num(L.attendance_bonus),
         grossPay: num(L.gross_pay), sso: num(L.sso), wht: num(L.wht), advanceDeduction: num(L.advance_deduction), otherDeduction: num(L.other_deduction), netPay: num(L.net_pay),
         absentDays: b.absentDays || 0, absenceDeduction: num(b.absenceDeduction), lateMinutes: b.lateMinutes || 0, lateDeduction: num(b.lateAbsenceDeduction), paidLeaveDays: b.paidLeaveDays || 0,
-        items: (b.adjustmentItems || []).map((i: any) => ({ type: i.type, label: i.label, amount: num(i.amount) })), outsource: b.employmentType === "outsource", whtRate: b.whtRate ?? null };
+        items: [...(num(b.holidayPay) > 0 ? [{ type: "earning", reason: "", label: `ค่าจ้างวันหยุด ${b.holidayPayDays} วัน`, amount: b.holidayPay }] : []), ...(b.adjustmentItems || [])].map((i: any) => ({ type: i.type, label: i.label, amount: num(i.amount) })), outsource: b.employmentType === "outsource", whtRate: b.whtRate ?? null };
     });
     return reply(true, "ok", { payslips });
   },

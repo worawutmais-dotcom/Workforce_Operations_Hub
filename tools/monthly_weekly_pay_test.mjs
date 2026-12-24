@@ -80,3 +80,22 @@ assert.deepEqual((await api.previewPayroll('2026-12-01', '2026-12-27', [], {}, '
 today = '2027-01-04'; setup({ until: '2026-12-01', sent: w }); records.employees[0].status = 'inactive'; records.attendance_log = [];
 assert.match((await api.previewPayroll('2026-12-01', '2026-12-31', [], {}, 'monthly')).reviewIssues[0].message, /โอนเงินเดือนนี้ไปแล้ว 8,000 บาท/);
 console.log('money guard tests passed');
+
+// Shop decision 2026-12-24: daily staff get one day's wage for a company holiday
+// on a workday; coming in adds nothing; Sundays, leavers and outsource get none.
+const dailyWeek = async ({ came = [], last = null, type = 'employee', hol = ['2026-12-10'] } = {}) => {
+  today = '2026-12-14'; setup({ until: '2026-12-12', off: hol.filter((d) => !came.includes(d)), plan: '' });
+  Object.assign(records.employees[0], { employment_type: type, last_work_date: last });
+  Object.assign(records.payroll_rules[0], { pay_basis: 'daily', base_rate: 500 });
+  if (last) records.attendance_log = records.attendance_log.filter((r) => r.event_time.slice(0, 10) <= last);
+  records.holidays = hol.map((date) => ({ date, name: 'หยุด' }));
+  const l = (await api.previewPayroll('2026-12-07', '2026-12-13', [], {}, type === 'outsource' ? 'outsource' : 'daily')).lines[0];
+  delete records.holidays;
+  return [l.baseGross, l.holidayPayDays || 0, l.holidayPay || 0];
+};
+assert.deepEqual(await dailyWeek(), [3000, 1, 500]);
+assert.deepEqual(await dailyWeek({ came: ['2026-12-10'] }), [3000, 0, 0]);
+assert.deepEqual(await dailyWeek({ hol: ['2026-12-13'] }), [3000, 0, 0]);
+assert.deepEqual(await dailyWeek({ last: '2026-12-09' }), [1500, 0, 0]);
+assert.deepEqual(await dailyWeek({ type: 'outsource' }), [2500, 0, 0]);
+console.log('daily holiday pay tests passed');
