@@ -4,8 +4,18 @@
     {
       "name": "admin-console",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["tools/static_server.mjs"],
+      "runtimeArgs": [
+        "tools/static_server.mjs"
+      ],
       "port": 18799
+    },
+    {
+      "name": "trial-shop",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/trial_shop/server.mjs"
+      ],
+      "port": 18803
     }
   ]
 }
