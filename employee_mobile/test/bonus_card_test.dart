@@ -22,7 +22,7 @@ void main() {
     return tester.getSize(find.byType(BonusCard)).height;
   }
 
-  testWidgets('every level shows its amount and the next step, compactly', (
+  testWidgets('every level shows the next step and no money, compactly', (
     tester,
   ) async {
     for (var level = 1; level <= 4; level++) {
@@ -36,12 +36,13 @@ void main() {
       // is measured where the note still fits on one line.
       final height = await show(tester, bonus, width: 780);
       expect(find.text('LV$level'), findsOneWidget);
-      expect(find.text('฿${200 + 100 * level}'), findsOneWidget);
+      expect(find.textContaining('฿'), findsNothing);
+      expect(find.bySemanticsLabel('ระดับ $level จาก 4'), findsOneWidget);
       expect(
         find.text(
           level == 4
               ? 'ระดับสูงสุดแล้ว รักษาไว้นะ'
-              : 'ครบเดือนหน้า ได้ LV${level + 1} ฿${300 + 100 * level}',
+              : 'ครบเดือนหน้า ขึ้นเป็น LV${level + 1}',
         ),
         findsOneWidget,
       );
@@ -53,7 +54,7 @@ void main() {
     tester,
   ) async {
     await show(tester, {'level': 0, 'amount': 0, 'status': 'late'});
-    expect(find.text('฿0'), findsOneWidget);
+    expect(find.textContaining('฿'), findsNothing);
     expect(find.textContaining('มาสาย'), findsOneWidget);
     await show(tester, {'level': 0, 'amount': 0, 'status': 'absent'});
     expect(find.textContaining('ขาดงาน'), findsOneWidget);

@@ -1165,6 +1165,7 @@ String thaiBaht(num v) {
 
 /// Bonus card on the home page (owner chose the metal card, 2026-12-24).
 /// Colours follow the level: gold, silver, bronze, green, grey.
+/// No money on this card (owner 2026-12-24): it shows the level only.
 class BonusCard extends StatelessWidget {
   const BonusCard(this.bonus, {super.key});
   final Map<String, dynamic> bonus;
@@ -1180,15 +1181,14 @@ class BonusCard extends StatelessWidget {
       'absent' => 'เดือนนี้ขาดงาน · เดือนหน้าเริ่มใหม่',
       _ when level >= 4 => 'ระดับสูงสุดแล้ว รักษาไว้นะ',
       _ when level > 0 =>
-        'ครบเดือนหน้า ได้ LV${level + 1} ฿${200 + 100 * (level + 1)}',
-      _ => 'ไม่สาย ไม่ขาดทั้งเดือน ได้ ฿300',
+        'ครบเดือนหน้า ขึ้นเป็น LV${level + 1}',
+      _ => 'ไม่สาย ไม่ขาดทั้งเดือน ได้ LV1',
     };
   }
 
   @override
   Widget build(BuildContext context) {
     final level = (bonus['level'] as num?)?.toInt() ?? 0;
-    final waiting = bonus['status'] == 'waiting';
     final (hi, mid, lo, edge, ink) = switch (level) {
       4 => (0xfffff0b0, 0xfff6bf34, 0xffd9980f, 0xff8a5200, 0xff432800),
       3 => (0xffffffff, 0xffc3cedb, 0xff97a6b8, 0xff5c6b7f, 0xff1f2e41),
@@ -1298,31 +1298,26 @@ class BonusCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        if (level > 0 && !waiting)
-                          Text(
-                            'ประมาณ',
-                            style: TextStyle(
-                              color: color,
-                              fontSize: 11,
-                              height: 1.1,
-                              fontWeight: FontWeight.w500,
+                    Semantics(
+                      label: 'ระดับ $level จาก 4',
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (var step = 1; step <= 4; step++)
+                            Container(
+                              width: 9,
+                              height: 8.0 + step * 6,
+                              margin: const EdgeInsets.only(left: 4),
+                              decoration: BoxDecoration(
+                                color: color.withValues(
+                                  alpha: step <= level ? 1 : .22,
+                                ),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
                             ),
-                          ),
-                        Text(
-                          waiting ? '฿–' : '฿${bonus['amount'] ?? 0}',
-                          style: TextStyle(
-                            color: color,
-                            fontSize: 22,
-                            height: 1.2,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -.3,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
