@@ -5790,3 +5790,7 @@ html:root[data-theme="dark"] #app #page-owner #pmDetail .ot-in .ot-no{color:#ffa
   html:root #app #page-owner #pmDetail .ot-in .btn{min-height:40px;padding:6px 12px}
 }
 .typed-secret{-webkit-text-security:disc}
+.pay-gap{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+html:root #app #page-owner #pmDetail .pm-ts-st{white-space:nowrap;padding-inline:8px}
+html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(6){width:14%}
+html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(7){width:11%}

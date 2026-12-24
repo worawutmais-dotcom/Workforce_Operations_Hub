@@ -109,7 +109,7 @@ assert.match(src, /p_issuer_snapshot: \{ \.\.\.Object\.fromEntries\([^\n]*!\/\^\
   const ui = new Function('api', `const state={},esc=String,fmtHours=(m)=>m/60+' h',canEditRecords=()=>true,empShift=()=>({shift_end:'17:00'}),pmHM=(t)=>{const [h,m]=String(t||'').split(':');return (+h||0)*60+(+m||0)};
 ${cut('function otActualNote', '// OT queue')}${cut('function reviewOvertime', 'function reviewRequests')}${cut('function otLimit', 'function pmBindOt')}return {otCellHtml,otDecide};`)(async (...x) => calls.push(x));
   const m = { e: { id: 'B' }, pl: {}, otLoaded: true, settings: {} }, d = { employeeId: 'B', date: '2027-01-12', checkIn: '09:00', checkOut: '18:40', status: 'complete' };
-  const cell = (reqs, over = {}, day = d) => { const c = { d: day, iso: '2027-01-12', dn: 12, plan: 0, otReqs: reqs, otLabel: '—', dayOff: !!over.dayOff }; return ui.otCellHtml({ ...m, ...over, cells: [c] }, c, true); };
+  const cell = (reqs, over = {}, day = d) => { const c = { d: day, iso: '2027-01-12', dn: 12, plan: 0, otReqs: reqs, otLabel: '—', dayOff: !!over.dayOff, noPay: !!over.noPay }; return ui.otCellHtml({ ...m, ...over, cells: [c] }, c, true); };
   const req = (status, requestedMinutes = 60) => ({ requestId: 'q', workDate: '2027-01-12', status, requestedMinutes, reason: 'r' });
   assert.match(cell([req('pending')]), /data-ot-yes="q".*data-ot-no="q"/);
   assert.doesNotMatch(cell([req('pending')], { pl: { lockedId: 'P' } }), /<button/);
@@ -119,6 +119,7 @@ ${cut('function otActualNote', '// OT queue')}${cut('function reviewOvertime', '
   assert.doesNotMatch(cell([req('pending')], {}, { ...d, checkOut: '17:20' }), /data-ot-yes/, 'the server refuses OT nobody worked');
   assert.doesNotMatch(cell([req('pending')], {}, { ...d, checkOut: '' }), /data-ot-yes/);
   assert.match(cell([req('pending', 180)], { dayOff: true }), /data-ot-yes="q">อนุมัติ</, 'a day off counts the whole stay');
+  assert.doesNotMatch(cell([req('pending')], { noPay: true }), /data-ot-yes/, 'no approval before pay starts');
   assert.match(cell([req('rejected')]), /ไม่อนุมัติ.*data-ot-add="60"/, 'a refusal can be changed');
   assert.match(cell([]), /data-ot-add="60"/, 'work past the shift without a request can be given');
   await ui.otDecide(req('pending', 90), true, 60);
