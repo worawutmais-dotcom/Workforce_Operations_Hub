@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-jj+0HPHlaNgDz9uqJfY1kJ1V9o+4NX7jwoiYVTrmv4A=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-LZJVBIaHDcGsN6aOoIKnLBMXJeH/JfUZ77fwYHuFECk=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5814,6 +5814,11 @@ html:root #app #page-owner #pmDetail .pm-ts-table-wrap{max-height:none!important
 .ot-days{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .ot-days button{min-height:32px;padding:3px 10px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
 @media(max-width:700px){.ot-days button{min-height:40px}}
+.ob-since{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ob-since button{display:flex;flex-direction:column;gap:2px;text-align:left;padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.ob-since small{font-size:14px;color:var(--muted)}
+.ob-since button[aria-pressed=true]{border-color:#006d60;box-shadow:inset 0 0 0 1px #006d60}
+@media(max-width:560px){.ob-since{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -7981,7 +7986,11 @@ async function employeeOnboardingDialog(){
   };
   const showPay=()=>{
     const body=el(`<div><div class="flow-steps"><span class="step"><span class="n">1</span>ชื่อและประเภท</span><span class="line"></span><span class="step"><span class="n">2</span>ค่าจ้าง</span></div><p class="ob-who"><b>${esc(draft.name)}</b> · ${({daily:"รายวัน",monthly:"รายเดือน",outsource:"ผู้รับเหมา"})[draft.kind]}</p></div>`);
-    const grid=el(`<div class="grid2"></div>`); grid.append(field("ค่าจ้าง",`<input id="obRate" type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(draft.baseRate)}">`,`<span id="obRateHelp"></span>`),field("วันเริ่มงาน",`<input id="obEff" type="date" value="${esc(draft.effectiveFrom||todayISO())}">`,"เริ่มคิดค่าจ้างตั้งแต่วันนี้")); body.append(grid);
+    const grid=el(`<div class="grid2"></div>`); grid.append(field("ค่าจ้าง",`<input id="obRate" type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(draft.baseRate)}">`,`<span id="obRateHelp"></span>`),field("คิดค่าจ้างตั้งแต่วันที่",`<input id="obEff" type="date" value="${esc(draft.effectiveFrom||"")}">`,"เวลาทำงานก่อนวันนี้จะไม่ได้เงิน"));
+    const since=el(`<div class="field"><span>พนักงานคนนี้</span><div class="ob-since" id="obSince" role="group" aria-label="เริ่มงานเมื่อไร"><button type="button" data-since="old"><b>ทำงานอยู่ก่อนแล้ว</b><small>คิดตั้งแต่ต้นเดือนนี้ ลงเวลาย้อนหลังได้</small></button><button type="button" data-since="new"><b>เพิ่งเริ่มงาน</b><small>คิดตั้งแต่วันนี้ หรือเลือกวันเอง</small></button></div></div>`);
+    const mark=()=>since.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.since===draft.since)));
+    since.querySelectorAll("button").forEach(b=>b.onclick=()=>{ draft.since=b.dataset.since; $("#obEff").value=draft.since==="old"?todayISO().slice(0,8)+"01":todayISO(); mark(); }); mark();
+    body.append(since,grid);
     if(draft.kind!=="outsource") body.append(ssoTick("obSso",draft.sso));
     const more=el(`<details class="ob-more"><summary><span>เวลาทำงานและ OT</span> <span class="sub" id="obPayPreview"></span></summary></details>`), adv=el(`<div class="grid2"></div>`);
     adv.append(field("เวลาเข้างาน",`<input id="obIn" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(draft.shIn||"")}">`,"เว้นว่าง = เวลาร้าน"),field("เวลาเลิกงาน",`<input id="obOut" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(draft.shOut||"")}">`,"เว้นว่าง = เวลาร้าน"),field("คิดค่าจ้างแบบ",`<select id="obBasis">${draft.kind==="monthly"?'<option value="monthly">รายเดือน</option>':`<option value="daily">รายวัน</option><option value="hourly">รายชั่วโมง</option>${draft.kind==="outsource"?'<option value="monthly">รายเดือน</option>':""}`}</select>`),field("ชั่วโมงทำงานต่อวัน",`<input id="obHours" type="number" min="1" max="24" step="0.5" value="${esc(draft.standardHours)}">`),field("ค่า OT กี่เท่า",`<input id="obOtMul" type="number" min="1" step="0.25" value="${esc(draft.otMultiplier)}">`),field("วันที่ใช้หารเงินเดือน",`<input id="obDays" type="number" min="1" max="31" step="1" value="${esc(draft.daysPerMonth)}">`));
@@ -7992,7 +8001,7 @@ async function employeeOnboardingDialog(){
       const baseRate=Number($("#obRate").value), standardHours=Number($("#obHours").value), otMultiplier=Number($("#obOtMul").value), daysPerMonth=Number($("#obDays").value);
       if(!Number.isFinite(baseRate)||baseRate<=0){fieldBad("#obRate","อัตราค่าจ้างต้องมากกว่า 0 บาท");return;}
       if(!Number.isFinite(standardHours)||standardHours<=0){fieldBad("#obHours","ชั่วโมงทำงานต่อวันต้องมากกว่า 0");return;}
-      const effectiveFrom=$("#obEff").value; if(!effectiveFrom){fieldBad("#obEff","เลือกวันที่เริ่มงาน");return;}
+      const effectiveFrom=$("#obEff").value; if(!effectiveFrom){fieldBad("#obEff","เลือกว่าทำงานอยู่ก่อนแล้ว หรือเพิ่งเริ่มงาน");return;}
       const shIn=$("#obIn").value.trim(), shOut=$("#obOut").value.trim();
       if((shIn||shOut)&&!(/^\d{2}:\d{2}$/.test(shIn)&&/^\d{2}:\d{2}$/.test(shOut)&&shOut>shIn)){fieldBad("#obOut","กรอกเวลาเข้าและเลิกงานให้ครบ และเลิกหลังเข้าในวันเดียวกัน");return;}
       { const warn=rateLooksWrong($("#obBasis").value,baseRate); if(warn&&!confirm(warn)) return; }
@@ -10813,8 +10822,10 @@ function otLimit(m,c){
   const from=c.dayOff?0:pmHM(empShift(m.settings||{},m.e.id,c.iso).shift_end||"17:00");
   return Math.max(0,pmHM(c.d.checkOut)-Math.max(pmHM(c.d.checkIn),from));
 }
+// One dated rate only: moving its start earlier keeps the same pay.
+function payFixable(m){ return !!m.rule?.hasRule&&m.rule.history?.length===1&&allowedPages().includes("payrules"); }
 function otGive(m,x){
-  const c=m.cells.find(d=>d.iso===x.workDate); if(!c||c.noPay) return 0;
+  const c=m.cells.find(d=>d.iso===x.workDate); if(!c||c.noPay&&!payFixable(m)) return 0;
   const used=c.otReqs.filter(q=>q.status==="approved").reduce((n,q)=>n+Number(q.requestedMinutes||0),0);
   return otRoundMin(Math.min(Number(x.requestedMinutes)||0,otLimit(m,c)-used),m.settings?.ot_rounding||"hour");
 }
@@ -10825,13 +10836,13 @@ function otCellHtml(m,c,canEdit){
   const refused=shown.length&&shown[0].status==="rejected";
   if(!shown.length||refused){
     const v=reviewOvertime(c.d,m.settings||{},null), extra=v.check?otRoundMin(pmHM(out)-pmHM(empShift(m.settings||{},m.e.id,c.iso).shift_end||"17:00"),mode):0;
-    if(refused) return `<span class="ot-in"><span class="ot-done no">ไม่อนุมัติ${plan}</span>${live&&canEdit&&extra&&!c.noPay?`<button type="button" class="btn sub sm" data-ot-add="${extra}">เปลี่ยนเป็นให้ ${fmtHours(extra)}</button>`:""}</span>`;
-    return m.otLoaded&&live&&canEdit&&extra&&!c.noPay?`<span class="ot-in"><span>${esc(v.label)}${plan}</span><button type="button" class="btn ok sm" data-ot-add="${extra}">ให้ ${fmtHours(extra)}</button></span>`:esc(c.otLabel)+plan;
+    if(refused) return `<span class="ot-in"><span class="ot-done no">ไม่อนุมัติ${plan}</span>${live&&canEdit&&extra&&(!c.noPay||payFixable(m))?`<button type="button" class="btn sub sm" data-ot-add="${extra}">เปลี่ยนเป็นให้ ${fmtHours(extra)}</button>`:""}</span>`;
+    return m.otLoaded&&live&&canEdit&&extra&&(!c.noPay||payFixable(m))?`<span class="ot-in"><span>${esc(v.label)}${plan}</span><button type="button" class="btn ok sm" data-ot-add="${extra}">ให้ ${fmtHours(extra)}</button></span>`:esc(c.otLabel)+plan;
   }
   return shown.map(x=>{ const more=menu?`<button type="button" class="row-menu-btn" data-ot-more="${esc(x.requestId)}" aria-label="แก้ไขหรือลบ OT วันที่ ${c.dn}">⋯</button>`:"";
     if(x.status!=="pending") return `<span class="ot-in"><span class="ot-done ${x.status==="approved"?"yes":"no"}">${x.status==="approved"?"อนุมัติแล้ว "+fmtHours(x.requestedMinutes):"ไม่อนุมัติ"}${plan}</span>${more}</span>`;
-    const give=c.noPay?0:otGive(m,x), real=otLimit(m,c);
-    const note=c.noPay?'<div class="ot-warn">ค่าจ้างยังไม่เริ่มในวันนี้ · แก้วันเริ่มค่าจ้างด้านบนก่อน</div>':!c.d?.checkIn||!out?'<div class="ot-warn">ใส่เวลาเข้า–ออกก่อนจึงอนุมัติได้</div>':give>=x.requestedMinutes?"":`<div class="ot-warn">${c.dayOff?"อยู่จริง":"เลยเวลาเลิกงานจริง"} ${real<60?real+" นาที":fmtHours(real)}${give?"":" · ให้ OT ไม่ได้"}</div>`;
+    const give=otGive(m,x), real=otLimit(m,c);
+    const note=c.noPay&&!give&&real>=60?'<div class="ot-warn">ค่าจ้างยังไม่เริ่มในวันนี้ · แก้วันเริ่มค่าจ้างด้านบนก่อน</div>':!c.d?.checkIn||!out?'<div class="ot-warn">ใส่เวลาเข้า–ออกก่อนจึงอนุมัติได้</div>':give>=x.requestedMinutes?"":`<div class="ot-warn">${c.dayOff?"อยู่จริง":"เลยเวลาเลิกงานจริง"} ${real<60?real+" นาที":fmtHours(real)}${give?"":" · ให้ OT ไม่ได้"}</div>`;
     return `<span class="ot-in"><span title="${esc(x.reason||"")}">ขอ <b>${fmtHours(x.requestedMinutes)}</b>${plan}</span>${live?`${give?`<button type="button" class="btn ok sm" data-ot-yes="${esc(x.requestId)}">อนุมัติ${give!==x.requestedMinutes?" "+fmtHours(give):""}</button>`:""}<button type="button" class="btn sub sm ot-no" data-ot-no="${esc(x.requestId)}">ไม่อนุมัติ</button>`:""}${more}</span>${note}`;
   }).join("");
 }
@@ -10843,8 +10854,10 @@ async function otDecide(x,yes,give){
 }
 function pmBindOt(host,m){
   const all=m.cells.flatMap(c=>c.otReqs||[]), find=id=>all.find(x=>x.requestId===id);
-  const run=(b,work,msg)=>{
+  const run=async(b,work,msg,days=[])=>{
     if(pmDirty()) return toast("บันทึกเวลาที่แก้ไว้ก่อน","bad");
+    // Pay not started on that day yet: settle the start date first, then go on.
+    if(m.cells.some(c=>c.noPay&&days.includes(c.iso))&&!await startPayEarlier(m)) return;
     const cell=b.closest("td,.pm-ot-pending"), group=[...cell.querySelectorAll("button")];
     group.forEach(x=>x.disabled=true);
     return withBtn(b,async()=>{ let ok=false;
@@ -10854,11 +10867,11 @@ function pmBindOt(host,m){
       if(!ok) group.forEach(x=>x.disabled=false);
     });
   };
-  host.querySelectorAll("[data-ot-yes]").forEach(b=>b.onclick=()=>{ const x=find(b.dataset.otYes); return run(b,()=>otDecide(x,true,otGive(m,x)),"อนุมัติ OT "+fmtDate(x.workDate)+" แล้ว"); });
+  host.querySelectorAll("[data-ot-yes]").forEach(b=>b.onclick=()=>{ const x=find(b.dataset.otYes); return run(b,()=>otDecide(x,true,otGive(m,x)),"อนุมัติ OT "+fmtDate(x.workDate)+" แล้ว",[x.workDate]); });
   host.querySelectorAll("[data-ot-no]").forEach(b=>b.onclick=()=>{ const x=find(b.dataset.otNo); return run(b,()=>otDecide(x,false),"ไม่อนุมัติ OT "+fmtDate(x.workDate)); });
   host.querySelectorAll("[data-ot-add]").forEach(b=>b.onclick=()=>{ const iso=b.closest("[data-iso]").dataset.iso, give=+b.dataset.otAdd;
     return run(b,async()=>{ await api("admin_add_overtime",{employeeId:m.e.id,workDate:iso,requestedMinutes:give,reason:"เกินกะ · ผู้ดูแลให้ OT",reviewer:state.reviewer||"Admin"});
-      const q=(await pendingOtFor(m.e.id,iso,iso))[0]; if(q) await otDecide(q,true,give); },"ให้ OT "+fmtDate(iso)+" แล้ว"); });
+      const q=(await pendingOtFor(m.e.id,iso,iso))[0]; if(q) await otDecide(q,true,give); },"ให้ OT "+fmtDate(iso)+" แล้ว",[iso]); });
   host.querySelectorAll("[data-ot-more]").forEach(b=>b.onclick=()=>{ const q=b.getBoundingClientRect(); openRowMenu(q.left,q.bottom+4,recordMenu("ot",b.dataset.otMore,()=>softReload())); });
   const pending=m.pl.lockedId?[]:all.filter(x=>x.status==="pending"), can=pending.filter(x=>otGive(m,x)>0);
   if(!pending.length) return;
@@ -10867,7 +10880,7 @@ function pmBindOt(host,m){
   bar.querySelectorAll("[data-ot-day]").forEach(d=>d.onclick=()=>{ const row=host.querySelector(`.pm-ts-row[data-iso="${d.dataset.otDay}"]`); if(!row) return;
     host.querySelectorAll(".pm-ts-row.is-open").forEach(x=>x.classList.remove("is-open")); row.classList.add("is-open"); row.scrollIntoView({block:"center",behavior:"smooth"}); });
   const b=bar.querySelector(".btn");
-  if(b) b.onclick=()=>table?run(b,async()=>{ for(const x of can) await otDecide(x,true,otGive(m,x)); },`อนุมัติ OT ${fmtInt(can.length)} วันแล้ว`):pmShowOt(m.e.id);
+  if(b) b.onclick=()=>table?run(b,async()=>{ for(const x of can) await otDecide(x,true,otGive(m,x)); },`อนุมัติ OT ${fmtInt(can.length)} วันแล้ว`,can.map(x=>x.workDate)):pmShowOt(m.e.id);
   host.querySelector(".pm-detail-head")?.after(bar);
 }
 // Clock times before the first pay date earn nothing and block the round. Say so
@@ -10876,19 +10889,33 @@ function payGap(m){ return m.pl.lockedId||!m.rule?.history?.length?[]:m.cells.fi
 function payGapHtml(m){
   const gap=payGap(m); if(!gap.length) return "";
   const first=m.rule.history.map(v=>v.effectiveFrom||"").sort()[0];
-  return `<div class="notice amber pay-gap" role="alert"><span><b>มาทำงาน ${fmtInt(gap.length)} วันที่ยังไม่ได้คิดเงิน</b><br>ลงเวลาตั้งแต่ ${fmtDate(gap[0].iso)} แต่ตั้งค่าจ้างให้เริ่ม ${fmtDate(first)}</span>${allowedPages().includes("payrules")?`<button type="button" class="btn sm" id="payGapFix">ให้ค่าจ้างเริ่ม ${fmtDate(gap[0].iso)}</button>`:"<span>แจ้งเจ้าของร้านให้แก้วันเริ่มค่าจ้าง</span>"}</div>`;
+  return `<div class="notice amber pay-gap" role="alert"><span><b>มาทำงาน ${fmtInt(gap.length)} วันที่ยังไม่ได้คิดเงิน</b><br>ลงเวลาตั้งแต่ ${fmtDate(gap[0].iso)} แต่ตั้งค่าจ้างให้เริ่ม ${fmtDate(first)}</span>${allowedPages().includes("payrules")?`<button type="button" class="btn sm" id="payGapFix">แก้วันเริ่มค่าจ้าง</button>`:"<span>แจ้งเจ้าของร้านให้แก้วันเริ่มค่าจ้าง</span>"}</div>`;
+}
+// Ask since when this person's pay counts, then save the same rate from there.
+// Resolves true once saved, false when cancelled.
+function startPayEarlier(m){
+  const r=m.rule, from=payGap(m)[0]?.iso; if(!from) return Promise.resolve(true);
+  const first=from.slice(0,8)+"01", unit={monthly:"เดือน",daily:"วัน",hourly:"ชั่วโมง"}[r.payBasis]||"";
+  return new Promise(done=>{
+    let ok=false;
+    const body=el(`<div><p style="margin:0 0 10px;line-height:1.6"><b>${esc(m.e.name||m.e.id)}</b> มีเวลาทำงานตั้งแต่ ${fmtDate(from)} แต่ค่าจ้างเริ่ม ${fmtDate(r.history[0].effectiveFrom)}<br>ให้คิดค่าจ้าง <b>${fmtBaht(r.baseRate)} / ${unit}</b> ตั้งแต่วันไหน</p></div>`);
+    const save=(iso,b)=>withBtn(b,async()=>{ try{
+      await api("admin_upsert_pay_rule",{employeeId:r.employeeId,payBasis:r.payBasis,baseRate:r.baseRate,standardHours:r.standardHours,otEnabled:r.otEnabled,otMultiplier:r.otMultiplier,otHourlyRate:r.otHourlyRate||0,premiumDate:r.premiumDate,premiumMultiplier:r.premiumMultiplier,otherDeduction:r.otherDeduction,daysPerMonth:r.daysPerMonth,effectiveFrom:iso,updatedBy:state.reviewer||"Admin"});
+      ok=true; clearApiReadCache(); closeModal(); toast("ค่าจ้างเริ่ม "+fmtDate(iso)+" แล้ว","good");
+    }catch(err){ toast(err.message,"bad"); } });
+    const old=el(`<button class="btn">ทำงานมาก่อนแล้ว · เริ่ม ${fmtDate(first)}</button>`); old.onclick=()=>save(first,old);
+    const cancel=el('<button class="btn sub">ยกเลิก</button>'); cancel.onclick=closeModal;
+    const foot=[cancel];
+    if(first!==from){ const fresh=el(`<button class="btn sub">เพิ่งเริ่มงาน ${fmtDate(from)}</button>`); fresh.onclick=()=>save(from,fresh); foot.push(fresh); }
+    openModal("ค่าจ้างเริ่มวันไหน",body,[...foot,old]);
+    modalCloseHook=()=>done(ok);
+  });
 }
 async function fixPayGap(m){
   if(pmDirty()) return toast("บันทึกเวลาที่แก้ไว้ก่อน","bad");
-  const r=m.rule, from=payGap(m)[0]?.iso; if(!from) return;
   // More than one rate on file: which one applied then is the owner's call.
-  if(r.history.length>1||!r.hasRule){ payRuleDialog(r); const eff=$("#rEff"); if(eff) eff.value=from; return; }
-  const unit={monthly:"เดือน",daily:"วัน",hourly:"ชั่วโมง"}[r.payBasis]||"";
-  if(!await confirmDialog("แก้วันเริ่มค่าจ้าง",`<b>${esc(m.e.name||m.e.id)}</b> ค่าจ้าง <b>${fmtBaht(r.baseRate)} / ${unit}</b><br>ให้เริ่มคิดตั้งแต่ <b>${fmtDate(from)}</b> · อัตราเท่าเดิม`,{okText:"เริ่ม "+fmtDate(from)})) return;
-  try{
-    await api("admin_upsert_pay_rule",{employeeId:r.employeeId,payBasis:r.payBasis,baseRate:r.baseRate,standardHours:r.standardHours,otEnabled:r.otEnabled,otMultiplier:r.otMultiplier,otHourlyRate:r.otHourlyRate||0,premiumDate:r.premiumDate,premiumMultiplier:r.premiumMultiplier,otherDeduction:r.otherDeduction,daysPerMonth:r.daysPerMonth,effectiveFrom:from,updatedBy:state.reviewer||"Admin"});
-    clearApiReadCache(); toast("ค่าจ้างเริ่ม "+fmtDate(from)+" แล้ว","good"); await refreshOwnerTimesheetInPlace();
-  }catch(err){ toast(err.message,"bad"); }
+  if(!payFixable(m)){ payRuleDialog(m.rule); const eff=$("#rEff"), at=payGap(m)[0]?.iso; if(eff&&at) eff.value=at; return; }
+  if(await startPayEarlier(m)) await refreshOwnerTimesheetInPlace();
 }
 function pmShowOt(id){
   if(!pmLeave()) return;
@@ -11254,6 +11281,9 @@ function pmRenderDetail(){
       }
       toast("บันทึกเวลาแล้ว "+dates.length+" วัน","good");
       await refreshOwnerTimesheetInPlace();
+      // Back-dated time before pay starts: ask now, not when the money is missing.
+      const now=pmModel.find(x=>x.e.id===m.e.id);
+      if(now&&payFixable(now)&&payGap(now).some(c=>dates.includes(c.iso))) await fixPayGap(now);
     }
     const fill=host.querySelector("#pmFill");
     // Shown only while days are ticked.

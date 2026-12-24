@@ -5799,3 +5799,8 @@ html:root #app #page-owner #pmDetail .pm-ts-table-wrap{max-height:none!important
 .ot-days{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .ot-days button{min-height:32px;padding:3px 10px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
 @media(max-width:700px){.ot-days button{min-height:40px}}
+.ob-since{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ob-since button{display:flex;flex-direction:column;gap:2px;text-align:left;padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.ob-since small{font-size:14px;color:var(--muted)}
+.ob-since button[aria-pressed=true]{border-color:#006d60;box-shadow:inset 0 0 0 1px #006d60}
+@media(max-width:560px){.ob-since{grid-template-columns:1fr}}
