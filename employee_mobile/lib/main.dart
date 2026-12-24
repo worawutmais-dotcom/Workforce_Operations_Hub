@@ -3644,7 +3644,8 @@ class _LeaveFormState extends State<_LeaveForm> {
 
   @override
   Widget build(BuildContext context) {
-    const types = ['ลาป่วย', 'ลากิจ', 'ลาพักร้อน', 'ลาอื่น ๆ'];
+    // Owner 2026-12-24: staff ask for sick or personal leave only here.
+    const types = ['ลาป่วย', 'ลากิจ'];
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       children: [

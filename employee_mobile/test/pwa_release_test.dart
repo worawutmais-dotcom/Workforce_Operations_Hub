@@ -19,6 +19,13 @@ void main() {
     expect(source, isNot(contains("'ค่าแรงวันนี้'")));
   });
 
+  test('leave form offers sick and personal leave only', () {
+    final source = File('lib/main.dart').readAsStringSync();
+    expect(source, contains("const types = ['ลาป่วย', 'ลากิจ'];"));
+    expect(source, isNot(contains('ลาพักร้อน')));
+    expect(source, isNot(contains('ลาอื่น')));
+  });
+
   test('keeps the Work Time calendar typography compact on a phone', () {
     final source = File('lib/main.dart').readAsStringSync();
     final workTimeSource = source.substring(
