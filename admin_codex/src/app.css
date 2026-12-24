@@ -5794,3 +5794,8 @@ html:root[data-theme="dark"] #app #page-owner #pmDetail .ot-in .ot-no{color:#ffa
 html:root #app #page-owner #pmDetail .pm-ts-st{white-space:nowrap;padding-inline:8px}
 html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(6){width:14%}
 html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(7){width:11%}
+/* The whole month is listed on the page, no scroll box inside it */
+html:root #app #page-owner #pmDetail .pm-ts-table-wrap{max-height:none!important}
+.ot-days{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ot-days button{min-height:32px;padding:3px 10px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+@media(max-width:700px){.ot-days button{min-height:40px}}

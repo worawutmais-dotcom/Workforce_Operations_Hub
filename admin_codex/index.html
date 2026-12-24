@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-/e0bF76iBbkwEq3I/t6Co04BlUKM5DLYRfXJQHU4j9A=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-jj+0HPHlaNgDz9uqJfY1kJ1V9o+4NX7jwoiYVTrmv4A=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5809,6 +5809,11 @@ html:root[data-theme="dark"] #app #page-owner #pmDetail .ot-in .ot-no{color:#ffa
 html:root #app #page-owner #pmDetail .pm-ts-st{white-space:nowrap;padding-inline:8px}
 html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(6){width:14%}
 html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(7){width:11%}
+/* The whole month is listed on the page, no scroll box inside it */
+html:root #app #page-owner #pmDetail .pm-ts-table-wrap{max-height:none!important}
+.ot-days{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ot-days button{min-height:32px;padding:3px 10px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+@media(max-width:700px){.ot-days button{min-height:40px}}
 </style>
 </head>
 <body>
@@ -10620,7 +10625,7 @@ async function renderOwner(){
 
       ${_payrollReturnBanner&&_payrollLastRange?`<div class="payroll-return-bar" role="status"><span>กำลังตรวจเวลาสำหรับงวด <b>${fmtDate(_payrollLastRange.start)} – ${fmtDate(_payrollLastRange.end)}</b> · ตรวจเสร็จแล้วกลับไปออกเอกสาร</span><button type="button" class="btn sm" id="payrollReturnBtn">← ${_reviewReturn==="rounds"?"กลับไปรอบจ่าย":"กลับไปงวดเงินเดือน"}</button></div>`:""}
       <div class="ts-exception-view">
-        <div class="ts-exception-note ts-operator-brief"><span id="pmShiftNote"></span><span>แก้วันที่มีปัญหาก่อนปิดงวด · เลือกทั้งหมดเพื่อดูทุกวันในเดือนที่เลือก</span></div>
+        <div class="ts-exception-note ts-operator-brief"><span id="pmShiftNote"></span><span>แก้วันที่มีปัญหาก่อนปิดงวด</span></div>
         <div class="ts-exception-layout ts-detail-layout">
           <section class="panel ts-detail-main"><div id="pmDetail" class="pm-detail"><div class="empty">กำลังโหลดรายละเอียดพนักงาน…</div></div></section>
           <aside class="panel ts-status-rail"><div class="head"><div><b>สถานะพนักงาน</b><span class="sub">เลือกคนเพื่อดูและแก้ไขเวลา</span></div><span id="pmRosterCount" class="badge">—</span></div><div class="body flush"><div class="pm-type-filter" role="group" aria-label="กรองตามประเภทพนักงาน"><button type="button" data-pm-type="all">ทั้งหมด</button><button type="button" data-pm-type="daily">รายวัน</button><button type="button" data-pm-type="monthly">รายเดือน</button><button type="button" data-pm-type="outsource">ผู้รับเหมา</button></div><input type="search" id="pmSearch" placeholder="ค้นหาชื่อหรือรหัสพนักงาน" aria-label="ค้นหาชื่อหรือรหัสพนักงาน"><div id="pmMatrix" class="pm-exception-host"><div class="empty">กำลังโหลด…</div></div></div></aside>
@@ -10748,7 +10753,6 @@ function shiftPersonMonth(delta){
 }
 
 let pmModel=[];
-let pmFilter="all";
 // Review markers are local workflow hints, never payroll approvals.
 function reviewStamp(m,r){
   const key=["ppp-review-v1",state.reviewer,r.start,r.end,m.e.id].join(":");
@@ -10859,8 +10863,10 @@ function pmBindOt(host,m){
   const pending=m.pl.lockedId?[]:all.filter(x=>x.status==="pending"), can=pending.filter(x=>otGive(m,x)>0);
   if(!pending.length) return;
   const table=pmDetailView==="table";
-  const bar=el(`<div class="notice pm-ot-pending" role="status"><span><b>OT รออนุมัติ ${fmtInt(pending.length)} วัน</b> · ${table?"กดในแถวของวันนั้นได้เลย":"กดอนุมัติได้ในใบลงเวลา"}</span>${!table?'<button class="btn sm" type="button">เปิดใบลงเวลา</button>':can.length>1?`<button class="btn sm" type="button">อนุมัติทั้ง ${fmtInt(can.length)} วัน</button>`:""}</div>`);
-  const b=bar.querySelector("button");
+  const bar=el(`<div class="notice pm-ot-pending" role="status"><span><b>OT รออนุมัติ ${fmtInt(pending.length)} วัน</b> · ${table?"กดในแถวของวันนั้นได้เลย":"กดอนุมัติได้ในใบลงเวลา"}${table?`<span class="ot-days">${pending.map(x=>`<button type="button" data-ot-day="${x.workDate}">${fmtDate(x.workDate)}</button>`).join("")}</span>`:""}</span>${!table?'<button class="btn sm" type="button">เปิดใบลงเวลา</button>':can.length>1?`<button class="btn sm" type="button">อนุมัติทั้ง ${fmtInt(can.length)} วัน</button>`:""}</div>`);
+  bar.querySelectorAll("[data-ot-day]").forEach(d=>d.onclick=()=>{ const row=host.querySelector(`.pm-ts-row[data-iso="${d.dataset.otDay}"]`); if(!row) return;
+    host.querySelectorAll(".pm-ts-row.is-open").forEach(x=>x.classList.remove("is-open")); row.classList.add("is-open"); row.scrollIntoView({block:"center",behavior:"smooth"}); });
+  const b=bar.querySelector(".btn");
   if(b) b.onclick=()=>table?run(b,async()=>{ for(const x of can) await otDecide(x,true,otGive(m,x)); },`อนุมัติ OT ${fmtInt(can.length)} วันแล้ว`):pmShowOt(m.e.id);
   host.querySelector(".pm-detail-head")?.after(bar);
 }
@@ -10886,8 +10892,8 @@ async function fixPayGap(m){
 }
 function pmShowOt(id){
   if(!pmLeave()) return;
-  ownerState.pmSel=id; pmDetailView="table"; ownerState.filterFor=""; pmRenderMatrix(); pmRenderDetail();
-  $("#pmDetail .pm-ts-table-wrap")?.scrollIntoView({block:"nearest"});
+  ownerState.pmSel=id; pmDetailView="table"; pmRenderMatrix(); pmRenderDetail();
+  const first=$("#pmDetail [data-ot-yes],#pmDetail [data-ot-no]")?.closest("tr"); if(first) first.scrollIntoView({block:"center"});
 }
 async function overtimeWarnings(period,lines){
   const range={startDate:period.start,endDate:period.end};
@@ -11127,7 +11133,7 @@ function pmRenderDetail(){
   const bodyView=isTable
     ? `${canEdit?`<div class="pm-ts-toolbar"><button id="pmSaveAll" class="btn sm" type="button" disabled>บันทึกทุกวันที่แก้ไข</button><button type="button" class="btn sub sm" id="pmFill" hidden></button><span role="status" class="pm-ts-dirty" id="pmDirtyCount">ยังไม่มีการแก้ไข</span></div>`:""}<div class="pm-ts-table-wrap"><table class="pm-ts-table"><thead><tr><th>วันที่</th><th>เข้า</th><th>ออก</th><th class="num">สุทธิ</th><th>OT / อัตรา</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>${tableRows}</tbody></table></div>`
     : `<div class="pm-cal-legend" aria-label="คำอธิบายสีสถานะ"><span class="pm-lg present">ครบ</span><span class="pm-lg ot">OT</span><span class="pm-lg late">สาย / ต้องตรวจ</span><span class="pm-lg absent">ขาด</span><span class="pm-lg off">หยุด</span><span class="pm-lg waiting">รอ</span><span class="pm-lg today">วันนี้</span></div><div class="pm-recent-days">${days}</div>`;
-  const hint=canEdit?(isTable?"แก้เวลาในช่องแล้วกดบันทึก · รวมแถวที่ซ่อนด้วยตัวกรอง":"คลิกวันเพื่อแก้ไข/ลบเวลา"):"คลิกวันเพื่อดูรายละเอียด";
+  const hint=canEdit?(isTable?"แก้เวลาในช่องแล้วกดบันทึก":"คลิกวันเพื่อแก้ไข/ลบเวลา"):"คลิกวันเพื่อดูรายละเอียด";
   host.innerHTML=`<div class="pm-detail-head"><div class="pm-av">${esc((m.e.name||m.e.id).slice(0,2))}</div><div><b>${esc(m.e.name||m.e.id)}</b><span>${esc(m.e.id)}${m.e.role?` · ${esc(m.e.role)}`:""}</span></div><div class="pm-detail-total"><small>ประมาณการงวดนี้</small><b>${m.previewOk?fmtBaht(net):"โหลดไม่สำเร็จ"}</b></div></div>
     <div class="pm-detail-readiness ${readiness.tone}"><span class="pm-readiness-mark">${blocked||attentionCount?"!":"✓"}</span><div><b>${readiness.title}</b><small>${readiness.copy}</small></div><span class="pm-readiness-period">งวด ${r.label}</span></div>
     <div class="pm-detail-stats"><span class="worked"><small>มาทำงาน</small><b>${m.present+m.late}</b><em>วัน</em></span><span class="late"><small>เข้างานสาย</small><b>${m.late}</b><em>วัน</em></span><span class="absent"><small>ขาด/ไม่มีเวลา</small><b>${m.absent}</b><em>วัน</em></span><span class="hours"><small>เวลาทำงาน</small><b>${fmtHours(m.workedMin)}</b><em>รวม</em></span></div>
@@ -11142,7 +11148,6 @@ function pmRenderDetail(){
       ${pl.advanceOwed?'<span>เหลือหลังหัก <b>'+fmtBaht(Math.max(0,pl.advanceOwed-pl.advanceDeduction))+'</b></span>':""}
       <button class="btn ${reviewed?"sub ":""}sm" id="markSheet" data-reviewed="${reviewed}" type="button" title="บันทึกผลตรวจของงวดนี้ · ยอดหรือเวลาเปลี่ยนต้องตรวจใหม่">${reviewed?"✓ ตรวจแล้ว · ยกเลิก":"ตรวจแล้ว ไปคนถัดไป"}</button>
     </div>
-    <div class="desk-tools" id="pmFilters" aria-label="กรองวัน"></div>
     <div class="pm-recent-label">${r.label} ${toggle}<span>${hint}</span></div>${bodyView}`;
   { const fix=$("#payGapFix",host); if(fix) fix.onclick=()=>withBtn(fix,()=>fixPayGap(m)); }
   const advance=$("#sheetAdvance",host);
@@ -11165,34 +11170,9 @@ function pmRenderDetail(){
       await refreshOwnerTimesheetInPlace();
     }catch(e){toast(e.message,"bad");}
   });
-  const filters=[["issues","ต้องตรวจ",needsCheck],["all","ทั้งหมด",()=>true]];
-  const bar=host.querySelector("#pmFilters");
-  function applyFilter(key){
-    pmFilter=key;
-    const dates=new Set(m.cells.filter(filters.find(f=>f[0]===key)[2]).map(c=>c.iso));
-    host.querySelectorAll("[data-detail-iso],.pm-ts-row").forEach(row=>row.hidden=!dates.has(row.dataset.detailIso||row.dataset.iso));
-    bar.querySelectorAll("[data-filter]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.filter===key)));
-    bar.querySelector("output").textContent=dates.size?"":"ไม่มีวันที่ตรงกับตัวกรอง";
-  }
-  // Start with the whole month in view, at the first day to check (owner 2026-12-24).
-  const filterFor=m.e.id+"|"+r.start+"|"+r.end, sizes=Object.fromEntries(filters.map(([key,,test])=>[key,m.cells.filter(test).length]));
-  const opened=ownerState.filterFor!==filterFor;
-  if(opened){ ownerState.filterFor=filterFor; pmFilter="all"; }
-  if(!sizes[pmFilter]) pmFilter="all";
+  // Every day is always listed; the days to decide are linked from the notice (owner 2026-12-24).
   const focusDay=ownerState.focusDay; ownerState.focusDay="";
-  if(focusDay&&!m.cells.some(c=>c.iso===focusDay&&filters.find(f=>f[0]===pmFilter)[2](c))) pmFilter="all";
-  bar.innerHTML=filters.filter(([key])=>key==="all"||sizes[key]).map(([key,label])=>`<button type="button" data-filter="${key}">${label} · ${sizes[key]}</button>`).join("")+"<output></output>";
-  bar.querySelectorAll("button").forEach(b=>b.onclick=()=>applyFilter(b.dataset.filter));
-  applyFilter(pmFilter);
   host.querySelectorAll("[data-pmview]").forEach(b=>b.onclick=()=>{ if(!pmLeave())return; pmDetailView=b.dataset.pmview; pmRenderDetail(); });
-  if(isTable){
-    const wrap=host.querySelector(".pm-ts-table-wrap"), at=opened&&!focusDay&&!reviewed?m.cells.find(needsCheck):null;
-    const row=at&&host.querySelector(`.pm-ts-row[data-iso="${at.iso}"]`);
-    if(row) wrap.scrollTop=Math.max(0,row.offsetTop-(wrap.querySelector("thead")?.offsetHeight||0)-row.offsetHeight);
-    else if(!opened) wrap.scrollTop=ownerState.pmTableTop||0;
-    ownerState.pmTableTop=wrap.scrollTop;
-    wrap.addEventListener("scroll",()=>{ ownerState.pmTableTop=wrap.scrollTop; },{passive:true});
-  }
   loadPmRequests(host,m.e.id,r);
   pmBindOt(host,m);
   if(!isTable){
@@ -11223,8 +11203,7 @@ function pmRenderDetail(){
       for(const row of rows)row.classList.toggle("edited",dirty.has(row));
       saveAll.disabled=pmSaving||!dirty.size;
       saveAll.hidden=!pmSaving&&!dirty.size;
-      const hidden=[...dirty].filter(row=>row.hidden).length;
-      dirtyLbl.textContent=pmSaving?"กำลังบันทึก…":dirty.size?"แก้ไข "+dirty.size+" วัน · ยังไม่บันทึก"+(hidden?" · ซ่อน "+hidden+" วัน":""):"ยังไม่มีการแก้ไข";
+      dirtyLbl.textContent=pmSaving?"กำลังบันทึก…":dirty.size?"แก้ไข "+dirty.size+" วัน · ยังไม่บันทึก":"ยังไม่มีการแก้ไข";
     }
     async function saveTimes(confirmedDelete=false){
       if(pmSaving)return;
@@ -11233,12 +11212,12 @@ function pmRenderDetail(){
       for(const {row,input,time,iso} of tasks){
         const start=row.querySelector(".pm-ts-in").value,end=row.querySelector(".pm-ts-out").value;
         if((time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))||(start&&end&&pmHM(end)<=pmHM(start))){
-          applyFilter("all"); input.focus();
+          input.focus();
           return toast(fmtDate(iso)+" · ตรวจรูปแบบ HH:MM และเวลาออกต้องหลังเวลาเข้า","bad");
         }
       }
       const dates=[...new Set(tasks.map(t=>t.iso))];
-      if(!confirmedDelete&&tasks.some(t=>!t.time||t.row.hidden)&&!confirm("ยืนยันบันทึกรวมช่องที่เว้นว่างหรือแถวที่ซ่อน\n"+dates.map(d=>fmtDate(d)).join(", ")))return;
+      if(!confirmedDelete&&tasks.some(t=>!t.time)&&!confirm("ยืนยันบันทึกรวมช่องที่เว้นว่าง\n"+dates.map(d=>fmtDate(d)).join(", ")))return;
       pmSaving=true;
       // Busy state only on the rows being saved (+ the save-all button), so
       // the rest of the table does not grey out and flash (owner 2026-12-22).
@@ -11269,7 +11248,6 @@ function pmRenderDetail(){
       }
       clearApiReadCache();
       if(failed.size){
-        applyFilter("all");
         dirtyLbl.textContent="บันทึกไม่ครบ "+[...failed].map(d=>fmtDate(d)).join(", ")+" · "+(host.querySelector('[aria-invalid="true"]')?.title||"ลองบันทึกซ้ำเฉพาะช่องค้าง");
         host.querySelector('[aria-invalid="true"]')?.focus();
         return;
@@ -11279,11 +11257,10 @@ function pmRenderDetail(){
     }
     const fill=host.querySelector("#pmFill");
     // Shown only while days are ticked.
-    const syncFill=()=>{ if(!fill)return; const n=rows.filter(row=>!row.hidden&&row.querySelector(".pm-pick:checked")).length; fill.hidden=!n; fill.textContent="กรอก "+n+" วันที่เลือก"; };
+    const syncFill=()=>{ if(!fill)return; const n=rows.filter(row=>row.querySelector(".pm-pick:checked")).length; fill.hidden=!n; fill.textContent="กรอก "+n+" วันที่เลือก"; };
     host.querySelectorAll(".pm-pick").forEach(box=>box.addEventListener("change",syncFill));
-    bar.addEventListener("click",syncFill);
     if(fill)fill.onclick=()=>{
-      const picked=rows.filter(row=>!row.hidden&&row.querySelector(".pm-pick:checked"));
+      const picked=rows.filter(row=>row.querySelector(".pm-pick:checked"));
       if(!picked.length)return;
       const body=el('<div><p></p><div class="desk-tools"><label>เข้า <input type="time"></label><label>ออก <input type="time"></label></div><small>เว้นว่างเพื่อคงค่าเดิม · ตรวจตารางก่อนกดบันทึก</small></div>');
       body.querySelector("p").textContent=m.e.name+" · "+picked.map(row=>fmtDate(row.dataset.iso)).join(", ");
