@@ -1,0 +1,68 @@
+// Monthly staff paid every week (customer 2026-12-24): transfers during the
+// month plus the close always equal the month's net pay, to the satang.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
+const src = fs.readFileSync('supabase/functions/swift-handler/index.ts', 'utf8').replace(/\r\n/g, '\n');
+let today = '2026-12-21', records = {};
+const core = src.slice(src.indexOf('const reply ='), src.indexOf('// ---------- action handlers ----------')).replace(/const todayISO = .*;/, 'const todayISO = () => clock();');
+const db = { rpc: async () => ({ data: '', error: null }), from(table) {
+  const state = { data: [...(records[table] || [])], error: null };
+  const q = new Proxy(state, { get(o, k) {
+    if (k === 'then') return undefined;
+    if (k in o) return o[k];
+    const f = { eq: (c, v) => (r) => r[c] === v, in: (c, v) => (r) => v.includes(r[c]), gte: (c, v) => (r) => r[c] >= v, lte: (c, v) => (r) => r[c] <= v, lt: (c, v) => (r) => r[c] < v, gt: (c, v) => (r) => r[c] > v }[k];
+    // Clock times are filtered by the caller; only plain dates are compared here.
+    return (c, v) => { if (f && !/time|submitted/.test(String(c))) o.data = o.data.filter(f(c, v)); return q; };
+  } });
+  return q;
+} };
+const api = new Function('db', 'clock', stripTypeScriptTypes(core) + '\nreturn {transferSlots,salaryTransfers,previewPayroll,payrollMathError}')(db, () => today);
+
+assert.deepEqual(api.transferSlots('2026-12', 1).map((s) => [s.cover, s.payday, s.last]), [['2026-12-06', '2026-12-07', false], ['2026-12-13', '2026-12-14', false], ['2026-12-20', '2026-12-21', false], ['2026-12-27', '2026-12-28', true]]);
+assert.equal(api.transferSlots('2027-01', 1).at(-1).payday, '2027-01-25', 'a Sunday on the last day belongs to the close');
+assert.equal(api.transferSlots('2027-02', 1).at(-1).cover, '2027-02-21');
+for (let wd = 0; wd < 7; wd++) for (let m = 1; m <= 12; m++) { const k = '2027-' + String(m).padStart(2, '0'); for (const s of api.transferSlots(k, wd)) assert.ok(s.payday > s.cover && s.payday.startsWith(k) && new Date(s.payday).getUTCDay() === wd); }
+
+const days = (from, to, off = []) => { const out = []; for (let t = Date.parse(from); t <= Date.parse(to); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (new Date(t).getUTCDay() && !off.includes(d)) out.push(d); } return out; };
+const setup = ({ until, off = [], sent = [], ot = [], plan = '2026-12', periods = [], lines = [], salary = 12000, perMonth = 30 }) => {
+  records = { employees: [{ employee_id: 'A', name: 'A', status: 'active' }], payroll_rules: [{ employee_id: 'A', pay_basis: 'monthly', base_rate: salary, standard_hours: 8, ot_enabled: true, ot_multiplier: 1.5, days_per_month: perMonth, effective_from: '2026-01-01' }],
+    settings: [['workdays', '1,2,3,4,5,6'], ['shift_start', '08:30'], ['shift_end', '17:30'], ['sso_enabled', 'true'], ['daily_weekly_pay', 'true'], ['daily_pay_weekday', '1'], ...(plan ? [['payweek:A', plan]] : [])].map(([key, value]) => ({ key, value })),
+    attendance_log: days('2026-12-01', until, off).flatMap((d) => [['check_in', '08:20'], ['check_out', '18:40']].map(([event_type, t]) => ({ employee_id: 'A', validity: 'accepted', event_type, event_time: `${d}T${t}:00+07:00` }))),
+    time_requests: ot, salary_transfers: sent, payroll_periods: periods, payroll_lines: lines };
+};
+const tr = (cover, amount, month = '2026-12-01') => ({ transfer_id: cover, employee_id: 'A', month_start: month, slot: cover, cover_end: cover, amount, paid_on: cover });
+const who = async (day, o = {}) => { today = day; setup({ until: day, ...o }); return (await api.salaryTransfers()).people[0]; };
+const otDay = { request_id: 'o', employee_id: 'A', request_type: 'overtime', work_date: '2026-12-09', requested_minutes: 60, status: 'approved' };
+
+// The example shown to the customer: 2,400 / 2,800 / 2,800 / 3,400 = 11,400.
+const w = [tr('2026-12-06', 2400), tr('2026-12-13', 2800), tr('2026-12-20', 2800)];
+assert.equal((await who('2026-12-07')).amount, 2400);
+assert.equal((await who('2026-12-14', { sent: w.slice(0, 1) })).amount, 2800);
+assert.equal((await who('2026-12-21', { sent: w.slice(0, 2) })).amount, 2800);
+let p = await who('2026-12-28', { sent: w });
+assert.deepEqual([p.amount, p.aheadAmount], [2800, 3400]);
+assert.equal((await who('2026-12-16', { sent: [] })).amount, 13 * 400, 'a missed round is included in the next');
+assert.equal((await who('2026-12-21', { sent: w })).done, true);
+assert.equal((await who('2026-12-14', { sent: w.slice(0, 1), ot: [otDay] })).amount, 2900);
+assert.equal((await who('2026-12-14', { sent: w.slice(0, 1), off: ['2026-12-03'] })).amount, 2400, 'an absence found later comes off the next transfer');
+assert.ok((await who('2026-12-28', { sent: [], perMonth: 26 })).amount <= 11400, 'never more than the month leaves');
+assert.equal((await who('2026-12-21', { plan: '2027-01' })), undefined, 'starts next month');
+
+// After the month: the slip explains every baht, and an absence after being paid ahead is carried.
+const month = async (o) => { today = '2027-01-04'; setup({ until: '2026-12-31', ...o }); const r = await api.previewPayroll('2026-12-01', '2026-12-31', [], {}, 'monthly'); assert.equal(api.payrollMathError(r.lines), ''); return r.lines[0]; };
+const paid = [...w, tr('2026-12-27', 3400)];
+let l = await month({ sent: paid, off: ['2026-12-30'] });
+assert.deepEqual([l.netPay, l.prepaid.paid, l.prepaid.due, l.prepaid.carryOut], [11020, 11400, 0, 380]);
+l = await month({ sent: paid });
+assert.equal(l.prepaid.due, l.attendanceBonus, 'only the bonus is left at the close');
+assert.equal((await month({ plan: '' })).prepaid, undefined, 'everybody else is unchanged');
+// January waits for December, then takes the 380 off the first transfer.
+assert.match((await who('2027-01-04', { sent: paid })).blocked, /ธันวาคม 2569 ยังไม่ปิด/);
+const closed = { periods: [{ payroll_id: 'P', start_date: '2026-12-01', end_date: '2026-12-31', pay_group: 'monthly', status: 'locked' }], lines: [{ payroll_id: 'P', employee_id: 'A', breakdown: { prepaid: { carryOut: 380 } } }] };
+p = await who('2027-01-04', { sent: paid, ...closed });
+assert.deepEqual([p.blocked, p.amount], ['', 820]);
+
+assert.match(src, /unique key refuses a second record/);
+assert.match(fs.readFileSync('supabase/migrations/20261224200000_salary_transfers.sql', 'utf8'), /unique \(employee_id, month_start, slot\)/);
+console.log('monthly weekly pay tests passed');

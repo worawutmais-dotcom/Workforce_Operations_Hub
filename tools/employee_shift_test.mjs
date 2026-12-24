@@ -60,7 +60,7 @@ const ui = new Function(app.slice(app.indexOf('function empShift('), app.indexOf
 const mixed = { ...s, 'shift:A': JSON.stringify([{ from: '2027-01-13', start: '10:00', end: '19:00' }, { from: '2027-01-15', start: '', end: '' }]) };
 for (const d of days) { const a = api.shiftOn(mixed, 'A', d), b = ui(mixed, 'A', d); assert.deepEqual([a.start, a.end], [b.shift_start, b.shift_end], d); }
 // Each payroll snapshot is returned with payslips: no colleague's hours in it.
-assert.match(src, /p_issuer_snapshot: \{ \.\.\.Object\.fromEntries\([^\n]*!\/\^\(shift\|sso\):\/\.test\(k\)/);
+assert.match(src, /p_issuer_snapshot: \{ \.\.\.Object\.fromEntries\([^\n]*!\/\^\(shift\|sso\|payweek\):\/\.test\(k\)/);
 
 // OT rules (customer 2026-12-24): 480 a day = 60 an hour, x1.5 = 90, so the
 // shop's floor of 100 applies; 960 a day = 180 an hour stays 180.

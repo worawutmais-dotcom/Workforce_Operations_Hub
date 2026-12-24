@@ -5804,3 +5804,21 @@ html:root #app #page-owner #pmDetail .pm-ts-table-wrap{max-height:none!important
 .ob-since small{font-size:14px;color:var(--muted)}
 .ob-since button[aria-pressed=true]{border-color:#006d60;box-shadow:inset 0 0 0 1px #006d60}
 @media(max-width:560px){.ob-since{grid-template-columns:1fr}}
+.pay-week{border:0;padding:0;margin:12px 0;min-width:0}.pay-week legend{padding:0;margin-bottom:6px;font-weight:600}
+.pay-week>label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin-bottom:6px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.pay-week>label:has(input:checked){border-color:#006d60;box-shadow:inset 0 0 0 1px #006d60}
+.pay-week input[type=radio]{width:18px;height:18px;margin:3px 0 0;flex:none;accent-color:#006d60}
+.pay-week small,.part-ahead small{display:block;font-size:14px;color:var(--muted);font-weight:400}
+.pay-week-more:not([hidden]){display:grid;gap:10px;padding:4px 0}.pay-week-more :is(input,select){display:block;width:100%;margin-top:4px}
+#page-rounds .part-how small{display:block;font-size:14px;color:var(--muted)}.part-bad{display:block;color:#a13a12;font-weight:600}
+html[data-theme="dark"] .part-bad{color:#ffb08a}
+#page-rounds .part-act{text-align:right;white-space:nowrap}#page-rounds .part-act .pg-link{margin-left:8px}
+#page-rounds .part-ahead{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:8px}
+#page-rounds .part-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:4px;margin-bottom:10px}
+#page-rounds .part-days span{text-align:center;padding:6px 2px;border:1px solid var(--line);border-radius:6px;font-size:14px}.part-days b{display:block}
+#page-rounds .part-days .is-ahead{border:2px dashed #c98a1b}
+.p-on{margin:2px 0 4px 40px;white-space:nowrap}
+@media(max-width:700px){#page-rounds .part-table,#page-rounds .part-table tbody{display:block}#page-rounds .part-table thead{display:none}
+  html:root #app #page-rounds .part-table tr{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px;border-bottom:1px solid var(--line)}
+  html:root #app #page-rounds .part-table td{display:block;border:0;padding:0!important;min-width:0}#page-rounds .part-table td:nth-child(3){grid-area:1/2}#page-rounds .part-how{grid-column:1/-1}
+  #page-rounds .part-act{grid-column:1/-1}#page-rounds .part-act .btn{width:100%;min-height:44px}}

@@ -32,7 +32,7 @@ assert.deepEqual(status(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']
 // The guided page: its total box must end on the transfer total, OT is only
 // recommended when the clock supports it, and unasked OT is never recommended.
 {
-  const guide = new Function('fmtBaht', 'fmtHours', cut(app, 'const prSum=', 'const prSame=') + cut(app, 'function prAsk(x){', 'function prSteps(') + cut(app, 'function prTotals(', 'function prDrawCheck(').split('\nfunction prNote')[0] + '\nreturn {prAsk,prTotals}')((n) => '฿' + n, (m) => m / 60 + ' ชม.');
+  const guide = new Function('fmtBaht', 'fmtHours', cut(app, 'const prPay=', 'const prExtra=') + cut(app, 'const prSum=', 'const prSame=') + cut(app, 'function prAsk(x){', 'function prSteps(') + cut(app, 'function prTotals(', 'function prDrawCheck(').split('\nfunction prNote')[0] + '\nreturn {prAsk,prTotals}')((n) => '฿' + n, (m) => m / 60 + ' ชม.');
   const box = guide.prTotals([{ baseGross: 3000, otGross: 200, sso: 150, netPay: 3050 }, { baseGross: 500, advanceDeduction: 300, otherDeduction: 400, netPay: 0 }]);
   assert.match(box, /ต้องโอน<\/dt><dd>฿3050</);
   assert.match(box, /รายได้ไม่พอ<\/dt><dd>฿200</);

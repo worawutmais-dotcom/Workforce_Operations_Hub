@@ -9,7 +9,7 @@ const weeks = Array.from({ length: 14 }, (_, i) => {
 });
 const run = async (runs, { out = {}, from = '2026-10-26' } = {}) => {
   const asked = [];
-  const api = async (a, p) => { if (a === 'admin_list_payrolls') return { periods: runs }; asked.push(p.startDate); return { lines: [{ workDays: p.endDate >= from ? 5 : 0 }] }; };
+  const api = async (a, p) => { if (a === 'admin_list_payrolls') return { periods: runs }; if (a === 'admin_salary_transfers') return { people: [] }; asked.push(p.startDate); return { lines: [{ workDays: p.endDate >= from ? 5 : 0 }] }; };
   const fn = new Function('api', 'weeks', 'out', `
     let _payWeeklyOn=true,_payHasOutsource=false,_prHidden=[];const state={employees:[1]};
     const loadPayWeeklySetting=async()=>{},prSettings=async()=>({}),todayISO=()=>"2026-12-23",prMonthly=(s,g)=>g==="monthly",prArg=()=>({});
