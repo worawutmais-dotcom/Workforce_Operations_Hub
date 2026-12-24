@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-l5D12p5wNzIE+PPgcUkDFn4JVLS/mEn2y7fntOF8G1Y=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-AKXDQBq7gJ6xuTn28pHTMvShNVsukDPw5wn2K3XQeYo=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5775,6 +5775,35 @@ button.wt-day{cursor:pointer}button.wt-day:hover{border-color:#006d60}
 html:root #modal.employee-review-modal .btn[hidden]{display:none!important}
 html:root #modal .wt-day small{color:#a34700!important}
 html:root[data-theme="dark"] #modal .wt-day small{color:#ffc07a!important}
+/* OT decided in the day row (owner 2026-12-24) */
+html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(1){width:9%}
+html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):is(:nth-child(2),:nth-child(3)){width:11%}
+html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(4){width:9%}
+html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(6){width:12%}
+html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(7){width:12%}
+html:root #app #page-owner #pmDetail .pm-ts-table td.paper-ot{white-space:normal;overflow:visible}
+.ot-in{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px}.ot-in>span:first-child{margin-right:4px;white-space:nowrap}
+html:root #app #page-owner #pmDetail .ot-in .btn{min-height:32px;padding:3px 10px;white-space:nowrap}
+html:root #app #page-owner #pmDetail .ot-in .ot-no{color:#b21d34!important;border-color:currentColor!important}
+.ot-in .row-menu-btn{margin-left:auto}
+#pmDetail .ot-done.yes{color:#1a6d3c;font-weight:600}#pmDetail .ot-done.no{color:var(--muted)}
+:root[data-theme="dark"] #pmDetail .ot-done.yes{color:#7fd8a0}
+html:root[data-theme="dark"] #app #page-owner #pmDetail .ot-in .ot-no{color:#ffadb9!important}
+/* Phone: each day is two lines, so the OT buttons never sit off screen */
+@media(max-width:700px){
+  html:root #app #page-owner #pmDetail .pm-ts-table{display:block;min-width:0!important}
+  html:root #app #page-owner #pmDetail .pm-ts-table thead{display:none}
+  html:root #app #page-owner #pmDetail .pm-ts-table tbody{display:block}
+  html:root #app #page-owner #pmDetail .pm-ts-row{display:grid;grid-template-columns:78px 80px 80px 1fr;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}
+  html:root #app #page-owner #pmDetail .pm-ts-row td{display:flex;align-items:center;width:auto!important;height:auto!important;min-width:0;border:0!important;padding:3px 4px!important}
+  html:root #app #page-owner #pmDetail .pm-ts-row td:nth-child(4){justify-content:flex-end}
+  html:root #app #page-owner #pmDetail .pm-ts-row td.paper-ot{grid-column:1/-1;order:3;flex-wrap:wrap}
+  html:root #app #page-owner #pmDetail .pm-ts-row:not(:has(.ot-in)) td.paper-ot{display:none}
+  html:root #app #page-owner #pmDetail .pm-ts-row td:nth-child(6){grid-column:1/3}
+  html:root #app #page-owner #pmDetail .pm-ts-row td.pm-ts-act{grid-column:3/-1;justify-content:flex-end}
+  html:root #app #page-owner #pmDetail .ot-in{width:100%}
+  html:root #app #page-owner #pmDetail .ot-in .btn{min-height:40px;padding:6px 12px}
+}
 </style>
 </head>
 <body>
@@ -7656,7 +7685,7 @@ async function renderPeople(){
         {label:"กำหนดเวลาเข้า–ออก", fn:()=>shiftDialog(emp)},
         {label:"รีเซ็ตรหัสผ่าน", fn:()=>resetPassword(emp)},
         ...(canResign()&&(emp.status==="active"||emp.lastWorkDate)?[{label:emp.lastWorkDate?"แก้ไข / ยกเลิกการลาออก…":"พนักงานลาออก…", fn:()=>resignDialog(emp)}]:[]),
-        ...(emp.status==="active"?[{label:"ปิดใช้งาน", danger:true, fn:()=>deactivate(emp)}]:[]),
+        ...(emp.status==="active"?[{label:"ปิดใช้งาน", danger:true, fn:()=>deactivate(emp)}]:emp.lastWorkDate?[]:[{label:"เปิดใช้งาน", fn:()=>reactivate(emp)}]),
         ...(state.role==="owner"&&hasBackendCapability("employeeDelete")?[{label:"ลบถาวร…", danger:true, fn:()=>deleteEmployee(emp)}]:[]),
       ]; };
     const drawDetail=()=>{
@@ -7671,7 +7700,7 @@ async function renderPeople(){
       host.innerHTML=`<div class="emp-card people-dossier">
         <header class="emp-head"><div class="employee-avatar" aria-hidden="true">${esc((e.name||e.id).trim().slice(0,2))}</div>
           <div class="emp-who"><h2>${esc(e.name||e.id)}</h2><p>${job}</p></div><span class="badge ${active?"good":"grey"}">${active?"ใช้งาน":"ปิดใช้งาน"}</span></header>
-        <div class="emp-acts"><button class="btn sm" id="pDetailEdit">แก้ไขข้อมูล</button>${canPay?`<button class="btn sub sm" id="pDetailSalary">แก้ไขเงินเดือน</button>`:""}<button class="btn sub sm" id="pDetailCalendar">ปฏิทินเวลา</button><button class="btn sub sm" id="pDetailMenu" aria-haspopup="true">จัดการ ▾</button></div>
+        <div class="emp-acts">${active||e.lastWorkDate?"":'<button class="btn sm" id="pDetailOn">เปิดใช้งาน</button>'}<button class="btn sm${active||e.lastWorkDate?"":" sub"}" id="pDetailEdit">แก้ไขข้อมูล</button>${canPay?`<button class="btn sub sm" id="pDetailSalary">แก้ไขเงินเดือน</button>`:""}<button class="btn sub sm" id="pDetailCalendar">ปฏิทินเวลา</button><button class="btn sub sm" id="pDetailMenu" aria-haspopup="true">จัดการ ▾</button></div>
         ${todoHtml}
         <section class="emp-sec"><h3>ข้อมูลการจ้าง</h3><dl class="emp-facts">
           <div><dt>ค่าจ้าง</dt><dd>${payCell(e.id).replace('employee-meta','employee-meta inline')}</dd></div>
@@ -7692,6 +7721,7 @@ async function renderPeople(){
         }catch(err){ toast(err.message,"bad"); }
       });
       $("#pDetailShift").onclick=()=>shiftDialog(e);
+      { const on=$("#pDetailOn",host); if(on) on.onclick=()=>withBtn(on,()=>reactivate(e)); }
       $("#pDetailEdit").onclick=()=>employeeDialog(e); $("#pDetailCalendar").onclick=()=>openAttendanceCalendar(e.id);
       host.querySelectorAll("[data-pc-action]").forEach(b=>b.onclick=()=>b.dataset.pcAction==="queue"?go("dashboard"):employeeDialog(e));
       bindMenuButton($("#pDetailMenu"),()=>menuFor(e.id,true));
@@ -7842,7 +7872,7 @@ async function renderEmployees(){
           {label:"กำหนดเวลาเข้า–ออก", fn:()=>shiftDialog(e)},
           {label:"รีเซ็ตรหัสผ่าน", fn:()=>resetPassword(e)},
           ...(canResign()&&(e.status==="active"||e.lastWorkDate)?[{label:e.lastWorkDate?"แก้ไข / ยกเลิกการลาออก…":"พนักงานลาออก…", fn:()=>resignDialog(e)}]:[]),
-          ...(e.status==="active"?[{label:"⛔ ปิดใช้งาน", danger:true, fn:()=>deactivate(e)}]:[]),
+          ...(e.status==="active"?[{label:"⛔ ปิดใช้งาน", danger:true, fn:()=>deactivate(e)}]:e.lastWorkDate?[]:[{label:"เปิดใช้งาน", fn:()=>reactivate(e)}]),
           ...(state.role==="owner"&&hasBackendCapability("employeeDelete")?[{label:"ลบถาวร…", danger:true, fn:()=>deleteEmployee(e)}]:[]),
         ]);
       });
@@ -8162,6 +8192,13 @@ async function resignDialog(emp){
   btns.push(save);
   openModal(`พนักงานลาออก · ${emp.name}`, body, btns);
   calc();
+}
+async function reactivate(emp){
+  try{
+    await api("admin_upsert_employee",{employeeId:emp.id, name:emp.name, role:emp.role||"Employee",
+      department:emp.department||"", status:"active", locationRequired:emp.locationRequired, updatedBy:state.reviewer||"Admin"});
+    await loadEmployees(true); softReload(); toast("เปิดใช้งาน "+emp.name+" แล้ว","good");
+  }catch(err){ toast(err.message,"bad"); }
 }
 async function deactivate(emp){
   if(!await confirmDialog("ปิดใช้งานพนักงาน", `ปิดใช้งาน <b>${esc(emp.name)}</b>?<br>ประวัติเวลางาน เงินเดือน และบันทึกการใช้งานจะยังอยู่ครบ`, {danger:true, okText:"ปิดใช้งาน"})) return;
@@ -9840,16 +9877,18 @@ async function loadPmRequests(host,employeeId,range){
     clearApiReadCache();
     const [ot,lv]=await Promise.all([api("admin_list_time_requests"),api("admin_list_leave_requests")]);
     if(ownerState.pmSel!==employeeId||!host.isConnected) return;
+    const inTable=pmDetailView==="table";
     const rows=[
-      ...(ot.requests||[]).filter(x=>x.employeeId===employeeId&&x.requestType==="overtime"&&x.workDate>=range.start&&x.workDate<=range.end).map(x=>({kind:"ot",id:x.requestId,date:x.workDate,text:`OT ${fmtHours(x.requestedMinutes)}`,status:x.status,reason:x.reason})),
+      ...(inTable?[]:ot.requests||[]).filter(x=>x.employeeId===employeeId&&x.requestType==="overtime"&&x.workDate>=range.start&&x.workDate<=range.end).map(x=>({kind:"ot",id:x.requestId,date:x.workDate,text:`OT ${fmtHours(x.requestedMinutes)}`,status:x.status,reason:x.reason})),
       ...(lv.requests||[]).filter(x=>x.employeeId===employeeId&&(x.endDate||x.startDate)>=range.start&&x.startDate<=range.end).map(x=>({kind:"leave",id:x.requestId,date:x.startDate,text:`${x.leaveType} ${fmtDate(x.startDate)}${x.endDate&&x.endDate!==x.startDate?" – "+fmtDate(x.endDate):""}`,status:x.status,reason:x.reason})),
     ].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
     host.querySelector(".pm-req-panel")?.remove();
-    const panel=el(`<section class="pm-req-panel"><div class="pm-req-head"><b>คำขอ OT และลาในงวดนี้</b><small>${rows.length?"คลิกขวาหรือปุ่ม ⋯ เพื่อแก้ไขหรือลบ":"ไม่มีคำขอในงวดนี้"}</small></div>${rows.map(x=>`<div class="pm-req-row" data-kind="${x.kind}" data-id="${esc(x.id)}"><span class="pm-req-date">${fmtDate(x.date)}</span><span class="pm-req-text">${esc(x.text)}${x.reason?`<small>${esc(x.reason)}</small>`:""}</span><span class="badge ${x.status==="approved"?"good":x.status==="pending"?"amber":"grey"}">${esc(REQ_STATUS[x.status]||x.status)}</span><span class="pm-req-act"></span></div>`).join("")}</section>`);
+    if(!rows.length&&inTable) return;
+    const panel=el(`<section class="pm-req-panel"><div class="pm-req-head"><b>${inTable?"คำขอลาในงวดนี้":"คำขอ OT และลาในงวดนี้"}</b><small>${rows.length?"คลิกขวาหรือปุ่ม ⋯ เพื่อแก้ไขหรือลบ":"ไม่มีคำขอในงวดนี้"}</small></div>${rows.map(x=>`<div class="pm-req-row" data-kind="${x.kind}" data-id="${esc(x.id)}"><span class="pm-req-date">${fmtDate(x.date)}</span><span class="pm-req-text">${esc(x.text)}${x.reason?`<small>${esc(x.reason)}</small>`:""}</span><span class="badge ${x.status==="approved"?"good":x.status==="pending"?"amber":"grey"}">${esc(REQ_STATUS[x.status]||x.status)}</span><span class="pm-req-act"></span></div>`).join("")}</section>`);
     host.append(panel);
     const reload=()=>softReload();
     panel.querySelectorAll(".pm-req-row").forEach(row=>{
-      const items=[...(row.dataset.kind==="ot"&&row.querySelector(".badge.amber")?[{label:"อนุมัติ / ปฏิเสธ OT",fn:()=>otReviewDialog(employeeId,range.start,range.end,reload)}]:[]),...recordMenu(row.dataset.kind,row.dataset.id,reload)];
+      const items=[...(row.dataset.kind==="ot"&&row.querySelector(".badge.amber")?[{label:"อนุมัติ / ปฏิเสธ OT",fn:()=>pmShowOt(employeeId)}]:[]),...recordMenu(row.dataset.kind,row.dataset.id,reload)];
       attachRowMenu(row,items,{button:true,into:".pm-req-act"});
     });
   }catch(_){ }
@@ -10750,6 +10789,75 @@ function reviewRequests(requests){
   }
   return byDay;
 }
+// OT is decided in the day's own row (owner 2026-12-24). An approval counts
+// whole hours by the shop rule, exactly as payroll does.
+// The most OT the clock times support: past the finishing time on a working day,
+// the whole stay on a day off. The server refuses anything above this.
+function otLimit(m,c){
+  if(!c.d?.checkIn||!c.d.checkOut) return 0;
+  const from=c.dayOff?0:pmHM(empShift(m.settings||{},m.e.id,c.iso).shift_end||"17:00");
+  return Math.max(0,pmHM(c.d.checkOut)-Math.max(pmHM(c.d.checkIn),from));
+}
+function otGive(m,x){
+  const c=m.cells.find(d=>d.iso===x.workDate); if(!c) return 0;
+  const used=c.otReqs.filter(q=>q.status==="approved").reduce((n,q)=>n+Number(q.requestedMinutes||0),0);
+  return otRoundMin(Math.min(Number(x.requestedMinutes)||0,otLimit(m,c)-used),m.settings?.ot_rounding||"hour");
+}
+function otCellHtml(m,c,canEdit){
+  const mode=m.settings?.ot_rounding||"hour", out=c.d?.checkOut||"", live=!m.pl.lockedId, menu=canEditRecords()&&live;
+  const list=c.otReqs||[], shown=list.some(x=>x.status!=="rejected")?list.filter(x=>x.status!=="rejected"):list.slice(0,1);
+  const plan=c.plan>0?` <small>×${c.plan}</small>`:"";
+  const refused=shown.length&&shown[0].status==="rejected";
+  if(!shown.length||refused){
+    const v=reviewOvertime(c.d,m.settings||{},null), extra=v.check?otRoundMin(pmHM(out)-pmHM(empShift(m.settings||{},m.e.id,c.iso).shift_end||"17:00"),mode):0;
+    if(refused) return `<span class="ot-in"><span class="ot-done no">ไม่อนุมัติ${plan}</span>${live&&canEdit&&extra?`<button type="button" class="btn sub sm" data-ot-add="${extra}">เปลี่ยนเป็นให้ ${fmtHours(extra)}</button>`:""}</span>`;
+    return m.otLoaded&&live&&canEdit&&extra?`<span class="ot-in"><span>${esc(v.label)}${plan}</span><button type="button" class="btn ok sm" data-ot-add="${extra}">ให้ ${fmtHours(extra)}</button></span>`:esc(c.otLabel)+plan;
+  }
+  return shown.map(x=>{ const more=menu?`<button type="button" class="row-menu-btn" data-ot-more="${esc(x.requestId)}" aria-label="แก้ไขหรือลบ OT วันที่ ${c.dn}">⋯</button>`:"";
+    if(x.status!=="pending") return `<span class="ot-in"><span class="ot-done ${x.status==="approved"?"yes":"no"}">${x.status==="approved"?"อนุมัติแล้ว "+fmtHours(x.requestedMinutes):"ไม่อนุมัติ"}${plan}</span>${more}</span>`;
+    const give=otGive(m,x), real=otLimit(m,c);
+    const note=!c.d?.checkIn||!out?'<div class="ot-warn">ใส่เวลาเข้า–ออกก่อนจึงอนุมัติได้</div>':give>=x.requestedMinutes?"":`<div class="ot-warn">${c.dayOff?"อยู่จริง":"เลยเวลาเลิกงานจริง"} ${real<60?real+" นาที":fmtHours(real)}${give?"":" · ให้ OT ไม่ได้"}</div>`;
+    return `<span class="ot-in"><span title="${esc(x.reason||"")}">ขอ <b>${fmtHours(x.requestedMinutes)}</b>${plan}</span>${live?`${give?`<button type="button" class="btn ok sm" data-ot-yes="${esc(x.requestId)}">อนุมัติ${give!==x.requestedMinutes?" "+fmtHours(give):""}</button>`:""}<button type="button" class="btn sub sm ot-no" data-ot-no="${esc(x.requestId)}">ไม่อนุมัติ</button>`:""}${more}</span>${note}`;
+  }).join("");
+}
+async function otDecide(x,yes,give){
+  const cut=yes&&give!==x.requestedMinutes;
+  if(yes&&!give) throw new Error("เวลาไม่ถึงเกณฑ์ขั้นต่ำ");
+  if(cut) await api("admin_update_time_request",{requestId:x.requestId,workDate:x.workDate,minutes:give,reason:x.reason});
+  await api("admin_review_time_request",{requestId:x.requestId,decision:yes?"approved":"rejected",reviewer:state.reviewer||"Admin",reviewerNote:cut?`ปัดเหลือ ${give} นาที`:yes?"":"ไม่ให้ OT"});
+}
+function pmBindOt(host,m){
+  const all=m.cells.flatMap(c=>c.otReqs||[]), find=id=>all.find(x=>x.requestId===id);
+  const run=(b,work,msg)=>{
+    if(pmDirty()) return toast("บันทึกเวลาที่แก้ไว้ก่อน","bad");
+    const cell=b.closest("td,.pm-ot-pending"), group=[...cell.querySelectorAll("button")];
+    group.forEach(x=>x.disabled=true);
+    return withBtn(b,async()=>{ let ok=false;
+      try{ await work(); ok=true; toast(msg,"good"); }catch(err){ toast(err.message,"bad"); }
+      clearApiReadCache(); try{ refreshApprovalBadge(); }catch(_){}
+      await refreshOwnerTimesheetInPlace();
+      if(!ok) group.forEach(x=>x.disabled=false);
+    });
+  };
+  host.querySelectorAll("[data-ot-yes]").forEach(b=>b.onclick=()=>{ const x=find(b.dataset.otYes); return run(b,()=>otDecide(x,true,otGive(m,x)),"อนุมัติ OT "+fmtDate(x.workDate)+" แล้ว"); });
+  host.querySelectorAll("[data-ot-no]").forEach(b=>b.onclick=()=>{ const x=find(b.dataset.otNo); return run(b,()=>otDecide(x,false),"ไม่อนุมัติ OT "+fmtDate(x.workDate)); });
+  host.querySelectorAll("[data-ot-add]").forEach(b=>b.onclick=()=>{ const iso=b.closest("[data-iso]").dataset.iso, give=+b.dataset.otAdd;
+    return run(b,async()=>{ await api("admin_add_overtime",{employeeId:m.e.id,workDate:iso,requestedMinutes:give,reason:"เกินกะ · ผู้ดูแลให้ OT",reviewer:state.reviewer||"Admin"});
+      const q=(await pendingOtFor(m.e.id,iso,iso))[0]; if(q) await otDecide(q,true,give); },"ให้ OT "+fmtDate(iso)+" แล้ว"); });
+  host.querySelectorAll("[data-ot-more]").forEach(b=>b.onclick=()=>{ const q=b.getBoundingClientRect(); openRowMenu(q.left,q.bottom+4,recordMenu("ot",b.dataset.otMore,()=>softReload())); });
+  const pending=m.pl.lockedId?[]:all.filter(x=>x.status==="pending"), can=pending.filter(x=>otGive(m,x)>0);
+  if(!pending.length) return;
+  const table=pmDetailView==="table";
+  const bar=el(`<div class="notice pm-ot-pending" role="status"><span><b>OT รออนุมัติ ${fmtInt(pending.length)} วัน</b> · ${table?"กดในแถวของวันนั้นได้เลย":"กดอนุมัติได้ในใบลงเวลา"}</span>${!table?'<button class="btn sm" type="button">เปิดใบลงเวลา</button>':can.length>1?`<button class="btn sm" type="button">อนุมัติทั้ง ${fmtInt(can.length)} วัน</button>`:""}</div>`);
+  const b=bar.querySelector("button");
+  if(b) b.onclick=()=>table?run(b,async()=>{ for(const x of can) await otDecide(x,true,otGive(m,x)); },`อนุมัติ OT ${fmtInt(can.length)} วันแล้ว`):pmShowOt(m.e.id);
+  host.querySelector(".pm-detail-head")?.after(bar);
+}
+function pmShowOt(id){
+  if(!pmLeave()) return;
+  ownerState.pmSel=id; pmDetailView="table"; ownerState.filterFor=""; pmRenderMatrix(); pmRenderDetail();
+  $("#pmDetail .pm-ts-table-wrap")?.scrollIntoView({block:"nearest"});
+}
 async function overtimeWarnings(period,lines){
   const range={startDate:period.start,endDate:period.end};
   const [att,ot,config]=await Promise.all([api("admin_attendance_days",range),api("admin_list_time_requests",range),api("admin_get_settings")]);
@@ -10831,9 +10939,11 @@ async function loadPersonMonth(){
         else if(isWork && leaveSet.has(e.id+":"+iso)){ base="leave"; }
         else if(isWork && !future && iso!==today){ absent++; base="absent"; }
         else base=isWork?"future":"off";
-        cells.push({otLabel:requestRes?reviewOvertime(d,settings,requests.get(e.id+"|"+iso)).label:"ตรวจ OT ไม่ได้",outside:!d?outside(iso):"",plan:plans.get(iso)||0,dn,iso,dow,base,ot,working,d,isToday:iso===today,holName:holName||""});
+        const otReqs=(requestRes?.requests||[]).filter(x=>x.requestType==="overtime"&&x.employeeId===e.id&&x.workDate===iso);
+        if(otReqs.some(x=>x.status==="pending")) ot=true;
+        cells.push({otReqs,dayOff:!isWork,otLabel:requestRes?reviewOvertime(d,settings,requests.get(e.id+"|"+iso)).label:"ตรวจ OT ไม่ได้",outside:!d?outside(iso):"",plan:plans.get(iso)||0,dn,iso,dow,base,ot,working,d,isToday:iso===today,holName:holName||""});
       }
-      return {e,alerts:(pay?.reviewIssues||[]).filter(i=>i.employeeId===e.id),otLoaded:!!requestRes,present,late,absent,incomplete,incNoOut,incNoIn,workedMin,full8,cells,previewOk:!!payBy[e.id],pl:payBy[e.id]||{}};
+      return {e,alerts:(pay?.reviewIssues||[]).filter(i=>i.employeeId===e.id),otLoaded:!!requestRes,present,late,absent,incomplete,incNoOut,incNoIn,workedMin,full8,cells,settings,previewOk:!!payBy[e.id],pl:payBy[e.id]||{}};
     });
     const nav=$("#pmNav");
     if(nav){
@@ -10939,7 +11049,7 @@ function pmRenderMatrix(){
       {label:"ดูรายละเอียด", fn:()=>pmSelectEmployee(id)},
       {label:"บันทึก/แก้ไขเวลาวันนี้", fn:()=>attendanceCorrectionDialog(id)},
       {label:"เปิดปฏิทินการทำงาน", fn:()=>openAttendanceCalendar(id)},
-      {label:"ตรวจ OT รออนุมัติ", fn:()=>{ const rr=pmDisplayRange(); otReviewDialog(id,rr.start,rr.end,()=>softReload()); }},
+      {label:"ตรวจ OT รออนุมัติ", fn:()=>pmShowOt(id)},
       ...(emp?[{label:"แก้ไขข้อมูลพนักงาน", fn:()=>employeeDialog(emp)}]:[]),
     ]);
   });
@@ -10979,7 +11089,7 @@ function pmRenderDetail(){
     const inCell=canEdit?`<input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" class="pm-ts-in" value="${ci}" aria-label="เวลาเข้า ${c.dn}">`:`<span>${ci||"—"}</span>`;
     const outCell=canEdit?`<input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" class="pm-ts-out" value="${co}" aria-label="เวลาออก ${c.dn}">`:`<span>${co||"—"}</span>`;
     const act=canEdit?`<button class="btn sm pm-ts-save" type="button">บันทึก</button><button class="btn danger sm pm-ts-clr" type="button"${(ci||co)?"":" disabled"}>ลบ</button>`:"";
-    return `<tr class="pm-ts-row tc-${type}${c.ot?" ot":""}${c.isToday?" is-today":""}" data-iso="${c.iso}" data-oin="${ci}" data-oout="${co}"><td class="pm-ts-date">${canEdit?`<input type="checkbox" class="pm-pick" aria-label="เลือกวันที่ ${c.dn}">`:""}<b>${c.dn}</b> <span>${dow}</span></td><td>${inCell}</td><td>${outCell}</td><td class="num">${hrs}</td><td class="paper-ot">${esc(c.otLabel)}${c.plan>0?" ×"+c.plan:""}</td><td><span class="pm-ts-st s-${type}">${text}</span></td><td class="pm-ts-act">${act}</td></tr>`;
+    return `<tr class="pm-ts-row tc-${type}${c.ot?" ot":""}${c.isToday?" is-today":""}" data-iso="${c.iso}" data-oin="${ci}" data-oout="${co}"><td class="pm-ts-date">${canEdit?`<input type="checkbox" class="pm-pick" aria-label="เลือกวันที่ ${c.dn}">`:""}<b>${c.dn}</b> <span>${dow}</span></td><td>${inCell}</td><td>${outCell}</td><td class="num">${hrs}</td><td class="paper-ot">${otCellHtml(m,c,canEdit)}</td><td><span class="pm-ts-st s-${type}">${text}</span></td><td class="pm-ts-act">${act}</td></tr>`;
   }).join("");
   const isTable=pmDetailView==="table";
   const toggle=`<span class="pm-view-toggle" role="group" aria-label="สลับมุมมอง"><button type="button" data-pmview="calendar" class="${isTable?"":"active"}">ปฏิทิน</button><button type="button" data-pmview="table" class="${isTable?"active":""}">ใบลงเวลา</button></span>`;
@@ -11043,19 +11153,14 @@ function pmRenderDetail(){
   applyFilter(pmFilter);
   host.querySelectorAll("[data-pmview]").forEach(b=>b.onclick=()=>{ if(!pmLeave())return; pmDetailView=b.dataset.pmview; pmRenderDetail(); });
   loadPmRequests(host,m.e.id,r);
-  pendingOtFor(m.e.id,r.start,r.end).then(list=>{
-    if(!list.length||ownerState.pmSel!==m.e.id||host.querySelector(".pm-ot-pending")) return;
-    const bar=el(`<div class="notice pm-ot-pending" role="status"><span><b>OT รออนุมัติ ${fmtInt(list.length)} รายการ</b> · ต้องตัดสินใจก่อนปิดงวด</span><button class="btn sm" type="button">ตรวจ OT</button></div>`);
-    bar.querySelector("button").onclick=()=>pmDirty()?toast("บันทึกเวลาก่อนตรวจ OT","bad"):otReviewDialog(m.e.id,r.start,r.end,()=>softReload());
-    host.querySelector(".pm-detail-head")?.after(bar);
-  }).catch(()=>{});
+  pmBindOt(host,m);
   if(!isTable){
     host.querySelectorAll("[data-detail-iso]").forEach(btn=>btn.onclick=()=>{ const c=m.cells.find(x=>x.iso===btn.dataset.detailIso); if(!c) return; const day=c.d||{employeeId:m.e.id,name:m.e.name,date:c.iso,checkIn:"",checkOut:"",status:"incomplete"}; openAttendanceRecordDialog(day,()=>refreshOwnerTimesheetInPlace()); });
     // Guard: right-click must never reach a delete/clear path for check-in/out times.
     host.querySelectorAll(".pm-day").forEach(b=>b.oncontextmenu=e=>{ e.preventDefault(); const iso=b.dataset.detailIso;
       openRowMenu(e.clientX,e.clientY,[
         {label:"ดู / แก้เวลาเข้า–ออกวันนี้",fn:()=>b.click()},
-        {label:"ตรวจ OT รออนุมัติของวันนี้",fn:()=>otReviewDialog(m.e.id,iso,iso,()=>softReload())},
+        {label:"ตรวจ OT ในใบลงเวลา",fn:()=>pmShowOt(m.e.id)},
         {label:"เปิดปฏิทินการทำงาน",fn:()=>openAttendanceCalendar(m.e.id)}]); });
   } else {
     const setT=(iso,field,time,expectedTime)=>api("admin_set_attendance_time",{employeeId:m.e.id,date:iso,eventType:field,time,expectedTime});

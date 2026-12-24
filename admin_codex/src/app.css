@@ -5760,3 +5760,32 @@ button.wt-day{cursor:pointer}button.wt-day:hover{border-color:#006d60}
 html:root #modal.employee-review-modal .btn[hidden]{display:none!important}
 html:root #modal .wt-day small{color:#a34700!important}
 html:root[data-theme="dark"] #modal .wt-day small{color:#ffc07a!important}
+/* OT decided in the day row (owner 2026-12-24) */
+html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(1){width:9%}
+html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):is(:nth-child(2),:nth-child(3)){width:11%}
+html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(4){width:9%}
+html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(6){width:12%}
+html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(7){width:12%}
+html:root #app #page-owner #pmDetail .pm-ts-table td.paper-ot{white-space:normal;overflow:visible}
+.ot-in{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px}.ot-in>span:first-child{margin-right:4px;white-space:nowrap}
+html:root #app #page-owner #pmDetail .ot-in .btn{min-height:32px;padding:3px 10px;white-space:nowrap}
+html:root #app #page-owner #pmDetail .ot-in .ot-no{color:#b21d34!important;border-color:currentColor!important}
+.ot-in .row-menu-btn{margin-left:auto}
+#pmDetail .ot-done.yes{color:#1a6d3c;font-weight:600}#pmDetail .ot-done.no{color:var(--muted)}
+:root[data-theme="dark"] #pmDetail .ot-done.yes{color:#7fd8a0}
+html:root[data-theme="dark"] #app #page-owner #pmDetail .ot-in .ot-no{color:#ffadb9!important}
+/* Phone: each day is two lines, so the OT buttons never sit off screen */
+@media(max-width:700px){
+  html:root #app #page-owner #pmDetail .pm-ts-table{display:block;min-width:0!important}
+  html:root #app #page-owner #pmDetail .pm-ts-table thead{display:none}
+  html:root #app #page-owner #pmDetail .pm-ts-table tbody{display:block}
+  html:root #app #page-owner #pmDetail .pm-ts-row{display:grid;grid-template-columns:78px 80px 80px 1fr;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}
+  html:root #app #page-owner #pmDetail .pm-ts-row td{display:flex;align-items:center;width:auto!important;height:auto!important;min-width:0;border:0!important;padding:3px 4px!important}
+  html:root #app #page-owner #pmDetail .pm-ts-row td:nth-child(4){justify-content:flex-end}
+  html:root #app #page-owner #pmDetail .pm-ts-row td.paper-ot{grid-column:1/-1;order:3;flex-wrap:wrap}
+  html:root #app #page-owner #pmDetail .pm-ts-row:not(:has(.ot-in)) td.paper-ot{display:none}
+  html:root #app #page-owner #pmDetail .pm-ts-row td:nth-child(6){grid-column:1/3}
+  html:root #app #page-owner #pmDetail .pm-ts-row td.pm-ts-act{grid-column:3/-1;justify-content:flex-end}
+  html:root #app #page-owner #pmDetail .ot-in{width:100%}
+  html:root #app #page-owner #pmDetail .ot-in .btn{min-height:40px;padding:6px 12px}
+}

@@ -102,4 +102,28 @@ assert.match(src, /p_issuer_snapshot: \{ \.\.\.Object\.fromEntries\([^\n]*!\/\^\
   assert.deepEqual(await auto('08:30', '20:10'), [120]);
   assert.deepEqual(await auto('07:00', '17:40'), [], 'an early start is not time past the finishing time');
 }
+// OT is decided in the day row: only pending requests get buttons, a locked
+// round gets none, and approving counts whole hours like payroll does.
+{
+  const cut = (a, b) => app.slice(app.indexOf(a), app.indexOf(b, app.indexOf(a))), calls = [];
+  const ui = new Function('api', `const state={},esc=String,fmtHours=(m)=>m/60+' h',canEditRecords=()=>true,empShift=()=>({shift_end:'17:00'}),pmHM=(t)=>{const [h,m]=String(t||'').split(':');return (+h||0)*60+(+m||0)};
+${cut('function otActualNote', '// OT queue')}${cut('function reviewOvertime', 'function reviewRequests')}${cut('function otLimit', 'function pmBindOt')}return {otCellHtml,otDecide};`)(async (...x) => calls.push(x));
+  const m = { e: { id: 'B' }, pl: {}, otLoaded: true, settings: {} }, d = { employeeId: 'B', date: '2027-01-12', checkIn: '09:00', checkOut: '18:40', status: 'complete' };
+  const cell = (reqs, over = {}, day = d) => { const c = { d: day, iso: '2027-01-12', dn: 12, plan: 0, otReqs: reqs, otLabel: '—', dayOff: !!over.dayOff }; return ui.otCellHtml({ ...m, ...over, cells: [c] }, c, true); };
+  const req = (status, requestedMinutes = 60) => ({ requestId: 'q', workDate: '2027-01-12', status, requestedMinutes, reason: 'r' });
+  assert.match(cell([req('pending')]), /data-ot-yes="q".*data-ot-no="q"/);
+  assert.doesNotMatch(cell([req('pending')], { pl: { lockedId: 'P' } }), /<button/);
+  assert.doesNotMatch(cell([req('approved')]), /data-ot-(yes|no)/);
+  assert.doesNotMatch(cell([req('pending', 40)]), /data-ot-yes/, 'under one hour cannot be approved');
+  assert.match(cell([req('pending', 180)]), /อนุมัติ 1 h</, 'approves only the time really worked');
+  assert.doesNotMatch(cell([req('pending')], {}, { ...d, checkOut: '17:20' }), /data-ot-yes/, 'the server refuses OT nobody worked');
+  assert.doesNotMatch(cell([req('pending')], {}, { ...d, checkOut: '' }), /data-ot-yes/);
+  assert.match(cell([req('pending', 180)], { dayOff: true }), /data-ot-yes="q">อนุมัติ</, 'a day off counts the whole stay');
+  assert.match(cell([req('rejected')]), /ไม่อนุมัติ.*data-ot-add="60"/, 'a refusal can be changed');
+  assert.match(cell([]), /data-ot-add="60"/, 'work past the shift without a request can be given');
+  await ui.otDecide(req('pending', 90), true, 60);
+  assert.deepEqual(calls.map(([a, p]) => [a, p.minutes ?? p.decision]), [['admin_update_time_request', 60], ['admin_review_time_request', 'approved']]);
+  calls.length = 0; await ui.otDecide(req('pending', 90), false);
+  assert.deepEqual(calls.map(([a, p]) => [a, p.decision]), [['admin_review_time_request', 'rejected']]);
+}
 console.log('employee shift tests passed');

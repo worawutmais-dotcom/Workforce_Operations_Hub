@@ -1036,7 +1036,8 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     const after=off?0:Date.parse(date+"T"+shiftOn(settings,id,date).end.slice(0,5)+":00+07:00");
     const limit=day?.inTs && day.outTs ? Math.max(0,Math.floor((day.outTs-Math.max(day.inTs,after))/60000)):0;
     let why="";
-    if(!activeEmp.has(id)||lastDay[id]&&date>lastDay[id]) why="นอกช่วงจ้าง";
+    if(!activeEmp.has(id)||lastDay[id]&&date>lastDay[id]) why=lastDay[id]&&date>lastDay[id]?"หลังวันทำงานวันสุดท้าย "+lastDay[id]:"พนักงานถูกปิดใช้งานอยู่ · เปิดใช้งานที่หน้าพนักงานก่อน";
+    else if(!rule) why="ค่าจ้างยังไม่มีผลในวันนี้ · แก้วันที่ค่าจ้างเริ่มมีผลให้ครอบคลุมวันนี้ก่อน";
     else if(!rule?.ot_enabled || !(otHourly(rule)>0)) why="ปิดสิทธิ OT หรือไม่มีอัตรา";
     else if(!(resolveOtMultiplier(date,holMult,holidayDays.has(date),settings,rule)>0)) why="ยังไม่เปิด OT วันหยุด";
     else if(!(total<=limit) || !(num(r.requested_minutes)>0)) why="OT รวม "+total+" นาที เกินเวลาที่ตรวจได้ "+limit+" นาที";
