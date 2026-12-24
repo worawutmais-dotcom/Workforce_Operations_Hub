@@ -27,15 +27,15 @@ const jitter = (id, d) => (T(d) / D * 7 + Number(id.slice(-4)) * 3) % 5;
 const plus = (hm, m) => { const t = +hm.slice(0, 2) * 60 + +hm.slice(3) + m; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
 
 export async function clockIns(db, from, to, today) {
-  const [{ data: emps }, { data: rules }, { data: log }, { data: hol }] = await Promise.all([db.from('employees').select('*').eq('status', 'active'), db.from('payroll_rules').select('employee_id,effective_from'),
-    db.from('attendance_log').select('employee_id,event_type,event_time').gte('event_time', from + 'T00:00:00+07:00'), db.from('holidays').select('date')]);
+  const [{ data: emps }, { data: rules }, { data: log }, { data: hol }, { data: leaves }] = await Promise.all([db.from('employees').select('*').eq('status', 'active'), db.from('payroll_rules').select('employee_id,effective_from'),
+    db.from('attendance_log').select('employee_id,event_type,event_time').gte('event_time', from + 'T00:00:00+07:00'), db.from('holidays').select('date'), db.from('leave_requests').select('employee_id,start_date,end_date').eq('status', 'approved')]);
   const have = new Set((log || []).map((l) => l.employee_id + iso(Date.parse(l.event_time) + 252e5) + l.event_type)), off = new Set((hol || []).map((h) => h.date));
   const rows = [];
   for (const e of emps) {
     const p = STAFF.find((s) => s.name === e.name) || F({}), start = p.from || (rules || []).find((r) => r.employee_id === e.employee_id)?.effective_from;
     if (!start) continue;
     for (let d = from; d <= to; d = addDays(d, 1)) {
-      if (d < start || (e.last_work_date && d > e.last_work_date) || new Date(T(d)).getUTCDay() === 0 || off.has(d) || p.skip.includes(d)) continue;
+      if (d < start || (e.last_work_date && d > e.last_work_date) || new Date(T(d)).getUTCDay() === 0 || off.has(d) || (leaves || []).some((l) => l.employee_id === e.employee_id && l.start_date <= d && l.end_date >= d) || p.skip.includes(d)) continue;
       const x = { in: plus(p.in, -jitter(e.employee_id, d)), out: plus(p.out, jitter(e.employee_id, d)), ...p.days[d] };
       for (const [type, hm] of [['check_in', x.in], ['check_out', x.out]]) {
         if (!hm || (d === today && type === 'check_out' && hm > '16:45') || have.has(e.employee_id + d + type)) continue;

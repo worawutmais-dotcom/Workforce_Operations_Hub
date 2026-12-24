@@ -61,11 +61,6 @@ function payrollRangeError(start: string, end: string): string {
   if ((Date.parse(end) - Date.parse(start)) / 86400000 > 92) return "งวดเงินเดือนยาวได้ไม่เกิน 3 เดือน";
   return "";
 }
-async function lockedPayrollForRange(start: string, end: string): Promise<string> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return "";
-  const { data } = await db.from("payroll_periods").select("payroll_id").lte("start_date", end).gte("end_date", start).limit(1);
-  return data?.[0]?.payroll_id || "";
-}
 async function ensurePayrollDateEditable(workDate: string, employeeId: string): Promise<void> {
   const payrollId = await lockedPayrollForDate(workDate, employeeId);
   if (payrollId) throw new Error(`งวด ${payrollId} ถูกปิดแล้ว แก้เวลาไม่ได้ — ให้เจ้าของร้านเปิดงวดกลับมาแก้ (ถ้ายังไม่จ่าย) หรือบันทึกรายการปรับในงวดถัดไป`);
@@ -330,6 +325,10 @@ function payTimeline(row: any): any[] {
   return [latest, ...Object.values(rate_history || {})].sort((a:any,b:any) =>
     String(b.effective_from || "").localeCompare(String(a.effective_from || "")));
 }
+// First day with a pay rate = first day of work. No date means "always".
+function hireDates(rows: any[]) {
+  return new Map<string, string>(rows.map((row: any) => [row.employee_id, payTimeline(row).map(v => String(v.effective_from || "").slice(0, 10)).sort()[0] || ""]));
+}
 function rateOn(timeline: any[], date: string) {
   return timeline?.find(r => !r.effective_from || r.effective_from <= date);
 }
@@ -452,6 +451,17 @@ function payGroupFor(raw: unknown, settings: Record<string, string>): PayGroup {
   const g = lc(raw);
   if (g === "daily" || g === "monthly" || g === "outsource") return g;
   return settings.daily_weekly_pay === "true" ? "monthly" : "all";
+}
+// Last guard before a run is stored: every slip must add up on its own rows.
+function payrollMathError(lines: any[]): string {
+  for (const l of lines) {
+    const parts = [l.baseGross, l.otGross, l.attendanceBonus, l.grossPay, l.sso, l.wht, l.otherDeduction, l.advanceDeduction, l.netPay];
+    if (parts.some((v) => typeof v !== "number" || !Number.isFinite(v) || v < 0)) return l.employeeId + " มียอดที่ไม่ใช่ตัวเลขหรือติดลบ";
+    if (round(l.baseGross + l.otGross + l.attendanceBonus) !== l.grossPay) return l.employeeId + " รายได้รวมไม่ตรงกับรายการย่อย";
+    if (round(Math.max(0, l.grossPay - l.sso - l.wht - l.otherDeduction - l.advanceDeduction)) !== l.netPay) return l.employeeId + " ยอดโอนไม่ตรงกับรายได้หักรายการหัก";
+    if (round((l.advanceDetails || []).reduce((t: number, d: any) => t + num(d.amount), 0)) !== l.advanceDeduction) return l.employeeId + " ยอดหักเงินเบิกไม่ตรงกับรายการเบิก";
+  }
+  return "";
 }
 async function outstandingAdvances(end: string) {
   const byEmployee: Record<string, PaidAdvance[]> = {};
@@ -679,7 +689,7 @@ function payrollDays(logs:any[]) {
   });
   return byDay;
 }
-function bonusView(days:any[], date:string, settings:Record<string,string>, ids:string[], absence?: BonusAbsence, starts?: Map<string, string>) {
+function bonusView(days:any[], date:string, settings:Record<string,string>, ids:string[], absence?: BonusAbsence, starts?: Map<string, string>, hired?: Map<string, string>) {
   const month = date.slice(0,7);
   const [h,m] = (settings.shift_start || "09:00").split(":").map(Number);
   const cutoff = h*60 + m + num(settings.shift_grace_min ?? 5);
@@ -689,7 +699,7 @@ function bonusView(days:any[], date:string, settings:Record<string,string>, ids:
     const [hour,min] = hhmm(d.inTs).split(":").map(Number);
     return hour*60+min>cutoff;
   }).map(d=>d.employeeId));
-  const absentIds = new Set<string>();
+  const absentIds = new Set<string>(), partialIds = new Set<string>();
   // An open shift has not earned a bonus yet. Only elapsed scheduled
   // days without a check-in or approved leave establish an absence.
   if (absence) for (const id of ids) {
@@ -701,28 +711,31 @@ function bonusView(days:any[], date:string, settings:Record<string,string>, ids:
       if (iso >= absence.until) break;
       if (absence.workdays.has(String(weekdayOf(iso))) && !absence.offHolidays.has(iso)
         && !seen.has(iso) && !absence.leave[id]?.has(iso)) {
-        absentIds.add(id);
+        // Workdays before the first day of employment are not absences. The
+        // month still earns nothing: the bonus starts with the first full month.
+        (iso < (hired?.get(id) || "") ? partialIds : absentIds).add(id);
         break;
       }
     }
   }
   return ids.map(employeeId=>{
     const amount = totals.get(employeeId) || 0;
-    return { employeeId, amount, level:amount ? amount/100-2 : 0, status:amount?"eligible":late.has(employeeId)?"late":absentIds.has(employeeId)?"absent":"waiting" };
+    return { employeeId, amount, level:amount ? amount/100-2 : 0, status:amount?"eligible":late.has(employeeId)?"late":absentIds.has(employeeId)?"absent":"waiting", partial:partialIds.has(employeeId) };
   });
 }
 async function bonusForToday(ids:string[], employeeId?:string) {
   const today=todayISO(), from=new Date(today.slice(0,7)+"-01T00:00:00Z");
   from.setUTCMonth(from.getUTCMonth()-3);
-  const [logs,settings,employees]=await Promise.all([
+  const [logs,settings,employees,rules]=await Promise.all([
     payrollLogs(from.toISOString().slice(0,10),today,employeeId), settingsMap(),
-    db.from("employees").select("employee_id,bonus_history_from").in("employee_id",ids)
+    db.from("employees").select("employee_id,bonus_history_from").in("employee_id",ids),
+    db.from("payroll_rules").select("*").in("employee_id",ids)
   ]);
   if (employees.error) throw new Error(employees.error.message);
   const { first, starts } = bonusHistory(employees.data || []);
   const startIso = from.toISOString().slice(0,10) < first ? first : from.toISOString().slice(0,10);
   const absence = await bonusAbsenceInfo(startIso, today, settings);
-  return bonusView(Object.values(payrollDays(logs.data)),today,settings,ids,absence,starts);
+  return bonusView(Object.values(payrollDays(logs.data)),today,settings,ids,absence,starts,hireDates(rules.data || []));
 }
 
 async function previewPayroll(start: string, end: string, settleIds: string[] = [], whatIf: Record<string, string> = {}, group: PayGroup = "all", candidates: any[] = []) {
@@ -734,7 +747,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   from.setUTCMonth(from.getUTCMonth() - 3);
   const lookback = from.toISOString().slice(0, 10);
   const bonusStart = lookback < first ? first : lookback;
-  const [rulesRes, logsRes, otRes, settings, holMult, draftRes, adjustmentRes, leaveRes, holNameRes] = await Promise.all([
+  const [rulesRes, logsRes, otRes, settings, holMult, draftRes, adjustmentRes, leaveRes, holNameRes, pendLeaveRes, strayRes, unpaidAdvRes] = await Promise.all([
     db.from("payroll_rules").select("*"),
     payrollLogs(months.length && bonusStart < start ? bonusStart : start, end),
     db.from("time_requests").select("employee_id,requested_minutes,work_date,status,request_id").eq("request_type", "overtime").gte("work_date", start).lte("work_date", end),
@@ -744,10 +757,14 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     // usable during rollout; save will clearly report the missing migration.
     db.from("payroll_draft_adjustments").select("*").eq("period_start", start).eq("period_end", end),
     db.from("payroll_adjustments").select("*").eq("target_start", start).eq("target_end", end).eq("status", "pending"),
-    db.from("leave_requests").select("employee_id,leave_type,start_date,end_date").eq("status", "approved").gte("end_date", start.slice(0, 4) + "-01-01").lte("start_date", end),
+    db.from("leave_requests").select("request_id,employee_id,leave_type,start_date,end_date").eq("status", "approved").gte("end_date", start.slice(0, 4) + "-01-01").lte("start_date", end),
     db.from("holidays").select("date,name").gte("date", start).lte("date", end),
+    // Things that change this run's money but are not in it yet.
+    db.from("leave_requests").select("request_id,employee_id,leave_type,start_date,end_date,reason").eq("status", "pending").gte("end_date", start).lte("start_date", end),
+    db.from("payroll_adjustments").select("adjustment_id,employee_id,target_start,target_end,adjustment_type,amount,reason").eq("status", "pending").lte("target_start", end).gte("target_end", start),
+    db.from("advances").select("advance_id,employee_id,amount").eq("status", "approved"),
   ]);
-  for (const res of [otRes, logsRes, draftRes, adjustmentRes, leaveRes, holNameRes]) if (res.error) throw new Error(res.error.message);
+  for (const res of [pendLeaveRes, strayRes, unpaidAdvRes, otRes, logsRes, draftRes, adjustmentRes, leaveRes, holNameRes]) if (res.error) throw new Error(res.error.message);
   const holidayDays = new Set(Object.keys(holMult));
   // Real day-off holidays (a "กำหนด OT รายวัน" row only sets an OT rate).
   const offHolidays = new Set((holNameRes.data || []).filter((h: any) => String(h.name || "") !== "กำหนด OT รายวัน").map((h: any) => String(h.date)));
@@ -964,6 +981,14 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
       flag(it.employeeId, it.date + " มีเวลานอกช่วงจ้าง · ตรวจสถานะและวันสิ้นสุดงาน");
     else if (!rate(it.employeeId,it.date)) flag(it.employeeId,it.date+" ไม่มีค่าจ้างที่มีผล");
   }
+  // Clock times on an approved leave day would pay (or deduct) the day twice.
+  const leaveClash: any[] = [];
+  for (const it of Object.values(byDay) as any[]) {
+    const lv = (leaveRes.data || []).find((r: any) => r.employee_id === it.employeeId && r.start_date <= it.date && (r.end_date || r.start_date) >= it.date);
+    if (!lv) continue;
+    leaveClash.push({ employeeId: it.employeeId, date: it.date, requestId: lv.request_id, leaveType: lv.leave_type || "ลา", startDate: lv.start_date, endDate: lv.end_date || lv.start_date });
+    flag(it.employeeId, it.date + " มีทั้งเวลาทำงานและใบลา · ลบอย่างใดอย่างหนึ่ง");
+  }
   const approved = (otRes.data || []).filter((x:any)=>x.status==="approved" && !candidates.some(c=>c.request_id===x.request_id));
   const minutesByDay = new Map<string,number>();
   const scheduled = new Set((settings.workdays || "1,2,3,4,5").split(",").map(x=>x.trim()));
@@ -1151,7 +1176,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     const net = round(Math.max(0, gross - adv - sso - other - wht));
     const advanceDue = round((outstanding[line.employeeId] || []).reduce((t, it) => t + it.amount, 0));
     const advanceOwed = round((outstanding[line.employeeId] || []).reduce((t, it) => t + it.amount + it.remaining, 0));
-    return { ...line, payBasis: lc(rule.pay_basis) || "", employmentType: isOutsource ? "outsource" : "employee", whtRate: isOutsource ? (whtRateBy[line.employeeId] ?? 3) : null, advanceSkipped, advanceDue, advanceOwed, advanceDetails, attendanceBonus, adjustmentEarnings, adjustmentDeductions, baseGross, otGross, grossPay: gross, advanceDeduction: adv, sso, wht, otherDeduction: other, netPay: net, draftReview: !!draftByEmployee[line.employeeId], draftBaseGrossOverride: draft.base_gross_override != null ? baseGross : null, draftOtGrossOverride: draft.ot_gross_override != null ? otGross : null, ssoEnabled, draftNote: String(draft.note || ""), shortfallMinutes: Math.round(line.shortfallMinutes || 0), shortDays: line.shortDays || 0, shortfallDeduction: round(line.shortfallDeduction || 0), otTrimmedMinutes: Math.round(line.otTrimmedMinutes || 0), lateDays: line.lateDays || 0, lateMinutes: Math.round(line.lateMinutes || 0), lateAbsenceDays: line.lateAbsenceDays || 0, lateAbsenceDeduction: round(line.lateAbsenceDeduction || 0) };
+    return { ...line, uncollected: round(Math.max(0, adv + sso + other + wht - gross)), payBasis: lc(rule.pay_basis) || "", employmentType: isOutsource ? "outsource" : "employee", whtRate: isOutsource ? (whtRateBy[line.employeeId] ?? 3) : null, advanceSkipped, advanceDue, advanceOwed, advanceDetails, attendanceBonus, adjustmentEarnings, adjustmentDeductions, baseGross, otGross, grossPay: gross, advanceDeduction: adv, sso, wht, otherDeduction: other, netPay: net, draftReview: !!draftByEmployee[line.employeeId], draftBaseGrossOverride: draft.base_gross_override != null ? baseGross : null, draftOtGrossOverride: draft.ot_gross_override != null ? otGross : null, ssoEnabled, draftNote: String(draft.note || ""), shortfallMinutes: Math.round(line.shortfallMinutes || 0), shortDays: line.shortDays || 0, shortfallDeduction: round(line.shortfallDeduction || 0), otTrimmedMinutes: Math.round(line.otTrimmedMinutes || 0), lateDays: line.lateDays || 0, lateMinutes: Math.round(line.lateMinutes || 0), lateAbsenceDays: line.lateAbsenceDays || 0, lateAbsenceDeduction: round(line.lateAbsenceDeduction || 0) };
   });
   const reviews = await db.from("payroll_staff_reviews").select("*").eq("period_start",start).eq("period_end",end);
   if(reviews.error) throw new Error(reviews.error.message);
@@ -1166,7 +1191,15 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     l.reviewIssues=issues.filter(i=>i.employeeId===id).map(i=>i.message);
   }));
   const sum = (k: string) => round(lines.reduce((s: number, l: any) => s + (l[k] || 0), 0));
+  const inRun = new Set(lines.map((l: any) => l.employeeId));
+  const mine = (id: string) => activeEmp.has(id) && inGroup(id);
   return {
+    leaveClash: leaveClash.filter((c) => mine(c.employeeId)),
+    pendingLeave: (pendLeaveRes.data || []).filter((r: any) => mine(r.employee_id)).map((r: any) => ({ requestId: r.request_id, employeeId: r.employee_id, leaveType: r.leave_type || "", startDate: r.start_date, endDate: r.end_date || r.start_date, reason: r.reason || "" })),
+    // Extra items join a run only when their dates equal the run's dates.
+    strayAdjustments: (strayRes.data || []).filter((r: any) => mine(r.employee_id) && !(r.target_start === start && r.target_end === end)).map((r: any) => ({ id: r.adjustment_id, employeeId: r.employee_id, startDate: r.target_start, endDate: r.target_end, type: r.adjustment_type, amount: num(r.amount), label: String(r.reason || "") })),
+    unpaidAdvances: (unpaidAdvRes.data || []).filter((r: any) => mine(r.employee_id)).map((r: any) => ({ id: r.advance_id, employeeId: r.employee_id, amount: num(r.amount) })),
+    noWork: Object.keys(ruleBy).filter((id) => mine(id) && !inRun.has(id)),
     startDate: start, endDate: end, status: "preview", payGroup: group,
     disclaimer: "สุทธิ = รายได้รวม − เบิกล่วงหน้า − ประกันสังคม − ภาษีหัก ณ ที่จ่าย − หักอื่นๆ",
     // Only this run's people (QA 2026-12-21): a monthly person's missing
@@ -1254,13 +1287,14 @@ const H: Record<string, (p: any) => Promise<Response>> = {
 
   async admin_list_employees(p) {
     await verify(p.adminToken, OPS);
-    const { data, error } = await db.from("employees").select("*").order("employee_id");
+    const [{ data, error }, { data: payRows }] = await Promise.all([db.from("employees").select("*").order("employee_id"), db.from("payroll_rules").select("*")]);
+    const hired = hireDates(payRows || []);
     if (error) {
       if (/national_id|phone/i.test(error.message || "")) return reply(false, "ฐานข้อมูลยังไม่ได้อัปเดตข้อมูลพนักงาน แจ้งผู้ดูแลระบบให้อัปเดตฐานข้อมูล (patch_employee_identity.sql)");
       return reply(false, error.message || "โหลดรายชื่อพนักงานไม่สำเร็จ");
     }
     return reply(true, "Employees loaded", {
-      employees: (data || []).map((e: any) => ({ id: e.employee_id, name: e.name, lastWorkDate: e.last_work_date || "", role: e.role || "", department: e.department || "", nationalId: e.national_id || "", phone: e.phone || "", status: e.status || "active", employmentType: e.employment_type === "outsource" ? "outsource" : "employee", taxId: e.tax_id || "", outsourceWhtRate: e.outsource_wht_rate == null ? 3 : num(e.outsource_wht_rate), locationRequired: e.location_required !== false })),
+      employees: (data || []).map((e: any) => ({ id: e.employee_id, name: e.name, startDate: hired.get(e.employee_id) || "", lastWorkDate: e.last_work_date || "", role: e.role || "", department: e.department || "", nationalId: e.national_id || "", phone: e.phone || "", status: e.status || "active", employmentType: e.employment_type === "outsource" ? "outsource" : "employee", taxId: e.tax_id || "", outsourceWhtRate: e.outsource_wht_rate == null ? 3 : num(e.outsource_wht_rate), locationRequired: e.location_required !== false })),
     });
   },
   async admin_upsert_employee(p) {
@@ -1336,7 +1370,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const { data: emp } = await db.from("employees").select("employee_id,name,status").eq("employee_id", id).maybeSingle();
     if (!emp) return reply(false, "ไม่พบพนักงาน");
     if (lwd) {
-      const locked = await lockedPayrollForRange(lwd, lwd);
+      const locked = await lockedPayrollForDate(lwd, id);
       if (locked) return reply(false, `วันที่ ${lwd} อยู่ในงวด ${locked} ที่ปิดแล้ว — เปิดงวดกลับมาแก้ก่อน หรือเลือกวันหลังจากนั้น`);
     }
     const { error } = await db.from("employees").update({ last_work_date: lwd || null, ...(lwd ? {} : { status: "active" }) }).eq("employee_id", id);
@@ -1690,10 +1724,10 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     // a fixed snapshot, so the approval would silently never be paid. Ask the
     // owner to unlock first (same rule as attendance edits and OT).
     if (decision === "approved") {
-      const { data: req } = await db.from("leave_requests").select("start_date,end_date").eq("request_id", id).maybeSingle();
+      const { data: req } = await db.from("leave_requests").select("employee_id,start_date,end_date").eq("request_id", id).maybeSingle();
       if (req) {
-        const { data: hit } = await db.from("payroll_periods").select("payroll_id").lte("start_date", String(req.end_date)).gte("end_date", String(req.start_date)).limit(1);
-        if (hit && hit.length) return reply(false, `วันลานี้อยู่ในงวด ${hit[0].payroll_id} ที่ปิดแล้ว — ให้เจ้าของร้านเปิดงวดกลับมาแก้ก่อนอนุมัติ (ถ้ายังไม่จ่าย) หรือบันทึกรายการปรับในงวดถัดไป`);
+        const hit = await lockedPayrollForDate(String(req.start_date), req.employee_id, String(req.end_date || req.start_date));
+        if (hit) return reply(false, `วันลานี้อยู่ในงวด ${hit} ที่ปิดแล้ว — ให้เจ้าของร้านเปิดงวดกลับมาแก้ก่อนอนุมัติ (ถ้ายังไม่จ่าย) หรือบันทึกรายการปรับในงวดถัดไป`);
       }
     }
     const { data } = await db.from("leave_requests").update({ status: decision, reviewed_by: a.display_name, reviewed_at: nowISO() }).eq("request_id", id).eq("status", "pending").select();
@@ -1781,8 +1815,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const type = String(p.leaveType || "").trim(), reason = String(p.reason || "").trim().slice(0, 300);
     if (!employeeId || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) return reply(false, "ข้อมูลวันลาไม่ถูกต้อง");
     if (!["ลาป่วย", "ลากิจ", "ลาพักร้อน"].includes(type)) return reply(false, "เลือกประเภทการลา");
-    const { data: hit } = await db.from("payroll_periods").select("payroll_id").lte("start_date", end).gte("end_date", start).limit(1);
-    if (hit && hit.length) return reply(false, `วันลานี้อยู่ในงวด ${hit[0].payroll_id} ที่ปิดแล้ว — เปิดกลับมาแก้ก่อน หรือบันทึกรายการปรับในงวดถัดไป`);
+    const hit = await lockedPayrollForDate(start, employeeId, end);
+    if (hit) return reply(false, `วันลานี้อยู่ในงวด ${hit} ที่ปิดแล้ว — เปิดกลับมาแก้ก่อน หรือบันทึกรายการปรับในงวดถัดไป`);
     const { data: dup } = await db.from("leave_requests").select("request_id").eq("employee_id", employeeId).in("status", ["pending", "approved"]).lte("start_date", end).gte("end_date", start).limit(1);
     if (dup && dup.length) return reply(false, "มีใบลาในช่วงวันนี้อยู่แล้ว");
     const id = "LV-" + crypto.randomUUID();
@@ -2174,6 +2208,10 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const runIds = new Set(data.lines.map((l: any) => l.employeeId));
     const pendingInRun = (pendingOt || []).filter((x: any) => !x.employee_id || runIds.has(x.employee_id));
     if (pendingInRun.length) return reply(false, `มี OT รออนุมัติ ${pendingInRun.length} รายการในงวดนี้ — อนุมัติหรือปฏิเสธในใบลงเวลาก่อนปิดงวด`);
+    // Undecided leave is counted as absence, so closing now could underpay.
+    if (data.pendingLeave.length) return reply(false, `มีใบลารออนุมัติ ${data.pendingLeave.length} รายการในงวดนี้ — อนุมัติหรือไม่อนุมัติก่อนปิดงวด (กันถูกคิดเป็นขาดงาน)`);
+    const mathError = payrollMathError(data.lines);
+    if (mathError) return reply(false, "ตัวเลขไม่ลงตัว ยังไม่ได้ปิดงวด · " + mathError);
     if(data.reviewIssues.length)return reply(false,data.reviewIssues[0].employeeId+" · "+data.reviewIssues[0].message);
     const todo=data.lines.filter((l:any)=>!l.reviewedAt);
     if(todo.length)return reply(false,"ยังไม่ตรวจหรือยอดเปลี่ยน · "+todo.map((l:any)=>l.employeeId).join(", "));
@@ -2321,6 +2359,11 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const a = await verify(p.adminToken, FIN);
     const payrollId = String(p.payrollId || "").trim(), reference = String(p.paymentReference || "").trim().slice(0, 160);
     if (!payrollId || !reference) return reply(false, "กรอกเลขอ้างอิงการจ่ายเงินก่อน");
+    if (p.expectedNet != null) {
+      const { data: stored, error: storedError } = await db.from("payroll_lines").select("net_pay").eq("payroll_id", payrollId);
+      if (storedError) return reply(false, storedError.message);
+      if (round((stored || []).reduce((t: number, l: any) => t + num(l.net_pay), 0)) !== round(num(p.expectedNet))) return reply(false, "ยอดบนหน้าจอไม่ตรงกับยอดที่ปิดไว้ · กดรีเฟรชแล้วตรวจอีกครั้ง");
+    }
     const { data } = await db.from("payroll_periods").update({ payment_status: "paid", paid_at: nowISO(), payment_reference: reference }).eq("payroll_id", payrollId).eq("status", "locked").eq("payment_status", "unpaid").select("payroll_id");
     if (!data || !data.length) return reply(false, "งวดนี้ถูกบันทึกว่าจ่ายแล้ว หรือไม่พบงวดที่ปิด");
     await audit(a.display_name, "payroll_paid", payrollId, reference);
@@ -2468,7 +2511,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const { data: row } = await db.from("leave_requests").select("*").eq("request_id", id).maybeSingle();
     if (!row) return reply(false, "ไม่พบคำขอลา");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start || !type) return reply(false, "ระบุประเภทและช่วงวันลาให้ถูกต้อง");
-    const locked = (await lockedPayrollForRange(String(row.start_date), String(row.end_date || row.start_date))) || (await lockedPayrollForRange(start, end));
+    const locked = (await lockedPayrollForDate(String(row.start_date), row.employee_id, String(row.end_date || row.start_date))) || (await lockedPayrollForDate(start, row.employee_id, end));
     if (locked) return reply(false, `งวด ${locked} ถูกปิดแล้ว จึงแก้ไขคำขอลานี้ไม่ได้`);
     const { error } = await db.from("leave_requests").update({ leave_type: type, start_date: start, end_date: end, reason: reason || row.reason }).eq("request_id", id);
     if (error) return reply(false, error.message);
@@ -2480,7 +2523,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const id = String(p.requestId || "");
     const { data: row } = await db.from("leave_requests").select("*").eq("request_id", id).maybeSingle();
     if (!row) return reply(false, "ไม่พบคำขอลา");
-    const locked = await lockedPayrollForRange(String(row.start_date), String(row.end_date || row.start_date));
+    const locked = await lockedPayrollForDate(String(row.start_date), row.employee_id, String(row.end_date || row.start_date));
     if (locked) return reply(false, `งวด ${locked} ถูกปิดแล้ว จึงลบคำขอลานี้ไม่ได้`);
     const { error } = await db.from("leave_requests").delete().eq("request_id", id);
     if (error) return reply(false, error.message);
