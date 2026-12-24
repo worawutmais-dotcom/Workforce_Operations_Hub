@@ -1577,9 +1577,9 @@ function openAttendanceCalendar(employeeId,month){
   _calEmp=employeeId; _calMonth=month instanceof Date?month:new Date();
   const emp=state.empById[employeeId]||{id:employeeId,name:employeeId,role:""};
   const body=el(`<div class="wt">
-    <header class="wt-head"><div><h3>${esc(emp.name)}</h3><p>${esc(emp.id)}${emp.role?` · ${esc(emp.role)}`:""}</p></div><div id="calToday" class="wt-today"></div></header>
-    <p class="wt-rule" id="calRule"></p>
-    <div class="wt-month"><button class="btn sub" id="calPrev" type="button" aria-label="เดือนก่อน">‹</button><b id="calLabel" aria-live="polite">—</b><button class="btn sub" id="calNext" type="button" aria-label="เดือนถัดไป">›</button></div>
+    <header class="wt-head"><div><h3>${esc(emp.name)}</h3><p>${esc(emp.id)}${emp.role?` · ${esc(emp.role)}`:""}</p></div>
+      <div class="wt-month"><button class="btn sub" id="calPrev" type="button" aria-label="เดือนก่อน">‹</button><b id="calLabel" aria-live="polite">—</b><button class="btn sub" id="calNext" type="button" aria-label="เดือนถัดไป">›</button></div></header>
+    <div class="wt-line"><p class="wt-rule" id="calRule"></p><div id="calToday" class="wt-today"></div></div>
     <div id="calBody"><div class="empty">กำลังโหลด…</div></div>
   </div>`);
   const checkIn=el(`<button class="btn ok" id="calCheckIn" hidden>บันทึกเข้างานตอนนี้</button>`);
