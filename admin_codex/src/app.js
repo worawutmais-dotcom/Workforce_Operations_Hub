@@ -7455,6 +7455,7 @@ async function prDetail(r){
   (at.days||[]).forEach(d=>{ if(ids.has(d.employeeId)) (byEmp[d.employeeId]=byEmp[d.employeeId]||[]).push(d); });
   const dayOf=(id,date)=>(byEmp[id]||[]).find(d=>d.date===date);
   const items=[], add=x=>items.push({...x,ack:x.key?acks[x.key]||"":""});
+  if((pv.quietDays||[]).length) add({kind:"ack",yes:"ร้านเปิดปกติ",key:["quiet",r.group,r.start,r.end,...pv.quietDays].join("|"),text:"ไม่มีใครลงเวลาเลย "+fmtInt(pv.quietDays.length)+" วัน · "+pv.quietDays.map(prDay).join(", ")});
   if(r.overlap) add({kind:"block",text:"ช่วงวันที่ทับกับงวด "+r.overlap+" ที่ปิดแล้ว",hint:"ตรวจในหน้างวดพิเศษและเอกสาร"});
   (pv.basisChanges||[]).forEach(c=>add({kind:"block",id:c.employeeId,text:"เปลี่ยนประเภทค่าจ้างกลางงวด วันที่ "+fmtDate(c.date),hint:"ต้องแยกงวดในหน้างวดพิเศษและเอกสาร"}));
   const older=r.state==="check"?_prRounds.find(x=>x.group===r.group&&x.state==="check"&&x.end<r.start):null;
@@ -7494,6 +7495,7 @@ async function prDetail(r){
       if(miss.length) add({kind:"ack",id,yes:"ไม่ได้มาทำงาน",key:["gap",id,miss.map(g=>g.date).join(",")].join("|"),text:"ไม่มีบันทึกเวลา "+fmtInt(miss.length)+" วัน · "+miss.slice(0,4).map(g=>prDay(g.date)).join(", ")+(miss.length>4?" …":"")+(Number(l.absentDays||0)>0?" · หักขาดงานแล้ว "+fmtInt(l.absentDays)+" วัน":"")});
     }
     if(Number(l.uncollected||0)>0) add({kind:"ack",id,yes:"รับทราบ",key:["over-cut",id,r.start,r.end,l.uncollected].join("|"),text:"รายการหักมากกว่ารายได้ · อีก "+fmtBaht(l.uncollected)+" จะไม่ถูกหักในรอบนี้และไม่ยกไปรอบหน้า"});
+    if(l.prepaid?.carryOut>0&&pv.lastWorkDays?.[id]&&pv.lastWorkDays[id]<=r.end) add({kind:"ack",id,yes:"รับทราบ",key:["leave-over",id,r.start,r.end,l.prepaid.carryOut].join("|"),text:"ลาออกแล้ว แต่จ่ายเกินไป "+fmtBaht(l.prepaid.carryOut)+" · ไม่มีเดือนหน้าให้หัก"});
     const cmp=prCompare(l,r.prev[id]);
     if(cmp?.big&&r.state==="check") add({kind:"ack",id,yes:"ยอดถูกต้อง",key:["diff",id,r.start,r.end,l.netPay].join("|"),text:"ยอดโอน "+fmtBaht(l.netPay)+(cmp.diff>0?" มากกว่า":" น้อยกว่า")+"รอบก่อนมาก ("+fmtBaht(cmp.was)+")"+(cmp.why?" · เพราะ "+cmp.why:"")});
     if(Number(l.netPay||0)<=0&&r.state==="check") add({kind:"ack",id,yes:"ถูกต้อง",key:["zero",id,r.start,r.end].join("|"),text:"ยอดโอน ฿0"});
@@ -7532,6 +7534,8 @@ function prAsk(x){
   if(x.kind==="over") return {q:"อยู่เกินเวลางาน จะให้ OT ไหม?",tip:"ให้เฉพาะถ้าสั่งให้อยู่ทำงานต่อ ถ้าไม่ให้ ค่าจ้างปกติยังเท่าเดิม"};
   if(x.kind==="advance") return {q:"จ่ายเงินเบิกก้อนนี้ให้พนักงานหรือยัง?",tip:"ถ้าจ่ายแล้ว ให้ไปบันทึกที่หน้าเบิกเงินก่อน ระบบจึงจะหักคืนให้"};
   return {
+    quiet:{q:"วันเหล่านี้ร้านหยุดหรือเปล่า?",tip:"ถ้าร้านหยุด ให้ไปเพิ่มเป็นวันหยุดที่หน้าตั้งค่าก่อน ไม่อย่างนั้นรายเดือนทุกคนจะถูกหักขาดงาน"},
+    "leave-over":{q:"ต้องเรียกเงินคืนเอง รับทราบไหม?",tip:"ตกลงวิธีคืนเงินกับพนักงานก่อนปิดเดือน"},
     order:{q:"มีรอบเก่ากว่านี้ที่ยังไม่ปิด",tip:"แนะนำให้ปิดรอบเก่าก่อน"},
     short:{q:"ทำงานสั้นแบบนี้ถูกต้องไหม?",tip:"ถ้าลงเวลาผิด ให้เปิดใบลงเวลาไปแก้"},
     gap:{q:"วันที่ไม่มีเวลา ไม่ได้มาทำงานจริงไหม?",tip:"ถ้ามาทำงานแต่ลืมลงเวลา ให้เปิดใบลงเวลาไปเติม"},
@@ -7633,6 +7637,7 @@ function prDrawPart(r,view){
       <p>${wait?(ahead?`ครั้งสุดท้ายของเดือน คิดถึงวันที่ ${short(d.monthEnd)}`:`วันจ่าย ${prDay(due.payday)} · คิดถึงวันที่ ${short(due.cover)}`):`ครั้งต่อไป วัน${day}ที่ ${fmtDate(d.next.payday)} · คิดถึงวันที่ ${short(d.next.cover)}`} · สลิปออกใบเดียวตอนสิ้นเดือน</p></div>
     ${wait&&due.last?`<label class="check part-ahead"><input type="checkbox" data-part-ahead ${_prAhead?"checked":""}> <span><b>จ่ายล่วงหน้าถึงสิ้นเดือน</b><small>ไม่ติ๊ก = จ่ายถึงวันที่ ${short(due.cover)} แล้วจ่ายที่เหลือตอนปิดเดือน</small></span></label>`:""}
     ${ahead&&wait?`<div class="part-days">${days}</div><div class="notice amber"><span><b>วันที่ ${Number((today>due.cover?today:prAdd(due.cover,1)).slice(8))}–${Number(d.monthEnd.slice(8))} เป็นยอดคิดล่วงหน้า</b> ถือว่ามาเต็มวันทุกวันรวมถึงวันนี้ ถ้าขาดจริง ส่วนที่จ่ายเกินจะไปหักการจ่ายครั้งแรกของเดือนหน้า · เบี้ยขยันคิดได้ตอนสิ้นเดือน</span></div>`:""}
+    ${(d.quietDays||[]).length?`<div class="notice amber"><span><b>ไม่มีใครลงเวลาเลย ${esc(d.quietDays.map(prDay).join(", "))}</b> ถ้าร้านหยุด ให้เพิ่มเป็นวันหยุดที่หน้าตั้งค่าก่อนโอน ไม่อย่างนั้นทุกคนจะถูกหักขาดงาน</span></div>`:""}
     <div class="table-wrap"><table class="pr-table part-table"><thead><tr><th>ชื่อ</th><th>คิดอย่างไร</th><th class="num">โอนครั้งนี้</th><th></th></tr></thead><tbody>${d.people.map(x=>{ const done=x.transfers.find(t=>due&&t.slot===due.cover);
       return `<tr data-id="${esc(x.employeeId)}"><td><b>${esc(x.name)}</b><span class="sub">วันละ ${fmtBaht(x.dayRate)} · เดือนนี้โอนแล้ว ${fmtBaht(x.paid)}</span></td><td class="part-how">${x.blocked?`<b class="part-bad">${esc(x.blocked)}</b>`:done?`คิดถึงวันที่ ${short(done.coverEnd)}`:how(x)}${!done&&x.notes.length?`<b class="part-bad">${esc(x.notes.join(" · "))} · แก้แล้วยอดจะเปลี่ยน</b>`:""}</td><td class="num"><b>${fmtBaht(done?done.amount:prPartAmount(r,x))}</b></td><td class="part-act">${act(x)}</td></tr>`; }).join("")}</tbody></table></div>
     <p class="pg-cap">โอนในแอปธนาคารก่อน แล้วกด “โอนแล้ว” ระบบจะจำวันที่และยอดไว้ให้ ระบบไม่ได้โอนเงินให้${wait&&!ahead?" · ประกันสังคม ภาษี และเงินเบิก หักครั้งสุดท้ายของเดือน":""}</p>`;

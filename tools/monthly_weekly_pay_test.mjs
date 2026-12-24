@@ -66,3 +66,17 @@ assert.deepEqual([p.blocked, p.amount], ['', 820]);
 assert.match(src, /unique key refuses a second record/);
 assert.match(fs.readFileSync('supabase/migrations/20261224200000_salary_transfers.sql', 'utf8'), /unique \(employee_id, month_start, slot\)/);
 console.log('monthly weekly pay tests passed');
+
+// QA 2026-12-24: changes that could never reach money already closed are refused.
+assert.match(src, /const paidRun = await paidRunSince\(id, eff\);/);
+assert.match(src, /const paidRun = await paidRunSince\(id, lwd\);/);
+assert.match(src, /const locked=await lockedPayrollForDate\(start,employeeId,end\);/, 'extra items check the person, not only the dates');
+assert.match(src, /ลงเวลาล่วงหน้าไม่ได้/);
+const files = fs.readdirSync('supabase/migrations').sort().filter((f) => /function (public\.)?unlock_payroll_commit/.test(fs.readFileSync('supabase/migrations/' + f, 'utf8')));
+assert.match(fs.readFileSync('supabase/migrations/' + files.filter((f) => /create or replace function (public\.)?unlock_payroll_commit/.test(fs.readFileSync('supabase/migrations/' + f, 'utf8'))).at(-1), 'utf8'), /repayments - \(-1\)/, 'reopening a run gives the advance installment back');
+// A workday on which nobody clocked in is asked about; money sent to somebody switched off blocks the close.
+today = '2026-12-28'; setup({ until: '2026-12-27', off: ['2026-12-10'] });
+assert.deepEqual((await api.previewPayroll('2026-12-01', '2026-12-27', [], {}, 'monthly')).quietDays, ['2026-12-10']);
+today = '2027-01-04'; setup({ until: '2026-12-01', sent: w }); records.employees[0].status = 'inactive'; records.attendance_log = [];
+assert.match((await api.previewPayroll('2026-12-01', '2026-12-31', [], {}, 'monthly')).reviewIssues[0].message, /โอนเงินเดือนนี้ไปแล้ว 8,000 บาท/);
+console.log('money guard tests passed');

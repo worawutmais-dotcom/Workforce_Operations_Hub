@@ -53,6 +53,16 @@ async function lockedPayrollForDate(workDate: string, employeeId: string, end = 
   if(error)throw new Error(error.message);
   return data || "";
 }
+// This person's own closed run that pays a day on or after `from`. A change
+// dated there would never reach the money already closed (QA 2026-12-24).
+async function paidRunSince(employeeId: string, from: string): Promise<{ id: string; end: string } | null> {
+  const { data, error } = await db.from("payroll_lines").select("payroll_id").eq("employee_id", employeeId);
+  if (error) throw new Error(error.message);
+  if (!data?.length) return null;
+  const { data: runs, error: e2 } = await db.from("payroll_periods").select("payroll_id,end_date").eq("status", "locked").gte("end_date", from).in("payroll_id", data.map((r: any) => r.payroll_id)).order("end_date", { ascending: false }).limit(1);
+  if (e2) throw new Error(e2.message);
+  return runs?.length ? { id: runs[0].payroll_id, end: String(runs[0].end_date) } : null;
+}
 // A payroll range must be two real dates, start ≤ end, at most ~3 months.
 function payrollRangeError(start: string, end: string): string {
   const ok = (d: string) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false; const t = Date.parse(d + "T00:00:00Z"); return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d; };
@@ -601,7 +611,7 @@ function advanceFit(list: PaidAdvance[] | undefined, avail: number, settleIds: s
 }
 // ภาษีเงินได้บุคคลธรรมดา หัก ณ ที่จ่าย (ภ.ง.ด.1) — วิธีคำนวณแบบขยายทั้งปี (annualised)
 // ตามประมวลรัษฎากร: นำเงินได้ต่องวดคูณจำนวนงวดทั้งปี หักค่าใช้จ่าย 50% (สูงสุด 100,000),
-// ค่าลดหย่อนส่วนตัว (ตั้งค่าได้, ค่าเริ่มต้น 60,000) และเงินสมทบประกันสังคมทั้งปี (สูงสุด 9,000),
+// ค่าลดหย่อนส่วนตัว (ตั้งค่าได้, ค่าเริ่มต้น 60,000) และเงินสมทบประกันสังคมทั้งปี (สูงสุดตามเพดานของปีนั้น เช่น 10,500 ในปี 2569),
 // เข้าบัญชีอัตราภาษีขั้นบันได แล้วหารด้วยจำนวนงวดเพื่อได้ภาษีที่หักต่องวด.
 // สำหรับลูกจ้างรายวัน/รายชั่วโมงที่รายได้ต่ำกว่าเกณฑ์ ผลลัพธ์คือ 0 บาท (ถูกต้องตามกฎหมาย).
 const WHT_BRACKETS: [number, number][] = [
@@ -614,11 +624,11 @@ function progressiveAnnualTax(taxable: number): number {
   return tax;
 }
 // periodGross/periodSso = ยอดของ"งวดนี้"; periodsPerYear = จำนวนงวดต่อปี (รายเดือน = 12).
-function computePeriodWHT(periodGross: number, periodSso: number, personalAllowance: number, periodsPerYear: number): number {
+function computePeriodWHT(periodGross: number, periodSso: number, personalAllowance: number, periodsPerYear: number, ssoYearCap = 9000): number {
   const annualIncome = Math.max(0, periodGross) * periodsPerYear;
   if (annualIncome <= 0) return 0;
   const expense = Math.min(annualIncome * 0.5, 100000);
-  const annualSso = Math.min(Math.max(0, periodSso) * periodsPerYear, 9000);
+  const annualSso = Math.min(Math.max(0, periodSso) * periodsPerYear, ssoYearCap);
   const taxable = annualIncome - expense - Math.max(0, personalAllowance) - annualSso;
   const annualTax = progressiveAnnualTax(taxable);
   return annualTax / periodsPerYear;
@@ -1242,6 +1252,13 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   });
   for(const id of Object.keys(result)) if(!activeEmp.has(id)&&!issues.some(i=>i.employeeId===id)) flag(id,"ปิดใช้งาน · ตรวจวันสิ้นสุดงาน");
   const prepaidBy = await prepaidFor(settings, start, end);
+  // Money already sent to somebody this run would leave out must not vanish.
+  for (const [id, sent] of prepaidBy) if (sent.paid > 0 && inGroup(id) && !activeEmp.has(id) && !issues.some((i) => i.employeeId === id)) flag(id, "โอนเงินเดือนนี้ไปแล้ว " + sent.paid.toLocaleString("th-TH") + " บาท แต่ถูกปิดใช้งาน · เปิดใช้งานแล้วใส่วันทำงานวันสุดท้ายก่อน");
+  // Past workdays on which nobody at all clocked in: usually a shop holiday
+  // that was never entered, which would count as an absence for everyone.
+  const quietDays: string[] = [], anyone = new Set(Object.values(byDay).filter((it: any) => it.inTs || it.outTs).map((it: any) => it.date)), seenDays = [...anyone].sort();
+  if (anyone.size) for (let d = start; d <= end && d < todayISO(); d = nextISO(d))
+    if (d > seenDays[0] && scheduled.has(String(weekdayOf(d))) && !offHolidays.has(d) && !anyone.has(d)) quietDays.push(d);
   const lines = Object.values(result).filter((line: any) => activeEmp.has(line.employeeId) && inGroup(line.employeeId)).map((line: any) => {
     const rule = ruleBy[line.employeeId] || {};
     const draft = draftByEmployee[line.employeeId] || {};
@@ -1264,7 +1281,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     // ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1) — คำนวณจาก gross ของงวดนี้ (ไม่รวม OT ก็ได้ แต่ใช้ gross ตามจริง).
     // Outsource: flat withholding (ภ.ง.ด.3, default 3%, 0 = off) on gross pay.
     const wht = isOutsource ? round(gross * (whtRateBy[line.employeeId] ?? 3) / 100)
-      : whtEnabled ? round(computePeriodWHT(gross, sso, whtPersonalAllowance, whtPeriodsPerYear)) : 0;
+      : whtEnabled ? round(computePeriodWHT(gross, sso, whtPersonalAllowance, whtPeriodsPerYear, ssoStatutoryCap(end) * 12)) : 0;
     const advanceDetails: PaidAdvance[] = [];
     // The admin may skip this run's installment (draft advance_deduction = 0);
     // it then stays due and is taken in the next run. A leaver's final pay
@@ -1305,7 +1322,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     strayAdjustments: (strayRes.data || []).filter((r: any) => mine(r.employee_id) && !(r.target_start === start && r.target_end === end)).map((r: any) => ({ id: r.adjustment_id, employeeId: r.employee_id, startDate: r.target_start, endDate: r.target_end, type: r.adjustment_type, amount: num(r.amount), label: String(r.reason || "") })),
     unpaidAdvances: (unpaidAdvRes.data || []).filter((r: any) => mine(r.employee_id)).map((r: any) => ({ id: r.advance_id, employeeId: r.employee_id, amount: num(r.amount) })),
     noWork: Object.keys(ruleBy).filter((id) => mine(id) && !inRun.has(id)),
-    startDate: start, endDate: end, status: "preview", payGroup: group,
+    quietDays, startDate: start, endDate: end, status: "preview", payGroup: group,
     disclaimer: "สุทธิ = รายได้รวม − เบิกล่วงหน้า − ประกันสังคม − ภาษีหัก ณ ที่จ่าย − หักอื่นๆ",
     // Only this run's people (QA 2026-12-21): a monthly person's missing
     // check-out must not block the daily or outsource lock.
@@ -1348,7 +1365,7 @@ async function salaryTransfers() {
       month: { base: line.baseGross, absentDays: line.absentDays || 0, absence: line.absenceDeduction || 0, late: round(num(line.lateAbsenceDeduction) + num(line.shortfallDeduction)), ot: line.otGross, bonus: line.attendanceBonus, sso: line.sso, wht: line.wht, other: line.otherDeduction, advance: line.advanceDeduction, net: line.netPay },
       notes: [...count((part || full).incompleteDays.filter((d: any) => d.employeeId === id && d.date < today).length, "เวลาไม่ครบ # วัน"), ...count((ot.data || []).filter((x: any) => x.employee_id === id).length, "OT รออนุมัติ # รายการ"), ...count((part || full).pendingLeave.filter((x: any) => x.employeeId === id).length, "ใบลารออนุมัติ # รายการ")] };
   }))).filter(Boolean) as any[];
-  return { ...head, people };
+  return { ...head, quietDays: (part || full).quietDays, people };
 }
 
 // ---------- action handlers ----------
@@ -1539,6 +1556,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (lwd) {
       const locked = await lockedPayrollForDate(lwd, id);
       if (locked) return reply(false, `วันที่ ${lwd} อยู่ในงวด ${locked} ที่ปิดแล้ว — เปิดงวดกลับมาแก้ก่อน หรือเลือกวันหลังจากนั้น`);
+      const paidRun = await paidRunSince(id, lwd);
+      if (paidRun) return reply(false, `คนนี้ได้รับเงินถึงวันที่ ${paidRun.end} แล้ว (งวด ${paidRun.id}) วันสุดท้ายจึงก่อนหน้านั้นไม่ได้ · เปิดงวดนั้นกลับมาแก้ก่อน`);
     }
     const { error } = await db.from("employees").update({ last_work_date: lwd || null, ...(lwd ? {} : { status: "active" }) }).eq("employee_id", id);
     if (error) return reply(false, error.message);
@@ -1859,6 +1878,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const field = String(p.eventType || ""), time = String(p.time || "").trim();
     if (!employeeId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !["check_in", "check_out"].includes(field)) return reply(false, "ข้อมูลไม่ครบ");
     if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return reply(false, "รูปแบบเวลาไม่ถูกต้อง (HH:MM)");
+    if (time && date > todayISO()) return reply(false, "ลงเวลาล่วงหน้าไม่ได้ · เลือกวันนี้หรือวันที่ผ่านมาแล้ว");
     await ensurePayrollDateEditable(date, employeeId);
     if (typeof p.expectedTime !== "string") return reply(false, "กรุณาโหลดหน้าตรวจเวลาใหม่ก่อนแก้ไข");
     // Check-out must be after check-in (the screen checks too; this is the guard).
@@ -2217,8 +2237,11 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const employeeId=String(p.employeeId||"").trim().toUpperCase(), start=String(p.targetStart||""), end=String(p.targetEnd||"");
     const type=lc(p.type), amount=round(num(p.amount)), reason=String(p.reason||"").trim().slice(0,500);
     if (!employeeId || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end<start || !["earning","deduction"].includes(type) || amount<=0 || !reason) return reply(false,"ข้อมูลรายการปรับยอดไม่ครบ");
-    const { data: locked }=await db.from("payroll_periods").select("payroll_id").eq("start_date",start).eq("end_date",end).maybeSingle();
-    if(locked) return reply(false,"งวดปลายทางถูกปิดแล้ว ให้เลือกงวดถัดไปที่ยังไม่ปิด");
+    const { data: emp }=await db.from("employees").select("employee_id").eq("employee_id",employeeId).maybeSingle();
+    if(!emp) return reply(false,"ไม่พบพนักงาน");
+    // Per person: daily and outsource runs share the same dates.
+    const locked=await lockedPayrollForDate(start,employeeId,end);
+    if(locked) return reply(false,`งวด ${locked} ของคนนี้ปิดแล้ว ให้เลือกงวดถัดไปที่ยังไม่ปิด`);
     const { error }=await db.from("payroll_adjustments").insert({adjustment_id:crypto.randomUUID(),employee_id:employeeId,target_start:start,target_end:end,adjustment_type:type,amount,reason,status:"pending",created_at:nowISO(),created_by:a.display_name});
     if(error) return reply(false,error.message);
     await audit(a.display_name,"payroll_adjustment_created",`${employeeId}:${start}:${end}`,`${type} ${amount} · ${reason}`);
@@ -2252,6 +2275,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const eff = String(p.effectiveFrom || todayISO());
     if (!/^\d{4}-\d{2}-\d{2}$/.test(eff) || !Number.isFinite(Date.parse(eff)) || new Date(eff).toISOString().slice(0,10)!==eff) return reply(false,"วันที่มีผลไม่ถูกต้อง");
     if (row.base_rate <= 0 || row.days_per_month < 1 || row.days_per_month > 31) return reply(false,"ตรวจสอบค่าจ้างและจำนวนวันต่อเดือน");
+    const paidRun = await paidRunSince(id, eff);
+    if (paidRun) return reply(false, `คนนี้ปิดยอดถึงวันที่ ${paidRun.end} แล้ว (งวด ${paidRun.id}) ค่าจ้างใหม่จะไม่ย้อนไปแก้งวดนั้น · เลือกวันที่มีผลตั้งแต่ ${nextISO(paidRun.end)} แล้วบันทึกส่วนต่างเป็นรายการเพิ่มในงวดถัดไป หรือเปิดงวดนั้นกลับมาแก้ก่อน`);
     const { data: before } = await db.from("payroll_rules").select("*").eq("employee_id", id).maybeSingle();
     const { error } = await db.from("payroll_rules").upsert({ ...row, effective_from: eff }, { onConflict: "employee_id" });
     if (error) return reply(false, error.message);
@@ -2608,6 +2633,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (error) {
       if (/PERIOD_PAID/.test(error.message || "")) return reply(false, "งวดนี้บันทึกว่าจ่ายแล้ว — เปิดกลับมาแก้ไม่ได้");
       if (/PERIOD_NOT_FOUND/.test(error.message || "")) return reply(false, "ไม่พบงวดนี้");
+      if (/ADVANCE_LATER_PERIOD/.test(error.message || "")) return reply(false, "มีเงินเบิกที่หักหรือคืนต่อหลังงวดนี้ไปแล้ว · เปิดงวดล่าสุดกลับมาแก้ก่อน แล้วค่อยเปิดงวดนี้");
       return reply(false, error.message || "เปิดกลับมาแก้ไม่สำเร็จ");
     }
     const r: any = data || {};
