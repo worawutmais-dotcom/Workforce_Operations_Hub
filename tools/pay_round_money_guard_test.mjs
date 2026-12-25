@@ -64,17 +64,18 @@ assert.deepEqual(status(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']
   assert.deepEqual(ots(), { tags: [], approved: 0 });
   // Deciding OT in the calendar never offers more than the clock times support.
   const acts = (checkOut, reqs, o = {}) => { const c = { iso: '2026-12-01', d: { checkIn: '09:00', checkOut }, otReqs: reqs.map(([status, requestedMinutes]) => ({ status, requestedMinutes, workDate: '2026-12-01' })), ...o };
-    return view.calOtActs({ settings: shop, e: { id: 'A' }, cells: [c] }, c, o.over).map((a) => a.add ? 'add ' + a.add : a.give); };
+    return view.calOtActs({ settings: shop, e: { id: 'A' }, cells: [c] }, c, o.over).map((a) => a.add ? 'add ' + a.give : a.on ? 'on ' + a.give : a.give); };
   assert.deepEqual(acts('20:00', [['pending', 180]]), [180]);
   assert.deepEqual(acts('19:10', [['pending', 180]]), [120]);
   assert.deepEqual(acts('17:30', [['pending', 60]]), [0]);
-  assert.deepEqual(acts('20:00', [['approved', 120], ['pending', 120]]), [60]);
+  assert.deepEqual(acts('20:00', [['approved', 120], ['pending', 120]]), ['on 120', 60]);
   assert.deepEqual(acts('20:00', [['pending', 60]], { noPay: true }), [0]);
   assert.deepEqual(acts('18:40', [], { over: true }), ['add 60']);
   assert.deepEqual(acts('18:40', [], { over: true, noPay: true }), []);
   assert.deepEqual(acts('17:40', [], { over: true }), []);
-  assert.deepEqual(acts('18:40', [['approved', 60]], { over: true }), []);
-  assert.deepEqual(acts('18:40', [['rejected', 60]], { over: true }), []);
+  assert.deepEqual(acts('18:40', [['approved', 60]], { over: true }), ['on 60']);
+  assert.deepEqual(acts('18:40', [['rejected', 60]], { over: true }), ['add 60']);
+  assert.deepEqual(acts('17:40', [['rejected', 60]], { over: true }), []);
   assert.match(api, /checkOut: outStr, workedMinutes: Math\.max\(0, worked - lunch\)/);
 }
 console.log('PAY_ROUND_MONEY_GUARD=PASS');

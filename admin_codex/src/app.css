@@ -5766,24 +5766,28 @@ button.wt-day{cursor:pointer}button.wt-day:hover{background:var(--hover,#f1f7f5)
 }
 html:root #modal.employee-review-modal .btn[hidden]{display:none!important}
 html:root #modal .wt-day small{color:#a34700!important}
-html:root #modal :is(.wt-day.is-full strong,.wt-hint .is-full){color:#0b7a3b!important}
-html:root #modal :is(.wt-day small.is-ot,.wt-sum .is-ot dd,.wt-hint .is-ot){color:#0b6bcb!important}
+/* Two colours only (owner 2026-12-25): green = full day, purple = has OT. */
+#modal .wt{--full:#0b7a3b;--full-bg:#f0f8f2;--ot:#6b3fc4;--ot-bg:#f5f0fd}
+:root[data-theme="dark"] #modal .wt{--full:#5fd38d;--full-bg:#10291f;--ot:#c3a6ff;--ot-bg:#271f42}
+html:root #modal .wt-day.is-full{background:var(--full-bg)!important}
+html:root #modal .wt-day.has-ot{background:var(--ot-bg)!important}
+html:root #modal :is(.wt-day.is-full strong,.wt-hint .is-full){color:var(--full)!important}
+html:root #modal :is(.wt-day.has-ot strong,.wt-day small.is-ot,.wt-sum .is-ot dd,.wt-hint .is-ot){color:var(--ot)!important}
 html:root #modal .wt-day small.is-no{color:var(--muted)!important}
 html:root #modal .wt-hint b{font-weight:600}
 div.wt-day{position:relative}
 html:root #modal .wt-open{position:absolute;inset:0;min-height:0;padding:0;border:0;border-radius:0;background:transparent!important;box-shadow:none!important;cursor:pointer}
+html:root #modal .wt-open:hover{background:rgba(0,109,96,.05)!important}
 html:root #modal .wt-open:focus-visible{outline:2px solid #006d60;outline-offset:-2px}
-html:root #modal .wt-day .wt-acts{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:3px;margin-top:2px;pointer-events:none}
-html:root #modal .wt-act{pointer-events:auto;min-height:24px;min-width:0;flex:none;padding:0 6px;border:1px solid #0b6bcb;border-radius:6px;background:var(--card);color:#0b6bcb;font-size:13px!important;font-weight:500;line-height:1.3;box-shadow:none!important;white-space:nowrap;cursor:pointer}
-html:root #modal .wt-act.is-yes{background:#0b6bcb;color:#fff!important}
-html:root #modal .wt-act.is-no{border-color:var(--line);color:var(--ink)}
-html:root #modal .wt-act:disabled{opacity:.55;cursor:default}
-html:root[data-theme="dark"] #modal .wt-act:not(.is-yes,.is-no){border-color:#7cb8ff;color:#7cb8ff}
-@media(max-width:700px){html:root #modal .wt-day .wt-acts{order:4;flex-basis:100%;padding:2px 0 6px 62px;gap:8px}html:root #modal .wt-act{min-height:40px;padding:0 14px;font-size:14px!important}}
-html:root[data-theme="dark"] #modal .wt-day small{color:#ffc07a!important}
-html:root[data-theme="dark"] #modal :is(.wt-day.is-full strong,.wt-hint .is-full){color:#5fd38d!important}
-html:root[data-theme="dark"] #modal :is(.wt-day small.is-ot,.wt-sum .is-ot dd,.wt-hint .is-ot){color:#7cb8ff!important}
-html:root[data-theme="dark"] #modal .wt-day small.is-no{color:var(--muted)!important}
+html:root #modal .wt-ot{position:relative;z-index:1;grid-column:1/-1;justify-self:start;display:flex;align-items:center;gap:6px;min-height:24px;margin:0;padding:0 6px 0 0;font-size:13px;font-weight:500;color:var(--ink);cursor:pointer}
+html:root #modal .wt-ot input{flex:none;width:16px;height:16px;min-height:0;margin:0;accent-color:#6b3fc4;cursor:inherit}
+html:root #modal .wt-ot span{font-size:13px!important;color:inherit}
+html:root #modal .wt-ot:has(:checked){color:var(--ot)}
+html:root #modal .wt-ot:has(:disabled){cursor:default}html:root #modal .wt-ot:has(:disabled:not(:checked)){color:var(--muted)}
+.wt-save{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-inline-end:auto;font-size:14px;color:var(--muted)}.wt-save b{color:var(--ink);font-weight:600}
+html:root #scrim #modal .m-foot .wt-go.btn:enabled{background:#6b3fc4!important;border-color:#6b3fc4!important;color:#fff!important}
+@media(max-width:700px){html:root #modal .wt-ot{order:4;min-height:44px;margin-left:62px;padding-right:16px;font-size:14px}html:root #modal .wt-ot span{font-size:14px!important}html:root #modal .wt-ot input{width:20px;height:20px}html:root #scrim #modal .m-foot:has(.wt-save){flex-wrap:wrap}.wt-save:not(:empty){flex:1 0 100%;justify-content:space-between}html:root #scrim #modal .wt-save .btn{min-height:44px!important}}
+html:root[data-theme="dark"] #modal .wt-day small:not(.is-ot,.is-no){color:#ffc07a!important}
 /* OT decided in the day row (owner 2026-12-24) */
 html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):nth-child(1){width:9%}
 html:root #app #page-owner #pmDetail .pm-ts-table :is(th,td):is(:nth-child(2),:nth-child(3)){width:11%}
