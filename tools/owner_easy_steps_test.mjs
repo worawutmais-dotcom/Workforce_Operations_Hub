@@ -101,7 +101,8 @@ console.log('OWNER_EASY_STEPS=PASS', n);
   const { default: check } = await import('node:assert/strict');
   const src = readFileSync('admin_codex/src/app.js', 'utf8');
   const slip = src.slice(src.indexOf('async function printPayslip('), src.indexOf('async function issueAllPayslips('));
-  check.match(slip, /outsourceDoc\?"":`[\s\S]*\.sheet\{background:#dbeaf8\}/);
+  check.match(src, /PAY_DOC_BLUE=`[\s\S]{0,120}\.sheet\{background:#dbeaf8\}/);
+  check.equal(src.split('${PAY_DOC_BLUE}').length, 3, 'slip and contractor bill share it');
   check.match(slip, /th\{background:#173a63/);
   check.match(slip, /print-color-adjust:exact/);
 }

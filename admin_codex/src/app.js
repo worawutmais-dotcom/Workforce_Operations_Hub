@@ -6279,6 +6279,11 @@ function slipTransfers(p,draft,money,dateTh){
     +(p.carryOut?row("จ่ายเกิน ยกไปหักเดือนหน้า",money(p.carryOut)):"");
 }
 const round2=n=>Math.round((Number(n)||0)*100)/100;
+// Shared by payslips and every contractor bill (owner 2026-12-25).
+const PAY_DOC_BLUE=`/* Pale blue document (owner 2026-12-25): the colour runs to the paper edge. */
+      .sheet{background:#dbeaf8}.meta,.paysum,.paysum>div,td{border-color:#b9d3ea}.note{background:rgba(255,255,255,.55);border-left-color:#173a63;color:#46545c}.issuer-logo{mix-blend-mode:multiply}
+      .meta .k,.paysum span,.document-id,.doc-title .sub,.doc-title .no{color:#4f5b61}.totals .grand{color:#173a63}
+      @page{margin:0}@media print{.totals div{padding:4px}.totals .grand{padding:8px 4px 2px}.meta{margin-top:14px}table{margin-top:16px}.foot{margin-top:28px}.sign .line{margin-top:40px}.sheet{padding:12mm;min-height:296mm;-webkit-box-decoration-break:clone;box-decoration-break:clone}}`;
 async function printPayslip(l, period, isInternal=false, issuerSnapshot=null, asHtml=false){
   if(!l){ toast("ไม่พบข้อมูลพนักงาน","bad"); return; }
   // Payroll preview may be opened directly after login, before the people
@@ -6350,10 +6355,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null, as
       .toolbar{max-width:720px;margin:0 auto 14px;text-align:right}.pbtn{font:inherit;font-size:14px;padding:9px 18px;border:0;border-radius:8px;background:#2e3b41;color:#fff;cursor:pointer}
       @page{size:A4;margin:12mm}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;min-height:0;padding:0}.toolbar{display:none}}
       .sheet,.sheet *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
-      ${outsourceDoc?"":`/* Pale blue slip (owner 2026-12-25): the colour runs to the paper edge. */
-      .sheet{background:#dbeaf8}.meta,.paysum,.paysum>div,td{border-color:#b9d3ea}.note{background:rgba(255,255,255,.55);border-left-color:#173a63;color:#46545c}.issuer-logo{mix-blend-mode:multiply}
-      .meta .k,.paysum span,.document-id,.doc-title .sub{color:#4f5b61}.totals .grand{color:#173a63}
-      @page{margin:0}@media print{.totals div{padding:4px}.totals .grand{padding:8px 4px 2px}.meta{margin-top:14px}table{margin-top:16px}.foot{margin-top:28px}.sign .line{margin-top:40px}.sheet{padding:12mm;min-height:296mm;-webkit-box-decoration-break:clone;box-decoration-break:clone}}`}
+      ${PAY_DOC_BLUE}
     </style></head><body>
     <div class="toolbar"><button class="pbtn">พิมพ์ / บันทึก PDF</button></div>
     <div class="sheet"${isDraft?' style="position:relative"':""}>${isDraft?'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:120px;font-weight:700;color:rgba(188,33,34,.12);transform:rotate(-28deg)">ตัวอย่าง</div><div style="margin-bottom:14px;padding:8px 12px;border:1px solid #e6a59d;background:#fdeeee;color:#8a1f1d;font-size:13px;border-radius:6px">ตัวอย่างก่อนออกสลิป · ยอดอาจเปลี่ยน · ห้ามใช้เป็นหลักฐานการจ่ายเงิน</div>':""}
@@ -6592,7 +6594,9 @@ async function printOutsourceBill(b){
       .void{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:120px;font-weight:700;color:rgba(188,33,34,.14);transform:rotate(-24deg)}
       .toolbar{max-width:720px;margin:0 auto 14px;text-align:right}.pbtn{font:inherit;font-size:14px;padding:9px 18px;border:0;border-radius:8px;background:#2e3b41;color:#fff;cursor:pointer}
       @page{size:A4;margin:12mm}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;min-height:0;padding:0}.toolbar{display:none}}
-      .sheet *{print-color-adjust:exact;-webkit-print-color-adjust:exact}</style></head><body>
+      .sheet,.sheet *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+      ${PAY_DOC_BLUE}
+    </style></head><body>
     <div class="toolbar"><button class="pbtn">พิมพ์ / บันทึก PDF</button></div>
     <div class="sheet">${isVoid?'<div class="void">ยกเลิก</div>':""}
       <div class="top"><div class="issuer-brand">${printLogoMarkup(issuer)}<div><p class="co-name">${esc(issuer.name)}</p>${issuer.nameEn?`<p class="co-en">${esc(issuer.nameEn)}</p>`:""}<div class="co-line">${esc(issuer.address)}</div><div class="co-line">เลขประจำตัวผู้เสียภาษี ${esc(issuer.taxId)}</div></div></div>
