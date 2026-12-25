@@ -1,10 +1,10 @@
 {
   "name": "PPP",
   "short_name": "PPP",
-  "start_url": "./?v=46a921612341",
+  "start_url": "./?v=1666c05f0b23",
   "display": "standalone",
   "background_color": "#FFFFFF",
-  "theme_color": "#152C47",
+  "theme_color": "#1F2A30",
   "description": "ระบบลงเวลาพนักงาน PPP",
   "orientation": "portrait-primary",
   "prefer_related_applications": false,

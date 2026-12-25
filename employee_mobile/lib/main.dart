@@ -22,7 +22,7 @@ import 'theme.dart';
 // checked-out/danger. Tokens live in theme.dart — these aliases keep the
 // in-screen references short and on one system.
 const _ink = kInk;
-const _greenDeep = kBrandDeep;
+const _greenDeep = kBrand;
 const _orange = kAmber;
 
 /// Embedded PPP mark: it is always available in a fresh PWA install. When the
@@ -213,8 +213,8 @@ WorkIdentityStatus workIdentityStatus({
       detail: 'ส่งข้อมูลให้ผู้ดูแลตรวจสอบแล้ว',
       locationPolicy: '',
       requiresAction: false,
-      background: Color(0xFFEAF2FF),
-      foreground: Color(0xFF2459A6),
+      background: Color(0xFFF4F6F8),
+      foreground: Color(0xFF4D5960),
       icon: Icons.schedule_outlined,
     ).withLocationPolicy(locationPolicy);
   }
@@ -223,8 +223,8 @@ WorkIdentityStatus workIdentityStatus({
     detail: 'ข้อมูลส่วนตัวได้รับการบันทึกแล้ว',
     locationPolicy: '',
     requiresAction: false,
-    background: Color(0xFFE8F7EF),
-    foreground: Color(0xFF08764E),
+    background: Color(0xFFF2F7EA),
+    foreground: Color(0xFF4E7D1E),
     icon: Icons.verified_outlined,
   ).withLocationPolicy(locationPolicy);
 }
@@ -1191,10 +1191,10 @@ class BonusCard extends StatelessWidget {
     final level = (bonus['level'] as num?)?.toInt() ?? 0;
     final (hi, mid, lo, edge, ink) = switch (level) {
       4 => (0xfffff0b0, 0xfff6bf34, 0xffd9980f, 0xff8a5200, 0xff432800),
-      3 => (0xffffffff, 0xffc3cedb, 0xff97a6b8, 0xff5c6b7f, 0xff1f2e41),
+      3 => (0xffffffff, 0xFFC8CED1, 0xFF9EA6AA, 0xFF636B6F, 0xFF242F34),
       2 => (0xffffd9b5, 0xffe39a5c, 0xffcb7f42, 0xff6f3509, 0xff3a1900),
-      1 => (0xff0f8a68, 0xff0a7a5b, 0xff04694e, 0xff03442f, 0xffffffff),
-      _ => (0xffeef2f6, 0xffc3ccd6, 0xffa3afbc, 0xff64717f, 0xff25323f),
+      1 => (0xFF4E7D1E, 0xFF4E7D1E, 0xFF4E7D1E, 0xFF313F23, 0xffffffff),
+      _ => (0xFFF0F2F3, 0xFFC7CCCE, 0xFFA9AFB2, 0xFF6A7174, 0xFF2A3236),
     };
     final color = Color(ink);
     final still = MediaQuery.disableAnimationsOf(context);
@@ -1206,7 +1206,7 @@ class BonusCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x331b3452),
+            color: Color(0x3328353B),
             blurRadius: 12,
             offset: Offset(0, 5),
           ),
@@ -1511,7 +1511,7 @@ class _Today extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: kBrandDeep,
                     borderRadius: BorderRadius.circular(kRadius),
-                    border: Border.all(color: const Color(0xFF203B57)),
+                    border: Border.all(color: const Color(0xFF2F3B41)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1727,7 +1727,7 @@ class _Today extends StatelessWidget {
             decoration: BoxDecoration(
               color: completed
                   ? accent.withValues(alpha: .12)
-                  : const Color(0xFFF0F3F0),
+                  : const Color(0xFFF1F2F3),
               borderRadius: BorderRadius.circular(9),
             ),
             child: Icon(icon, size: 18, color: tint),
@@ -1937,7 +1937,7 @@ class _CheckInMapState extends State<_CheckInMap> {
                 (focus['lat'] as num).toDouble(),
                 (focus['lng'] as num).toDouble(),
               ));
-    const allowedAreaGreen = Color(0xFF16A34A);
+    const allowedAreaGreen = Color(0xFF669D01);
     return ClipRRect(
       borderRadius: BorderRadius.circular(kRadius),
       child: Stack(
@@ -2097,7 +2097,7 @@ class _MapGlassControl extends StatelessWidget {
         color: Colors.white.withValues(alpha: .82),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.white.withValues(alpha: .9)),
-        boxShadow: const [BoxShadow(color: Color(0x220F172A), blurRadius: 10)],
+        boxShadow: const [BoxShadow(color: Color(0x220F191E), blurRadius: 10)],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -2174,10 +2174,10 @@ _StatusStyle _statusStyle(String s) {
   switch (s) {
     case 'normal':
       return const _StatusStyle(
-        Color(0xFFD1FAE5),
-        Color(0xFF047857),
+        Color(0xFFF2F7EA),
+        Color(0xFF4E7D1E),
         'ปกติ',
-        Color(0xFF10B981),
+        Color(0xFF80B144),
       );
     case 'late':
       return const _StatusStyle(
@@ -2189,40 +2189,40 @@ _StatusStyle _statusStyle(String s) {
     case 'incomplete':
       return const _StatusStyle(
         Color(0xFFFBD5D5),
-        Color(0xFFB02727),
+        Color(0xFFB02725),
         'ไม่ครบ',
-        Color(0xFFD83A3A),
+        Color(0xFFD63E38),
       );
     case 'absent':
       return const _StatusStyle(
         Color(0xFFFBD5D5),
-        Color(0xFFB02727),
+        Color(0xFFB02725),
         'ขาด',
-        Color(0xFFD83A3A),
+        Color(0xFFD63E38),
       );
     case 'leave':
       return const _StatusStyle(
-        Color(0xFFD5E3FF),
-        Color(0xFF1B4FD6),
+        Color(0xFFCDE0EB),
+        Color(0xFF2F5468),
         'ลา',
-        Color(0xFF2F6BE0),
+        Color(0xFF4A7489),
       );
     case 'holiday':
       return const _StatusStyle(
-        Color(0xFFE7DFF6),
-        Color(0xFF5B4C8A),
+        Color(0xFFE3E4E5),
+        Color(0xFF53595C),
         'วันหยุด',
-        Color(0xFF8A79C9),
+        Color(0xFF939799),
       );
     case 'holiday_work':
       return const _StatusStyle(
-        Color(0xFFD1FAE5),
-        Color(0xFF047857),
+        Color(0xFFF2F7EA),
+        Color(0xFF4E7D1E),
         'เปิดทำงาน',
-        Color(0xFF10B981),
+        Color(0xFF80B144),
       );
     default:
-      return const _StatusStyle(Color(0x00000000), Color(0xFF9AA6B5), '');
+      return const _StatusStyle(Color(0x00000000), Color(0xFF9FA6A9), '');
   }
 }
 
@@ -2391,7 +2391,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
               padding: const EdgeInsets.all(12),
               child: Text(
                 'โหลดไม่ได้: $_err',
-                style: const TextStyle(color: Color(0xFFC23636)),
+                style: const TextStyle(color: Color(0xFFC23731)),
               ),
             ),
           if (_days.isNotEmpty) ...[
@@ -2406,10 +2406,10 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: i == 0
-                              ? const Color(0xFFC0392B)
+                              ? const Color(0xFFC03832)
                               : i == 6
-                              ? const Color(0xFF2F6BE0)
-                              : const Color(0xFF8A94A3),
+                              ? const Color(0xFF4A7489)
+                              : const Color(0xFF8E9497),
                         ),
                       ),
                     ),
@@ -2437,13 +2437,13 @@ class _MonthCalendarState extends State<_MonthCalendar> {
               spacing: 10,
               runSpacing: 5,
               children: [
-                _legend(const Color(0xFFD1FAE5), 'ปกติ'),
+                _legend(const Color(0xFFF2F7EA), 'ปกติ'),
                 _legend(const Color(0xFFFBE7BE), 'สาย'),
                 _legend(const Color(0xFFFBD5D5), 'ขาด/ไม่ครบ'),
-                _legend(const Color(0xFFD5E3FF), 'ลา'),
-                _legend(const Color(0xFFE7DFF6), 'วันหยุด'),
-                _legend(const Color(0xFFDBEAFE), 'เปิด OT'),
-                _legend(const Color(0xFFEDEFF2), 'เสาร์-อาทิตย์'),
+                _legend(const Color(0xFFCDE0EB), 'ลา'),
+                _legend(const Color(0xFFE3E4E5), 'วันหยุด'),
+                _legend(const Color(0xFFEDE6FB), 'เปิด OT'),
+                _legend(const Color(0xFFEEEFF0), 'เสาร์-อาทิตย์'),
               ],
             ),
             const SizedBox(height: 8),
@@ -2543,19 +2543,19 @@ class _MonthCalendarState extends State<_MonthCalendar> {
     // Keep the employee calendar aligned with the explicit Admin calendar setup.
     final showOtMultiplier = adminOtOpen && multiplier > 1;
     final bg = adminOtOpen && !hasIn && !hasOut
-        ? const Color(0xFFDBEAFE)
+        ? const Color(0xFFEDE6FB)
         : hasStatus
         ? st.bg
-        : (weekend ? const Color(0xFFEDEFF2) : Colors.transparent);
+        : (weekend ? const Color(0xFFEEEFF0) : Colors.transparent);
     final numColor = adminOtOpen && !hasIn && !hasOut
-        ? const Color(0xFF154DB1)
+        ? const Color(0xFF6B3FC4)
         : hasStatus
         ? st.fg
         : (wd == 0
-              ? const Color(0xFFC0392B)
+              ? const Color(0xFFC03832)
               : wd == 6
-              ? const Color(0xFF2F6BE0)
-              : const Color(0xFF66707C));
+              ? const Color(0xFF4A7489)
+              : const Color(0xFF6A7073));
     return GestureDetector(
       onTap: () => setState(() => _selected = date),
       child: Container(
@@ -2594,7 +2594,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                             children: [
                               if (hasIn) _dot(_greenDeep),
                               if (hasIn && hasOut) const SizedBox(width: 3),
-                              if (hasOut) _dot(const Color(0xFFC23636)),
+                              if (hasOut) _dot(const Color(0xFFC23731)),
                             ],
                           )
                         : hasStatus
@@ -2641,7 +2641,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
           decoration: BoxDecoration(
-            color: adminOpened ? _greenDeep : const Color(0xFF6C53B9),
+            color: adminOpened ? _greenDeep : const Color(0xFF6B3FC4),
             borderRadius: BorderRadius.circular(99),
             boxShadow: [
               BoxShadow(
@@ -2672,9 +2672,9 @@ class _MonthCalendarState extends State<_MonthCalendar> {
   Widget _reminderBanner() => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     decoration: BoxDecoration(
-      color: const Color(0xFFE4F7EF),
+      color: const Color(0xFFF2F7EA),
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: const Color(0xFFBFE6D1)),
+      border: Border.all(color: const Color(0xFFD1E3C1)),
     ),
     child: Row(
       children: [
@@ -2684,7 +2684,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
           child: Text(
             'เปิด "การเตือนลงเวลา" ในเมนูบัญชี เพื่อให้แอปเตือนก่อนถึงเวลาเข้างาน '
             '$_shiftStart น. และเตือนให้เช็กเอาต์หลังเลิกงาน',
-            style: const TextStyle(fontSize: 12.5, color: Color(0xFF0A5B3B)),
+            style: const TextStyle(fontSize: 12.5, color: Color(0xFF375800)),
           ),
         ),
       ],
@@ -2747,7 +2747,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
           holidayOpen
               ? '$holiday · ร้านเปิด OT ×$multiplierText'
               : '$holiday · ยังไม่เปิด OT',
-          holidayOpen ? _greenDeep : const Color(0xFF5F6B7E),
+          holidayOpen ? _greenDeep : const Color(0xFF646B70),
         ),
       );
     }
@@ -2770,7 +2770,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
           Icons.beach_access,
           'ลางาน',
           leaveType.isEmpty ? '—' : leaveType,
-          const Color(0xFF1B4FD6),
+          const Color(0xFF2F5468),
         ),
       );
     }
@@ -2787,7 +2787,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
         Icons.logout,
         'ออกงาน',
         checkOut.isEmpty ? '—' : checkOut,
-        const Color(0xFFC23636),
+        const Color(0xFFC23731),
       ),
     );
     if (wm > 0) {
@@ -2833,7 +2833,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
           Icons.info_outline,
           'สถานะ',
           status == 'future' ? 'ยังไม่ได้ลงเวลา' : 'ไม่มีบันทึกการลงเวลา',
-          status == 'future' ? const Color(0xFF64748B) : const Color(0xFFC23636),
+          status == 'future' ? const Color(0xFF6C7478) : const Color(0xFFC23731),
         ),
       );
     }
@@ -3106,27 +3106,27 @@ class _RequestsPageState extends State<RequestsPage> {
     switch (status) {
       case 'paid':
         return const _StatusStyle(
-          Color(0xFFE4F7EF),
-          Color(0xFF0A7350),
+          Color(0xFFF2F7EA),
+          Color(0xFF4E7D1E),
           'จ่ายแล้ว',
         );
       case 'settled':
         return const _StatusStyle(
-          Color(0xFFE5EEFF),
-          Color(0xFF173E79),
+          Color(0xFFECEDEF),
+          Color(0xFF3B454B),
           'หักคืนแล้ว',
         );
       case 'approved':
       case 'accepted':
         return const _StatusStyle(
-          Color(0xFFE4F7EF),
-          Color(0xFF0A7350),
+          Color(0xFFF2F7EA),
+          Color(0xFF4E7D1E),
           'อนุมัติ',
         );
       case 'rejected':
         return const _StatusStyle(
           Color(0xFFFDECEC),
-          Color(0xFFC23636),
+          Color(0xFFC23731),
           'ไม่อนุมัติ',
         );
       default:
@@ -3235,7 +3235,7 @@ class _RequestsPageState extends State<RequestsPage> {
                         const Icon(
                           Icons.info_outline,
                           size: 15,
-                          color: Color(0xFFC23636),
+                          color: Color(0xFFC23731),
                         ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -3244,7 +3244,7 @@ class _RequestsPageState extends State<RequestsPage> {
                             style: const TextStyle(
                               fontSize: 12,
                               height: 1.4,
-                              color: Color(0xFFC23636),
+                              color: Color(0xFFC23731),
                             ),
                           ),
                         ),
@@ -3738,7 +3738,7 @@ class _LeaveFormState extends State<_LeaveForm> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF1FF),
+                color: const Color(0xFFF4F6F8),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -3746,7 +3746,7 @@ class _LeaveFormState extends State<_LeaveForm> {
                   const Icon(
                     Icons.info_outline,
                     size: 16,
-                    color: Color(0xFF1B4FD6),
+                    color: Color(0xFF2F5468),
                   ),
                   const SizedBox(width: 6),
                   Flexible(
@@ -3759,7 +3759,7 @@ class _LeaveFormState extends State<_LeaveForm> {
                           ? 'ช่วงนี้ไม่มีวันทำงาน'
                           : 'นับวันลา $_selectedWorkdays วันทำงาน',
                       style: const TextStyle(
-                        color: Color(0xFF1B4FD6),
+                        color: Color(0xFF2F5468),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -3906,8 +3906,8 @@ class AccountScreen extends StatelessWidget {
                           'สถานะบัญชี',
                           'ใช้งานอยู่',
                           Icons.person_outline_rounded,
-                          const Color(0xFFE8F7EF),
-                          const Color(0xFF08764E),
+                          const Color(0xFFF2F7EA),
+                          const Color(0xFF4E7D1E),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -4534,7 +4534,7 @@ class _EmployeeIdentityDialogState extends State<EmployeeIdentityDialog> {
           style: TextStyle(
             fontSize: 13,
             height: 1.4,
-            color: initial.length == length ? const Color(0xff00664f) : kMuted,
+            color: initial.length == length ? const Color(0xFF4E7D1E) : kMuted,
           ),
         ),
       ],

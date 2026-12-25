@@ -4,7 +4,7 @@
     "start_url": "./?v=1.0.19",
     "display": "standalone",
     "background_color": "#FFFFFF",
-    "theme_color": "#152C47",
+    "theme_color": "#1F2A30",
     "description": "ระบบลงเวลาพนักงาน PPP",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,

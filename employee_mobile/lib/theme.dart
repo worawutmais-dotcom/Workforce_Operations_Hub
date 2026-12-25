@@ -1,7 +1,7 @@
 // BVN Package — mobile design system.
 //
-// One brand language shared with the Admin Codex console: quiet navy, white
-// surfaces and one purposeful accent. Status colours are reserved for status,
+// One brand language shared with the Admin Codex console: charcoal, white
+// surfaces and one green accent (style guide 2026-12-25). Status colours are reserved for status,
 // not decoration, so the next attendance action stays obvious.
 //
 // Import this everywhere instead of hard-coding colours so the whole app stays
@@ -9,35 +9,35 @@
 import 'package:flutter/material.dart';
 
 // ── Brand palette ──────────────────────────────────────────────────────────
-/// Primary brand green (matches the console `#259b24`).
-const kBrand = Color(0xFF1E3A5F);
+/// Main action green, white text on it reads at 4.9:1.
+const kBrand = Color(0xFF4E7D1E);
 
-/// Deep brand green for gradients, headers and emphasis (console `#1f7c33`).
-const kBrandDeep = Color(0xFF152C47);
+/// Charcoal for the app bar and the hero surface.
+const kBrandDeep = Color(0xFF1F2A30);
 
-/// Darkest green for the foot of hero gradients.
-const kBrandDarker = Color(0xFF0B1B2D);
+/// Darkest charcoal.
+const kBrandDarker = Color(0xFF141C20);
 
 /// Soft green wash for active pills, chips and tinted icon tiles.
-const kBrandSoft = Color(0xFFE9EEF5);
+const kBrandSoft = Color(0xFFF2F7EA);
 
 /// Slightly deeper green ink for text on soft-green surfaces.
-const kBrandInk = Color(0xFF1E3A5F);
+const kBrandInk = Color(0xFF4E7D1E);
 
 // ── Neutrals ───────────────────────────────────────────────────────────────
-/// Primary text — a deep green-slate that reads calm against white.
-const kInk = Color(0xFF0F172A);
+/// Primary text.
+const kInk = Color(0xFF1F2A30);
 
 /// Secondary text. This remains clearly readable on a phone outdoors; use it
 /// for supporting information, never for disabled or decorative content.
-const kMuted = Color(0xFF475569);
+const kMuted = Color(0xFF595959);
 
 /// App canvas. A plain white canvas keeps attendance data calm and avoids the
 /// layered-card look that made operational screens visually noisy.
 const kCanvas = Colors.white;
 
 /// Hairline borders on cards and inputs.
-const kHair = Color(0xFFDCE4EE);
+const kHair = Color(0xFFE0E3E6);
 
 // ── Semantic ───────────────────────────────────────────────────────────────
 /// Attention / late / pending.
@@ -46,12 +46,12 @@ const kAmberInk = Color(0xFF8A5A05);
 const kAmberSoft = Color(0xFFFBE9C6);
 
 /// Checked-out / danger.
-const kDanger = Color(0xFFC23636);
+const kDanger = Color(0xFFC42B29);
 const kDangerSoft = Color(0xFFFBE0E0);
 
 /// Informational (leave, counts).
-const kInfo = Color(0xFF2F6BE0);
-const kInfoSoft = Color(0xFFE4EDFF);
+const kInfo = Color(0xFF666E72);
+const kInfoSoft = Color(0xFFECEDEF);
 
 // ── Shape & elevation ────────────────────────────────────────────────────────
 const double kRadius = 12;
@@ -88,7 +88,7 @@ ThemeData bvnTheme(Brightness brightness) {
     onSurface: kInk,
   ).copyWith(
     onSurfaceVariant: kMuted,
-    outline: const Color(0xFF94A3B8),
+    outline: const Color(0xFF9AA3A8),
     outlineVariant: kHair,
   );
   final base = ThemeData(
@@ -144,7 +144,7 @@ ThemeData bvnTheme(Brightness brightness) {
       color: Colors.white,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shadowColor: const Color(0x141B3A24),
+      shadowColor: const Color(0x142A381C),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(kRadius),
         side: const BorderSide(color: kHair),
@@ -177,8 +177,8 @@ ThemeData bvnTheme(Brightness brightness) {
       style: FilledButton.styleFrom(
         backgroundColor: kBrand,
         foregroundColor: Colors.white,
-        disabledBackgroundColor: const Color(0xFFCBD5E1),
-        disabledForegroundColor: const Color(0xFF334155),
+        disabledBackgroundColor: const Color(0xFFCFD5D8),
+        disabledForegroundColor: const Color(0xFF374248),
         minimumSize: const Size(0, 44),
         textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
         shape: RoundedRectangleBorder(
@@ -189,7 +189,7 @@ ThemeData bvnTheme(Brightness brightness) {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: kBrandDeep,
-        side: const BorderSide(color: Color(0xFFCBD5E1)),
+        side: const BorderSide(color: Color(0xFFCFD5D8)),
         minimumSize: const Size(0, 44),
         textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
         shape: RoundedRectangleBorder(
@@ -204,7 +204,7 @@ ThemeData bvnTheme(Brightness brightness) {
       ),
     ),
     chipTheme: const ChipThemeData(
-      backgroundColor: Color(0xFFF1F5F9),
+      backgroundColor: Color(0xFFF3F5F6),
       selectedColor: kBrand,
       side: BorderSide(color: kHair),
       labelStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
@@ -256,14 +256,14 @@ ThemeData bvnTheme(Brightness brightness) {
       iconTheme: WidgetStateProperty.resolveWith(
         (s) => IconThemeData(
           size: 24,
-          color: s.contains(WidgetState.selected) ? kBrandDeep : kMuted,
+          color: s.contains(WidgetState.selected) ? kBrand : kMuted,
         ),
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
-          color: s.contains(WidgetState.selected) ? kBrandDeep : kMuted,
+          color: s.contains(WidgetState.selected) ? kBrand : kMuted,
         ),
       ),
     ),

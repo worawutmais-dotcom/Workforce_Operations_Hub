@@ -337,7 +337,7 @@ function confirmDialog(title, message, {danger=false, okText="ยืนยัน
 // null when cancelled. Used e.g. for an optional leave-rejection reason.
 function promptDialog(title, {message="", label="", placeholder="", value="", okText="ยืนยัน", danger=false}={}){
   return new Promise(resolve=>{
-    const body=el(`<div>${message?`<p style="margin:0 0 10px;line-height:1.6">${message}</p>`:""}${label?`<label style="display:block;font-size:13px;color:#51657b;margin-bottom:4px">${esc(label)}</label>`:""}<textarea id="promptDlgInput" rows="3" style="width:100%;padding:9px 10px;border:1px solid var(--line,#d7dce5);border-radius:8px;font:inherit;resize:vertical" placeholder="${esc(placeholder)}">${esc(value)}</textarea></div>`);
+    const body=el(`<div>${message?`<p style="margin:0 0 10px;line-height:1.6">${message}</p>`:""}${label?`<label style="display:block;font-size:13px;color:#58656c;margin-bottom:4px">${esc(label)}</label>`:""}<textarea id="promptDlgInput" rows="3" style="width:100%;padding:9px 10px;border:1px solid var(--line,#d9dcde);border-radius:8px;font:inherit;resize:vertical" placeholder="${esc(placeholder)}">${esc(value)}</textarea></div>`);
     const cancel=el(`<button class="btn sub">ยกเลิก</button>`); cancel.onclick=()=>{closeModal();resolve(null);};
     const ok=el(`<button class="btn ${danger?"danger":""}">${esc(okText)}</button>`);
     ok.onclick=()=>{ const v=String(body.querySelector("#promptDlgInput").value||"").trim(); closeModal(); resolve(v); };
@@ -886,7 +886,7 @@ function dashboardTeamCalendarHtml(month, team, attendanceDays, workdays, leaves
   (overtime||[]).filter(r=>r.requestType==="overtime"&&r.status==="approved"&&r.workDate).forEach(r=>{
     (otByDate[r.workDate]||(otByDate[r.workDate]=[])).push({name:empName(r.employeeId)||r.employeeId, minutes:Number(r.requestedMinutes||r.requested_minutes||0)});
   });
-  let grid=DASH_CAL_DOW.map((name,i)=>`<div class="team-cal-dow" style="color:${i===5?"#2b5a86":i===6?"#8f322d":"var(--muted)"}">${name}</div>`).join("");
+  let grid=DASH_CAL_DOW.map((name,i)=>`<div class="team-cal-dow" style="color:${i===5?"#4e7d1e":i===6?"#8f322c":"var(--muted)"}">${name}</div>`).join("");
   const lead=(new Date(y,m,1).getDay()+6)%7;
   for(let i=0;i<lead;i++) grid+=`<div class="team-cal-day blank" aria-hidden="true"></div>`;
   let mWorkdays=0,mComplete=0,mRunning=0,mReview=0,monthPresent=0,monthLeave=0,monthOt=0,mOtConfigured=0;
@@ -1119,11 +1119,11 @@ async function renderDashboard(data, preloaded={}){
       }).join("");
       const arrivalLabels=arrivalHours.map(h=>`<span>${String(h).padStart(2,"0")}:00</span>`).join("");
       const SMETA={
-        in:{soft:"#e4f7ed",ink:"#128a4f",ring:"#22b86f",label:"กำลังทำงาน"},
+        in:{soft:"#f2f7ea",ink:"#4e7d1e",ring:"#7cb037",label:"กำลังทำงาน"},
         late:{soft:"#fff1df",ink:"#c57410",ring:"#f0a11f",label:"เข้างานสาย"},
-        done:{soft:"#e8f0fb",ink:"#2b5fb0",ring:"#3f7fd6",label:"ออกงานแล้ว"},
-        out:{soft:"#fdecee",ink:"#cf3042",ring:"#f5566a",label:"ยังไม่เข้างาน"},
-        leave:{soft:"#f0e9ff",ink:"#7044b4",ring:"#8b5cf6",label:"ลางานอนุมัติ"}
+        done:{soft:"#ecf0f3",ink:"#4e7d1e",ring:"#5d8c16",label:"ออกงานแล้ว"},
+        out:{soft:"#fdecee",ink:"#cd3531",ring:"#f45a51",label:"ยังไม่เข้างาน"},
+        leave:{soft:"#e8eef1",ink:"#3f5b6b",ring:"#6f8a98",label:"ลางานอนุมัติ"}
       };
       const nowMin=(()=>{ const n=new Date(); return n.getHours()*60+n.getMinutes(); })();
       // Render one person row (used by the grouped team board below).
@@ -1159,14 +1159,14 @@ async function renderDashboard(data, preloaded={}){
       // an overlapping work queue, not a mutually exclusive attendance state,
       // so it remains a red alert in the legend and does not distort the ring.
       const _overviewLegend=[
-        {tone:"ok",label:"เข้างานแล้ว",value:_present,color:"#0d8577"},
-        {tone:"out",label:"ยังไม่เข้า",value:_nAbsent,color:"#cbd5df"},
-        ...( _nLeave?[{tone:"leave",label:"ลา",value:_nLeave,color:"#8b5cf6"}]:[] ),
-        {tone:"review",label:"ต้องตรวจ",value:reviewCount,color:"#dc2626",alert:true}
+        {tone:"ok",label:"เข้างานแล้ว",value:_present,color:"#4e7d1e"},
+        {tone:"out",label:"ยังไม่เข้า",value:_nAbsent,color:"#d0d4d7"},
+        ...( _nLeave?[{tone:"leave",label:"ลา",value:_nLeave,color:"#6f8a98"}]:[] ),
+        {tone:"review",label:"ต้องตรวจ",value:reviewCount,color:"#d13934",alert:true}
       ];
       const _attendanceTotal=Math.max(1,_present+_nAbsent+_nLeave);
       const _segs=_overviewLegend.filter(item=>!item.alert).map(item=>[item.color,item.value]);
-      let _acc=0; const _stops=_segs.filter(s=>s[1]>0).map(([c,v])=>{const a0=_acc/_attendanceTotal*360;_acc+=v;const a1=_acc/_attendanceTotal*360;return `${c} ${a0.toFixed(1)}deg ${a1.toFixed(1)}deg`;}).join(",")||"#e5e9f0 0deg 360deg";
+      let _acc=0; const _stops=_segs.filter(s=>s[1]>0).map(([c,v])=>{const a0=_acc/_attendanceTotal*360;_acc+=v;const a1=_acc/_attendanceTotal*360;return `${c} ${a0.toFixed(1)}deg ${a1.toFixed(1)}deg`;}).join(",")||"#e7e9eb 0deg 360deg";
       // Ring states (mutually exclusive slices) and the overlapping review alert
       // are presented as two distinct groups so no legend colour looks like a ring
       // slice that isn't there. Numbers only: the people are listed in the queue.
@@ -1190,7 +1190,7 @@ async function renderDashboard(data, preloaded={}){
       const _actHtml=_acts.slice(0,6).map(a=>`<li class="act-row act-${a.tone}"><span class="act-time">${a.time?esc(a.time):"—"}</span><span class="act-dot"></span><span class="act-copy"><b>${esc(a.name)}</b><small>${a.label}</small></span></li>`).join("")||`<li class="act-empty">ยังไม่มีกิจกรรมวันนี้</li>`;
       const insightsHtml=`<div class="panel att-summary"><div class="head"><b>สรุปการเข้างานวันนี้</b></div><div class="body att-summary-body">
             <div class="att-donut" style="background:conic-gradient(${_stops})"><div class="att-hole"><b>${_presentPct}%</b><span>เข้างานแล้ว</span></div></div>
-            <ul class="att-legend"><li><i style="background:#16a34a"></i><span>เข้างาน</span><b>${fmtInt(_nPresent)}</b></li><li><i style="background:#f59e0b"></i><span>สาย</span><b>${fmtInt(_nLate)}</b></li><li><i style="background:#8b5cf6"></i><span>ลา</span><b>${fmtInt(_nLeave)}</b></li><li><i style="background:#cbd5e1"></i><span>ยังไม่เข้า</span><b>${fmtInt(_nAbsent)}</b></li></ul>
+            <ul class="att-legend"><li><i style="background:#669d01"></i><span>เข้างาน</span><b>${fmtInt(_nPresent)}</b></li><li><i style="background:#f59e0b"></i><span>สาย</span><b>${fmtInt(_nLate)}</b></li><li><i style="background:#6f8a98"></i><span>ลา</span><b>${fmtInt(_nLeave)}</b></li><li><i style="background:#cfd5d8"></i><span>ยังไม่เข้า</span><b>${fmtInt(_nAbsent)}</b></li></ul>
           </div></div>
           <div class="panel act-panel"><div class="head"><b>กิจกรรมล่าสุด</b><span class="sub" style="margin-left:8px">เข้า–ออกงานวันนี้</span></div><div class="body flush"><ul class="act-list">${_actHtml}</ul></div></div>`;
       const teamGroupMeta=[
@@ -2966,7 +2966,7 @@ async function printMonthlySummary(data){
   try{ invoiceSettings=(await api("admin_get_invoice_settings")).settings||{}; }catch(_){}
   const issuer=invoiceIssuer(invoiceSettings);
   const rows=(data.lines||[]).map(l=>`<tr>
-    <td>${esc(l.name||empName(l.employeeId))}<br><span style="color:#6b7280;font-size:11px">${esc(l.employeeId)}</span></td>
+    <td>${esc(l.name||empName(l.employeeId))}<br><span style="color:#6d7376;font-size:11px">${esc(l.employeeId)}</span></td>
     <td class="num">${l.workDays||0}</td><td class="num">${Math.round((l.otMinutes||0)/60*10)/10}</td>
     <td class="num">${Number(l.paidLeaveDays||0)+Number(l.unpaidLeaveDays||0)}</td>
     <td class="num">${money(l.grossPay)}</td><td class="num">${money(l.advanceDeduction)}</td>
@@ -2974,13 +2974,13 @@ async function printMonthlySummary(data){
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>สรุปเงินเดือน ${esc(data.startDate)}</title>
     <style>${PRINT_FONTS}*{box-sizing:border-box}body{font-family:"Sarabun","Tahoma",sans-serif;color:#111;margin:0;padding:24px;background:#f3f4f6}
     .sheet{max-width:900px;margin:0 auto;background:#fff;padding:36px 40px;box-shadow:0 1px 6px rgba(0,0,0,.12)}
-    .top{display:flex;justify-content:space-between;gap:22px;border-bottom:3px solid #152c47;padding-bottom:14px}.issuer-brand{display:flex;gap:12px;align-items:flex-start}.issuer-logo{width:58px;height:58px;object-fit:contain;flex:none}
-    .co{font-size:18px;font-weight:700;color:#152c47;margin:0}.co-l{font-size:12px;color:#374151}
-    h1{font-size:20px;margin:0}.sub{font-size:12px;color:#6b7280}
+    .top{display:flex;justify-content:space-between;gap:22px;border-bottom:3px solid #212d33;padding-bottom:14px}.issuer-brand{display:flex;gap:12px;align-items:flex-start}.issuer-logo{width:58px;height:58px;object-fit:contain;flex:none}
+    .co{font-size:18px;font-weight:700;color:#212d33;margin:0}.co-l{font-size:12px;color:#394246}
+    h1{font-size:20px;margin:0}.sub{font-size:12px;color:#6d7376}
     table{width:100%;border-collapse:collapse;margin-top:20px;font-size:13px}
-    th{background:#152c47;color:#fff;text-align:left;padding:8px 10px}th.num,td.num{text-align:right}
-    td{padding:8px 10px;border-bottom:1px solid #e5e7eb}tfoot td{border-top:2px solid #152c47;font-weight:700}
-    .pbtn{font:inherit;padding:8px 18px;border:0;border-radius:8px;background:#152c47;color:#fff;cursor:pointer}
+    th{background:#212d33;color:#fff;text-align:left;padding:8px 10px}th.num,td.num{text-align:right}
+    td{padding:8px 10px;border-bottom:1px solid #e6e7e8}tfoot td{border-top:2px solid #212d33;font-weight:700}
+    .pbtn{font:inherit;padding:8px 18px;border:0;border-radius:8px;background:#212d33;color:#fff;cursor:pointer}
     .tb{max-width:900px;margin:0 auto 12px;text-align:right}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none}.tb{display:none}}</style></head><body>
     <div class="tb"><button class="pbtn">พิมพ์ / บันทึก PDF</button></div>
     <div class="sheet">
@@ -3066,7 +3066,7 @@ async function doPreview(){
       const changes=(rulesData.rules||[]).flatMap(r=>lineByEmpIds.has(r.employeeId)
         ?(r.history||[]).filter(v=>v.effectiveFrom>data.startDate && v.effectiveFrom<=data.endDate)
           .map(v=>esc(r.name)+" · "+fmtDate(v.effectiveFrom)+" "+fmtBaht(v.baseRate)):[]);
-      const overlapWarn=lockedPeriod?`<div class="notice blue">งวด ${esc(lockedPeriod.payrollId)} ปิดแล้ว · แสดงรายชื่อและยอดที่บันทึกเมื่อปิดงวด</div>`:lockedOverlap.length?`<div class="notice" style="border-color:#e6a4a4;background:#fdeeee">⛔ ช่วงนี้ทับกับงวดที่ปิดแล้ว: <b>${lockedOverlap.map(p=>`${esc(p.payrollId)} (${fmtDate(p.startDate)} – ${fmtDate(p.endDate)})`).join(" · ")}</b> — ยอดด้านล่างนับวันในงวดเดิมซ้ำ และจะปิดงวดนี้ไม่ได้${nextFree&&nextFree<=endDate?` <button class="btn sub sm" id="pFixOverlap" type="button">เริ่มงวดใหม่ ${fmtDate(nextFree)}</button>`:""}</div>`:"";
+      const overlapWarn=lockedPeriod?`<div class="notice blue">งวด ${esc(lockedPeriod.payrollId)} ปิดแล้ว · แสดงรายชื่อและยอดที่บันทึกเมื่อปิดงวด</div>`:lockedOverlap.length?`<div class="notice" style="border-color:#e6a59d;background:#fdeeee">⛔ ช่วงนี้ทับกับงวดที่ปิดแล้ว: <b>${lockedOverlap.map(p=>`${esc(p.payrollId)} (${fmtDate(p.startDate)} – ${fmtDate(p.endDate)})`).join(" · ")}</b> — ยอดด้านล่างนับวันในงวดเดิมซ้ำ และจะปิดงวดนี้ไม่ได้${nextFree&&nextFree<=endDate?` <button class="btn sub sm" id="pFixOverlap" type="button">เริ่มงวดใหม่ ${fmtDate(nextFree)}</button>`:""}</div>`:"";
       // Monthly staff: absent scheduled days (no attendance/leave, up to today) are deducted at salary ÷ days/month.
       const absLines=(data.lines||[]).filter(l=>l.absentDays>0);
       const absWarn=absLines.length?`<div class="notice blue">หักขาดงาน (พนักงานรายเดือน · เงินเดือน ÷ วัน/เดือน × วันขาด): ${absLines.map(l=>`<b>${esc(empName(l.employeeId))}</b> ขาด ${fmtInt(l.absentDays)} วัน จาก ${fmtInt(l.scheduledDays||0)} วันทำงาน = −${fmtBaht(l.absenceDeduction||0)}`).join(" · ")}</div>`:"";
@@ -3104,7 +3104,7 @@ async function doPreview(){
       const readyCount=payrollRows.filter(r=>r.state==="ready").length;
       const missingRateCount=payrollRows.filter(r=>r.target==="payrules").length;
       const lateAbsenceHasDeduct=Number(data.totalLateAbsenceDeduction||0)>0;
-      const lateAbsenceNotice=Number(data.totalLateMinutes||0)>0?`<div class="notice" style="margin:0 0 12px;border-color:#f0d49a;background:#fff7ea"><div><b>กติกามาสาย:</b> มาสายเกินเวลาผ่อนผันรวม ${fmtInt(data.totalLateMinutes||0)} นาทีในงวดนี้${lateAbsenceHasDeduct?` · หักค่าแรงตามนาทีจริงรวม −${fmtBaht(data.totalLateAbsenceDeduction)}`:" · ไม่มีการหัก (กติกาไม่ครบกะคิดตามเวลาทำงานจริงอยู่แล้ว)"}<br><span style="font-size:11px;color:#51657b">หักเฉพาะนาทีที่มาสายจริง (เทียบสัดส่วนกับค่าจ้างต่อวัน) ไม่ใช่หักเต็มวัน — สอดคล้อง พ.ร.บ.คุ้มครองแรงงาน ม.76</span></div></div>`:"";
+      const lateAbsenceNotice=Number(data.totalLateMinutes||0)>0?`<div class="notice" style="margin:0 0 12px;border-color:#f0d49a;background:#fff7ea"><div><b>กติกามาสาย:</b> มาสายเกินเวลาผ่อนผันรวม ${fmtInt(data.totalLateMinutes||0)} นาทีในงวดนี้${lateAbsenceHasDeduct?` · หักค่าแรงตามนาทีจริงรวม −${fmtBaht(data.totalLateAbsenceDeduction)}`:" · ไม่มีการหัก (กติกาไม่ครบกะคิดตามเวลาทำงานจริงอยู่แล้ว)"}<br><span style="font-size:11px;color:#58656c">หักเฉพาะนาทีที่มาสายจริง (เทียบสัดส่วนกับค่าจ้างต่อวัน) ไม่ใช่หักเต็มวัน — สอดคล้อง พ.ร.บ.คุ้มครองแรงงาน ม.76</span></div></div>`:"";
       const cashPending=incompleteCount||pendingOtCount||missingRateCount;
       const cashHero=$("#payrollCashHero");
       if(cashHero) cashHero.innerHTML=`<section class="payroll-cash-hero ${cashPending?"is-pending":""}" aria-label="ยอดเงินที่ต้องเตรียมโอน">
@@ -3242,7 +3242,7 @@ async function payrollNetDiffDialog(preview){
       <table><thead><tr><th>พนักงาน</th><th class="num">สุทธิงวดก่อน</th><th class="num">สุทธิงวดนี้</th><th class="num">ส่วนต่าง</th><th>เหตุผล</th></tr></thead>
       <tbody>${rows.map(r=>`<tr><td class="person">${esc(empName(r.id))}<span class="sub">${esc(r.id)}</span></td>
         <td class="num">${r.nOld?fmtBaht(r.nOld):"—"}</td><td class="num">${r.nNew?fmtBaht(r.nNew):"—"}</td>
-        <td class="num"><b style="color:${r.d>0?"#047857":r.d<0?"#b91c1c":"var(--muted)"}">${Math.round(r.d)?money(r.d):"0"}</b></td>
+        <td class="num"><b style="color:${r.d>0?"#4e7d1e":r.d<0?"#b91c1e":"var(--muted)"}">${Math.round(r.d)?money(r.d):"0"}</b></td>
         <td>${r.reason}</td></tr>`).join("")}</tbody>
       <tfoot><tr><td style="text-align:right;font-weight:700">รวม</td><td class="num">${fmtBaht(sumOld)}</td><td class="num">${fmtBaht(sumNew)}</td><td class="num"><b>${money(sumNew-sumOld)}</b></td>
         <td>${reconcile?'<span class="badge good">ผลรวมส่วนต่างตรงกับยอดสุทธิใหม่ − เดิม</span>':'<span class="badge red">ผลรวมไม่ตรง — โปรดตรวจสอบ</span>'}</td></tr></tfoot></table></div></div>`);
@@ -3673,25 +3673,25 @@ async function printTimesheet(line,period,days,specialByDate={},asHtml=false){
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>ใบลงเวลาทำงาน ${esc(empName(line.employeeId))}</title><style>
     ${PRINT_FONTS}
     /* Compact A4: tuned so a full 31-day month fits on ONE page. */
-    *{box-sizing:border-box}body{font-family:"Sarabun","TH Sarabun New","Tahoma",sans-serif;color:#152235;margin:0;padding:16px;background:#eef1f5}
-    .sheet{max-width:760px;margin:0 auto;background:#fff;padding:24px 34px;box-shadow:0 3px 14px rgba(21,44,71,.12)}
-    .top{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;border-bottom:2px solid #173a63;padding-bottom:10px}
+    *{box-sizing:border-box}body{font-family:"Sarabun","TH Sarabun New","Tahoma",sans-serif;color:#182328;margin:0;padding:16px;background:#f0f1f2}
+    .sheet{max-width:760px;margin:0 auto;background:#fff;padding:24px 34px;box-shadow:0 3px 14px rgba(33,45,51,.12)}
+    .top{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;border-bottom:2px solid #2e3b41;padding-bottom:10px}
     .brand{display:flex;gap:11px;align-items:flex-start;min-width:0}.logo{width:48px;height:48px;object-fit:contain;flex:none}
-    .co{font-size:15px;font-weight:700;color:#173a63;margin:0;line-height:1.2}.muted{font-size:12px;color:#42546a;line-height:1.35}
-    .doc{min-width:180px;text-align:right}.doc h1{font-size:18px;margin:0;color:#14263d;font-weight:700;line-height:1.1}.doc .en{font-size:12px;letter-spacing:.8px;color:#5c7088;margin-top:2px}.doc .no{font-size:12px;color:#6a7c91;margin-top:4px}
-    .meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 3px;padding:6px 0;border-bottom:1px solid #dbe3ec;font-size:12px;line-height:1.35}.meta .k{color:#6a7c91;display:inline-block;min-width:48px}.meta strong{color:#14263d}
-    .sum{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin:7px 0 2px;border:1px solid #dbe3ec;border-radius:7px;overflow:hidden}
-    .sum>div{padding:4px 10px;border-right:1px solid #e7edf3;text-align:center}.sum>div:last-child{border-right:0}.sum span{display:block;font-size:12px;color:#6a7c91}.sum b{display:block;font-size:13px;margin-top:1px;color:#14263d;font-variant-numeric:tabular-nums}.sum b.a{color:#b42318}.sum b.l{color:#b45309}
+    .co{font-size:15px;font-weight:700;color:#2e3b41;margin:0;line-height:1.2}.muted{font-size:12px;color:#48545b;line-height:1.35}
+    .doc{min-width:180px;text-align:right}.doc h1{font-size:18px;margin:0;color:#1b272d;font-weight:700;line-height:1.1}.doc .en{font-size:12px;letter-spacing:.8px;color:#677074;margin-top:2px}.doc .no{font-size:12px;color:#737c80;margin-top:4px}
+    .meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 3px;padding:6px 0;border-bottom:1px solid #dfe2e5;font-size:12px;line-height:1.35}.meta .k{color:#737c80;display:inline-block;min-width:48px}.meta strong{color:#1b272d}
+    .sum{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin:7px 0 2px;border:1px solid #dfe2e5;border-radius:7px;overflow:hidden}
+    .sum>div{padding:4px 10px;border-right:1px solid #eaedef;text-align:center}.sum>div:last-child{border-right:0}.sum span{display:block;font-size:12px;color:#737c80}.sum b{display:block;font-size:13px;margin-top:1px;color:#1b272d;font-variant-numeric:tabular-nums}.sum b.a{color:#b42221}.sum b.l{color:#b45309}
     table{width:100%;border-collapse:collapse;margin-top:7px;font-size:12px}
-    thead th{background:#173a63;color:#fff;font-weight:600;padding:4px 7px;text-align:left}thead th.c{text-align:center}
-    tbody tr:nth-child(even){background:#f7f9fb}tbody tr.wk{background:#f1f4f8}
-    td{padding:1.8px 7px;border-bottom:1px solid #eef1f5;line-height:1.2}td.c{text-align:center}td.num{text-align:right;font-variant-numeric:tabular-nums}td.d-0{color:#a3433c}td.d-6{color:#2b5a86}
-    td.prem{font-size:12px;color:#42546a}td.st{font-weight:600;font-size:12px}.st-ok{color:#14784c}.st-late{color:#b45309}.st-absent{color:#b42318}.st-off{color:#8a98a8;font-weight:500}
-    td.empty{text-align:center;color:#8a98a8;padding:12px}
-    tfoot td{border-top:1.5px solid #173a63;padding:4px 7px;font-weight:700;color:#173a63;font-size:12px}tfoot td.num{text-align:right;font-variant-numeric:tabular-nums}
-    .note{margin-top:7px;padding:5px 10px;border-left:3px solid #173a63;background:#f4f7fa;font-size:12px;color:#51657b;line-height:1.35}
-    .sign{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:16px;font-size:12px;color:#42546a;text-align:center}.sign .l{margin-top:26px;border-top:1px dotted #78899b;padding-top:4px}
-    .tb{max-width:760px;margin:0 auto 10px;text-align:right}.pbtn{font:inherit;font-size:13px;padding:8px 16px;border:0;border-radius:8px;background:#173a63;color:#fff;cursor:pointer}
+    thead th{background:#4e7d1e;color:#fff;font-weight:600;padding:4px 7px;text-align:left}thead th.c{text-align:center}
+    tbody tr:nth-child(even){background:#f7f9fb}tbody tr.wk{background:#f3f4f5}
+    td{padding:1.8px 7px;border-bottom:1px solid #f0f1f2;line-height:1.2}td.c{text-align:center}td.num{text-align:right;font-variant-numeric:tabular-nums}td.d-0{color:#a3433c}td.d-6{color:#4e7d1e}
+    td.prem{font-size:12px;color:#48545b}td.st{font-weight:600;font-size:12px}.st-ok{color:#4e7d1e}.st-late{color:#b45309}.st-absent{color:#b42221}.st-off{color:#90989b;font-weight:500}
+    td.empty{text-align:center;color:#90989b;padding:12px}
+    tfoot td{border-top:1.5px solid #2e3b41;padding:4px 7px;font-weight:700;color:#2e3b41;font-size:12px}tfoot td.num{text-align:right;font-variant-numeric:tabular-nums}
+    .note{margin-top:7px;padding:5px 10px;border-left:3px solid #2e3b41;background:#f6f7f8;font-size:12px;color:#58656c;line-height:1.35}
+    .sign{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:16px;font-size:12px;color:#48545b;text-align:center}.sign .l{margin-top:26px;border-top:1px dotted #80888d;padding-top:4px}
+    .tb{max-width:760px;margin:0 auto 10px;text-align:right}.pbtn{font:inherit;font-size:13px;padding:8px 16px;border:0;border-radius:8px;background:#2e3b41;color:#fff;cursor:pointer}
     @page{size:A4;margin:10mm}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;padding:0}.tb{display:none}}
   </style></head><body>
     <div class="tb"><button class="pbtn">พิมพ์ / บันทึก PDF</button></div>
@@ -3778,7 +3778,7 @@ async function unlockPayrollDialog(payrollId,onDone=null){
   try{ imp=await api("admin_unlock_payroll",{payrollId,dryRun:true}); }
   catch(err){ toast(err.message,"bad"); return; }
   const body=el(`<div class="stack">
-    <div class="notice" style="border-color:#e6a4a4;background:#fdeeee">เปิดงวดกลับมาแก้ <b>${esc(payrollId)}</b> (${fmtDate(imp.startDate)} – ${fmtDate(imp.endDate)}) — ลบยอดที่ปิดไว้ เพื่อแก้เวลาหรือค่าจ้างแล้วคำนวณและปิดใหม่</div>
+    <div class="notice" style="border-color:#e6a59d;background:#fdeeee">เปิดงวดกลับมาแก้ <b>${esc(payrollId)}</b> (${fmtDate(imp.startDate)} – ${fmtDate(imp.endDate)}) — ลบยอดที่ปิดไว้ เพื่อแก้เวลาหรือค่าจ้างแล้วคำนวณและปิดใหม่</div>
     <div class="sub" style="line-height:1.8">ผลกระทบ:<br>
       · เงินเบิกที่หักในงวดนี้ <b>${fmtInt(imp.advancesReopened)}</b> รายการ จะกลับเป็นยอดค้างหัก<br>
       · รายการปรับยอดที่ใช้ในงวดนี้ <b>${fmtInt(imp.adjustmentsReopened)}</b> รายการ จะกลับเป็นรอเข้างวด<br>
@@ -4249,8 +4249,8 @@ function batchSheets(lines,period,snapshot){
 }
 function renderSheetPair({w,sheet,pages},slip){
   w.document.write(`<!doctype html><html lang="th"><meta charset="utf-8"><title>ใบลงเวลาและเอกสารค่าจ้าง</title><style>
-    @page{size:A4;margin:10mm}body{margin:0;background:#edf2f8}section+section{break-before:page}
-    button{margin:12px;padding:10px;background:#143860;color:white;border:none}
+    @page{size:A4;margin:10mm}body{margin:0;background:#f0f2f4}section+section{break-before:page}
+    button{margin:12px;padding:10px;background:#2c393f;color:white;border:none}
     @media print{button{display:none}body{background:white}}</style>
     <body><button class="pbtn">พิมพ์ / บันทึก PDF</button></body></html>`);
   w.document.close();
@@ -4432,7 +4432,7 @@ async function renderPayrules(){
       ${groupTabsHtml("payrules")}
       <div class="directory-page-head bvn-page-head"><div><div class="route-eyebrow">กติกาค่าจ้าง</div><h2>อัตราค่าจ้างและสิทธิ์ OT</h2><p>กำหนดอัตรารายบุคคลก่อน แล้วจึงใช้กติกาส่วนกลางสำหรับ OT ที่อนุมัติแล้ว</p></div><div class="directory-count"><b>${fmtInt(missing)}</b> คนยังไม่ตั้งค่าจ้าง</div></div>
       <div class="notice blue"><b>ส่วนที่ 1 · อัตราค่าจ้างรายบุคคล</b> — กำหนดค่าจ้างตามวันที่มีผล เพื่อใช้คำนวณค่าแรงฐานและสิทธิ์ OT · ตั้งแล้ว <b>${fmtInt(withRule)}</b> คน${missing?` · <span style="color:#b45309">ยังไม่ตั้ง ${fmtInt(missing)} คน</span>`:""}</div>
-      ${belowMin?`<div class="notice" style="border-color:#e6a4a4;background:#fdeeee"><div>⚠ <b>${fmtInt(belowMin)} คน</b> มีค่าจ้างต่ำกว่าค่าจ้างขั้นต่ำ (${fmtBaht(minWage)}/วัน) ที่ตั้งไว้ — ตรวจสอบและปรับให้เป็นไปตามกฎหมาย (ดูเครื่องหมายในคอลัมน์อัตราฐาน)</div></div>`:""}
+      ${belowMin?`<div class="notice" style="border-color:#e6a59d;background:#fdeeee"><div>⚠ <b>${fmtInt(belowMin)} คน</b> มีค่าจ้างต่ำกว่าค่าจ้างขั้นต่ำ (${fmtBaht(minWage)}/วัน) ที่ตั้งไว้ — ตรวจสอบและปรับให้เป็นไปตามกฎหมาย (ดูเครื่องหมายในคอลัมน์อัตราฐาน)</div></div>`:""}
       <div class="panel"><div class="head"><h2>อัตราค่าจ้างพนักงาน</h2><span class="sub" style="margin-left:8px">เลือกพนักงาน แล้วตั้งค่าจ้างหรือแก้ไขในหน้าต่างเดียว</span></div>
         <div class="body flush"><table id="ruleTable">
           <thead><tr><th>พนักงาน</th><th>รูปแบบ</th><th class="num">อัตราฐาน</th><th class="num">ชม./วัน</th><th>มีผลตั้งแต่</th><th>OT</th><th>วันพิเศษ</th><th>สถานะ</th><th data-nosort></th></tr></thead>
@@ -4447,10 +4447,10 @@ async function renderPayrules(){
         <div class="spacer"></div><button class="btn sub sm" id="otCalPrev" aria-label="เดือนก่อน" style="margin-left:8px">‹</button><b id="otCalLabel" style="min-width:120px;text-align:center">—</b><button class="btn sub sm" id="otCalNext" aria-label="เดือนถัดไป">›</button></div>
         <div class="body">
           <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px;font-size:14px;color:var(--muted)">
-            <span><span class="lgd" style="background:#eef0f3;border:.5px solid var(--line)"></span> ปกติ ×1</span>
-            <span><span class="lgd" style="background:#e4f6ea;border:1px solid #12834b"></span> ×1.5</span>
+            <span><span class="lgd" style="background:#eff0f1;border:.5px solid var(--line)"></span> ปกติ ×1</span>
+            <span><span class="lgd" style="background:#f2f7ea;border:1px solid #4e7d1e"></span> ×1.5</span>
             <span><span class="lgd" style="background:#fbeed9;border:1px solid #a95e00"></span> ×2</span>
-            <span><span class="lgd" style="background:#fce7ea;border:1px solid #b7354c"></span> ×3 / วันหยุด</span>
+            <span><span class="lgd" style="background:#fce7ea;border:1px solid #b83732"></span> ×3 / วันหยุด</span>
           </div>
           <div class="otcal-dow" style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;font-size:14px;color:var(--muted);margin-bottom:5px">
             <div>อา</div><div>จ</div><div>อ</div><div>พ</div><div>พฤ</div><div>ศ</div><div>ส</div></div>
@@ -4462,7 +4462,7 @@ async function renderPayrules(){
     tb.innerHTML=payRulesCache.map(r=>`<tr data-id="${esc(r.employeeId)}">
         <td class="person">${esc(r.name)}<span class="sub">${esc(r.employeeId)}${r.role?" · "+esc(r.role):""}</span></td>
         <td>${r.hasRule?basisLabel(r.payBasis):'<span class="sub">ยังไม่ตั้ง</span>'}</td>
-        <td class="num">${r.hasRule?fmtBaht(r.baseRate)+(minWage>0&&r.status==="active"&&effectiveDailyRate(r.payBasis,r.baseRate,r.standardHours,r.daysPerMonth)<minWage?` <span title="ต่ำกว่าค่าจ้างขั้นต่ำ ${fmtBaht(minWage)}/วัน" style="color:#c0392b;font-weight:700">⚠</span>`:""):"—"}</td>
+        <td class="num">${r.hasRule?fmtBaht(r.baseRate)+(minWage>0&&r.status==="active"&&effectiveDailyRate(r.payBasis,r.baseRate,r.standardHours,r.daysPerMonth)<minWage?` <span title="ต่ำกว่าค่าจ้างขั้นต่ำ ${fmtBaht(minWage)}/วัน" style="color:#c03832;font-weight:700">⚠</span>`:""):"—"}</td>
         <td class="num">${r.hasRule?r.standardHours:"—"}</td>
         <td>${r.hasRule?(r.effectiveFrom?fmtDate(r.effectiveFrom):(r.updatedAt?`<span class="sub" title="ยังไม่ได้ระบุวันที่มีผล — แสดงวันที่แก้ไขล่าสุด">แก้ไข ${fmtDate(String(r.updatedAt).slice(0,10))}</span>`:"—")):"—"}</td>
         <td>${r.hasRule?(r.otEnabled?(r.otHourlyRate?`<span class="badge">${fmtBaht(r.otHourlyRate)}/ชม.</span>`:`<span class="badge">×${r.otMultiplier}</span>`):'<span class="badge grey">ปิด</span>'):"—"}</td>
@@ -4495,13 +4495,13 @@ async function renderOtRules(){
     <label class="check" style="display:flex;gap:10px;align-items:center;padding:10px 12px;background:var(--blue-soft);border-radius:8px;margin-bottom:14px">
       <input type="checkbox" id="otAuto" ${autoOn?"checked":""}> คิดค่าแรงให้อัตโนมัติเมื่ออนุมัติ (ปิด = ใช้ตัวคูณ OT รายคนแบบเดิม)</label>
     <div style="display:grid;grid-template-columns:1fr auto;gap:10px 14px;align-items:center;max-width:460px">
-      <div><span class="lgd" style="background:#e4f6ea;border:1px solid #12834b"></span> OT วันทำงานปกติ</div>
+      <div><span class="lgd" style="background:#f2f7ea;border:1px solid #4e7d1e"></span> OT วันทำงานปกติ</div>
       <div>× <input id="otMul" type="number" min="1" step="0.1" value="${esc(v("ot_multiplier","1.5"))}" style="width:80px"></div>
       <div><span class="lgd" style="background:#fbeed9;border:1px solid #a95e00"></span> วันอาทิตย์</div>
       <div>× <input id="otSun" type="number" min="1" step="0.1" value="${esc(v("ot_sunday_multiplier","2"))}" style="width:80px"></div>
       <div><label class="check" style="gap:6px"><input type="checkbox" id="otSatOn" ${satOn?"checked":""}> วันเสาร์</label></div>
       <div>× <input id="otSat" type="number" min="1" step="0.1" value="${esc(v("ot_saturday_multiplier","1.5"))}" style="width:80px"></div>
-      <div><span class="lgd" style="background:#fce7ea;border:1px solid #b7354c"></span> วันหยุดนักขัตฤกษ์</div>
+      <div><span class="lgd" style="background:#fce7ea;border:1px solid #b83732"></span> วันหยุดนักขัตฤกษ์</div>
       <div>× <input id="otHol" type="number" min="1" step="0.1" value="${esc(v("holiday_multiplier","2"))}" style="width:80px"></div>
       <div><label for="otMin">ขั้นต่ำต่อชั่วโมง (บาท)</label></div>
       <div><input id="otMin" type="number" min="0" max="5000" step="1" value="${otFloor(s)}" style="width:96px"></div>
@@ -4528,10 +4528,10 @@ async function renderOtRules(){
 /* ===== OT multiplier calendar ===== */
 let _otCalMonth=null, _otHolidays=[];
 const OTCAL_TH_MON=["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
-const OT_COLORS={1.5:["#e4f6ea","#12834b"],2:["#fbeed9","#a95e00"],3:["#fce7ea","#b7354c"]};
+const OT_COLORS={1.5:["#f2f7ea","#4e7d1e"],2:["#fbeed9","#a95e00"],3:["#fce7ea","#b83732"]};
 // Dark theme: same hue per multiplier, as deep tints with light text, so the
 // calendar keeps its colour meaning without bright pastel blocks.
-const OT_COLORS_DARK={1.5:["#26401a","#c5e59e"],2:["#4a3410","#fbd08a"],3:["#4d1f22","#f7a8a8"]};
+const OT_COLORS_DARK={1.5:["#303e21","#bbe88b"],2:["#4a3410","#fbd08a"],3:["#4d201c","#f7a99f"]};
 function otMulColor(m){ if(!m||m<=1) return null; const P=document.documentElement.dataset.theme==="dark"?OT_COLORS_DARK:OT_COLORS; if(m>=3) return P[3]; if(m>=2) return P[2]; return P[1.5]; }
 let _otRules={};
 async function otCalLoad(){
@@ -4630,7 +4630,7 @@ function otDayDialog(iso, h){
     <div class="field"><label>ชื่อวัน (ไม่บังคับ)</label><input id="otdName" type="text" value="${esc(h&&h.name?h.name:"")}" placeholder="เช่น วันหยุดบริษัท"></div>
     <div class="field"><label>ตัวคูณ</label>
       <div class="toolbar" style="gap:6px;flex-wrap:wrap" id="otdPresets">
-        ${[["0","ปกติ ×1"],["1.5","×1.5"],["2","×2"],["3","×3"]].map(([m,l])=>`<button type="button" class="btn sub sm otd-p" data-m="${m}" ${String(cur)===m?'style="border-color:#10b981;color:#10b981"':""}>${l}</button>`).join("")}
+        ${[["0","ปกติ ×1"],["1.5","×1.5"],["2","×2"],["3","×3"]].map(([m,l])=>`<button type="button" class="btn sub sm otd-p" data-m="${m}" ${String(cur)===m?'style="border-color:#80b144;color:#80b144"':""}>${l}</button>`).join("")}
       </div>
       <input id="otdMul" type="number" min="0" step="0.1" value="${cur}" style="margin-top:8px;width:120px">
     </div></div>`);
@@ -4710,7 +4710,7 @@ function payRuleDialog(r){
     const baseHr = basis==="monthly"? rate/days/hours : basis==="daily"? rate/hours : rate;
     const legal=baseHr*1.5;
     otBox.innerHTML = fixed>0
-      ? `ค่า OT วันปกติ <b>${fmtBaht(Math.max(min,fixed))}</b>/ชม. (${fixed<min?"ใช้ขั้นต่ำของร้าน":"กำหนดเอง"}) · วันหยุด ×2 = <b>${fmtBaht(Math.max(min,fixed*2/mul))}</b>/ชม.${Math.max(min,fixed)+0.005<legal?`<br><b style="color:#b42318">ต่ำกว่าขั้นต่ำตามกฎหมาย ${fmtBaht(legal)}/ชม.</b> <span class="sub">(1.5 เท่าของค่าจ้างต่อชั่วโมง ${fmtBaht(baseHr)})</span>`:""}`
+      ? `ค่า OT วันปกติ <b>${fmtBaht(Math.max(min,fixed))}</b>/ชม. (${fixed<min?"ใช้ขั้นต่ำของร้าน":"กำหนดเอง"}) · วันหยุด ×2 = <b>${fmtBaht(Math.max(min,fixed*2/mul))}</b>/ชม.${Math.max(min,fixed)+0.005<legal?`<br><b style="color:#b42221">ต่ำกว่าขั้นต่ำตามกฎหมาย ${fmtBaht(legal)}/ชม.</b> <span class="sub">(1.5 เท่าของค่าจ้างต่อชั่วโมง ${fmtBaht(baseHr)})</span>`:""}`
       : `ค่าแรง/ชม. (ฐาน) ≈ <b>${fmtBaht(baseHr)}</b> · อัตรา OT/ชม. ≈ <b>${fmtBaht(Math.max(min,baseHr*mul))}</b>${baseHr>0&&baseHr*mul<min?` (คิดได้ ${fmtBaht(baseHr*mul)} จึงใช้ขั้นต่ำของร้าน)`:""}${basis==="monthly"?` <span class="sub">(${rate} ÷ ${days} ÷ ${hours})</span>`:""}`;
   };
   ["#rBasis","#rRate","#rHours","#rDays","#rOtMul","#rOtFixed"].forEach(s=>body.querySelector(s).oninput=updOt);
@@ -5609,7 +5609,7 @@ async function quickClock(employeeId, eventType, button){
 
 function settingsDialog(s){
   const body=el(`<div></div>`);
-  const freqField=el(`<div class="field"><label>รอบการจ่าย</label><select id="sFreq" style="width:100%;padding:9px 10px;border:1px solid #d7dce5;border-radius:8px;font:inherit">
+  const freqField=el(`<div class="field"><label>รอบการจ่าย</label><select id="sFreq" style="width:100%;padding:9px 10px;border:1px solid #d9dcde;border-radius:8px;font:inherit">
     <option value="monthly">รายเดือน (เดือนละครั้ง)</option><option value="semimonthly">เดือนละ 2 ครั้ง</option><option value="weekly">รายสัปดาห์ (จ่ายทุกวันศุกร์)</option></select></div>`);
   body.append(freqField); freqField.querySelector("#sFreq").value=s.pay_frequency||"monthly";
   const payDayOpts=(sel)=>{ let o=`<option value="end"${String(sel)==="end"?" selected":""}>สิ้นเดือน</option>`;
@@ -5623,7 +5623,7 @@ function settingsDialog(s){
   const weekly=el(`<div class="field" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px">
     <label class="check" style="margin:0"><input type="checkbox" id="sDailyWeekly" ${s.daily_weekly_pay==="true"?"checked":""}> พนักงานรายวัน: จ่ายเงินทุกสัปดาห์ (แยกจากรอบรายเดือน)</label>
     <div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span class="sub">จ่ายทุกวัน</span>
-      <select id="sDailyWeekday" style="padding:7px 10px;border:1px solid #d7dce5;border-radius:8px;font:inherit">${[["1","จันทร์"],["2","อังคาร"],["3","พุธ"],["4","พฤหัสบดี"],["5","ศุกร์"],["6","เสาร์"],["0","อาทิตย์"]].map(([v,n])=>`<option value="${v}"${String(s.daily_pay_weekday||"1")===v?" selected":""}>${n}</option>`).join("")}</select>
+      <select id="sDailyWeekday" style="padding:7px 10px;border:1px solid #d9dcde;border-radius:8px;font:inherit">${[["1","จันทร์"],["2","อังคาร"],["3","พุธ"],["4","พฤหัสบดี"],["5","ศุกร์"],["6","เสาร์"],["0","อาทิตย์"]].map(([v,n])=>`<option value="${v}"${String(s.daily_pay_weekday||"1")===v?" selected":""}>${n}</option>`).join("")}</select>
       <span class="sub">· จ่ายค่าแรง 7 วันก่อนวันจ่าย</span></div></div>`);
   body.append(weekly);
   const wd=el(`<div class="field"><label>วันทำงาน (เลือกวันที่พนักงานต้องมาทำงาน)</label><div id="sWd" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px"></div></div>`);
@@ -5655,7 +5655,7 @@ function settingsDialog(s){
     field("เวลาเข้างาน", `<input id="sShift" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(normaliseTime(s.shift_start,"09:00"))}">`),
     field("เวลาเลิกงาน", `<input id="sShiftEnd" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(normaliseTime(s.shift_end,"18:00"))}">`),
     field("ผ่อนผันสาย (นาที)", `<input id="sGrace" type="number" min="0" step="1" value="${esc(s.shift_grace_min||"5")}">`),
-    field("การมาสาย", `<div style="padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel,#f7f9fc);font-size:14px;color:#51657b">หักตามนาทีที่สายจริง</div>`, "มาสายเกินเวลาผ่อนผันข้างต้น จะหักค่าจ้างเฉพาะนาทีที่สายจริง (เทียบสัดส่วนค่าจ้างต่อวัน) ไม่ใช่เต็มวัน — สอดคล้อง ม.76 · ถ้าตั้ง “ไม่ครบกะ = ตัดค่าแรงตามสัดส่วน” ด้านล่าง ระบบจะคิดจากเวลาทำงานจริงแทน ไม่หักซ้ำ"),
+    field("การมาสาย", `<div style="padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel,#f8f9fa);font-size:14px;color:#58656c">หักตามนาทีที่สายจริง</div>`, "มาสายเกินเวลาผ่อนผันข้างต้น จะหักค่าจ้างเฉพาะนาทีที่สายจริง (เทียบสัดส่วนค่าจ้างต่อวัน) ไม่ใช่เต็มวัน — สอดคล้อง ม.76 · ถ้าตั้ง “ไม่ครบกะ = ตัดค่าแรงตามสัดส่วน” ด้านล่าง ระบบจะคิดจากเวลาทำงานจริงแทน ไม่หักซ้ำ"),
     field("พักเที่ยง (นาที)", `<input id="sLunch" type="number" min="0" step="5" value="${esc(s.lunch_break_min||"60")}">`),
     field("เริ่มคิด OT เมื่อเกิน (ชม.)", `<input id="sOtTh" type="number" min="1" max="24" step="0.5" value="${esc(s.ot_threshold_hours||"8")}">`),
     field("ปัดเศษ OT", `<select id="sOtRound"><option value="hour"${(s.ot_rounding||"hour")==="hour"?" selected":""}>นับเฉพาะชั่วโมงเต็ม (1:40 → 1:00)</option><option value="half"${s.ot_rounding==="half"?" selected":""}>ปัดลงทีละ 30 นาที (1:40 → 1:30)</option><option value="none"${s.ot_rounding==="none"?" selected":""}>ไม่ปัด (ตามนาทีจริง)</option></select>`, "ตอนคิดเงินใช้กติกานี้ด้วย เศษที่ไม่ครบไม่ได้ค่า OT"),
@@ -5665,7 +5665,7 @@ function settingsDialog(s){
   );
   body.append(tg);
   body.append(el(`<label class="check" style="margin-top:8px"><input type="checkbox" id="sHolOt" ${String(s.holiday_ot_enabled).toLowerCase()==="true"?"checked":""}> คิด OT เมื่อทำงานวันหยุด (ทั้งวันเป็น OT)</label>`));
-  const shortField=el(`<div class="field" style="margin-top:12px"><label>เมื่อทำงานไม่ครบกะ (น้อยกว่าเวลามาตรฐานต่อวัน)</label><select id="sShort" style="width:100%;padding:9px 10px;border:1px solid #d7dce5;border-radius:8px;font:inherit">
+  const shortField=el(`<div class="field" style="margin-top:12px"><label>เมื่อทำงานไม่ครบกะ (น้อยกว่าเวลามาตรฐานต่อวัน)</label><select id="sShort" style="width:100%;padding:9px 10px;border:1px solid #d9dcde;border-radius:8px;font:inherit">
     <option value="none">ไม่ตัด — จ่ายเต็มตามปกติ (ค่าเริ่มต้น)</option>
     <option value="deduct_wage">ตัดค่าแรงตามสัดส่วนชั่วโมงที่ขาด</option>
     <option value="trim_ot">ไม่ตัดค่าแรง แต่หัก OT เท่าชั่วโมงที่ขาด</option>
@@ -5843,7 +5843,7 @@ async function initSiteMapPicker(body, box){
     const r=Math.max(1,parseFloat(radEl.value)||200);
     if(!marker){ marker=L.marker([lat,lng],{draggable:true}).addTo(map); marker.on("dragend",()=>{ const p=marker.getLatLng(); place(p.lat,p.lng); }); }
     else marker.setLatLng([lat,lng]);
-    if(!circle) circle=L.circle([lat,lng],{radius:r,color:"#1d4e89",weight:1.5,fillOpacity:.12}).addTo(map); else circle.setLatLng([lat,lng]).setRadius(r);
+    if(!circle) circle=L.circle([lat,lng],{radius:r,color:"#365600",weight:1.5,fillOpacity:.12}).addTo(map); else circle.setLatLng([lat,lng]).setRadius(r);
     if(write){ latEl.value=lat.toFixed(6); lngEl.value=lng.toFixed(6); latEl.removeAttribute("aria-invalid"); lngEl.removeAttribute("aria-invalid"); }
     if(pan) map.setView([lat,lng], Math.max(map.getZoom(),17));
     hint.textContent=`จุดเช็กอิน: ${lat.toFixed(6)}, ${lng.toFixed(6)} · รัศมี ${Math.round(r)} เมตร · ลากหมุดเพื่อขยับได้`;
@@ -6076,23 +6076,23 @@ function printInvoice(i){
     <style>${PRINT_FONTS}
       *{box-sizing:border-box} body{font-family:"Sarabun","TH Sarabun New","Tahoma",sans-serif;color:#111;margin:0;padding:24px;background:#f3f4f6}
       .sheet{max-width:780px;margin:0 auto;background:#fff;padding:40px 44px;box-shadow:0 1px 6px rgba(0,0,0,.12)}
-      .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:3px solid #152c47;padding-bottom:16px}
+      .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:3px solid #212d33;padding-bottom:16px}
       .issuer-brand{display:flex;align-items:flex-start;gap:14px}.issuer-logo{width:74px;height:74px;object-fit:contain;flex:none}
-      .co-name{font-size:20px;font-weight:700;color:#152c47;margin:0} .co-en{font-size:13px;color:#374151;margin:2px 0 8px}
-      .co-line{font-size:13px;color:#374151;line-height:1.5}
-      .doc-title{text-align:right} .doc-title h1{font-size:26px;margin:0;letter-spacing:1px;color:#111} .doc-title .sub{font-size:12px;color:#6b7280}
+      .co-name{font-size:20px;font-weight:700;color:#212d33;margin:0} .co-en{font-size:13px;color:#394246;margin:2px 0 8px}
+      .co-line{font-size:13px;color:#394246;line-height:1.5}
+      .doc-title{text-align:right} .doc-title h1{font-size:26px;margin:0;letter-spacing:1px;color:#111} .doc-title .sub{font-size:12px;color:#6d7376}
       .meta{display:flex;justify-content:space-between;margin-top:20px;gap:24px}
-      .meta .box{font-size:13px;line-height:1.7} .meta .k{color:#6b7280} .meta b{color:#111}
+      .meta .box{font-size:13px;line-height:1.7} .meta .k{color:#6d7376} .meta b{color:#111}
       table{width:100%;border-collapse:collapse;margin-top:22px;font-size:14px}
-      th{background:#152c47;color:#fff;text-align:left;padding:9px 12px;font-weight:600} th.num,td.num{text-align:right}
-      td{padding:10px 12px;border-bottom:1px solid #e5e7eb;vertical-align:top}
+      th{background:#212d33;color:#fff;text-align:left;padding:9px 12px;font-weight:600} th.num,td.num{text-align:right}
+      td{padding:10px 12px;border-bottom:1px solid #e6e7e8;vertical-align:top}
       .totals{margin-top:14px;margin-left:auto;width:280px;font-size:14px}
-      .totals div{display:flex;justify-content:space-between;padding:6px 2px} .totals .grand{border-top:2px solid #152c47;margin-top:4px;padding-top:10px;font-size:17px;font-weight:700;color:#152c47}
-      .status{display:inline-block;margin-top:4px;padding:2px 10px;border-radius:999px;font-size:12px;background:#e6f8ea;color:#152c47}
-      .foot{margin-top:40px;display:flex;justify-content:space-between;font-size:13px;color:#374151}
-      .sign{text-align:center;width:220px} .sign .line{margin-top:48px;border-top:1px dotted #9ca3af;padding-top:6px}
+      .totals div{display:flex;justify-content:space-between;padding:6px 2px} .totals .grand{border-top:2px solid #212d33;margin-top:4px;padding-top:10px;font-size:17px;font-weight:700;color:#212d33}
+      .status{display:inline-block;margin-top:4px;padding:2px 10px;border-radius:999px;font-size:12px;background:#f2f7ea;color:#212d33}
+      .foot{margin-top:40px;display:flex;justify-content:space-between;font-size:13px;color:#394246}
+      .sign{text-align:center;width:220px} .sign .line{margin-top:48px;border-top:1px dotted #9ea3a6;padding-top:6px}
       .toolbar{max-width:780px;margin:0 auto 14px;text-align:right}
-      .pbtn{font:inherit;font-size:14px;padding:8px 18px;border:0;border-radius:8px;background:#152c47;color:#fff;cursor:pointer}
+      .pbtn{font:inherit;font-size:14px;padding:8px 18px;border:0;border-radius:8px;background:#212d33;color:#fff;cursor:pointer}
       @media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;padding:24px}.toolbar{display:none}}
     </style></head><body>
     <div class="toolbar"><button class="pbtn">พิมพ์ / บันทึก PDF</button></div>
@@ -6220,7 +6220,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null, as
   const holRowHtml=holPay>0?`<tr><td>ค่าจ้างวันหยุด</td><td class="num">${fmtInt(holDays)} วัน</td><td class="num">${money(holPay)}</td></tr>`:"";
   const itemRowsHtml=earnItems.map(i=>`<tr><td>${esc(i.label||"รายการเพิ่ม")}</td><td class="num">1 รายการ</td><td class="num">${money(i.amount)}</td></tr>`).join("");
   const otherRest=round2(other-dedSum);
-  const subRow=(label,amt)=>`<tr><td style="padding-left:26px;color:#7a2e1a">${label}</td><td class="num">—</td><td class="num" style="color:#7a2e1a">-${money(amt)}</td></tr>`;
+  const subRow=(label,amt)=>`<tr><td style="padding-left:26px;color:#7b2c27">${label}</td><td class="num">—</td><td class="num" style="color:#7b2c27">-${money(amt)}</td></tr>`;
   const isMonthlyLine=(l.payBasis||state.empById[l.employeeId]?.payBasis)!=="daily";
   // Paid leave (owner 2026-12-21): kept inside the base row; the label and
   // day count include it so the days match the money.
@@ -6235,21 +6235,21 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null, as
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8">
     <title>${documentTitle} ${esc(employeeName)}</title>
     <style>${PRINT_FONTS}
-      *{box-sizing:border-box} body{font-family:"Sarabun","TH Sarabun New","Tahoma",sans-serif;color:#152235;margin:0;padding:24px;background:#eef1f5}
-      .sheet{max-width:720px;min-height:960px;margin:0 auto;background:#fff;padding:44px 48px;box-shadow:0 3px 14px rgba(21,44,71,.12)}
-      .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:2px solid #173a63;padding-bottom:20px}.issuer-brand{display:flex;align-items:flex-start;gap:16px;min-width:0}.issuer-logo{width:84px;height:84px;object-fit:contain;flex:none}.issuer-brand>div{min-width:0;overflow-wrap:anywhere}
-      .co-name{font-size:20px;font-weight:700;line-height:1.25;color:#173a63;margin:0}.co-en{font-size:12px;color:#42546a;margin:2px 0 8px}.co-line{font-size:12px;color:#42546a;line-height:1.55}
-      .doc-title{flex:0 0 220px;overflow-wrap:anywhere;text-align:right;padding-top:2px}.doc-title h1{font-size:25px;line-height:1.4;margin:0;color:#14263d;font-weight:700}.doc-title .sub{font-size:11px;letter-spacing:.7px;color:#5c7088;margin-top:4px}.document-id{font-size:12px;color:#6a7c91;margin-top:9px}
-      .meta{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px;padding:14px 0;border-bottom:1px solid #dbe3ec;font-size:13px;line-height:1.7}.meta .k{display:inline-block;min-width:50px;color:#6a7c91}.meta strong{font-weight:700;color:#14263d}
-      .paysum{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #dbe3ec;border-radius:8px;overflow:hidden;margin:16px 0 2px}.paysum>div{padding:10px 12px;border-right:1px solid #e7edf3;text-align:center}.paysum>div:last-child{border-right:0}.paysum span{display:block;font-size:12px;color:#6a7c91}.paysum b{display:block;font-size:16px;margin-top:3px;color:#14263d;font-variant-numeric:tabular-nums}
-      table{width:100%;border-collapse:collapse;margin-top:24px;font-size:14px}th{background:#173a63;color:#fff;text-align:left;padding:10px 12px;font-weight:600}th.num,td.num{text-align:right}td{padding:10px 12px;border-bottom:1px solid #dbe3ec}td.num{font-variant-numeric:tabular-nums}
-      .totals{margin-top:18px;margin-left:auto;width:330px;font-size:14px}.totals div{display:flex;justify-content:space-between;gap:20px;padding:7px 4px}.totals .ded{color:#42546a}.totals .grand{border-top:2px solid #173a63;margin-top:5px;padding:12px 4px 4px;font-size:21px;font-weight:700;color:#173a63}.totals .grand span:last-child{font-variant-numeric:tabular-nums}
-      .note{margin-top:22px;padding:10px 12px;border-left:3px solid #173a63;background:#f4f7fa;font-size:11px;line-height:1.55;color:#51657b}.foot{margin-top:54px;display:flex;justify-content:space-between;align-items:flex-end;font-size:13px;color:#42546a}.recipient{padding-bottom:6px}.sign{text-align:center;width:220px;color:#42546a}.sign .line{margin-top:54px;border-top:1px dotted #78899b;padding-top:7px;line-height:1.45}
-      .toolbar{max-width:720px;margin:0 auto 14px;text-align:right}.pbtn{font:inherit;font-size:14px;padding:9px 18px;border:0;border-radius:8px;background:#173a63;color:#fff;cursor:pointer}
+      *{box-sizing:border-box} body{font-family:"Sarabun","TH Sarabun New","Tahoma",sans-serif;color:#182328;margin:0;padding:24px;background:#f0f1f2}
+      .sheet{max-width:720px;min-height:960px;margin:0 auto;background:#fff;padding:44px 48px;box-shadow:0 3px 14px rgba(33,45,51,.12)}
+      .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:2px solid #2e3b41;padding-bottom:20px}.issuer-brand{display:flex;align-items:flex-start;gap:16px;min-width:0}.issuer-logo{width:84px;height:84px;object-fit:contain;flex:none}.issuer-brand>div{min-width:0;overflow-wrap:anywhere}
+      .co-name{font-size:20px;font-weight:700;line-height:1.25;color:#2e3b41;margin:0}.co-en{font-size:12px;color:#48545b;margin:2px 0 8px}.co-line{font-size:12px;color:#48545b;line-height:1.55}
+      .doc-title{flex:0 0 220px;overflow-wrap:anywhere;text-align:right;padding-top:2px}.doc-title h1{font-size:25px;line-height:1.4;margin:0;color:#1b272d;font-weight:700}.doc-title .sub{font-size:11px;letter-spacing:.7px;color:#677074;margin-top:4px}.document-id{font-size:12px;color:#737c80;margin-top:9px}
+      .meta{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px;padding:14px 0;border-bottom:1px solid #dfe2e5;font-size:13px;line-height:1.7}.meta .k{display:inline-block;min-width:50px;color:#737c80}.meta strong{font-weight:700;color:#1b272d}
+      .paysum{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #dfe2e5;border-radius:8px;overflow:hidden;margin:16px 0 2px}.paysum>div{padding:10px 12px;border-right:1px solid #eaedef;text-align:center}.paysum>div:last-child{border-right:0}.paysum span{display:block;font-size:12px;color:#737c80}.paysum b{display:block;font-size:16px;margin-top:3px;color:#1b272d;font-variant-numeric:tabular-nums}
+      table{width:100%;border-collapse:collapse;margin-top:24px;font-size:14px}th{background:#4e7d1e;color:#fff;text-align:left;padding:10px 12px;font-weight:600}th.num,td.num{text-align:right}td{padding:10px 12px;border-bottom:1px solid #dfe2e5}td.num{font-variant-numeric:tabular-nums}
+      .totals{margin-top:18px;margin-left:auto;width:330px;font-size:14px}.totals div{display:flex;justify-content:space-between;gap:20px;padding:7px 4px}.totals .ded{color:#48545b}.totals .grand{border-top:2px solid #2e3b41;margin-top:5px;padding:12px 4px 4px;font-size:21px;font-weight:700;color:#2e3b41}.totals .grand span:last-child{font-variant-numeric:tabular-nums}
+      .note{margin-top:22px;padding:10px 12px;border-left:3px solid #2e3b41;background:#f6f7f8;font-size:11px;line-height:1.55;color:#58656c}.foot{margin-top:54px;display:flex;justify-content:space-between;align-items:flex-end;font-size:13px;color:#48545b}.recipient{padding-bottom:6px}.sign{text-align:center;width:220px;color:#48545b}.sign .line{margin-top:54px;border-top:1px dotted #80888d;padding-top:7px;line-height:1.45}
+      .toolbar{max-width:720px;margin:0 auto 14px;text-align:right}.pbtn{font:inherit;font-size:14px;padding:9px 18px;border:0;border-radius:8px;background:#2e3b41;color:#fff;cursor:pointer}
       @page{size:A4;margin:12mm}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;min-height:0;padding:0}.toolbar{display:none}}
     </style></head><body>
     <div class="toolbar"><button class="pbtn">พิมพ์ / บันทึก PDF</button></div>
-    <div class="sheet"${isDraft?' style="position:relative"':""}>${isDraft?'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:120px;font-weight:700;color:rgba(190,30,30,.12);transform:rotate(-28deg)">ร่าง</div><div style="margin-bottom:14px;padding:8px 12px;border:1px solid #e6a4a4;background:#fdeeee;color:#8a1f1f;font-size:13px;border-radius:6px">ตัวอย่างก่อนปิดงวด · ยอดอาจเปลี่ยน · ห้ามใช้เป็นหลักฐานการจ่ายเงิน</div>':""}
+    <div class="sheet"${isDraft?' style="position:relative"':""}>${isDraft?'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:120px;font-weight:700;color:rgba(188,33,34,.12);transform:rotate(-28deg)">ร่าง</div><div style="margin-bottom:14px;padding:8px 12px;border:1px solid #e6a59d;background:#fdeeee;color:#8a1f1d;font-size:13px;border-radius:6px">ตัวอย่างก่อนปิดงวด · ยอดอาจเปลี่ยน · ห้ามใช้เป็นหลักฐานการจ่ายเงิน</div>':""}
       <div class="top">
         <div class="issuer-brand">${printLogoMarkup(issuer)}<div>
           <p class="co-name">${esc(issuer.name)}</p>
@@ -6483,18 +6483,18 @@ async function printOutsourceBill(b){
   const isVoid=b.status==="void";
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>บิลค่าจ้างผู้รับเหมา ${esc(b.billNo)}</title>
     <style>${PRINT_FONTS}
-      *{box-sizing:border-box} body{font-family:"Sarabun","TH Sarabun New","Tahoma",sans-serif;color:#152235;margin:0;padding:24px;background:#eef1f5}
-      .sheet{position:relative;max-width:720px;min-height:960px;margin:0 auto;background:#fff;padding:44px 48px;box-shadow:0 3px 14px rgba(21,44,71,.12)}
-      .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:2px solid #173a63;padding-bottom:20px}.issuer-brand{display:flex;align-items:flex-start;gap:16px;min-width:0}.issuer-logo{width:84px;height:84px;object-fit:contain}
-      .co-name{font-size:20px;font-weight:700;line-height:1.25;color:#173a63;margin:0}.co-en{font-size:12px;color:#42546a;margin:2px 0 8px}.co-line{font-size:12px;color:#42546a;line-height:1.55}
-      .doc-title{flex:0 0 220px;text-align:right}.doc-title h1{font-size:25px;line-height:1.4;margin:0;color:#14263d}.doc-title .sub{font-size:11px;letter-spacing:.7px;color:#5c7088}.doc-title .no{font-size:12px;color:#42546a;margin-top:6px}
-      .meta{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px;padding:14px 0;border-bottom:1px solid #dbe3ec;font-size:13px;line-height:1.7}.meta .k{color:#6a7c91}
-      table{width:100%;border-collapse:collapse;margin-top:24px;font-size:14px}th{background:#173a63;color:#fff;text-align:left;padding:10px 12px;font-weight:600}th.num,td.num{text-align:right}td{padding:10px 12px;border-bottom:1px solid #dbe3ec}
-      .totals{margin-top:18px;margin-left:auto;width:330px;font-size:14px}.totals div{display:flex;justify-content:space-between;gap:20px;padding:7px 4px}.totals .ded{color:#42546a}.totals .grand{border-top:2px solid #173a63;margin-top:5px;padding-top:10px;font-size:19px;font-weight:700;color:#14263d}
-      .note{margin-top:22px;padding:10px 12px;border-left:3px solid #173a63;background:#f4f7fa;font-size:12px;line-height:1.55;color:#51657b}
-      .foot{margin-top:64px;display:flex;justify-content:space-between;font-size:13px;color:#42546a}.foot div{width:44%;border-top:1px solid #8a9bb0;padding-top:8px;text-align:center}
-      .void{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:120px;font-weight:700;color:rgba(190,30,30,.14);transform:rotate(-24deg)}
-      .toolbar{max-width:720px;margin:0 auto 14px;text-align:right}.pbtn{font:inherit;font-size:14px;padding:9px 18px;border:0;border-radius:8px;background:#173a63;color:#fff;cursor:pointer}
+      *{box-sizing:border-box} body{font-family:"Sarabun","TH Sarabun New","Tahoma",sans-serif;color:#182328;margin:0;padding:24px;background:#f0f1f2}
+      .sheet{position:relative;max-width:720px;min-height:960px;margin:0 auto;background:#fff;padding:44px 48px;box-shadow:0 3px 14px rgba(33,45,51,.12)}
+      .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:2px solid #2e3b41;padding-bottom:20px}.issuer-brand{display:flex;align-items:flex-start;gap:16px;min-width:0}.issuer-logo{width:84px;height:84px;object-fit:contain}
+      .co-name{font-size:20px;font-weight:700;line-height:1.25;color:#2e3b41;margin:0}.co-en{font-size:12px;color:#48545b;margin:2px 0 8px}.co-line{font-size:12px;color:#48545b;line-height:1.55}
+      .doc-title{flex:0 0 220px;text-align:right}.doc-title h1{font-size:25px;line-height:1.4;margin:0;color:#1b272d}.doc-title .sub{font-size:11px;letter-spacing:.7px;color:#677074}.doc-title .no{font-size:12px;color:#48545b;margin-top:6px}
+      .meta{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px;padding:14px 0;border-bottom:1px solid #dfe2e5;font-size:13px;line-height:1.7}.meta .k{color:#737c80}
+      table{width:100%;border-collapse:collapse;margin-top:24px;font-size:14px}th{background:#4e7d1e;color:#fff;text-align:left;padding:10px 12px;font-weight:600}th.num,td.num{text-align:right}td{padding:10px 12px;border-bottom:1px solid #dfe2e5}
+      .totals{margin-top:18px;margin-left:auto;width:330px;font-size:14px}.totals div{display:flex;justify-content:space-between;gap:20px;padding:7px 4px}.totals .ded{color:#48545b}.totals .grand{border-top:2px solid #2e3b41;margin-top:5px;padding-top:10px;font-size:19px;font-weight:700;color:#1b272d}
+      .note{margin-top:22px;padding:10px 12px;border-left:3px solid #2e3b41;background:#f6f7f8;font-size:12px;line-height:1.55;color:#58656c}
+      .foot{margin-top:64px;display:flex;justify-content:space-between;font-size:13px;color:#48545b}.foot div{width:44%;border-top:1px solid #929b9f;padding-top:8px;text-align:center}
+      .void{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:120px;font-weight:700;color:rgba(188,33,34,.14);transform:rotate(-24deg)}
+      .toolbar{max-width:720px;margin:0 auto 14px;text-align:right}.pbtn{font:inherit;font-size:14px;padding:9px 18px;border:0;border-radius:8px;background:#2e3b41;color:#fff;cursor:pointer}
       @page{size:A4;margin:12mm}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;min-height:0;padding:0}.toolbar{display:none}}
     </style></head><body>
     <div class="toolbar"><button class="pbtn">พิมพ์ / บันทึก PDF</button></div>
@@ -6796,7 +6796,7 @@ async function renderSettings(){
       <input id="verifyAttendanceArchiveFile" type="file" accept="application/json,.json" style="display:none"><div class="notice blue" id="attendanceArchiveStatus" style="margin-top:12px">ยังไม่ได้สร้างไฟล์สำรอง ในรอบนี้</div><div class="toolbar" style="margin-top:12px"><button class="btn danger sm" id="purgeOldAttendance" disabled>ล้างเวลาเกิน 1 ปี</button></div></div>
     </div>
     <details class="settings-danger-fold"><summary>แสดงคำสั่งล้างข้อมูลทั้งหมด (ใช้เมื่อเริ่มใช้งานจริงเท่านั้น)</summary>
-    <div class="panel" style="border-color:#fecaca"><div class="head"><h2 style="color:#b91c1c">เริ่มเก็บข้อมูลใหม่</h2><span class="sub" style="margin-left:8px">ล้างเฉพาะข้อมูลปฏิบัติการแบบถาวร</span>
+    <div class="panel" style="border-color:#fecaca"><div class="head"><h2 style="color:#b91c1e">เริ่มเก็บข้อมูลใหม่</h2><span class="sub" style="margin-left:8px">ล้างเฉพาะข้อมูลปฏิบัติการแบบถาวร</span>
       <div class="spacer"></div><button class="btn danger sm" id="factoryResetBtn">ล้างข้อมูล</button></div>
       <div class="body"><p class="sub" style="margin:0">ลบพนักงาน, ไซต์, เวลาเข้าออก, คำขอ, เงินล่วงหน้า, งวดเงินเดือน, ใบแจ้งหนี้, วันหยุด, การเข้าสู่ระบบของพนักงาน และบันทึกการใช้งานทั้งหมด แต่เก็บบัญชีผู้ดูแล และข้อมูลบริษัท/หัวบิลไว้</p>
       <div class="notice" style="margin-top:12px;border-color:#fecaca;background:#fff7f7;color:#991b1b">คำสั่งนี้ย้อนกลับไม่ได้ ต้องดาวน์โหลดไฟล์สำรองก่อน และยืนยันรหัสผ่านเจ้าของร้าน สองรอบภายใน 10 นาที</div></div>

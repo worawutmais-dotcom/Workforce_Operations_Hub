@@ -59,7 +59,7 @@ const required = [
   'กติกามาสาย:',
   'หักตามนาทีที่สายจริง',
   'หักค่าจ้างเฉพาะนาทีที่สายจริง',
-  '--ops-navy:#132d46',
+  '--ops-navy:#212d33',
   'Operations colour system',
   'Dashboard signature: live-shift instrument',
   'payroll-status-rail',

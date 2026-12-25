@@ -43,7 +43,7 @@ assert.ok(codes.size > 45, `only ${codes.size} audit actions found`);
 assert.deepEqual([...codes].filter((c) => !/[\u0E00-\u0E7F]/.test(label[c] || '')), [], 'audit actions without a Thai name');
 
 // 3. The bill preview header and the select-all box.
-assert.match(fs.readFileSync('admin_codex/src/app.css', 'utf8'), /#modal \.obill-preview th\{background:#173a63!important;color:#fff!important/);
+assert.match(fs.readFileSync('admin_codex/src/app.css', 'utf8'), /#modal \.obill-preview th\{background:#4e7d1e!important;color:#fff!important/);
 assert.match(app, /<label class="check"><input type="checkbox" id="bpAll"/);
 // 4. Vacation is not offered in the admin console (owner 2026-12-24); old records still show.
 const vac = app.split('\n').filter((l) => /พักร้อน/.test(l) && !/^\s*\/\//.test(l));
