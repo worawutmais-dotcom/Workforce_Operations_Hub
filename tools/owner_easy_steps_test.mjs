@@ -52,4 +52,23 @@ assert.match(fn, /\.eq\("status", approve \? "pending" : "approved"\)/);
 // Earlier days are checked, and an unfinished period is never called money to transfer.
 assert.match(app, /startDate:prAdd\(todayISO\(\),-35\)/);
 assert.ok(!app.includes('ยอดต้องโอนให้พนักงานงวดนี้'));
+// Full-month attendance never touches a day with time, a holiday, leave, today or days after leaving.
+const shift = (s, id, date) => (id === 'B' && date >= '2026-11-10' ? { ...s, shift_start: '10:00', shift_end: '19:00' } : s);
+const fill = new Function('empShift', 'DAY_OT_OVERRIDE_NAME', cut('function fillTimeDays', '\n}') + ';return fillTimeDays')(shift, 'OT');
+const set = { workdays: '1,2,3,4,5,6', shift_start: '09:00', shift_end: '17:00' };
+const go = (id, emp, today = '2026-12-25', days = [], leaves = [], hol = []) => fill(id, '2026-11-01', '2026-11-30', days, emp, set, hol, leaves, today);
+assert.equal(go('A', {}).length, 25);
+assert.ok(go('A', {}).every((d) => new Date(d.date).getUTCDay() !== 0 && d.checkIn === '09:00' && d.checkOut === '17:00'));
+assert.equal(go('B', {}).find((d) => d.date === '2026-11-10').checkOut, '19:00');
+const some = go('A', { lastWorkDate: '2026-11-20' }, '2026-12-25', [{ employeeId: 'A', date: '2026-11-02', checkIn: '09:30', checkOut: '' }, { employeeId: 'B', date: '2026-11-03', checkIn: '09:00', checkOut: '17:00' }],
+  [{ employeeId: 'A', status: 'approved', startDate: '2026-11-04', endDate: '2026-11-05' }, { employeeId: 'A', status: 'pending', startDate: '2026-11-06' }, { employeeId: 'A', status: 'rejected', startDate: '2026-11-07' }],
+  [{ date: '2026-11-09', name: 'หยุด' }, { date: '2026-11-10', name: 'OT' }]).map((d) => d.date);
+for (const d of ['02', '04', '05', '06', '09', '21']) assert.ok(!some.includes('2026-11-' + d), d);
+for (const d of ['03', '07', '10', '20']) assert.ok(some.includes('2026-11-' + d), d);
+assert.equal(go('A', {}, '2026-11-03').length, 1);
+
+// One person at a time: questions first, then unconfirmed, then confirmed; nobody is dropped.
+const people = new Function(cut('function prPeople', '\n}') + ';return prPeople')();
+const list = people([{ employeeId: 'A', reviewedAt: 'x' }, { employeeId: 'B' }, { employeeId: 'C', reviewedAt: 'x' }], [{ id: 'C' }, { id: 'D' }, { text: 'whole round' }]);
+assert.equal(list.map((x) => x.id + ':' + x.state).join(' '), 'C:ask D:ask B:ready A:ok');
 console.log('OWNER_EASY_STEPS=PASS', n);

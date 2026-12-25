@@ -5245,6 +5245,7 @@ async function loadPersonMonth(){
         const many=el('<button type="button" class="btn sub sm" id="pmMany">ทำหลายคน ▾</button>');
         bindMenuButton(many,()=>[
           ...(missing.length?[{label:"เติมเวลาออกที่ขาด ("+missing.length+")",fn:clean(()=>missingCheckout(missing))}]:[]),
+          {label:"ลงเวลามาครบทั้งเดือน",fn:clean(()=>fillTimeDialog({start:r.start,end:r.end,done:()=>refreshOwnerTimesheetInPlace()}))},
           {label:"แก้เวลาหลายคน",fn:clean(()=>chooseTeamEdit(r))},
         ]);
         tools.append(many);
@@ -5593,6 +5594,60 @@ async function adminAttendanceDialog(){
       closeModal(); toast(`บันทึกเวลา ${empName(emp.value)} ${fmtDate(day.value)} แล้ว`,"good"); softReload();
     }catch(err){ toast(err.message,"bad"); await load(); } });
   openModal("ลงเวลาแทนพนักงาน",body,[cancel,save]);
+}
+// Full attendance for a month (owner 2026-12-25): fills only working days with no
+// time at all, with each person's own shift. Days that have any time, holidays,
+// leave (approved or asked), days after the last working day and today are left alone.
+function fillTimeDays(id,start,end,days,emp,settings,holidays,leaves,today){
+  const work=new Set(String(settings.workdays||"1,2,3,4,5").split(",").map(x=>x.trim()));
+  const off=new Set(holidays.filter(h=>h.name!==DAY_OT_OVERRIDE_NAME).map(h=>h.date)), has=new Set(days.filter(d=>d.employeeId===id&&(d.checkIn||d.checkOut)).map(d=>d.date));
+  const away=leaves.filter(q=>q.employeeId===id&&["approved","pending"].includes(q.status)), out=[];
+  for(let t=Date.parse(start);t<=Date.parse(end);t+=864e5){ const date=new Date(t).toISOString().slice(0,10);
+    if(date>=today||has.has(date)||off.has(date)||!work.has(String(new Date(t).getUTCDay()))||(emp?.lastWorkDate&&date>emp.lastWorkDate)||away.some(q=>q.startDate<=date&&(q.endDate||q.startDate)>=date)) continue;
+    const x=empShift(settings,id,date); out.push({date,checkIn:x.shift_start||"09:00",checkOut:x.shift_end||"17:00"}); }
+  return out;
+}
+async function fillTimeDialog({start="",end="",ids=null,done}={}){
+  const today=todayISO(), y=+today.slice(0,4), m=+today.slice(5,7)-1, months=[-1,0,-2,-3].map(k=>{ const a=new Date(Date.UTC(y,m+k,1)), b=new Date(Date.UTC(y,m+k+1,0)); return [a.toISOString().slice(0,10),b.toISOString().slice(0,10),(k===-1?"เดือนที่แล้ว · ":k===0?"เดือนนี้ · ":"")+PM_TH_MON[a.getUTCMonth()]+" "+(a.getUTCFullYear()+543)]; });
+  if(!start) [start,end]=months[0]; if(!months.some(x=>x[0]===start&&x[1]===end)) months.unshift([start,end,fmtDate(start)+" – "+fmtDate(end)]);
+  const body=el(`<div class="ft"><div class="field"><label for="ftMonth">ช่วงวันที่</label><select id="ftMonth">${months.map(x=>`<option value="${x[0]}|${x[1]}" ${x[0]===start&&x[1]===end?"selected":""}>${esc(x[2])}</option>`).join("")}</select></div><p class="hint">ใส่ให้เฉพาะวันที่ยังไม่มีเวลา ตามเวลางานของแต่ละคน ไม่แก้เวลาที่มีอยู่ และข้ามวันหยุดกับวันลาให้</p><div id="ftList"></div></div>`);
+  const list=body.querySelector("#ftList"), pick=body.querySelector("#ftMonth"), cancel=el('<button class="btn sub">ยกเลิก</button>'), save=el('<button class="btn" disabled>ลงเวลา</button>'); cancel.onclick=closeModal;
+  let people=[], turn=0, busy=false;
+  const chosen=()=>people.filter(p=>p.on).map(p=>({...p,todo:p.days.filter(d=>!p.skip.has(d.date))})).filter(p=>p.todo.length);
+  const count=()=>{ const c=chosen(), n=c.reduce((t,p)=>t+p.todo.length,0); save.disabled=!n||busy; save.textContent=n?`ลงเวลา ${fmtInt(c.length)} คน รวม ${fmtInt(n)} วัน`:"ไม่มีวันให้ลง";
+    list.querySelectorAll("[data-ft]").forEach(row=>{ const p=people[row.dataset.ft]; row.querySelector("[data-ft-n]").textContent=p.days.length?fmtInt(p.days.length-p.skip.size)+" วัน":"ไม่มีวันว่าง"; }); };
+  const load=async()=>{ const t=++turn; people=[]; count(); list.innerHTML='<div class="loading"><span class="spin"></span> กำลังดูวันที่ยังไม่มีเวลา…</div>'; const [a,b]=pick.value.split("|");
+    try{
+      const [emps,set,hol,lv,at,rl]=await Promise.all([loadEmployees(),prSettings(),api("admin_list_holidays"),api("admin_list_leave_requests"),api("admin_attendance_days",{startDate:a,endDate:b}),api("admin_list_pay_rules").catch(()=>({rules:[]}))]);
+      if(t!==turn) return;
+      people=emps.filter(e=>String(e.status||"").toLowerCase()==="active"&&(!ids||ids.includes(e.id))).map(e=>{ const days=fillTimeDays(e.id,a,b,at.days||[],e,set,hol.holidays||[],lv.requests||[],today), rule=(rl.rules||[]).find(x=>x.employeeId===e.id);
+        const from=(rule?.history?.length?rule.history:rule?[rule]:[]).map(v=>v.effectiveFrom||"").sort()[0]||"";
+        const early=from?days.filter(d=>d.date<from).length:0;
+        // Pay not started in this range usually means not hired yet: the owner ticks those.
+        return {e,days,skip:new Set(),on:!!days.length&&early<days.length&&(!!ids||!isOutsourceEmp(e.id)),from,half:(at.days||[]).filter(d=>d.employeeId===e.id&&d.date<today&&(!d.checkIn||!d.checkOut)).length,early}; });
+      const full=people.filter(p=>!p.days.length&&!p.half); people=people.filter(p=>!full.includes(p)).sort((x,z)=>Number(z.on)-Number(x.on));
+      list.innerHTML=(people.map((p,i)=>`<div class="ft-row" data-ft="${i}"><label class="check"><input type="checkbox" data-ft-on ${p.on?"checked":""} ${p.days.length?"":"disabled"}> <span><b>${esc(p.e.name||p.e.id)}</b><small>${p.days.length?esc(p.days[p.days.length-1].checkIn+"–"+p.days[p.days.length-1].checkOut+" น."):""}${isOutsourceEmp(p.e.id)?" · ผู้รับเหมา":""}</small></span><em data-ft-n></em></label>
+        ${p.early?`<p class="ft-warn">ค่าจ้างเริ่ม ${fmtDate(p.from)}${p.early===p.days.length?" · ถ้าทำงานมาก่อนแล้วให้ติ๊กชื่อ":""} · ${fmtInt(p.early)} วันก่อนวันเริ่มจะยังไม่ได้เงิน จนกว่าจะกดแก้วันเริ่มค่าจ้างในใบลงเวลาของคนนี้</p>`:""}${p.half?`<p class="ft-warn">มี ${fmtInt(p.half)} วันที่เวลาไม่ครบ ระบบไม่แตะ ต้องแก้เอง</p>`:""}
+        ${p.days.length?`<details><summary>มีวันที่ไม่ได้มา</summary><div class="ft-days">${p.days.map(d=>`<button type="button" aria-pressed="true" data-ft-day="${d.date}">${esc(prDay(d.date).replace(/ \d{4}$/,""))}</button>`).join("")}</div><small>กดวันที่ไม่ได้มา เพื่อเอาออก</small></details>`:""}</div>`).join("")||(full.length?"":'<div class="empty">ไม่มีพนักงาน</div>'))+(full.length?`<p class="hint">ไม่มีวันว่างให้เติม ${fmtInt(full.length)} คน · ${full.map(p=>esc(p.e.name||p.e.id)).join(", ")}</p>`:"");
+      list.querySelectorAll("[data-ft]").forEach(row=>{ const p=people[row.dataset.ft]; row.querySelector("[data-ft-on]").onchange=ev=>{ p.on=ev.target.checked; count(); };
+        row.querySelectorAll("[data-ft-day]").forEach(b2=>b2.onclick=()=>{ const d=b2.dataset.ftDay, was=p.skip.has(d); was?p.skip.delete(d):p.skip.add(d); b2.setAttribute("aria-pressed",String(was)); count(); }); });
+      count();
+    }catch(err){ if(t===turn) list.innerHTML=`<div class="notice amber">${esc(err.message)}</div>`; } };
+  pick.onchange=load;
+  save.onclick=async()=>{ if(busy) return; const c=chosen(), total=c.reduce((t,p)=>t+p.todo.length,0), bad=[]; let ok=0, lost=0, next=0; busy=true;
+    body.querySelectorAll("input,select,button").forEach(x=>x.disabled=true); save.disabled=cancel.disabled=true;
+    // Days of one person go in order; four people at a time.
+    await Promise.all(Array.from({length:Math.min(4,c.length)},async()=>{ while(next<c.length){ const p=c[next++], shut=[];
+      for(const d of p.todo){ if(shut.some(x=>d.date>=x[0]&&d.date<=x[1])){ lost++; continue; } try{ await setDayTimes(p.e.id,d.date,{checkIn:"",checkOut:""},d,"ลงเวลามาครบ"); ok++; }catch(err){ lost++; const z=/PAY-(\d{4})(\d\d)(\d\d)-(\d{4})(\d\d)(\d\d)/.exec(err.message);
+          // A closed period refuses every day in it: say so once.
+          if(z){ const a=z.slice(1,4).join("-"), b=z.slice(4,7).join("-"); shut.push([a,b]); bad.push(`${p.e.name||p.e.id} · งวด ${fmtDate(a)} – ${fmtDate(b)} ปิดแล้ว เปิดงวดกลับมาแก้ก่อน`); }
+          else bad.push(`${p.e.name||p.e.id} · ${prDay(d.date)} · ${err.message}`); }
+        save.textContent=`กำลังลงเวลา ${fmtInt(ok+lost)} / ${fmtInt(total)} วัน`; } } }));
+    busy=false; clearApiReadCache(); _prDash=null; cancel.disabled=false; cancel.textContent="ปิด";
+    if(bad.length){ save.remove(); list.innerHTML=`<div class="notice amber"><span><b>ลงแล้ว ${fmtInt(ok)} วัน · ไม่สำเร็จ ${fmtInt(lost)} วัน</b><br>${bad.slice(0,12).map(esc).join("<br>")}${bad.length>12?"<br>…":""}</span></div>`; }
+    else{ closeModal(); toast(`ลงเวลาให้ ${fmtInt(c.length)} คน รวม ${fmtInt(ok)} วันแล้ว`,"good"); }
+    done?.(); };
+  openModal("ลงเวลามาครบทั้งเดือน",body,[cancel,save]); await load();
 }
 // The server refuses out <= in at every step, so pick an order that is valid
 // throughout; when neither works the old check-out is cleared first.
@@ -7632,7 +7687,7 @@ async function prDetail(r){
   const holOnly=r.state==="check"?lines.filter(l=>Number(l.holidayPayDays||0)&&!Number(l.workDays||0)&&!Number(l.paidLeaveDays||0)):[];
   if(holOnly.length) add({kind:"ack",yes:"ยังทำงานอยู่",key:["holonly",r.group,r.start,r.end,...holOnly.map(l=>l.employeeId)].join("|"),text:"ไม่มีเวลาทำงานเลย "+fmtInt(holOnly.length)+" คน แต่ได้ค่าจ้างวันหยุด · "+holOnly.map(l=>prName(l.employeeId)+" "+fmtBaht(l.holidayPay)).join(", ")});
   const idle=r.group==="outsource"||r.state!=="check"?[]:(pv.noWork||[]);
-  if(idle.length) add({kind:"ack",yes:"ไม่ได้มาทำงาน",key:["idle",r.group,r.start,r.end,...idle].join("|"),text:"ไม่มีเวลาทำงานเลย "+fmtInt(idle.length)+" คน จึงไม่มีสลิปรอบนี้ · "+idle.map(prName).join(", ")});
+  if(idle.length) add({kind:"ack",ids:idle,yes:"ไม่ได้มาทำงาน",key:["idle",r.group,r.start,r.end,...idle].join("|"),text:"ไม่มีเวลาทำงานเลย "+fmtInt(idle.length)+" คน จึงไม่มีสลิปรอบนี้ · "+idle.map(prName).join(", ")});
   (pv.strayAdjustments||[]).forEach(x=>add({kind:"ack",id:x.employeeId,yes:"รับทราบ",key:["stray",x.id,r.start,r.end].join("|"),text:(x.type==="earning"?"รายการเพิ่ม ":"รายการหัก ")+fmtBaht(x.amount)+(x.label?" ("+x.label+")":"")+" ตั้งไว้สำหรับ "+fmtDate(x.startDate)+" – "+fmtDate(x.endDate)+" จึงไม่ถูกคิดในรอบนี้"}));
   (pv.unpaidAdvances||[]).forEach(x=>add({kind:"advance",id:x.employeeId,yes:"ยังไม่ได้จ่าย",key:["adv",x.id,r.start,r.end].join("|"),text:"เงินเบิก "+fmtBaht(x.amount)+" อนุมัติแล้วแต่ยังไม่บันทึกว่าจ่าย · รอบนี้จะไม่หัก"}));
   if(!ops) add({kind:"ack",yes:"ยืนยันแล้ว",key:["fin",r.group,r.start,r.end].join("|"),text:"บัญชีฝ่ายการเงินเห็นวันลา วันขาด และเวลาเกินกะที่ไม่ได้ขอ OT ไม่ได้ · ยืนยันกับผู้จัดการก่อน"});
@@ -7644,6 +7699,8 @@ const prOpen=r=>(r.items||[]).filter(x=>!x.ack);
 // question and says why it is asked; it never changes what an answer saves.
 const prId=x=>[x.kind,x.id||"",x.date||"",x.key||x.text].join("|");
 let _prPick="", _prSkip=new Set(), _prFocus=false, _prPaid=null;
+// Person being worked on: "" = the list of people, "*" = questions about the whole round.
+let _prWho="";
 function prAsk(x){
   const key=String(x.key||"").split("|")[0];
   if(x.kind==="block") return {q:"ต้องแก้เรื่องนี้ก่อน จึงจะจ่ายรอบนี้ได้",tip:x.hint||""};
@@ -7733,7 +7790,7 @@ function prCards(){
   const box=$("#page-rounds .pr-cards"); if(!box) return;
   box.innerHTML=_prRounds.map(r=>{ const k=prKey(r), due=prDue(r), net=r.part?prPartSum(r):(r.data||r.pv)?((r.data||r.pv).lines||[]).reduce((t,l)=>t+prPay(l),0):null;
     return `<button type="button" class="pr-card" data-pr="${esc(k)}" aria-pressed="${k===_prSel}"><b>${esc(PR_GROUP[r.group])}</b><span>${fmtDate(r.start)} – ${fmtDate(r.shown||r.end)}</span><span class="pr-due ${due.cls}">${esc(due.text)}</span><strong>${net==null||r.part&&r.state==="early"?"":(r.state==="early"?(r.group==="monthly"?"ประมาณ ":"ถึงวันนี้ "):"")+fmtBaht(net)}</strong></button>`; }).join("");
-  box.querySelectorAll("[data-pr]").forEach(b=>b.onclick=()=>{ _prSel=b.dataset.pr; _prPick=""; _prSkip.clear(); $("#page-rounds .pr-paid")?.replaceChildren(); prCards(); void prShow(++_prVersion); });
+  box.querySelectorAll("[data-pr]").forEach(b=>b.onclick=()=>{ _prSel=b.dataset.pr; _prPick=""; _prWho=""; _prSkip.clear(); $("#page-rounds .pr-paid")?.replaceChildren(); prCards(); void prShow(++_prVersion); });
 }
 async function prShow(v=_prVersion){
   const r=_prRounds.find(x=>prKey(x)===_prSel), view=$("#page-rounds .pr-view"); if(!r||!view) return;
@@ -7789,10 +7846,20 @@ function prGoPayroll(r){
   if(payWeekly()){ for(let o=0;o<=12;o++) if(weeklyPayRange(o).start===r.start) _payWeekOffset=o; _payWeekPicked=true; }
   syncPayrollPeriod({start:r.start,end:r.end,label:""},payWeekly()?"week":""); go("payroll");
 }
+// Everyone in the round: people with questions first, then unconfirmed, then done.
+function prPeople(lines,open){
+  const rank={ask:0,ready:1,ok:2}, ids=[...new Set([...lines.map(l=>l.employeeId),...open.filter(x=>x.id).map(x=>x.id)])];
+  return ids.map(id=>{ const line=lines.find(l=>l.employeeId===id)||null, mine=open.filter(x=>x.id===id); return {id,line,open:mine,state:mine.length||!line?"ask":line.reviewedAt?"ok":"ready"}; }).filter(x=>x.line||x.open.length).sort((a,b)=>rank[a.state]-rank[b.state]);
+}
 function prDrawCheck(r,view){
   const open=prOpen(r);
-  if(!open.some(x=>!_prSkip.has(prId(x)))) _prSkip.clear();
-  const cur=open.find(x=>prId(x)===_prPick)||open.find(x=>!_prSkip.has(prId(x)))||null, ci=open.indexOf(cur), ask=cur&&prAsk(cur);
+  // One person at a time (customer 2026-12-25): the list first, then everything
+  // about one person, then the next one. "*" holds questions about the whole round.
+  const staff=prPeople(r.pv.lines||[],open), whole=open.filter(x=>!x.id);
+  if(_prWho==="*"?!whole.length:!staff.some(x=>x.id===_prWho)) _prWho="";
+  const scope=_prWho==="*"?whole:open.filter(x=>x.id===_prWho&&_prWho);
+  if(!scope.some(x=>!_prSkip.has(prId(x)))) _prSkip.clear();
+  const cur=scope.find(x=>prId(x)===_prPick)||scope.find(x=>!_prSkip.has(prId(x)))||null, ci=open.indexOf(cur), ask=cur&&prAsk(cur);
   const done=(r.items||[]).filter(x=>x.ack), log=_prLog[prKey(r)]||[], lines=r.pv.lines||[], doc=prDoc(r);
   const canTime=["owner","manager"].includes(state.role), sheet=canTime&&allowedPages().includes("owner");
   const who=x=>x.id?"<b>"+esc(prName(x.id))+"</b>":"<b>ทั้งรอบ</b>", when=x=>x.date?prDay(x.date)+" · ":"";
@@ -7802,8 +7869,8 @@ function prDrawCheck(r,view){
     if(x.kind==="clash") return open2+(state.role==="owner"&&x.req.startDate===x.req.endDate?`<button type="button" class="btn" data-pr-clash="${i}">มาทำงาน ลบใบลา</button>`:'<span class="sub">ลาจริงให้ลบเวลาในใบลงเวลา · มาทำงานให้แก้ใบลา</span>');
     if(x.kind==="leave") return canTime?`<button type="button" class="btn sub" data-pr-leave="${i}" data-give="0">ไม่อนุมัติ</button><button type="button" class="btn" data-pr-leave="${i}" data-give="1">อนุมัติลา</button>`:'<span class="sub">ให้เจ้าของหรือผู้จัดการตัดสินใจ</span>';
     if(x.kind==="advance") return `<button type="button" class="btn sub" data-pr-advance>เปิดหน้าเบิกเงิน</button><button type="button" class="btn" data-pr-ack="${i}">${esc(x.yes)}</button>`;
-    const k=String(x.key||"").split("|")[0], other=x.older?`<button type="button" class="btn" data-pr-older>ไปรอบเก่าก่อน</button>`:k==="wage"&&allowedPages().includes("payrules")?'<button type="button" class="btn sub" data-pr-wage>ไปแก้ค่าจ้าง</button>':k==="stray"?'<button type="button" class="btn sub" data-pr-full>เปิดแบบละเอียด</button>':k==="idle"&&sheet?'<button type="button" class="btn sub" data-pr-sheets>เปิดหน้าตรวจเวลา</button>':"";
-    if(x.kind==="ack") return open2+other+`<button type="button" class="btn ${x.older?"sub":""}" data-pr-ack="${i}">${esc(x.yes)}</button>`;
+    const k=String(x.key||"").split("|")[0], other=x.older?`<button type="button" class="btn" data-pr-older>ไปรอบเก่าก่อน</button>`:k==="wage"&&allowedPages().includes("payrules")?'<button type="button" class="btn sub" data-pr-wage>ไปแก้ค่าจ้าง</button>':k==="stray"?'<button type="button" class="btn sub" data-pr-full>เปิดแบบละเอียด</button>':k==="idle"&&sheet?'<button type="button" class="btn sub" data-pr-sheets>เปิดหน้าตรวจเวลา</button>':"", came=canTime&&(k==="gap"||k==="idle")?`<button type="button" class="btn sub" data-pr-came="${i}">มาทำงาน เติมเวลาให้</button>`:"";
+    if(x.kind==="ack") return open2+other+came+`<button type="button" class="btn ${x.older?"sub":""}" data-pr-ack="${i}">${esc(x.yes)}</button>`;
     if(!canTime) return '<span class="sub">ให้เจ้าของหรือผู้จัดการแก้</span>';
     const t=(f,cur,sug,label)=>cur&&!(x.curIn&&x.curOut)?"":`<label>${label} <input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" data-pr-t="${f}" value="${esc(sug)}"></label>`;
     if(x.kind==="time") return t("in",x.curIn,x.sugIn,"เวลาเข้า")+t("out",x.curOut,x.sugOut,"เวลาออก")+`<button type="button" class="btn" data-pr-time="${i}">ใช้เวลานี้</button>`;
@@ -7819,22 +7886,33 @@ function prDrawCheck(r,view){
   const answers=answered?`<details class="pr-done"><summary>ตอบแล้ว ${fmtInt(answered)} เรื่อง</summary>${log.map(t=>`<div class="pr-item"><p>${esc(t)}</p></div>`).join("")}${done.map((x,i)=>`<div class="pr-item"><div>${who(x)}<p>${when(x)}${esc(x.text)} · <b>${esc(x.ack)}</b></p></div><div class="pr-acts"><button type="button" class="btn sub sm" data-pr-undo="${i}">เปลี่ยนคำตอบ</button></div></div>`).join("")}</details>`:"";
   const people=openNow=>`<details class="pr-done pg-people" ${openNow?"open":""}><summary>ยอดแต่ละคน ${fmtInt(lines.length)} คน</summary>${prTable(lines,canTime||state.role==="finance",r.prev)}</details>`;
   const foot=`<div class="pg-foot">${r.state==="check"&&r.canHide&&state.role==="owner"?'<button type="button" class="pg-link" data-pr-out>รอบนี้จ่ายนอกระบบแล้ว</button>':""}<button type="button" class="pg-link" data-pr-full>เปิดแบบละเอียด</button></div>`;
-  const main=cur?`<div class="pg-say"><h2>${esc(PR_GROUP[r.group])} ${fmtInt(lines.length)} คน ตรวจให้แล้ว เหลือ ${fmtInt(open.length)} เรื่องให้คุณตอบ</h2><p>ตอบทีละเรื่อง ระบบจะคิดยอดใหม่ให้เอง</p></div>
-    <div class="pg-bar" role="progressbar" aria-label="ตอบแล้ว" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${answered}"><i style="width:${Math.round(answered/total*100)}%"></i></div>
+  const mine=staff.find(x=>x.id===_prWho), mineLine=mine?.line, next=staff.find(x=>x.id!==_prWho&&x.state!=="ok"), okN=staff.filter(x=>x.state==="ok").length;
+  const canOk=r.state==="check"&&["owner","manager","finance"].includes(state.role);
+  const nav=`<div class="pp-nav"><button type="button" class="pg-link" data-pr-who="">‹ ดูทุกคน</button>${mine?`<span>คนที่ ${fmtInt(staff.indexOf(mine)+1)} จาก ${fmtInt(staff.length)}</span>`:""}</div>`;
+  const rows=`<section class="pp-list" aria-label="เลือกคนที่จะทำ">${whole.length?`<button type="button" class="pp-row is-ask" data-pr-who="*"><b>เรื่องของทั้งรอบ</b><span>เหลือ ${fmtInt(whole.length)} เรื่อง · ${esc(prAsk(whole[0]).q)}</span><i>ตอบ ›</i></button>`:""}${staff.map(x=>`<button type="button" class="pp-row is-${x.state}" data-pr-who="${esc(x.id)}"><b>${esc(prName(x.id))}</b><span>${x.state==="ask"?"เหลือ "+fmtInt(x.open.length)+" เรื่อง · "+esc(prAsk(x.open[0]).q):x.state==="ok"?"✓ ยืนยันยอดแล้ว":canOk?"ไม่มีเรื่องค้าง · รอดูยอด":"ไม่มีเรื่องค้าง"}</span><em>${x.line?fmtBaht(prPay(x.line)):"—"}</em><i>${x.state==="ask"?"ตอบ":"ดู"} ›</i></button>`).join("")}</section>`;
+  const first=whole.length?"*":(staff.find(x=>x.state==="ask")||(canOk?staff.find(x=>x.state==="ready"):null))?.id||"";
+  const start=first?`<button type="button" class="btn ${open.length?"pg-go":"sub"}" data-pr-who="${esc(first)}">${open.length?"เริ่มเลย · ":"ดูทีละคน · "}${first==="*"?"เรื่องของทั้งรอบ":esc(prName(first))}</button>`:"";
+  const tools=mine?`<div class="pg-more">${sheet?'<button type="button" class="pg-link" data-pr-mysheet>ดูใบลงเวลา</button>':""}${mineLine?'<button type="button" class="pg-link" data-pr-myslip>ดูตัวอย่าง'+doc+'</button>':""}${canTime?'<button type="button" class="pg-link" data-pr-mytime>ลงเวลาให้ครบทั้งรอบ</button>':""}</div>`:"";
+  const head=_prWho==="*"?`<div class="pg-say"><h2>เรื่องของทั้งรอบ</h2><p>เหลือ ${fmtInt(whole.length)} เรื่อง</p></div>`:mine?`<div class="pg-say"><h2>${esc(prName(mine.id))}</h2><p>${mineLine?esc(prNote(mineLine)):"ยังไม่มียอดในรอบนี้"}</p></div>`:"";
+  const main=cur?`${nav}${head}
     <article class="pr-item pg-ask" data-i="${ci}"><p class="pg-who">${cur.id?`<b>${esc(prName(cur.id))}</b>`:"<b>ทั้งรอบ</b>"}${cur.date?" · "+prDay(cur.date):""}</p>
       <h3 tabindex="-1">${esc(ask.q)}</h3><p class="pg-fact">${esc(cur.text)}</p>${ask.tip?`<p class="pg-tip">${esc(ask.tip)}</p>`:""}
       ${line&&cur.kind==="ack"?`<details class="pg-calc"><summary>ดูวิธีคิดยอด ${fmtBaht(line.netPay||0)}</summary><p>${esc(prNote(line))}</p></details>`:""}
       <div class="pr-acts">${acts(cur,ci)}</div>
-      ${same.length>1||open.length>1?`<div class="pg-more">${same.length>1?`<button type="button" class="pg-link" data-pr-same>${cur.kind==="over"?"ไม่ให้ OT":"อนุมัติ OT ตามเวลาจริง"}ทั้ง ${fmtInt(same.length)} เรื่องแบบนี้</button>`:""}${open.length>1?'<button type="button" class="pg-link" data-pr-later>ข้ามไปก่อน</button>':""}</div>`:""}</article>
-    ${open.length>1?`<section class="pg-next"><h3>เรื่องที่เหลือ</h3>${open.map((x,i)=>x===cur?"":`<button type="button" data-pr-pick="${i}"><b>${x.id?esc(prName(x.id)):"ทั้งรอบ"}</b><span>${esc(prAsk(x).q)}</span><em>${x.date?prDay(x.date):""}</em></button>`).join("")}</section>`:""}
-    ${answers}${people(false)}`
+      ${same.length>1||scope.length>1?`<div class="pg-more">${same.length>1?`<button type="button" class="pg-link" data-pr-same>${cur.kind==="over"?"ไม่ให้ OT":"อนุมัติ OT ตามเวลาจริง"}ทั้ง ${fmtInt(same.length)} เรื่องแบบนี้</button>`:""}${scope.length>1?'<button type="button" class="pg-link" data-pr-later>ข้ามไปก่อน</button>':""}</div>`:""}</article>
+    ${scope.length>1?`<section class="pg-next"><h3>เรื่องที่เหลือ${mine?"ของคนนี้":""}</h3>${open.map((x,i)=>x===cur||!scope.includes(x)?"":`<button type="button" data-pr-pick="${i}"><b>${x.id?esc(prName(x.id)):"ทั้งรอบ"}</b><span>${esc(prAsk(x).q)}</span><em>${x.date?prDay(x.date):""}</em></button>`).join("")}</section>`:""}
+    ${tools}`
+   :mine?`${nav}${head}<div class="pg-box">${mineLine?prTotals([mineLine]):""}${mineLine&&canOk?(mine.state==="ok"?`<p class="pp-ok">✓ ยืนยันยอดแล้ว</p><div class="pr-acts pp-acts">${next?`<button type="button" class="btn" data-pr-who="${esc(next.id)}">คนต่อไป · ${esc(prName(next.id))}</button>`:'<button type="button" class="btn" data-pr-who="">กลับไปดูทุกคน</button>'}<button type="button" class="pg-link" data-pr-unok>ยกเลิกการยืนยัน</button></div>`:`<button type="button" class="btn pg-go" data-pr-ok>ยอดถูกต้อง${next?" · ไปคนต่อไป":""}</button>`):""}${tools}</div>`
+   :open.length?`<div class="pg-say"><h2>${esc(PR_GROUP[r.group])} ${fmtInt(staff.length)} คน เหลือ ${fmtInt(open.length)} เรื่องให้คุณตอบ</h2><p>กดชื่อเพื่อทำทีละคน ระบบเรียงคนที่มีเรื่องค้างไว้ให้ก่อน</p></div>
+    <div class="pg-bar" role="progressbar" aria-label="ตอบแล้ว" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${answered}"><i style="width:${Math.round(answered/total*100)}%"></i></div>
+    <div class="pp-start">${start}</div>${rows}${answers}${people(false)}`
    :!lines.length?`<div class="pg-say"><h2>รอบนี้ยังไม่มีใครมียอดจ่าย</h2><p>ถ้ามีคนมาทำงาน ให้ตรวจเวลาเข้า–ออกก่อน</p></div>${answers}`
-   :early?`<div class="pg-say"><h2>ตอนนี้ไม่มีอะไรต้องทำ</h2><p>รอบนี้ยังไม่จบ กลับมาปิดยอดได้ตั้งแต่ ${prDay(closeFrom)}</p></div><div class="pg-box"><p class="pg-cap">${r.group==="monthly"?`ยอดประมาณการ ${fmtInt(lines.length)} คน · เงินเดือนคิดเต็มเดือนไว้แล้ว ยังไม่ใช่ยอดที่ต้องโอน`:`ยอดถึงวันนี้ ${fmtInt(lines.length)} คน`}</p>${prTotals(lines)}</div>${answers}${people(false)}`
-   :`<div class="pg-say"><h2>ตรวจครบแล้ว พร้อมออก${doc}</h2><p>ดูยอดรวมกับยอดแต่ละคน ถ้าถูกต้องให้กดปุ่มสีเขียว</p></div>
+   :early?`<div class="pg-say"><h2>ตอนนี้ไม่มีอะไรต้องทำ</h2><p>รอบนี้ยังไม่จบ กลับมาปิดยอดได้ตั้งแต่ ${prDay(closeFrom)}</p></div><div class="pg-box"><p class="pg-cap">${r.group==="monthly"?`ยอดประมาณการ ${fmtInt(lines.length)} คน · เงินเดือนคิดเต็มเดือนไว้แล้ว ยังไม่ใช่ยอดที่ต้องโอน`:`ยอดถึงวันนี้ ${fmtInt(lines.length)} คน`}</p>${prTotals(lines)}</div>${rows}${answers}${people(false)}`
+   :`<div class="pg-say"><h2>ไม่มีเรื่องค้างแล้ว พร้อมออก${doc}</h2><p>${okN===staff.length?"ยืนยันยอดครบทุกคนแล้ว":`ยืนยันยอดแล้ว ${fmtInt(okN)} จาก ${fmtInt(staff.length)} คน · จะดูทีละคนก่อน หรือออก${doc}ทุกคนเลยก็ได้`}</p></div>${start?`<div class="pp-start">${start}</div>`:""}
     <div class="pg-box">${prTotals(lines)}${wasNet?`<p class="pg-cap">รอบก่อน ${fmtInt(Object.keys(r.prev).length)} คน ${fmtBaht(wasNet)}${net!==netAll?" · เทียบยอดสุทธิทั้งเดือน":""} · รอบนี้ ${fmtInt(lines.length)} คน ${diffNet?(diffNet>0?"มากกว่า ":"น้อยกว่า ")+fmtBaht(Math.abs(diffNet)):"เท่าเดิม"}</p>`:""}
       <button type="button" class="btn pg-go" data-pr-close>ยอดถูกต้อง ออก${doc} ${fmtInt(lines.length)} ใบ</button><p class="pg-cap">กดแล้วระบบจะปิดยอดและเปิดหน้าพิมพ์${doc} ยังไม่ใช่การโอนเงิน · ${state.role==="owner"?"":"เจ้าของร้าน"}แก้ยอดได้จนกว่าจะกด “โอนครบแล้ว”</p></div>
-    ${people(true)}${answers}`;
-  view.innerHTML=prSteps(cur?1:2)+main+foot;
+    ${rows}${people(false)}${answers}`;
+  view.innerHTML=prSteps(open.length||early?1:2)+main+foot;
   if(_prFocus){ _prFocus=false; view.querySelector(".pg-ask h3")?.focus({preventScroll:true}); }
   const on=(sel,fn)=>view.querySelectorAll(sel).forEach(b=>b.onclick=()=>fn(b));
   const say=(x,t)=>{ (_prLog[prKey(r)]=_prLog[prKey(r)]||[]).push(prName(x.id)+" · "+prDay(x.date)+" · "+t); };
@@ -7842,14 +7920,25 @@ function prDrawCheck(r,view){
   const act=(b,fn)=>withBtn(b,async()=>{ const row=b.closest(".pr-item"); row.querySelectorAll("button,input").forEach(e=>e.disabled=true);
     try{ await fn(row); _prPick=""; _prFocus=true; await prReload(); }catch(err){ toast(err.message||"บันทึกไม่สำเร็จ","bad"); row.querySelectorAll("button,input").forEach(e=>e.disabled=false); clearApiReadCache(); } });
   on("[data-pr-full]",()=>prGoPayroll(r));
+  const show=id=>{ _prWho=id; _prPick=""; _prSkip.clear(); prDrawCheck(r,view); view.scrollIntoView({block:"start"}); view.querySelector(".pp-nav button,.pp-row")?.focus({preventScroll:true}); };
+  on("[data-pr-who]",b=>show(b.dataset.prWho));
+  on("[data-pr-mysheet]",()=>prGoTimesheet(r,mine.id));
+  on("[data-pr-myslip]",b=>withBtn(b,async()=>{ try{ await printPayslip(mineLine,{start:r.start,end:r.end,draft:true},true); }catch(err){ toast(err.message,"bad"); } }));
+  on("[data-pr-mytime]",()=>fillTimeDialog({start:r.start,end:r.end,ids:[mine.id],done:()=>prReload()}));
+  on("[data-pr-came]",b=>{ const x=open[b.dataset.prCame]; fillTimeDialog({start:r.start,end:r.end,ids:x.ids||[x.id],done:()=>prReload()}); });
+  // Same server check as closing the round: it refuses if the amount moved.
+  const mark=(b,undo)=>withBtn(b,async()=>{ try{ await api("admin_review_sheet",{employeeId:mine.id,startDate:r.start,endDate:r.end,token:mineLine.reviewToken,undo},30000);
+      clearApiReadCache(); mineLine.reviewedAt=undo?null:new Date().toISOString(); if(state.page==="rounds"&&view.isConnected) show(undo?mine.id:next?.id||(whole.length?"*":"")); }
+    catch(err){ toast(err.message,"bad"); await prReload(); } });
+  on("[data-pr-ok]",b=>mark(b,false)); on("[data-pr-unok]",b=>mark(b,true));
   on("[data-pr-out]",async()=>{ if(!await confirmDialog("จ่ายนอกระบบแล้ว",`รอบ <b>${esc(PR_GROUP[r.group])} ${fmtDate(r.start)} – ${fmtDate(r.end)}</b> จ่ายไปแล้วโดยไม่ผ่านระบบนี้ใช่ไหม?<br><span class="sub">รอบนี้จะไม่ขึ้นเตือนอีกในเครื่องนี้ ไม่มีสลิปและไม่บันทึกการจ่าย · นำกลับมาได้ที่ท้ายหน้า</span>`,{okText:"ใช่ จ่ายแล้ว"})) return; prSetOutside(r,true); _prSel=""; void renderRounds(); });
   on("[data-pr-sheet]",b=>prGoTimesheet(r,open[b.dataset.prSheet].id));
   on("[data-pr-ack]",b=>{ const x=open[b.dataset.prAck]; prAck(x.key,x.kind==="over"?"ไม่ให้ OT":x.yes); x.ack=x.kind==="over"?"ไม่ให้ OT":x.yes; _prPick=""; _prFocus=true; prDrawCheck(r,view); });
-  on("[data-pr-undo]",b=>{ const x=done[b.dataset.prUndo]; prAck(x.key,""); x.ack=""; _prPick=prId(x); _prFocus=true; prDrawCheck(r,view); });
+  on("[data-pr-undo]",b=>{ const x=done[b.dataset.prUndo]; prAck(x.key,""); x.ack=""; _prWho=x.id||"*"; _prPick=prId(x); _prFocus=true; prDrawCheck(r,view); });
   on("[data-pr-pick]",b=>{ _prPick=prId(open[b.dataset.prPick]); _prFocus=true; prDrawCheck(r,view); view.scrollIntoView({block:"nearest"}); });
   on("[data-pr-later]",()=>{ _prSkip.add(prId(cur)); _prPick=""; _prFocus=true; prDrawCheck(r,view); });
   on("[data-pr-again]",b=>withBtn(b,()=>prReload()));
-  on("[data-pr-older]",()=>{ _prSel=cur.older; prCards(); void prShow(++_prVersion); });
+  on("[data-pr-older]",()=>{ _prSel=cur.older; _prWho=""; prCards(); void prShow(++_prVersion); });
   on("[data-pr-wage]",()=>go("payrules"));
   on("[data-pr-sheets]",()=>{ reviewPayrollRange(r.start,r.end,"rounds"); go("owner"); });
   on("[data-pr-same]",async b=>{ const over=cur.kind==="over";
@@ -7886,7 +7975,7 @@ function prDrawCheck(r,view){
 }
 function prTable(lines,adv,prev=null,sent=null){
   const cmp=l=>{ const c=prev&&prCompare(l,prev[l.employeeId]); return !prev||!Object.keys(prev).length?"":!c?'<span class="sub">ไม่มีในรอบก่อน</span>':c.diff?`<span class="sub">รอบก่อน ${fmtBaht(c.was)} · ${esc(c.text)}</span>`:'<span class="sub">เท่ารอบก่อน</span>'; };
-  return `<div class="table-wrap"><table class="pr-table"><thead><tr>${sent?`<th class="pr-tick"><input type="checkbox" data-pr-sent-all aria-label="โอนแล้วทุกคน"></th>`:""}<th>ชื่อ</th><th>เวลาและรายการหัก</th><th class="num">ยอดโอน</th></tr></thead><tbody>${lines.map(l=>`<tr data-id="${esc(l.employeeId)}">${sent?`<td class="pr-tick"><input type="checkbox" data-pr-sent="${esc(l.employeeId)}" aria-label="โอนให้ ${esc(prName(l.employeeId))} แล้ว" ${sent.has(l.employeeId)?"checked":""}></td>`:""}<td><b>${esc(prName(l.employeeId))}</b><span class="sub">${esc(l.employeeId)}</span></td><td>${esc(prNote(l))}${adv&&(Number(l.advanceDeduction||0)>0||l.advanceSkipped)?` <button type="button" class="btn sub sm" data-pr-skip="${esc(l.employeeId)}" data-skip="${l.advanceSkipped?0:1}">${l.advanceSkipped?"หักงวดนี้":"เลื่อนหัก"}</button>`:""}</td><td class="num"><b>${fmtBaht(prPay(l))}</b>${cmp(l)}</td></tr>`).join("")}</tbody></table></div>`;
+  return `<div class="table-wrap"><table class="pr-table"><thead><tr>${sent?`<th class="pr-tick"><input type="checkbox" data-pr-sent-all aria-label="โอนแล้วทุกคน"></th>`:""}<th>ชื่อ</th><th>เวลาและรายการหัก</th><th class="num">ยอดโอน</th></tr></thead><tbody>${lines.map(l=>`<tr data-id="${esc(l.employeeId)}">${sent?`<td class="pr-tick"><input type="checkbox" data-pr-sent="${esc(l.employeeId)}" aria-label="โอนให้ ${esc(prName(l.employeeId))} แล้ว" ${sent.has(l.employeeId)?"checked":""}></td>`:""}<td><b>${esc(prName(l.employeeId))}</b><span class="sub">${esc(l.employeeId)}</span></td><td>${esc(prNote(l))}${sent?` <button type="button" class="pg-link" data-pr-one="${esc(l.employeeId)}">พิมพ์ใบนี้</button>`:""}${adv&&(Number(l.advanceDeduction||0)>0||l.advanceSkipped)?` <button type="button" class="btn sub sm" data-pr-skip="${esc(l.employeeId)}" data-skip="${l.advanceSkipped?0:1}">${l.advanceSkipped?"หักงวดนี้":"เลื่อนหัก"}</button>`:""}</td><td class="num"><b>${fmtBaht(prPay(l))}</b>${cmp(l)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 // Pay accounts: owner, manager and finance only. null = not available (older server).
 const PAY_BANKS=["พร้อมเพย์","กสิกรไทย","ไทยพาณิชย์","กรุงเทพ","กรุงไทย","กรุงศรีอยุธยา","ทหารไทยธนชาต","ออมสิน","ธ.ก.ส.","ยูโอบี","ซีไอเอ็มบี ไทย","แลนด์ แอนด์ เฮ้าส์","เกียรตินาคินภัทร","ทิสโก้","อาคารสงเคราะห์","อิสลามแห่งประเทศไทย"];
@@ -7957,6 +8046,7 @@ function prDrawIssued(r,view){
     <div class="pg-foot">${state.role==="owner"?'<button type="button" class="pg-link" data-pr-unlock>แก้ยอดรอบนี้</button>':""}${left.length?"":`<button type="button" class="pg-link" data-pr-print>พิมพ์${doc}ทุกคนอีกครั้ง</button>`}</div>`;
   const again=()=>{ clearApiReadCache(); _prDash=null; if(state.page==="rounds") void renderRounds(); };
   view.querySelector("[data-pr-print]").onclick=e=>{ const win=window.open("","_blank"); if(!win) return toast("เบราว์เซอร์ไม่ให้เปิดหน้าต่างพิมพ์ · อนุญาตหน้าต่างใหม่ (pop-up) แล้วลองใหม่","bad"); void withBtn(e.currentTarget,async()=>{ try{ await issueAllPayslips(left.length?{...d,lines:left}:d,win); }catch(err){ toast(err.message,"bad"); } again(); }); };
+  view.querySelectorAll("[data-pr-one]").forEach(b=>b.onclick=()=>{ const win=window.open("","_blank"); if(!win) return toast("เบราว์เซอร์ไม่ให้เปิดหน้าต่างพิมพ์ · อนุญาตหน้าต่างใหม่ (pop-up) แล้วลองใหม่","bad"); void withBtn(b,async()=>{ try{ await issueAllPayslips({...d,lines:lines.filter(l=>l.employeeId===b.dataset.prOne)},win); }catch(err){ toast(err.message,"bad"); } }); });
   const un=view.querySelector("[data-pr-unlock]"); if(un) un.onclick=()=>unlockPayrollDialog(d.payrollId,again);
   const paid=view.querySelector("[data-pr-paid]"), all=view.querySelector("[data-pr-sent-all]");
   const count=()=>{ const wait=lines.filter(l=>!sent.has(l.employeeId)); if(left.length) return;
