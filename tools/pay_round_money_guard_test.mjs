@@ -46,7 +46,7 @@ assert.deepEqual(status(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']
 // Worked time shown to people leaves the break out (customer 2026-12-24:
 // 09:00-17:00 with a one-hour break is 7 hours, not 8).
 {
-  const view = new Function(cut(app, 'const breakMin=', 'const workRules=') + cut(app, 'function calDay(', 'let _calSeq=') + cut(app, 'function otRoundMin(', '\n') + cut(app, 'function empShift(', 'function pmRange(') + '\nreturn {calDay,calOt,hourMin}')();
+  const view = new Function(cut(app, 'const breakMin=', 'const workRules=') + cut(app, 'function calDay(', 'let _calSeq=') + cut(app, 'function otRoundMin(', '\n') + '\nconst payFixable=()=>false;\n' + cut(app, 'function otLimit(', '// One dated rate only') + cut(app, 'function otGive(', 'function otCellHtml(') + cut(app, 'function empShift(', 'function pmRange(') + '\nreturn {calDay,calOt,calOtActs,hourMin}')();
   const shop = { shift_start: '09:00', shift_end: '17:00', shift_grace_min: '10', lunch_break_min: '60', ot_threshold_hours: '7' };
   const day = (checkIn, checkOut, workedMinutes) => view.calDay({ date: '2026-12-01', checkIn, checkOut, workedMinutes, status: checkIn && checkOut ? 'complete' : 'incomplete' }, shop, 'A', '2026-12-24');
   assert.deepEqual(day('09:00', '17:00', 480), { net: 420, late: false, tags: [], full: true });
@@ -62,6 +62,19 @@ assert.deepEqual(status(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']
   assert.deepEqual(ots(['approved', 30]).tags, [['is-ot', 'OT ไม่ครบชั่วโมง']]);
   assert.deepEqual(ots(['rejected', 60]), { tags: [['is-no', 'ไม่ให้ OT']], approved: 0 });
   assert.deepEqual(ots(), { tags: [], approved: 0 });
+  // Deciding OT in the calendar never offers more than the clock times support.
+  const acts = (checkOut, reqs, o = {}) => { const c = { iso: '2026-12-01', d: { checkIn: '09:00', checkOut }, otReqs: reqs.map(([status, requestedMinutes]) => ({ status, requestedMinutes, workDate: '2026-12-01' })), ...o };
+    return view.calOtActs({ settings: shop, e: { id: 'A' }, cells: [c] }, c, o.over).map((a) => a.add ? 'add ' + a.add : a.give); };
+  assert.deepEqual(acts('20:00', [['pending', 180]]), [180]);
+  assert.deepEqual(acts('19:10', [['pending', 180]]), [120]);
+  assert.deepEqual(acts('17:30', [['pending', 60]]), [0]);
+  assert.deepEqual(acts('20:00', [['approved', 120], ['pending', 120]]), [60]);
+  assert.deepEqual(acts('20:00', [['pending', 60]], { noPay: true }), [0]);
+  assert.deepEqual(acts('18:40', [], { over: true }), ['add 60']);
+  assert.deepEqual(acts('18:40', [], { over: true, noPay: true }), []);
+  assert.deepEqual(acts('17:40', [], { over: true }), []);
+  assert.deepEqual(acts('18:40', [['approved', 60]], { over: true }), []);
+  assert.deepEqual(acts('18:40', [['rejected', 60]], { over: true }), []);
   assert.match(api, /checkOut: outStr, workedMinutes: Math\.max\(0, worked - lunch\)/);
 }
 console.log('PAY_ROUND_MONEY_GUARD=PASS');

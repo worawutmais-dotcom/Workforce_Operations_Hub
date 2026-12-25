@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-vrqrvHPVwKKhBTLoRfgdDzuEe0XG+Feqj5iYJc+y7l0=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-C3Ox5aaSWW/Wbv1OZCDawk3Gureqgy4Birib5DjRYR8=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -5741,14 +5741,14 @@ html:root:not([data-theme="dark"]) #app #page-rounds .pg-ask .pg-tip{color:#0b4b
 html:root #modal.employee-review-modal:has(.wt){width:min(980px,calc(100vw - 24px))!important;max-width:980px!important}
 .wt{display:grid;gap:4px;color:var(--ink)}
 .wt-head,.wt-line{display:flex;justify-content:space-between;align-items:center;gap:4px 16px}.wt-head>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
-.wt-line{flex-wrap:wrap;margin:2px 0 8px}
+.wt-line{flex-wrap:wrap;margin:0 0 4px}
 html:root #modal .wt-head h3{margin:0;font-size:18px;line-height:1.4;font-weight:600;color:var(--ink)}
 .wt-head p,.wt-rule,.wt-hint{margin:0;font-size:14px;line-height:1.5;color:var(--muted)}
 .wt-today{display:flex;gap:6px;font-size:14px}.wt-today b,.wt-rule b{font-weight:600}.wt-today span{color:var(--muted)}
 .wt-rule b{color:var(--ink)}
 .wt-month{display:flex;align-items:center;gap:4px}.wt-month b{min-width:92px;text-align:center;font-size:16px;font-weight:600}
 html:root #modal .wt-month .btn{min-width:36px;min-height:36px;padding:0;border-color:transparent;background:transparent;box-shadow:none;font-size:18px!important}
-.wt-sum{display:flex;flex-wrap:wrap;gap:2px 24px;margin:0 0 8px}
+.wt-sum{display:flex;flex-wrap:wrap;gap:2px 24px;margin:0 0 4px}
 .wt-sum div{display:flex;align-items:baseline;gap:6px}.wt-sum dt{font-size:14px;color:var(--muted)}.wt-sum dd{margin:0;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
 .wt-sum .is-check dd{color:#a34700}
 .wt-week,.wt-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
@@ -5785,6 +5785,16 @@ html:root #modal :is(.wt-day.is-full strong,.wt-hint .is-full){color:#0b7a3b!imp
 html:root #modal :is(.wt-day small.is-ot,.wt-sum .is-ot dd,.wt-hint .is-ot){color:#0b6bcb!important}
 html:root #modal .wt-day small.is-no{color:var(--muted)!important}
 html:root #modal .wt-hint b{font-weight:600}
+div.wt-day{position:relative}
+html:root #modal .wt-open{position:absolute;inset:0;min-height:0;padding:0;border:0;border-radius:0;background:transparent!important;box-shadow:none!important;cursor:pointer}
+html:root #modal .wt-open:focus-visible{outline:2px solid #006d60;outline-offset:-2px}
+html:root #modal .wt-day .wt-acts{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:3px;margin-top:2px;pointer-events:none}
+html:root #modal .wt-act{pointer-events:auto;min-height:24px;min-width:0;flex:none;padding:0 6px;border:1px solid #0b6bcb;border-radius:6px;background:var(--card);color:#0b6bcb;font-size:13px!important;font-weight:500;line-height:1.3;box-shadow:none!important;white-space:nowrap;cursor:pointer}
+html:root #modal .wt-act.is-yes{background:#0b6bcb;color:#fff!important}
+html:root #modal .wt-act.is-no{border-color:var(--line);color:var(--ink)}
+html:root #modal .wt-act:disabled{opacity:.55;cursor:default}
+html:root[data-theme="dark"] #modal .wt-act:not(.is-yes,.is-no){border-color:#7cb8ff;color:#7cb8ff}
+@media(max-width:700px){html:root #modal .wt-day .wt-acts{order:4;flex-basis:100%;padding:2px 0 6px 62px;gap:8px}html:root #modal .wt-act{min-height:40px;padding:0 14px;font-size:14px!important}}
 html:root[data-theme="dark"] #modal .wt-day small{color:#ffc07a!important}
 html:root[data-theme="dark"] #modal :is(.wt-day.is-full strong,.wt-hint .is-full){color:#5fd38d!important}
 html:root[data-theme="dark"] #modal :is(.wt-day small.is-ot,.wt-sum .is-ot dd,.wt-hint .is-ot){color:#7cb8ff!important}
@@ -7514,6 +7524,13 @@ function calDay(rec,s,id,today){
   if(net-full>=30) tags.push("เกิน "+hourMin(net-full));
   return {net,late,tags,full:!late&&outAt>=end};
 }
+// What can be decided for one calendar day, by the same limits as the timesheet:
+// approve what the clock times support, or give OT for time past the shift.
+function calOtActs(m,c,over){
+  const live=c.otReqs.filter(r=>r.status!=="rejected");
+  if(!c.otReqs.length&&over&&!c.noPay){ const give=otRoundMin(pmHM(c.d.checkOut)-pmHM(empShift(m.settings,m.e.id,c.iso).shift_end||"17:00"),m.settings.ot_rounding||"hour"); return give?[{add:give}]:[]; }
+  return live.filter(r=>r.status==="pending").map(r=>({req:r,give:otGive(m,r)}));
+}
 // One day's OT in the calendar, counted the way payroll counts it.
 function calOt(list,s){
   const sum=st=>otRoundMin(list.filter(r=>r.status===st).reduce((t,r)=>t+Number(r.requestedMinutes||0),0),s.ot_rounding||"hour");
@@ -7575,7 +7592,7 @@ async function calRender(){
   $("#calToday").innerHTML=thisMonth?`<span>วันนี้</span><b>${now?.checkOut?`${esc(now.checkIn||"—")}–${esc(now.checkOut)}`:now?.checkIn?`เข้า ${esc(now.checkIn)} · กำลังทำงาน`:"ยังไม่เข้างาน"}</b>`:"";
   if(inBtn) inBtn.hidden=!thisMonth||!!now?.checkIn;
   if(outBtn) outBtn.hidden=!thisMonth||!now?.checkIn||!!now?.checkOut;
-  let sum=0, came=0, late=0, check=0, otMin=0, cells="";
+  let sum=0, came=0, late=0, check=0, otMin=0, cells=""; const otActs=[];
   const names=["อา","จ","อ","พ","พฤ","ศ","ส"];
   for(let dn=1;dn<=lastD;dn++){
     const iso=`${start.slice(0,8)}${pad(dn)}`, dow=new Date(y,m,dn).getDay(), rec=by[iso], future=iso>today;
@@ -7589,14 +7606,34 @@ async function calRender(){
       if(missing) check++;
       cls=missing?"is-check":"is-off"; text=`<span>${outside(iso)?"—":work&&away?"ลา":missing?"ไม่มีเวลา":work?(future?"":"ยังไม่เข้างาน"):esc(offName[iso]||"วันหยุด")}</span>`;
     }
-    const ot=calOt((ots||[]).filter(r=>r.workDate===iso),s); otMin+=ot.approved;
-    if(ot.tags.length) tags=tags.filter(t=>!t.startsWith("เกิน "));
-    const tag=canEdit&&!future?"button":"div";
-    cells+=`<${tag} ${tag==="button"?`type="button" data-cal-day="${iso}" aria-label="แก้เวลา ${esc(fmtDate(iso))}"`:""} class="wt-day ${cls} ${iso===today?"is-today":""} ${future?"is-future":""}" ${dn===1?`style="grid-column-start:${(dow+6)%7+1}"`:""}><i><em>${names[dow]} </em>${dn}</i>${text}${tags.map(t=>`<small>${esc(t)}</small>`).join("")}${ot.tags.map(([c,t])=>`<small class="${c}">${esc(t)}</small>`).join("")}</${tag}>`;
+    const cell={iso,d:rec,noPay:!!outside(iso),dayOff:!workdays.includes(dow)||!!offName[iso],otReqs:(ots||[]).filter(r=>r.workDate===iso)};
+    const ot=calOt(cell.otReqs,s), over=tags.some(t=>t.startsWith("เกิน ")), day=esc(fmtDate(iso)); otMin+=ot.approved;
+    const acts=canEdit&&ots&&!future?calOtActs({settings:s,e:{id},cells:[cell]},cell,over):[]; acts.forEach(a=>{ a.iso=iso; a.key=otActs.push(a)-1; });
+    if(ot.tags.length||acts.length) tags=tags.filter(t=>!t.startsWith("เกิน "));
+    const actHtml=acts.map(a=>`<span class="wt-acts">${a.add?`<button type="button" class="wt-act" data-cal-ot="${a.key}" aria-label="ให้ OT ${hourMin(a.add)} ${day}">ให้ OT ${hourMin(a.add)}</button>`
+      :`${a.give?`<button type="button" class="wt-act is-yes" data-cal-ot="${a.key}" aria-label="อนุมัติ OT ${hourMin(a.give)} ${day}">อนุมัติ ${hourMin(a.give)}</button>`:""}<button type="button" class="wt-act is-no" data-cal-ot="${a.key}" data-no="1" aria-label="ไม่อนุมัติ OT ${day}" title="${a.give?"ไม่อนุมัติ":"เวลาออกจริงไม่ถึงเกณฑ์ OT หรือค่าจ้างยังไม่เริ่ม จึงอนุมัติไม่ได้"}">${a.give?"ไม่":"ไม่ให้ OT"}</button>`}</span>`).join("");
+    // The approve button already says the hours, unless the clock supports less.
+    if(acts.length===1&&acts[0].give&&acts[0].give>=otRoundMin(acts[0].req.requestedMinutes,s.ot_rounding||"hour")) ot.tags=ot.tags.filter(([,t])=>!t.startsWith("รอ OT"));
+    const tag=canEdit&&!future&&!acts.length?"button":"div";
+    cells+=`<${tag} ${tag==="button"?`type="button" data-cal-day="${iso}" aria-label="แก้เวลา ${day}"`:""} class="wt-day ${cls} ${iso===today?"is-today":""} ${future?"is-future":""}" ${dn===1?`style="grid-column-start:${(dow+6)%7+1}"`:""}><i><em>${names[dow]} </em>${dn}</i>${text}${tags.map(t=>`<small>${esc(t)}</small>`).join("")}${ot.tags.map(([c,t])=>`<small class="${c}">${esc(t)}</small>`).join("")}${acts.length?`<button type="button" class="wt-open" data-cal-day="${iso}" aria-label="แก้เวลา ${day}"></button>`:""}${actHtml}</${tag}>`;
   }
   host.innerHTML=`<dl class="wt-sum"><div><dt>ชั่วโมงทำงานรวม</dt><dd>${hourMin(sum)}</dd></div><div><dt>มาทำงาน</dt><dd>${came} วัน</dd></div><div><dt>มาสาย</dt><dd>${late} วัน</dd></div>${ots?`<div class="is-ot"><dt>OT อนุมัติแล้ว</dt><dd>${hourMin(otMin)}</dd></div>`:""}<div class="${check?"is-check":""}"><dt>ต้องตรวจ</dt><dd>${check} วัน</dd></div></dl>
     <div class="wt-week" aria-hidden="true">${["จ","อ","พ","พฤ","ศ","ส","อา"].map(d=>`<b>${d}</b>`).join("")}</div><div class="wt-grid">${cells}</div><p class="wt-hint">${canEdit?"กดวันที่เพื่อแก้เวลาเข้า–ออก · ":""}<b class="is-full">เขียว</b> มาครบ · <b class="is-ot">ฟ้า</b> OT ที่อนุมัติแล้ว</p>`;
   const month=_calMonth, back=()=>openAttendanceCalendar(id,month);
+  host.querySelectorAll("[data-cal-ot]").forEach(b=>b.onclick=()=>{ const a=otActs[+b.dataset.calOt], no=!!b.dataset.no, group=[...host.querySelectorAll("[data-cal-ot]")]; group.forEach(x=>x.disabled=true); b.setAttribute("aria-busy","true");
+    return (async()=>{
+      try{
+        if(a.add){ await api("admin_add_overtime",{employeeId:id,workDate:a.iso,requestedMinutes:a.add,reason:"เกินกะ · ผู้ดูแลให้ OT",reviewer:state.reviewer||"Admin"});
+          const q=(await pendingOtFor(id,a.iso,a.iso))[0]; if(q) await otDecide(q,true,a.add); }
+        else await otDecide(a.req,!no,a.give);
+        toast(no?"ไม่ให้ OT "+fmtDate(a.iso):`${a.add?"ให้":"อนุมัติ"} OT ${hourMin(a.add||a.give)} · ${fmtDate(a.iso)} แล้ว`,"good");
+      }catch(err){ toast(err.message,"bad"); }
+      clearApiReadCache(); try{ refreshApprovalBadge(); }catch(_){}
+      modalCloseHook=()=>softReload();
+      // Same place after the redraw, so several days can be decided in a row.
+      const box=host.closest(".m-body"), top=box?.scrollTop||0; await calRender(); if(box) box.scrollTop=top;
+    })();
+  });
   host.querySelectorAll("[data-cal-day]").forEach(b=>b.onclick=()=>{ const iso=b.dataset.calDay, d=by[iso];
     openAttendanceRecordDialog(d?{...d,name:emp.name,workedMinutes:d.status==="complete"?netWork(d.workedMinutes,s):0}:{employeeId:id,name:emp.name,date:iso,checkIn:"",checkOut:"",status:"incomplete"},back,back); });
 }

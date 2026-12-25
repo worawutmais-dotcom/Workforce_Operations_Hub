@@ -5726,14 +5726,14 @@ html:root:not([data-theme="dark"]) #app #page-rounds .pg-ask .pg-tip{color:#0b4b
 html:root #modal.employee-review-modal:has(.wt){width:min(980px,calc(100vw - 24px))!important;max-width:980px!important}
 .wt{display:grid;gap:4px;color:var(--ink)}
 .wt-head,.wt-line{display:flex;justify-content:space-between;align-items:center;gap:4px 16px}.wt-head>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
-.wt-line{flex-wrap:wrap;margin:2px 0 8px}
+.wt-line{flex-wrap:wrap;margin:0 0 4px}
 html:root #modal .wt-head h3{margin:0;font-size:18px;line-height:1.4;font-weight:600;color:var(--ink)}
 .wt-head p,.wt-rule,.wt-hint{margin:0;font-size:14px;line-height:1.5;color:var(--muted)}
 .wt-today{display:flex;gap:6px;font-size:14px}.wt-today b,.wt-rule b{font-weight:600}.wt-today span{color:var(--muted)}
 .wt-rule b{color:var(--ink)}
 .wt-month{display:flex;align-items:center;gap:4px}.wt-month b{min-width:92px;text-align:center;font-size:16px;font-weight:600}
 html:root #modal .wt-month .btn{min-width:36px;min-height:36px;padding:0;border-color:transparent;background:transparent;box-shadow:none;font-size:18px!important}
-.wt-sum{display:flex;flex-wrap:wrap;gap:2px 24px;margin:0 0 8px}
+.wt-sum{display:flex;flex-wrap:wrap;gap:2px 24px;margin:0 0 4px}
 .wt-sum div{display:flex;align-items:baseline;gap:6px}.wt-sum dt{font-size:14px;color:var(--muted)}.wt-sum dd{margin:0;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
 .wt-sum .is-check dd{color:#a34700}
 .wt-week,.wt-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
@@ -5770,6 +5770,16 @@ html:root #modal :is(.wt-day.is-full strong,.wt-hint .is-full){color:#0b7a3b!imp
 html:root #modal :is(.wt-day small.is-ot,.wt-sum .is-ot dd,.wt-hint .is-ot){color:#0b6bcb!important}
 html:root #modal .wt-day small.is-no{color:var(--muted)!important}
 html:root #modal .wt-hint b{font-weight:600}
+div.wt-day{position:relative}
+html:root #modal .wt-open{position:absolute;inset:0;min-height:0;padding:0;border:0;border-radius:0;background:transparent!important;box-shadow:none!important;cursor:pointer}
+html:root #modal .wt-open:focus-visible{outline:2px solid #006d60;outline-offset:-2px}
+html:root #modal .wt-day .wt-acts{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:3px;margin-top:2px;pointer-events:none}
+html:root #modal .wt-act{pointer-events:auto;min-height:24px;min-width:0;flex:none;padding:0 6px;border:1px solid #0b6bcb;border-radius:6px;background:var(--card);color:#0b6bcb;font-size:13px!important;font-weight:500;line-height:1.3;box-shadow:none!important;white-space:nowrap;cursor:pointer}
+html:root #modal .wt-act.is-yes{background:#0b6bcb;color:#fff!important}
+html:root #modal .wt-act.is-no{border-color:var(--line);color:var(--ink)}
+html:root #modal .wt-act:disabled{opacity:.55;cursor:default}
+html:root[data-theme="dark"] #modal .wt-act:not(.is-yes,.is-no){border-color:#7cb8ff;color:#7cb8ff}
+@media(max-width:700px){html:root #modal .wt-day .wt-acts{order:4;flex-basis:100%;padding:2px 0 6px 62px;gap:8px}html:root #modal .wt-act{min-height:40px;padding:0 14px;font-size:14px!important}}
 html:root[data-theme="dark"] #modal .wt-day small{color:#ffc07a!important}
 html:root[data-theme="dark"] #modal :is(.wt-day.is-full strong,.wt-hint .is-full){color:#5fd38d!important}
 html:root[data-theme="dark"] #modal :is(.wt-day small.is-ot,.wt-sum .is-ot dd,.wt-hint .is-ot){color:#7cb8ff!important}

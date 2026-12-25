@@ -1563,6 +1563,13 @@ function calDay(rec,s,id,today){
   if(net-full>=30) tags.push("เกิน "+hourMin(net-full));
   return {net,late,tags,full:!late&&outAt>=end};
 }
+// What can be decided for one calendar day, by the same limits as the timesheet:
+// approve what the clock times support, or give OT for time past the shift.
+function calOtActs(m,c,over){
+  const live=c.otReqs.filter(r=>r.status!=="rejected");
+  if(!c.otReqs.length&&over&&!c.noPay){ const give=otRoundMin(pmHM(c.d.checkOut)-pmHM(empShift(m.settings,m.e.id,c.iso).shift_end||"17:00"),m.settings.ot_rounding||"hour"); return give?[{add:give}]:[]; }
+  return live.filter(r=>r.status==="pending").map(r=>({req:r,give:otGive(m,r)}));
+}
 // One day's OT in the calendar, counted the way payroll counts it.
 function calOt(list,s){
   const sum=st=>otRoundMin(list.filter(r=>r.status===st).reduce((t,r)=>t+Number(r.requestedMinutes||0),0),s.ot_rounding||"hour");
@@ -1624,7 +1631,7 @@ async function calRender(){
   $("#calToday").innerHTML=thisMonth?`<span>วันนี้</span><b>${now?.checkOut?`${esc(now.checkIn||"—")}–${esc(now.checkOut)}`:now?.checkIn?`เข้า ${esc(now.checkIn)} · กำลังทำงาน`:"ยังไม่เข้างาน"}</b>`:"";
   if(inBtn) inBtn.hidden=!thisMonth||!!now?.checkIn;
   if(outBtn) outBtn.hidden=!thisMonth||!now?.checkIn||!!now?.checkOut;
-  let sum=0, came=0, late=0, check=0, otMin=0, cells="";
+  let sum=0, came=0, late=0, check=0, otMin=0, cells=""; const otActs=[];
   const names=["อา","จ","อ","พ","พฤ","ศ","ส"];
   for(let dn=1;dn<=lastD;dn++){
     const iso=`${start.slice(0,8)}${pad(dn)}`, dow=new Date(y,m,dn).getDay(), rec=by[iso], future=iso>today;
@@ -1638,14 +1645,34 @@ async function calRender(){
       if(missing) check++;
       cls=missing?"is-check":"is-off"; text=`<span>${outside(iso)?"—":work&&away?"ลา":missing?"ไม่มีเวลา":work?(future?"":"ยังไม่เข้างาน"):esc(offName[iso]||"วันหยุด")}</span>`;
     }
-    const ot=calOt((ots||[]).filter(r=>r.workDate===iso),s); otMin+=ot.approved;
-    if(ot.tags.length) tags=tags.filter(t=>!t.startsWith("เกิน "));
-    const tag=canEdit&&!future?"button":"div";
-    cells+=`<${tag} ${tag==="button"?`type="button" data-cal-day="${iso}" aria-label="แก้เวลา ${esc(fmtDate(iso))}"`:""} class="wt-day ${cls} ${iso===today?"is-today":""} ${future?"is-future":""}" ${dn===1?`style="grid-column-start:${(dow+6)%7+1}"`:""}><i><em>${names[dow]} </em>${dn}</i>${text}${tags.map(t=>`<small>${esc(t)}</small>`).join("")}${ot.tags.map(([c,t])=>`<small class="${c}">${esc(t)}</small>`).join("")}</${tag}>`;
+    const cell={iso,d:rec,noPay:!!outside(iso),dayOff:!workdays.includes(dow)||!!offName[iso],otReqs:(ots||[]).filter(r=>r.workDate===iso)};
+    const ot=calOt(cell.otReqs,s), over=tags.some(t=>t.startsWith("เกิน ")), day=esc(fmtDate(iso)); otMin+=ot.approved;
+    const acts=canEdit&&ots&&!future?calOtActs({settings:s,e:{id},cells:[cell]},cell,over):[]; acts.forEach(a=>{ a.iso=iso; a.key=otActs.push(a)-1; });
+    if(ot.tags.length||acts.length) tags=tags.filter(t=>!t.startsWith("เกิน "));
+    const actHtml=acts.map(a=>`<span class="wt-acts">${a.add?`<button type="button" class="wt-act" data-cal-ot="${a.key}" aria-label="ให้ OT ${hourMin(a.add)} ${day}">ให้ OT ${hourMin(a.add)}</button>`
+      :`${a.give?`<button type="button" class="wt-act is-yes" data-cal-ot="${a.key}" aria-label="อนุมัติ OT ${hourMin(a.give)} ${day}">อนุมัติ ${hourMin(a.give)}</button>`:""}<button type="button" class="wt-act is-no" data-cal-ot="${a.key}" data-no="1" aria-label="ไม่อนุมัติ OT ${day}" title="${a.give?"ไม่อนุมัติ":"เวลาออกจริงไม่ถึงเกณฑ์ OT หรือค่าจ้างยังไม่เริ่ม จึงอนุมัติไม่ได้"}">${a.give?"ไม่":"ไม่ให้ OT"}</button>`}</span>`).join("");
+    // The approve button already says the hours, unless the clock supports less.
+    if(acts.length===1&&acts[0].give&&acts[0].give>=otRoundMin(acts[0].req.requestedMinutes,s.ot_rounding||"hour")) ot.tags=ot.tags.filter(([,t])=>!t.startsWith("รอ OT"));
+    const tag=canEdit&&!future&&!acts.length?"button":"div";
+    cells+=`<${tag} ${tag==="button"?`type="button" data-cal-day="${iso}" aria-label="แก้เวลา ${day}"`:""} class="wt-day ${cls} ${iso===today?"is-today":""} ${future?"is-future":""}" ${dn===1?`style="grid-column-start:${(dow+6)%7+1}"`:""}><i><em>${names[dow]} </em>${dn}</i>${text}${tags.map(t=>`<small>${esc(t)}</small>`).join("")}${ot.tags.map(([c,t])=>`<small class="${c}">${esc(t)}</small>`).join("")}${acts.length?`<button type="button" class="wt-open" data-cal-day="${iso}" aria-label="แก้เวลา ${day}"></button>`:""}${actHtml}</${tag}>`;
   }
   host.innerHTML=`<dl class="wt-sum"><div><dt>ชั่วโมงทำงานรวม</dt><dd>${hourMin(sum)}</dd></div><div><dt>มาทำงาน</dt><dd>${came} วัน</dd></div><div><dt>มาสาย</dt><dd>${late} วัน</dd></div>${ots?`<div class="is-ot"><dt>OT อนุมัติแล้ว</dt><dd>${hourMin(otMin)}</dd></div>`:""}<div class="${check?"is-check":""}"><dt>ต้องตรวจ</dt><dd>${check} วัน</dd></div></dl>
     <div class="wt-week" aria-hidden="true">${["จ","อ","พ","พฤ","ศ","ส","อา"].map(d=>`<b>${d}</b>`).join("")}</div><div class="wt-grid">${cells}</div><p class="wt-hint">${canEdit?"กดวันที่เพื่อแก้เวลาเข้า–ออก · ":""}<b class="is-full">เขียว</b> มาครบ · <b class="is-ot">ฟ้า</b> OT ที่อนุมัติแล้ว</p>`;
   const month=_calMonth, back=()=>openAttendanceCalendar(id,month);
+  host.querySelectorAll("[data-cal-ot]").forEach(b=>b.onclick=()=>{ const a=otActs[+b.dataset.calOt], no=!!b.dataset.no, group=[...host.querySelectorAll("[data-cal-ot]")]; group.forEach(x=>x.disabled=true); b.setAttribute("aria-busy","true");
+    return (async()=>{
+      try{
+        if(a.add){ await api("admin_add_overtime",{employeeId:id,workDate:a.iso,requestedMinutes:a.add,reason:"เกินกะ · ผู้ดูแลให้ OT",reviewer:state.reviewer||"Admin"});
+          const q=(await pendingOtFor(id,a.iso,a.iso))[0]; if(q) await otDecide(q,true,a.add); }
+        else await otDecide(a.req,!no,a.give);
+        toast(no?"ไม่ให้ OT "+fmtDate(a.iso):`${a.add?"ให้":"อนุมัติ"} OT ${hourMin(a.add||a.give)} · ${fmtDate(a.iso)} แล้ว`,"good");
+      }catch(err){ toast(err.message,"bad"); }
+      clearApiReadCache(); try{ refreshApprovalBadge(); }catch(_){}
+      modalCloseHook=()=>softReload();
+      // Same place after the redraw, so several days can be decided in a row.
+      const box=host.closest(".m-body"), top=box?.scrollTop||0; await calRender(); if(box) box.scrollTop=top;
+    })();
+  });
   host.querySelectorAll("[data-cal-day]").forEach(b=>b.onclick=()=>{ const iso=b.dataset.calDay, d=by[iso];
     openAttendanceRecordDialog(d?{...d,name:emp.name,workedMinutes:d.status==="complete"?netWork(d.workedMinutes,s):0}:{employeeId:id,name:emp.name,date:iso,checkIn:"",checkOut:"",status:"incomplete"},back,back); });
 }
