@@ -16,13 +16,17 @@ const api = new Function('db', stripTypeScriptTypes(core) + '\nreturn {previewPa
 const days = ['2027-01-11', '2027-01-12', '2027-01-13', '2027-01-14', '2027-01-15'];
 const punch = (id, date, a, b) => [['check_in', a], ['check_out', b]].map(([event_type, t]) => ({ employee_id: id, validity: 'accepted', event_type, event_time: `${date}T${t}:00+07:00` }));
 const pay = (id) => ({ employee_id: id, pay_basis: 'daily', base_rate: 480, standard_hours: 8, ot_enabled: true, ot_multiplier: 1.5, effective_from: '2026-01-01' });
-const shop = [['workdays', '1,2,3,4,5'], ['shift_start', '08:30'], ['shift_end', '17:30'], ['shift_grace_min', '5'], ['sso_enabled', 'false'], ['ot_min_hourly', '0'], ['wht_enabled', 'false']].map(([key, value]) => ({ key, value }));
+const shop = [['workdays', '1,2,3,4,5'], ['shift_start', '08:30'], ['shift_end', '17:30'], ['shift_grace_min', '5'], ['sso_enabled', 'false'], ['ot_min_hourly', '0'], ['wht_enabled', 'false'], ['late_deduct_wage', 'true']].map(([key, value]) => ({ key, value }));
 const run = async (shift, ot = [], times = ['10:00', '20:00']) => {
   records = { employees: ['A', 'B'].map((employee_id) => ({ employee_id, status: 'active' })), payroll_rules: ['A', 'B'].map(pay), settings: [...shop, ...(shift ? [{ key: 'shift:A', value: JSON.stringify(shift) }] : [])],
     attendance_log: days.flatMap((d) => [...punch('A', d, ...times), ...punch('B', d, '10:00', '20:00')]), time_requests: ot };
   const r = await api.previewPayroll('2027-01-11', '2027-01-15');
   return { ...Object.fromEntries(r.lines.map((l) => [l.employeeId, l])), issues: r.reviewIssues };
 };
+// Default (customer 2026-12-25): lateness is counted and costs the bonus, never wages.
+{ const at = shop.findIndex((x) => x.key === 'late_deduct_wage'), [on] = shop.splice(at, 1);
+  const d = (await run(null)).A; assert.deepEqual([d.lateDays, d.lateMinutes, d.lateAbsenceDeduction, d.baseGross], [5, 425, 0, 2400]);
+  shop.push(on); }
 const own = [{ from: '2027-01-01', start: '10:00', end: '19:00' }];
 
 // 480 a day / 480 min = 1 baht a minute; in at 10:00 against 08:30 + 5 is 85 min late.

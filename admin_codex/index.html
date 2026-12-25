@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-OcOkp8OoA0UnIYQBP8KEHFWwkme0CgLtYaaEBPYzy/4=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-HDDc9MSM3heizx4hNQpNPG0enXh3XvBfklLhDxzqM1I=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -9185,7 +9185,7 @@ async function doPreview(){
       const readyCount=payrollRows.filter(r=>r.state==="ready").length;
       const missingRateCount=payrollRows.filter(r=>r.target==="payrules").length;
       const lateAbsenceHasDeduct=Number(data.totalLateAbsenceDeduction||0)>0;
-      const lateAbsenceNotice=Number(data.totalLateMinutes||0)>0?`<div class="notice" style="margin:0 0 12px;border-color:#f0d49a;background:#fff7ea"><div><b>กติกามาสาย:</b> มาสายเกินเวลาผ่อนผันรวม ${fmtInt(data.totalLateMinutes||0)} นาทีในงวดนี้${lateAbsenceHasDeduct?` · หักค่าแรงตามนาทีจริงรวม −${fmtBaht(data.totalLateAbsenceDeduction)}`:" · ไม่มีการหัก (กติกาไม่ครบกะคิดตามเวลาทำงานจริงอยู่แล้ว)"}<br><span style="font-size:11px;color:#58656c">หักเฉพาะนาทีที่มาสายจริง (เทียบสัดส่วนกับค่าจ้างต่อวัน) ไม่ใช่หักเต็มวัน — สอดคล้อง พ.ร.บ.คุ้มครองแรงงาน ม.76</span></div></div>`:"";
+      const lateAbsenceNotice=Number(data.totalLateMinutes||0)>0?`<div class="notice" style="margin:0 0 12px;border-color:#f0d49a;background:#fff7ea"><div><b>กติกามาสาย:</b> มาสายเกินเวลาผ่อนผันรวม ${fmtInt(data.totalLateMinutes||0)} นาทีในงวดนี้${lateAbsenceHasDeduct?` · หักค่าจ้างตามนาทีที่สายรวม −${fmtBaht(data.totalLateAbsenceDeduction)}`:" · ไม่หักค่าจ้าง ตัดที่เบี้ยขยันของเดือนนั้น"}<br><span class="sub">เปลี่ยนได้ที่ ตั้งค่า · เมื่อมาสาย</span></div></div>`:"";
       const cashPending=incompleteCount||pendingOtCount||missingRateCount;
       // Only a finished period with nothing left to check is money to transfer.
       const running=!lockedPeriod&&String(data.endDate||endDate)>=todayISO();
@@ -11832,7 +11832,7 @@ function settingsDialog(s){
     field("เวลาเข้างาน", `<input id="sShift" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(normaliseTime(s.shift_start,"09:00"))}">`),
     field("เวลาเลิกงาน", `<input id="sShiftEnd" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(normaliseTime(s.shift_end,"18:00"))}">`),
     field("ผ่อนผันสาย (นาที)", `<input id="sGrace" type="number" min="0" step="1" value="${esc(s.shift_grace_min||"5")}">`),
-    field("การมาสาย", `<div style="padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel,#f8f9fa);font-size:14px;color:#58656c">หักตามนาทีที่สายจริง</div>`, "มาสายเกินเวลาผ่อนผันข้างต้น จะหักค่าจ้างเฉพาะนาทีที่สายจริง (เทียบสัดส่วนค่าจ้างต่อวัน) ไม่ใช่เต็มวัน — สอดคล้อง ม.76 · ถ้าตั้ง “ไม่ครบกะ = ตัดค่าแรงตามสัดส่วน” ด้านล่าง ระบบจะคิดจากเวลาทำงานจริงแทน ไม่หักซ้ำ"),
+    field("เมื่อมาสาย", `<select id="sLate"><option value="false">ไม่หักค่าจ้าง ตัดที่เบี้ยขยัน</option><option value="true"${String(s.late_deduct_wage)==="true"?" selected":""}>หักค่าจ้างตามนาทีที่สาย และไม่ได้เบี้ยขยัน</option></select>`, "สายเกินเวลาผ่อนผันครั้งเดียว เดือนนั้นไม่ได้เบี้ยขยัน · รายชั่วโมงได้ค่าจ้างตามเวลาที่ทำจริงเหมือนเดิม"),
     field("พักเที่ยง (นาที)", `<input id="sLunch" type="number" min="0" step="5" value="${esc(s.lunch_break_min||"60")}">`),
     field("เริ่มคิด OT เมื่อเกิน (ชม.)", `<input id="sOtTh" type="number" min="1" max="24" step="0.5" value="${esc(s.ot_threshold_hours||"8")}">`),
     field("ปัดเศษ OT", `<select id="sOtRound"><option value="hour"${(s.ot_rounding||"hour")==="hour"?" selected":""}>นับเฉพาะชั่วโมงเต็ม (1:40 → 1:00)</option><option value="half"${s.ot_rounding==="half"?" selected":""}>ปัดลงทีละ 30 นาที (1:40 → 1:30)</option><option value="none"${s.ot_rounding==="none"?" selected":""}>ไม่ปัด (ตามนาทีจริง)</option></select>`, "ตอนคิดเงินใช้กติกานี้ด้วย เศษที่ไม่ครบไม่ได้ค่า OT"),
@@ -11858,7 +11858,7 @@ function settingsDialog(s){
     const workdays=[...body.querySelectorAll('#sWd input:checked')].map(c=>c.value);
     const ssoOn=$("#sSso",body).checked;
     const shortLabel={none:"ไม่ตัดค่าแรง",deduct_wage:"ตัดค่าแรงตามสัดส่วน",trim_ot:"ตัด OT ตามชั่วโมงที่ขาด"}[$("#sShort",body).value]||"—";
-    impact.firstElementChild.innerHTML=`<b>ผลกระทบก่อนบันทึก</b><br><span class="sub">มีผลกับพนักงานที่ใช้งาน ${fmtInt(active)} คน · วันทำงาน ${fmtInt(workdays.length)} วัน/สัปดาห์ · ประกันสังคม ${ssoOn?"เปิด":"ปิด"} · ไม่ครบกะ: ${esc(shortLabel)}<br>มาสายเกินเวลาผ่อนผัน = หักค่าจ้างเฉพาะนาทีที่สายจริง · การเปลี่ยนแปลงจะใช้ในการคำนวณใบลงเวลาครั้งถัดไป และไม่แก้สลิปที่ออกไปแล้ว</span>`;
+    impact.firstElementChild.innerHTML=`<b>ผลกระทบก่อนบันทึก</b><br><span class="sub">มีผลกับพนักงานที่ใช้งาน ${fmtInt(active)} คน · วันทำงาน ${fmtInt(workdays.length)} วัน/สัปดาห์ · ประกันสังคม ${ssoOn?"เปิด":"ปิด"} · ไม่ครบกะ: ${esc(shortLabel)}<br>มาสายเกินเวลาผ่อนผัน = ${$("#sLate",body).value==="true"?"หักค่าจ้างตามนาทีที่สาย และไม่ได้เบี้ยขยัน":"ไม่หักค่าจ้าง ตัดที่เบี้ยขยัน"}${$("#sShort",body).value==="deduct_wage"?" (แต่เวลาที่ขาดยังถูกตัดตามกติกาไม่ครบกะ)":""} · การเปลี่ยนแปลงจะใช้ในการคำนวณใบลงเวลาครั้งถัดไป และไม่แก้สลิปที่ออกไปแล้ว</span>`;
   };
   body.querySelectorAll("input,select").forEach(control=>control.addEventListener("change",updateImpact));
   updateImpact();
@@ -11870,7 +11870,7 @@ function settingsDialog(s){
         daily_weekly_pay:String($("#sDailyWeekly").checked), daily_pay_weekday:$("#sDailyWeekday").value,
         sso_enabled:$("#sSso").checked, sso_daily_enabled:$("#sSsoDaily").checked, sso_rate:$("#sSsoRate").value, sso_cap:$("#sSsoCap").value, sso_cap_auto:$("#sSsoCapAuto").checked, min_wage_daily:$("#sMinWage").value.trim(),
         quota_sick:$("#sQSick").value, quota_personal:$("#sQPer").value,
-        shift_start:$("#sShift").value, shift_end:$("#sShiftEnd").value, shift_grace_min:$("#sGrace").value, lunch_break_min:$("#sLunch").value, ot_threshold_hours:$("#sOtTh").value, ot_rounding:$("#sOtRound").value, ot_cutoff_day:$("#sOtCut").value, holiday_ot_enabled:$("#sHolOt").checked, payroll_shortfall_policy:$("#sShort").value,
+        shift_start:$("#sShift").value, shift_end:$("#sShiftEnd").value, shift_grace_min:$("#sGrace").value, lunch_break_min:$("#sLunch").value, ot_threshold_hours:$("#sOtTh").value, ot_rounding:$("#sOtRound").value, ot_cutoff_day:$("#sOtCut").value, holiday_ot_enabled:$("#sHolOt").checked, payroll_shortfall_policy:$("#sShort").value, late_deduct_wage:$("#sLate").value,
         remind_before_min:$("#sRemBef").value, remind_checkout_after_min:$("#sRemOut").value}});
       closeModal(); toast("บันทึกการตั้งค่าแล้ว","good"); renderOwner();
     }catch(err){ toast(err.message,"bad"); }
@@ -13852,6 +13852,7 @@ function prNote(l){
   if(Number(l.paidLeaveDays||0)) n.push("ลาได้ค่าจ้าง "+fmtInt(l.paidLeaveDays)+" วัน");
   if(Number(l.absentDays||0)) n.push("หักขาด "+fmtInt(l.absentDays)+" วันแล้ว");
   if(Number(l.lateAbsenceDeduction||0)) n.push("สาย "+fmtInt(l.lateMinutes)+" นาที หัก "+fmtBaht(l.lateAbsenceDeduction)+" แล้ว");
+  else if(Number(l.lateMinutes||0)) n.push("สาย "+fmtInt(l.lateMinutes)+" นาที ไม่หักค่าจ้าง");
   if(Number(l.sso||0)) n.push("ประกันสังคม "+fmtBaht(l.sso));
   if(Number(l.wht||0)) n.push("หัก ณ ที่จ่าย "+fmtBaht(l.wht));
   if(Number(l.advanceDeduction||0)) n.push("หักเงินเบิก "+fmtBaht(l.advanceDeduction));

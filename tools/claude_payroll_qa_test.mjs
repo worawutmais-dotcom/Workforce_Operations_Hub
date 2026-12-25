@@ -56,7 +56,7 @@ check("gap before first rate: 7,500 and 0 absences",()=>{ assert.equal(line(gap)
 // Absent 4 Jan → 500. Late 5 Jan in at 09:35 (grace 5 → 30 min) → 30 × 500/480 = 31.25.
 // OT 120 min on 6 Jan approved at ×1.5 → 2 h × 62.5 × 1.5 = 187.50.
 const jan=weekdays(2027,1).filter(d=>d!=="2027-01-04"&&d!=="2027-01-05");
-records={payroll_rules:[rule(15000,"2026-01-01")],employees:[{employee_id:"A",status:"active"}],settings:baseSettings,
+records={payroll_rules:[rule(15000,"2026-01-01")],employees:[{employee_id:"A",status:"active"}],settings:[...baseSettings,{key:"late_deduct_wage",value:"true"}],
   attendance_log:[...shifts("A",jan),...shifts("A",["2027-01-05"],"09:35","17:35")],
   time_requests:[{employee_id:"A",request_type:"overtime",status:"approved",work_date:"2027-01-06",requested_minutes:120}]};
 const ded=line(await previewPayroll("2027-01-01","2027-01-31"));

@@ -20,10 +20,12 @@ const recount = async (group, startDate, endDate, bonus) => {
     if (!mine.length) continue;
     const hourly = r.payBasis === 'hourly', monthly = r.payBasis === 'monthly', std = r.standardHours * 60;
     let pay = monthly ? r.baseRate : 0;
-    for (const d of mine) { pay += monthly ? 0 : hourly ? Math.min(std, M(d.checkOut) - M(d.checkIn)) / 60 * r.baseRate : r.baseRate; const late = Math.max(0, M(d.checkIn) - 520); if (!hourly) pay -= late * (monthly ? r.baseRate / 30 : r.baseRate) / std; }
+    for (const d of mine) { pay += monthly ? 0 : hourly ? Math.min(std, M(d.checkOut) - M(d.checkIn)) / 60 * r.baseRate : r.baseRate; }
+    // Company holidays on a workday are paid to daily staff who did not come in (not contractors).
+    if (r.payBasis === 'daily' && group === 'daily') pay += HOL.filter((d) => d >= startDate && d <= endDate && new Date(d).getUTCDay() && !mine.some((x) => x.date === d)).length * r.baseRate;
     if (monthly) for (let t = Date.parse(startDate); t <= Date.parse(endDate); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (new Date(t).getUTCDay() && !HOL.includes(d) && !days.some((x) => x.employeeId === e.id && x.date === d) && !leaves.some((v) => v.employeeId === e.id && v.startDate <= d && v.endDate >= d)) pay -= r.baseRate / 30; }
     pay = r2(pay);
-    const otPay = r2(ot.filter((q) => q.employeeId === e.id).reduce((t, q) => t + q.requestedMinutes / 60 * (r.otHourlyRate || (monthly ? r.baseRate / 30 : r.baseRate) / r.standardHours) * 1.5, 0));
+    const otPay = r2(ot.filter((q) => q.employeeId === e.id).reduce((t, q) => t + q.requestedMinutes / 60 * Math.max(100, (r.otHourlyRate || (monthly ? r.baseRate / 30 : r.baseRate) / r.standardHours) * 1.5), 0));
     const b = bonus[e.name] || 0, gross = pay + otPay + b, out = group === 'outsource';
     const cap = group === 'monthly' ? 875 : 875 * 7 / 31;
     const sso = out ? 0 : r2(Math.min(pay * 0.05, cap)), wht = out ? r2(gross * e.outsourceWhtRate / 100) : 0;

@@ -942,6 +942,9 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   // Company attendance policy: completed late arrivals are converted to an
   // absence-equivalent day using the owner-configured threshold. Keep this
   // server-side so APK and Admin cannot calculate it differently.
+  // Customer 2026-12-25: a late arrival costs the month's attendance bonus, not
+  // wages. Charging the late minutes too is opt-in (late_deduct_wage = "true").
+  const lateCharged = lc(settings.late_deduct_wage) === "true";
   const lateAbsenceThreshold = Math.min(31, Math.max(1, Math.floor(num(settings.late_absence_days) || 4)));
   Object.values(byDay).forEach((it: any) => {
     if (!it.inTs || !it.outTs || it.outTs <= it.inTs) { incompleteByEmp[it.employeeId] = (incompleteByEmp[it.employeeId] || 0) + 1; return; }
@@ -963,7 +966,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     }
     // The holiday is paid in full anyway, so coming in late must not cost money.
     const holidayWage = paidHoliday(it.employeeId, it.date, rule);
-    if (isLate && !holidayWage && basis !== "hourly" && shortfallPolicy !== "deduct_wage") {
+    if (lateCharged && isLate && !holidayWage && basis !== "hourly" && shortfallPolicy !== "deduct_wage") {
       const minutesLate = checkInMinute - lateFrom;
       lateDeductions.set(it.employeeId,(lateDeductions.get(it.employeeId)||0)+minutesLate*(basis==="monthly"?monthlyDaily(rule):rate)/std);
     }
@@ -992,7 +995,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
       line.shortfallDeduction += ded;
     }
   });
-  // Late arrivals beyond the daily grace are charged by the ACTUAL minutes
+  // When late_deduct_wage is on, late arrivals beyond the daily grace are charged by the ACTUAL minutes
   // missed, prorated against the standard shift — never as a whole absent day.
   // Deducting more than the unworked time (the old "N lates = 1 absent day"
   // rule) risks Labour Protection Act s.76. When the shortfall policy already
@@ -1678,6 +1681,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (Object.prototype.hasOwnProperty.call(inc, "payroll_shortfall_policy") &&
       !["none", "deduct_wage", "trim_ot"].includes(lc(inc.payroll_shortfall_policy)))
       return reply(false, "กติกาเวลาทำงานไม่ครบไม่ถูกต้อง");
+    if (Object.prototype.hasOwnProperty.call(inc, "late_deduct_wage") && !["true", "false"].includes(String(inc.late_deduct_wage)))
+      return reply(false, "กติกามาสายไม่ถูกต้อง");
     if (Object.prototype.hasOwnProperty.call(inc, "late_absence_days")) {
       const n = Number(inc.late_absence_days);
       if (!Number.isInteger(n) || n < 1 || n > 31) return reply(false, "จำนวนวันมาสายสะสมต้องเป็นจำนวนเต็ม 1–31 วัน");
