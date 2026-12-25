@@ -6281,9 +6281,9 @@ function slipTransfers(p,draft,money,dateTh){
 const round2=n=>Math.round((Number(n)||0)*100)/100;
 // Shared by payslips and every contractor bill (owner 2026-12-25).
 const PAY_DOC_BLUE=`/* Pale blue document (owner 2026-12-25): the colour runs to the paper edge. */
-      .sheet{background:#dbeaf8}.meta,.paysum,.paysum>div,td{border-color:#b9d3ea}.note{background:rgba(255,255,255,.55);border-left-color:#173a63;color:#46545c}.issuer-logo{mix-blend-mode:multiply}
+      .sheet{background:#dbeaf8}.meta,.paysum,.paysum>div,td{border-color:#b9d3ea}.note{background:none;border:1px solid #b9d3ea;border-left:3px solid #173a63;color:#46545c}.issuer-logo{mix-blend-mode:multiply;filter:brightness(1.03)}
       .meta .k,.paysum span,.document-id,.doc-title .sub,.doc-title .no{color:#4f5b61}.totals .grand{color:#173a63}
-      @page{margin:0}@media print{.totals div{padding:4px}.totals .grand{padding:8px 4px 2px}.meta{margin-top:14px}table{margin-top:16px}.foot{margin-top:28px}.sign .line{margin-top:40px}.sheet{padding:12mm;min-height:296mm;-webkit-box-decoration-break:clone;box-decoration-break:clone}}`;
+      @page{margin:0}@media print{html,body{background:#dbeaf8;print-color-adjust:exact;-webkit-print-color-adjust:exact}.totals div{padding:4px}.totals .grand{padding:8px 4px 2px}.meta{margin-top:14px}table{margin-top:16px}.foot{margin-top:28px}.sign .line{margin-top:40px}.sheet{padding:12mm;min-height:296mm;-webkit-box-decoration-break:clone;box-decoration-break:clone}}`;
 async function printPayslip(l, period, isInternal=false, issuerSnapshot=null, asHtml=false){
   if(!l){ toast("ไม่พบข้อมูลพนักงาน","bad"); return; }
   // Payroll preview may be opened directly after login, before the people
@@ -6388,7 +6388,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null, as
         ${dedItems.map(i=>`<div class="ded"><span>${esc(i.label||"รายการหัก")}</span><span>-${money(i.amount)}</span></div>`).join("")}${otherRest>0?`<div class="ded"><span>รายการหักอื่น</span><span>-${money(otherRest)}</span></div>`:""}
         <div class="grand"><span>เงินได้สุทธิ</span><span>฿${money(net)}</span></div>
       </div></div>
-      ${ytd?`<div class="paysum" style="margin-top:20px;grid-template-columns:repeat(2,1fr)"><div><span>รายได้สะสมทั้งปี ${esc(String(Number(payYear)+543))} (${fmtInt(ytd.periods)} งวด)</span><b>฿${money(ytd.gross)}</b></div>${outsourceDoc?"":`<div><span>เงินสมทบประกันสังคมสะสม ${esc(String(Number(payYear)+543))}</span><b>฿${money(ytd.sso)}</b></div>`}</div>`:""}
+      ${ytd?`<div class="paysum" style="margin-top:20px;grid-template-columns:repeat(${outsourceDoc?1:2},1fr)"><div><span>รายได้สะสมทั้งปี ${esc(String(Number(payYear)+543))} (${fmtInt(ytd.periods)} งวด)</span><b>฿${money(ytd.gross)}</b></div>${outsourceDoc?"":`<div><span>เงินสมทบประกันสังคมสะสม ${esc(String(Number(payYear)+543))}</span><b>฿${money(ytd.sso)}</b></div>`}</div>`:""}
       <div class="note">${isInternal?"เอกสารแสดงรายละเอียดค่าจ้างตามข้อมูลที่บันทึกในระบบ ณ วันที่จัดทำ":`${period.paymentReference?"อ้างอิงการจ่ายเงิน: "+esc(period.paymentReference)+" · ":""}เอกสารฉบับนี้แสดงรายละเอียดรายได้ รายการหัก และยอดเงินสุทธิประจำงวด`}</div>
       <div class="foot">
         <div class="recipient">ลงชื่อผู้รับเงิน</div>
@@ -6596,6 +6596,7 @@ async function printOutsourceBill(b){
       @page{size:A4;margin:12mm}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;min-height:0;padding:0}.toolbar{display:none}}
       .sheet,.sheet *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
       ${PAY_DOC_BLUE}
+      @media print{.foot{margin-top:72px}}
     </style></head><body>
     <div class="toolbar"><button class="pbtn">พิมพ์ / บันทึก PDF</button></div>
     <div class="sheet">${isVoid?'<div class="void">ยกเลิก</div>':""}

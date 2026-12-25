@@ -105,4 +105,5 @@ console.log('OWNER_EASY_STEPS=PASS', n);
   check.equal(src.split('${PAY_DOC_BLUE}').length, 3, 'slip and contractor bill share it');
   check.match(slip, /th\{background:#173a63/);
   check.match(slip, /print-color-adjust:exact/);
+  check.doesNotMatch(src.slice(src.indexOf('PAY_DOC_BLUE=`'), src.indexOf('async function printPayslip(')), /background:(#fff|rgba\(255)/, 'no white boxes');
 }
