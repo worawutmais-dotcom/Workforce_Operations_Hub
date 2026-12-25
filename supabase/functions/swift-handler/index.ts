@@ -108,7 +108,7 @@ const REALTIME_MUTATIONS = new Set([
   "admin_record_attendance", "admin_record_attendance_correction", "admin_void_attendance_day", "admin_set_attendance_time",
   "admin_review_leave", "admin_review_time_request", "admin_add_overtime", "admin_upsert_pay_rule",
   "admin_save_payroll_draft", "admin_delete_payroll_adjustment", "admin_update_payroll_adjustment", "admin_create_payroll_adjustment", "admin_save_recurring_item", "admin_delete_recurring_item", "admin_save_outsource_bill", "admin_delete_outsource_draft", "admin_mark_outsource_bill_paid", "admin_void_outsource_bill", "admin_lock_payroll", "admin_unlock_payroll", "admin_mark_payroll_paid", "admin_create_invoice",
-  "admin_update_invoice_status", "admin_submit_advance", "admin_decide_advance", "admin_mark_advance_paid", "admin_save_site",
+  "admin_update_invoice_status", "admin_submit_advance", "admin_decide_advance", "admin_mark_advance_paid", "admin_save_pay_account", "admin_save_site",
   "admin_upsert_admin_user", "admin_delete_admin_user", "employee_submit_identity", "attendance",
   "leave_request", "time_request", "employee_submit_advance", "employee_request_password_reset",
 ]);
@@ -204,6 +204,7 @@ const OPS = ["owner", "manager", "operations"];
 // Editing or deleting request records is for admin accounts only.
 const ADMIN_EDIT = ["owner", "manager"];
 const FIN = ["owner", "manager", "finance"];
+const PAY_BANKS = ["พร้อมเพย์", "กสิกรไทย", "ไทยพาณิชย์", "กรุงเทพ", "กรุงไทย", "กรุงศรีอยุธยา", "ทหารไทยธนชาต", "ออมสิน", "ธ.ก.ส.", "ยูโอบี", "ซีไอเอ็มบี ไทย", "แลนด์ แอนด์ เฮ้าส์", "เกียรตินาคินภัทร", "ทิสโก้", "อาคารสงเคราะห์", "อิสลามแห่งประเทศไทย"];
 // Retain evidence only for money, approval, configuration and attendance-override
 // decisions. We do not retain page views or ordinary clicks, keeping the database
 // small while preserving enough history to investigate a payroll result. Admin
@@ -220,7 +221,7 @@ const FINANCIAL_AUDIT_ACTIONS = new Set(["employee_resignation_set", "employee_r
   "advance_rule_override", "advance_skip_set", "advance_skip_cleared", "advance_cash_repaid",
   "payroll_adjustment_created", "payroll_adjustment_deleted", "payroll_adjustment_edited", "error_log_cleared", "recurring_item_saved", "recurring_item_deleted",
   "outsource_bill_issued", "outsource_bill_paid", "outsource_bill_void",
-  "leave_added",
+  "leave_added", "pay_account_saved", "pay_account_deleted",
 ]);
 function outsourceBillOut(r: any) {
   return { billId: r.bill_id, billNo: r.bill_no || "", status: r.status, payeeId: r.payee_id, payeeName: r.payee_name, taxId: r.payee_tax_id || "", address: r.payee_address || "",
@@ -2733,11 +2734,15 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       if (!p.override || !overrideReason) return reply(false, block.reason + " · เจ้าของข้ามได้โดยระบุเหตุผล", { blocked: true, canOverride: true });
     }
     const id = "ADV-" + crypto.randomUUID();
-    const { error } = await db.from("advances").insert({ advance_id: id, employee_id: employeeId, amount, installments, reason, request_date: todayISO(), status: "pending", created_at: nowISO() });
+    const { error } = await db.from("advances").insert({ advance_id: id, employee_id: employeeId, amount, installments, reason, request_date: todayISO(), status: "pending", created_at: nowISO(),
+      // Owner or manager already handed the money over: one row, one write, so it
+      // can never stop half way between approved and paid (owner 2026-12-25).
+      ...(p.payNow === true ? { status: "paid", reviewer: a.display_name, decided_at: nowISO(), paid_at: nowISO() } : {}) });
     if (error) return reply(false, error.message);
     await audit(a.display_name, "advance_submitted", id, employeeId);
+    if (p.payNow === true) { await audit(a.display_name, "advance_approved", id, employeeId); await audit(a.display_name, "advance_paid", id, `${employeeId} · ${amount} บาท`); }
     if (block.blocked) await audit(a.display_name, "advance_rule_override", id, `${employeeId} · ${block.reason} · เหตุผล: ${overrideReason}`);
-    return reply(true, "ส่งคำขอแล้ว", { advanceId: id });
+    return reply(true, p.payNow === true ? "บันทึกว่าจ่ายเงินเบิกแล้ว" : "ส่งคำขอแล้ว", { advanceId: id, status: p.payNow === true ? "paid" : "pending" });
   },
   async admin_list_advances(p) {
     await verify(p.adminToken, OPS);
@@ -2864,9 +2869,45 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   async admin_mark_advance_paid(p) {
     const a = await verify(p.adminToken, OPS);
     const id = String(p.advanceId || "");
-    const { data } = await db.from("advances").update({ status: "paid", paid_at: nowISO() }).eq("advance_id", id).eq("status", "approved").select();
-    if (!data || !data.length) return reply(false, "ต้องเป็นคำขอที่อนุมัติแล้วเท่านั้น");
+    // approve: true = the request is still pending; approve and pay in one write.
+    const approve = p.approve === true;
+    const { data } = await db.from("advances").update({ status: "paid", paid_at: nowISO(), ...(approve ? { reviewer: a.display_name, decided_at: nowISO() } : {}) })
+      .eq("advance_id", id).eq("status", approve ? "pending" : "approved").select();
+    if (!data || !data.length) return reply(false, approve ? "ไม่พบคำขอที่รออนุมัติ" : "ต้องเป็นคำขอที่อนุมัติแล้วเท่านั้น");
+    if (approve) await audit(a.display_name, "advance_approved", id, "");
     audit(a.display_name, "advance_paid", id, ""); return reply(true, "บันทึกการจ่ายเงินแล้ว");
+  },
+
+  // ---------- where each person's pay is transferred ----------
+  async admin_pay_accounts(p) {
+    await verify(p.adminToken, FIN);
+    const { data, error } = await db.from("employee_pay_accounts").select("employee_id,bank,account_no");
+    if (error) return reply(false, "ฐานข้อมูลยังไม่ได้อัปเดตเรื่องเลขบัญชี แจ้งผู้ดูแลระบบ");
+    return reply(true, "ok", { accounts: Object.fromEntries((data || []).map((r: any) => [r.employee_id, { bank: r.bank, accountNo: r.account_no }])) });
+  },
+  // An empty number removes the account. The log keeps the last four digits only.
+  async admin_save_pay_account(p) {
+    const a = await verify(p.adminToken, ["owner", "manager"]);
+    const id = String(p.employeeId || "").trim().toUpperCase(), bank = String(p.bank || "").trim();
+    const no = String(p.accountNo || "").replace(/[\s-]/g, "");
+    const { data: emp } = await db.from("employees").select("employee_id").eq("employee_id", id).maybeSingle();
+    if (!emp) return reply(false, "ไม่พบพนักงาน");
+    const { data: old, error: readError } = await db.from("employee_pay_accounts").select("bank,account_no").eq("employee_id", id).maybeSingle();
+    if (readError) return reply(false, "ฐานข้อมูลยังไม่ได้อัปเดตเรื่องเลขบัญชี แจ้งผู้ดูแลระบบ");
+    const mask = (b: string, n: string) => `${b} ••••${n.slice(-4)}`;
+    if (!no) {
+      const { error } = await db.from("employee_pay_accounts").delete().eq("employee_id", id);
+      if (error) return reply(false, error.message);
+      if (old) await audit(a.display_name, "pay_account_deleted", id, mask(old.bank, old.account_no));
+      return reply(true, "ลบเลขบัญชีแล้ว");
+    }
+    if (!PAY_BANKS.includes(bank)) return reply(false, "เลือกธนาคาร");
+    if (bank === "พร้อมเพย์" ? !/^(0\d{9}|\d{13})$/.test(no) : !/^\d{10,15}$/.test(no))
+      return reply(false, bank === "พร้อมเพย์" ? "พร้อมเพย์ต้องเป็นเบอร์โทร 10 หลัก หรือเลขบัตรประชาชน 13 หลัก" : "เลขบัญชีต้องเป็นตัวเลข 10–15 หลัก");
+    const { error } = await db.from("employee_pay_accounts").upsert({ employee_id: id, bank, account_no: no, updated_by: a.display_name, updated_at: nowISO() }, { onConflict: "employee_id" });
+    if (error) return reply(false, error.message);
+    if (!old || old.bank !== bank || old.account_no !== no) await audit(a.display_name, "pay_account_saved", id, (old ? mask(old.bank, old.account_no) + " → " : "") + mask(bank, no));
+    return reply(true, "บันทึกเลขบัญชีแล้ว");
   },
 
   async admin_list_sites(p) {

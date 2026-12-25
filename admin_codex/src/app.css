@@ -5876,3 +5876,33 @@ html:root[data-theme="dark"] #page-owner .pm-pct:not(.watch,.bad){background:#26
 html:root #page-payroll .payroll-cash-hero.is-pending{background:#1f2a30}
 html:root:not([data-theme="dark"]) #page-payroll .payroll-metric:not(.is-net):not(#_):not(#_) b{color:var(--ink)!important}
 html:root:not([data-theme="dark"]) #page-payroll .payroll-readiness-desk.is-blocked .payroll-readiness-copy>span{color:#985700!important}
+/* Owner review 2026-12-25: folded rules, pay accounts, phone lists */
+.rule-note{margin:0 0 14px}.rule-note summary{cursor:pointer;color:var(--muted);font-weight:600;padding:6px 0;min-height:32px}.rule-note[open] summary{margin-bottom:6px}.rule-note .notice+.notice{margin-top:8px}
+.clock-now{display:flex;gap:8px;align-items:center}.clock-now input{flex:1;min-width:0}.clock-now .btn{flex:none}.clock-now .btn[hidden]{display:none!important}
+.pr-acc{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin-top:4px;font-size:14px;color:var(--muted)}.pr-acc.is-none{color:#985700}
+.pr-copy{border:1px solid var(--line);background:transparent;border-radius:6px;padding:4px 10px;min-height:32px;font:inherit;color:var(--ink);cursor:pointer;user-select:text}.pr-copy b{font-variant-numeric:tabular-nums}.pr-copy em{font-style:normal;color:#4e7d1e;font-weight:600;margin-left:4px}
+:root[data-theme="dark"] .pr-copy em{color:#a6d377}:root[data-theme="dark"] .pr-acc.is-none{color:#f3c27a}
+.pm-jump{display:none}
+@media(max-width:700px){
+  .pm-jump{display:grid;gap:4px;margin:0 0 10px;font-weight:600}.pm-jump select{min-height:44px;width:100%}
+  html:root #app #page-owner #pmDetail .pm-ts-table .pm-ts-row td{background:transparent!important}
+  html:root #app #page-people #pList .employee-table{display:block;min-width:0!important}
+  html:root #app #page-people #pList .employee-table thead{display:none}
+  html:root #app #page-people #pList .employee-table tbody{display:block}
+  html:root #app #page-people #pList .employee-table tr.p-emp{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;border-bottom:1px solid var(--line)}
+  html:root #app #page-people #pList .employee-table td{display:block;border:0!important;background:transparent!important}
+  html:root #app #page-people #pList .employee-table td:is(:nth-child(2),:nth-child(4),:nth-child(5)){display:none}
+  html:root #app #page-dashboard .bento-hero-top .cc-eyebrow{display:block}
+}
+/* Phone: a transfer row is tick, name with account, amount */
+@media(max-width:700px){
+  html:root #page-rounds .pr-table:has(.pr-tick){display:block;min-width:0!important}
+  html:root #page-rounds .pr-table:has(.pr-tick) :is(thead,tbody){display:block}
+  html:root #page-rounds .pr-table:has(.pr-tick) tr{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:start}
+  html:root #page-rounds .pr-table:has(.pr-tick) :is(th,td){display:block;width:auto!important;border:0!important}
+  html:root #page-rounds .pr-table:has(.pr-tick) tbody tr{border-bottom:1px solid var(--line)}
+  html:root #page-rounds .pr-table:has(.pr-tick) tr>td{background:transparent!important}
+  html:root:not([data-theme="dark"]) #page-rounds .pr-table:has(.pr-tick) thead tr{background:#4e7d1e}
+  .pr-copy{text-align:left}.pr-copy em{white-space:nowrap}
+  html:root #page-rounds .pr-table:has(.pr-tick) :is(th,td):nth-child(3){display:none}
+}

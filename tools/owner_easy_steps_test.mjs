@@ -1,0 +1,55 @@
+// Owner review 2026-12-25: forgotten check-outs, pay accounts, one-step advance,
+// clock for any day. Runs the real functions cut out of app.js.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const app = fs.readFileSync('admin_codex/src/app.js', 'utf8').replace(/\r\n/g, '\n');
+const fn = fs.readFileSync('supabase/functions/swift-handler/index.ts', 'utf8');
+const sql = fs.readFileSync('supabase/migrations/20261225120000_employee_pay_accounts.sql', 'utf8');
+const cut = (from, to) => { const i = app.indexOf(from); assert.ok(i >= 0, from); return app.slice(i, app.indexOf(to, i) + to.length); };
+
+// setDayTimes: check-out stays after check-in at every single step.
+const steps = [];
+const pmHM = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+let day;
+const api = async (_a, p) => {
+  const key = p.eventType === 'check_in' ? 'checkIn' : 'checkOut';
+  assert.equal(p.expectedTime, day[key], 'sends the time it replaces');
+  day[key] = p.time; steps.push(p);
+  if (day.checkIn && day.checkOut) assert.ok(day.checkOut > day.checkIn, JSON.stringify(day));
+};
+const setDayTimes = new Function('api', 'pmHM', cut('async function setDayTimes', '\n}') + ';return setDayTimes')(api, pmHM);
+const T = ['', '08:00', '09:00', '12:00', '17:00', '20:00'];
+let n = 0;
+for (const a of T) for (const b of T) for (const c of T) for (const d of T) {
+  if ((a && b && b <= a) || !c || (d && d <= c) || (b && !d) || (b && !a)) continue;
+  day = { checkIn: a, checkOut: b };
+  await setDayTimes('PPP-0001', '2026-12-22', { ...day }, { checkIn: c, checkOut: d }, 'x');
+  assert.deepEqual(day, { checkIn: c, checkOut: d }); n++;
+}
+assert.ok(n > 50);
+
+// Account rules on the screen match the server.
+const err = new Function(cut('function payAccountError', '\n') + ';return payAccountError')();
+assert.equal(err('กสิกรไทย', '1234567890'), ''); assert.ok(err('กสิกรไทย', '123')); assert.ok(err('', '1234567890'));
+assert.equal(err('พร้อมเพย์', '0812345678'), ''); assert.ok(err('พร้อมเพย์', '1812345678')); assert.equal(err('พร้อมเพย์', ''), '');
+const banks = (s) => s.match(/const PAY_BANKS ?= ?(\[[^\]]*\])/)[1].replace(/\s*,\s*/g, ',');
+assert.equal(banks(app), banks(fn));
+
+// Who may read and change accounts; the log never holds the full number.
+const read = fn.slice(fn.indexOf('async admin_pay_accounts'), fn.indexOf('async admin_save_pay_account'));
+const save = fn.slice(fn.indexOf('async admin_save_pay_account'), fn.indexOf('async admin_list_sites'));
+assert.match(read, /verify\(p\.adminToken, FIN\)/);
+assert.match(save, /verify\(p\.adminToken, \["owner", "manager"\]\)/);
+assert.match(save, /n\.slice\(-4\)/);
+for (const line of save.split('\n').filter((x) => x.includes('audit('))) assert.match(line, /mask\(/);
+assert.doesNotMatch(fn.slice(fn.indexOf('async admin_list_employees'), fn.indexOf('async admin_upsert_employee')), /account_no|pay_accounts/);
+assert.match(sql, /enable row level security/); assert.match(sql, /revoke all on table public\.employee_pay_accounts from public, anon, authenticated/);
+
+// Paying at once is one write, and only from the state the button was shown for.
+assert.match(fn, /p\.payNow === true \? \{ status: "paid"/);
+assert.match(fn, /\.eq\("status", approve \? "pending" : "approved"\)/);
+
+// Earlier days are checked, and an unfinished period is never called money to transfer.
+assert.match(app, /startDate:prAdd\(todayISO\(\),-35\)/);
+assert.ok(!app.includes('ยอดต้องโอนให้พนักงานงวดนี้'));
+console.log('OWNER_EASY_STEPS=PASS', n);
