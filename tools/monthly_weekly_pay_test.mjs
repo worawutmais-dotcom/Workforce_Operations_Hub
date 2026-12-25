@@ -98,4 +98,29 @@ assert.deepEqual(await dailyWeek({ came: ['2026-12-10'] }), [3000, 0, 0]);
 assert.deepEqual(await dailyWeek({ hol: ['2026-12-13'] }), [3000, 0, 0]);
 assert.deepEqual(await dailyWeek({ last: '2026-12-09' }), [1500, 0, 0]);
 assert.deepEqual(await dailyWeek({ type: 'outsource' }), [2500, 0, 0]);
+
+// One person's slips (owner 2026-12-25): any cut of the month adds up to the
+// month, no day is counted twice, and the group's run leaves that person out.
+{
+  today = '2027-01-05';
+  const span = (a, b) => ['2026-12-' + String(a).padStart(2, '0'), '2026-12-' + String(b).padStart(2, '0')];
+  const only = async (a, b) => (await api.previewPayroll(...span(a, b), [], {}, 'all', [], { only: 'A' })).lines[0];
+  for (const salary of [18000, 87654]) for (const cuts of [[6, 13, 20, 31], [1, 11, 22, 31], [31, 24, 9]]) {
+    setup({ until: '2026-12-31', plan: '', salary });
+    const whole = await only(1, 31), periods = records.payroll_periods, rows = records.payroll_lines, got = [];
+    const asc = [...cuts].sort((x, y) => x - y), order = cuts.map((to) => [(asc[asc.indexOf(to) - 1] || 0) + 1, to]);
+    for (const [a, b] of order) {
+      const l = await only(a, b); got.push(l);
+      const [x, y] = span(a, b), id = 'PAY1-A-' + (x + '-' + y).replace(/(\d{4})-(\d\d)-(\d\d)/g, '$1$2$3');
+      periods.push({ payroll_id: id, start_date: x, end_date: y, status: 'locked', pay_group: 'one' });
+      rows.push({ payroll_id: id, employee_id: 'A', base_gross: l.baseGross, gross_pay: l.grossPay, sso: l.sso, wht: l.wht, net_pay: l.netPay });
+    }
+    for (const k of ['baseGross', 'grossPay', 'sso', 'wht', 'netPay']) assert.equal(Math.round(got.reduce((t, l) => t + (l[k] || 0), 0) * 100) / 100, whole[k], salary + ' ' + cuts + ' ' + k);
+  }
+  records.payroll_periods.splice(1);
+  const round = await api.previewPayroll(...span(1, 31), [], {}, 'all', [], { forRun: true });
+  assert.equal(round.lines.length, 0, 'not in the round once paid apart');
+  assert.deepEqual(round.apartLeft, [{ employeeId: 'A', spans: [{ start: '2026-12-01', end: '2026-12-24' }] }], 'and the days still open are named');
+}
+
 console.log('daily holiday pay tests passed');

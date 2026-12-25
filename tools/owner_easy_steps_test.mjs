@@ -115,16 +115,18 @@ console.log('OWNER_EASY_STEPS=PASS', n);
   const src = readFileSync('admin_codex/src/app.js', 'utf8').replaceAll('\r\n', '\n');
   const part = (a) => { const i = src.indexOf(a); check.ok(i > 0, a); return src.slice(i, src.indexOf('\n}\n', i)); };
   for (const fn of ['function openAttendanceCalendar(', 'function pmRenderDetail(']) check.match(part(fn), /personDocButtons\(/, fn);
-  check.doesNotMatch(part('async function personSlipMenu('), /admin_lock_payroll/, 'a slip is never issued here for a round nobody checked');
+  // Owner 2026-12-25: the real slip for the chosen dates, never a preview.
+  const dialog = part('async function personSlipDialog(');
+  check.doesNotMatch(src.slice(src.indexOf('function personDocButtons('), src.indexOf('async function calendarQuickClock(')), /ตัวอย่าง|draft:true/, 'no preview here');
+  check.match(dialog, /admin_lock_payroll",\{startDate:span\.start,endDate:span\.end,employeeId:id,token:line\.reviewToken\}/, 'issues exactly the amount on screen');
+  check.match(dialog, /go\.hidden=!line\|\|!!open\.length\|\|!prMathOk\(line\)/, 'open questions block the button');
+  check.match(part('async function printTimesheet('), /\.sheet\{[^}]*background:#dbeaf8/);
+  check.doesNotMatch(part('async function printTimesheet('), /#4e7d1e|background:#fff|#f7f9fb|#f6f7f8/i, 'timesheet uses the payslip colours');
   check.match(part('async function printTimesheet('), /netWork\(d\.workedMinutes,hours\)/, 'printed hours leave the break out');
-  const rounds = new Function('api', 'prSettings', 'loadPayWeeklySetting', 'todayISO', 'prOutside', 'isOutsourceEmp', '_payWeeklyOn', 'payGroupsOn', 'prPeriods', 'prKey',
-    part('async function personRounds(') + '\n}\nreturn personRounds');
-  const weeks = [['2026-11-30', '2026-12-06'], ['2026-12-07', '2026-12-13'], ['2026-12-14', '2026-12-20'], ['2026-12-21', '2026-12-27'], ['2026-12-28', '2027-01-03']].map(([start, end]) => ({ start, end }));
-  const api = async (a, p) => a === 'admin_list_payrolls' ? { periods: [{ payrollId: 'W1', payGroup: 'daily', status: 'locked', startDate: '2026-11-30', endDate: '2026-12-06' }] }
-    : a === 'admin_get_payroll' ? { payrollId: p.payrollId, lines: [{ employeeId: 'A' }] } : { rules: [{ employeeId: 'A', payBasis: 'daily' }, { employeeId: 'B', payBasis: 'daily' }] };
-  const key = (r) => r.group + '|' + r.start + '|' + r.end;
-  const list = rounds(api, async () => ({}), async () => {}, () => '2026-12-25', () => ({ 'daily|2026-12-07|2026-12-13': '2026-12-08' }), () => false, true, () => true, (g) => { check.equal(g, 'daily'); return weeks; }, key);
-  const states = async (id) => (await list(id, { start: '2026-12-01', end: '2026-12-31' })).map((r) => r.start.slice(5) + ' ' + r.state);
-  check.deepEqual(await states('A'), ['12-21 early', '12-14 check', '12-07 hidden', '11-30 issued']);
-  check.deepEqual(await states('B'), ['12-21 early', '12-14 check', '12-07 hidden'], 'someone without a line in an issued round has no slip there');
+  const f = new Function('prAdd', part('function slipWeeks(') + '\n}\n' + part('function slipFree(') + '\n}\nreturn {slipWeeks,slipFree}')((iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10));
+  const dec = { start: '2026-12-01', end: '2026-12-31' }, paid = [{ start: '2026-12-07', end: '2026-12-13' }], show = (l) => l.map((w) => w.free ? w.free.start.slice(5) + '..' + w.free.end.slice(5) : '-');
+  check.deepEqual(show(f.slipWeeks(dec, false, paid, '2026-12-24')), ['12-01..12-06', '-', '12-14..12-20', '12-21..12-24', '-'], 'salaried weeks stay inside the month, paid and future weeks are off');
+  check.deepEqual(show(f.slipWeeks(dec, true, [], '2027-01-04')), ['11-30..12-06', '12-07..12-13', '12-14..12-20', '12-21..12-27', '12-28..01-03'], 'weekly staff keep full weeks');
+  check.deepEqual(f.slipFree('2026-12-01', '2026-12-24', paid), { start: '2026-12-01', end: '2026-12-06' });
+  check.equal(f.slipFree('2026-12-08', '2026-12-10', paid), null);
 }

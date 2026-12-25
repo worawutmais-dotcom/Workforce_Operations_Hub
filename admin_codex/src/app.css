@@ -5963,3 +5963,17 @@ html:root:not([data-theme="dark"]) #app #page-rounds .pp-looks p{color:#5b3b00!i
 #page-rounds .pp-back .btn.sub{background:#f2f7ea!important;border:1.5px solid #4e7d1e!important;color:#2f5410!important}
 :root[data-theme="dark"] #page-rounds .pp-back .btn.sub{background:#1d292f!important;border-color:#8dc63f!important;color:#c0daa7!important}
 @media(max-width:700px){html:root #page-owner .pm-detail-head>div:nth-child(2){min-width:150px}html:root #page-owner .pm-detail-head .person-doc{flex:1 1 40%}}
+/* One person's slip: pick the dates, see the amount, issue (owner 2026-12-25). */
+.ps{font-size:15px;line-height:1.55}.ps h4{margin:0 0 8px;font-size:16px}.ps section{margin-bottom:18px}
+.ps-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.ps-chip{display:grid;gap:1px;min-height:52px;padding:7px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.ps-chip b{font-weight:600}.ps-chip span{font-size:14px;color:var(--muted)}.ps-chip:disabled{opacity:.55;cursor:default}
+.ps-chip[aria-pressed=true]{border-color:#4e7d1e;box-shadow:inset 0 0 0 1px #4e7d1e}
+.ps-dates{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}.ps-dates label{display:flex;align-items:center;gap:8px}.ps-dates input{min-height:42px}
+.ps-done div{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.ps-done span{flex:1;min-width:130px}
+.ps-ask article{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.ps-ask article>div:first-child{flex:1 1 260px}.ps-ask p,.ps-sum p{margin:2px 0;color:var(--muted)}
+.ps-acts{display:flex;flex-wrap:wrap;gap:8px}.ps-none{margin:12px 0;color:var(--muted)}
+.ps .pg-sum{margin:8px 0;font-size:16px}.ps .pg-sum div{display:flex;justify-content:space-between;gap:16px;padding:3px 0}.ps .pg-sum dd{margin:0;font-variant-numeric:tabular-nums}
+.ps .pg-sum .is-net{margin-top:6px;padding-top:8px;border-top:2px solid var(--ink);font-size:20px;font-weight:700}
+.ps-more{display:flex;flex-wrap:wrap;gap:16px}.ps-more .pg-link{padding:6px 0;border:0;background:none;color:#4e7d1e;font:inherit;text-decoration:underline;cursor:pointer}
+@media(max-width:700px){.ps-acts,.ps-acts .btn{flex:1 1 auto}.ps-dates label{flex:1 1 100%}.ps-dates input{flex:1}}

@@ -121,7 +121,7 @@ const absCase=async(logDays)=>{ records={payroll_rules:[rule(10000,null)],employ
 const none=await absCase([]), one=await absCase(["2026-11-02"]);
 check("no attendance all month: base 0, SSO 0, net 0 (was 1,666.67)",()=>{ assert.equal(none.scheduledDays,25); assert.equal(none.baseGross,0); assert.equal(none.sso,0); assert.equal(none.netPay,0); });
 check("one day worked: 10,000 - 24 x 333.33 = 2,000 (per-day rule unchanged)",()=>assert.equal(one.baseGross,2000));
-const lockSrc=src.slice(src.indexOf("async admin_lock_payroll"),src.indexOf("async admin_lock_payroll")+3000);
+const lockSrc=src.slice(src.indexOf("async admin_lock_payroll"),src.indexOf("async admin_list_payrolls"));
 check("lock refuses pending OT in the period",()=>{ assert.match(lockSrc,/eq\("status", "pending"\)[\s\S]*gte\("work_date", data\.startDate\)[\s\S]*lte\("work_date", data\.endDate\)/); assert.match(lockSrc,/OT รออนุมัติ/); });
 const issueSrc=src.slice(src.indexOf("async admin_issue_payslip"),src.indexOf("async admin_list_payslip_issues"));
 check("payslip only from a locked period",()=>{ assert.doesNotMatch(issueSrc,/previewPayroll\(/); assert.match(issueSrc,/ปิดงวดก่อนออกสลิป/); });
