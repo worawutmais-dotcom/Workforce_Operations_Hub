@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-gPOl8XlZ49k7M/lbGAdKDYLyIHZLKVHdj8+jMJ5qhfk=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-AF/GynreBKO20NgoUeV5Q/d0oChdKsqQOH0P848+cUc=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -12349,7 +12349,7 @@ function weeklyPayday(period,l){
 function slipTransfers(p,draft,money,dateTh){
   if(!p||!(p.transfers?.length||p.carryIn)) return "";
   const row=(k,v)=>`<div class="ded"><span>${k}</span><span>${v}</span></div>`;
-  return '<div style="margin-top:10px;font-weight:700"><span>การโอนเงิน</span><span></span></div>'
+  return '<div style="font-weight:700"><span>การโอนเงิน</span><span></span></div>'
     +(p.carryIn?row("จ่ายเกินจากเดือนก่อน",money(p.carryIn)):"")
     +(p.transfers||[]).map(t=>row(t.slot==="before"?"จ่ายก่อนใช้ระบบ":"โอนแล้ว "+dateTh(t.paidOn),money(t.amount))).join("")
     +(p.due?row(draft?"ยังต้องโอน":"โอนส่วนที่เหลือตอนสิ้นเดือน",money(p.due)):"")
@@ -12415,16 +12415,22 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null, as
     <style>${PRINT_FONTS}
       *{box-sizing:border-box} body{font-family:"Sarabun","TH Sarabun New","Tahoma",sans-serif;color:#182328;margin:0;padding:24px;background:#f0f1f2}
       .sheet{max-width:720px;min-height:960px;margin:0 auto;background:#fff;padding:44px 48px;box-shadow:0 3px 14px rgba(33,45,51,.12)}
-      .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:2px solid #2e3b41;padding-bottom:20px}.issuer-brand{display:flex;align-items:flex-start;gap:16px;min-width:0}.issuer-logo{width:84px;height:84px;object-fit:contain;flex:none}.issuer-brand>div{min-width:0;overflow-wrap:anywhere}
-      .co-name{font-size:20px;font-weight:700;line-height:1.25;color:#2e3b41;margin:0}.co-en{font-size:12px;color:#48545b;margin:2px 0 8px}.co-line{font-size:12px;color:#48545b;line-height:1.55}
+      .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:2px solid #173a63;padding-bottom:20px}.issuer-brand{display:flex;align-items:flex-start;gap:16px;min-width:0}.issuer-logo{width:84px;height:84px;object-fit:contain;flex:none}.issuer-brand>div{min-width:0;overflow-wrap:anywhere}
+      .co-name{font-size:20px;font-weight:700;line-height:1.25;color:#173a63;margin:0}.co-en{font-size:12px;color:#48545b;margin:2px 0 8px}.co-line{font-size:12px;color:#48545b;line-height:1.55}
       .doc-title{flex:0 0 220px;overflow-wrap:anywhere;text-align:right;padding-top:2px}.doc-title h1{font-size:25px;line-height:1.4;margin:0;color:#1b272d;font-weight:700}.doc-title .sub{font-size:11px;letter-spacing:.7px;color:#677074;margin-top:4px}.document-id{font-size:12px;color:#737c80;margin-top:9px}
       .meta{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px;padding:14px 0;border-bottom:1px solid #dfe2e5;font-size:13px;line-height:1.7}.meta .k{display:inline-block;min-width:50px;color:#737c80}.meta strong{font-weight:700;color:#1b272d}
       .paysum{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #dfe2e5;border-radius:8px;overflow:hidden;margin:16px 0 2px}.paysum>div{padding:10px 12px;border-right:1px solid #eaedef;text-align:center}.paysum>div:last-child{border-right:0}.paysum span{display:block;font-size:12px;color:#737c80}.paysum b{display:block;font-size:16px;margin-top:3px;color:#1b272d;font-variant-numeric:tabular-nums}
-      table{width:100%;border-collapse:collapse;margin-top:24px;font-size:14px}th{background:#4e7d1e;color:#fff;text-align:left;padding:10px 12px;font-weight:600}th.num,td.num{text-align:right}td{padding:10px 12px;border-bottom:1px solid #dfe2e5}td.num{font-variant-numeric:tabular-nums}
-      .totals{margin-top:18px;margin-left:auto;width:330px;font-size:14px}.totals div{display:flex;justify-content:space-between;gap:20px;padding:7px 4px}.totals .ded{color:#48545b}.totals .grand{border-top:2px solid #2e3b41;margin-top:5px;padding:12px 4px 4px;font-size:21px;font-weight:700;color:#2e3b41}.totals .grand span:last-child{font-variant-numeric:tabular-nums}
+      table{width:100%;border-collapse:collapse;margin-top:24px;font-size:14px}th{background:#173a63;color:#fff;text-align:left;padding:10px 12px;font-weight:600}th.num,td.num{text-align:right}td{padding:10px 12px;border-bottom:1px solid #dfe2e5}td.num{font-variant-numeric:tabular-nums}
+      .totals{margin-top:18px;margin-left:auto;width:330px;font-size:14px}.totals div{display:flex;justify-content:space-between;gap:20px;padding:7px 4px}.totals .ded{color:#48545b}.totals .grand{border-top:2px solid #173a63;margin-top:5px;padding:12px 4px 4px;font-size:21px;font-weight:700;color:#2e3b41}.totals .grand span:last-child{font-variant-numeric:tabular-nums}
+      .totrow{display:flex;gap:28px;align-items:flex-start}.totals.pays{margin-left:0;flex:1;width:auto;font-size:13px}
       .note{margin-top:22px;padding:10px 12px;border-left:3px solid #2e3b41;background:#f6f7f8;font-size:11px;line-height:1.55;color:#58656c}.foot{margin-top:54px;display:flex;justify-content:space-between;align-items:flex-end;font-size:13px;color:#48545b}.recipient{padding-bottom:6px}.sign{text-align:center;width:220px;color:#48545b}.sign .line{margin-top:54px;border-top:1px dotted #80888d;padding-top:7px;line-height:1.45}
       .toolbar{max-width:720px;margin:0 auto 14px;text-align:right}.pbtn{font:inherit;font-size:14px;padding:9px 18px;border:0;border-radius:8px;background:#2e3b41;color:#fff;cursor:pointer}
       @page{size:A4;margin:12mm}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;min-height:0;padding:0}.toolbar{display:none}}
+      .sheet,.sheet *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+      ${outsourceDoc?"":`/* Pale blue slip (owner 2026-12-25): the colour runs to the paper edge. */
+      .sheet{background:#dbeaf8}.meta,.paysum,.paysum>div,td{border-color:#b9d3ea}.note{background:rgba(255,255,255,.55);border-left-color:#173a63;color:#46545c}.issuer-logo{mix-blend-mode:multiply}
+      .meta .k,.paysum span,.document-id,.doc-title .sub{color:#4f5b61}.totals .grand{color:#173a63}
+      @page{margin:0}@media print{.totals div{padding:4px}.totals .grand{padding:8px 4px 2px}.meta{margin-top:14px}table{margin-top:16px}.foot{margin-top:28px}.sign .line{margin-top:40px}.sheet{padding:12mm;min-height:296mm;-webkit-box-decoration-break:clone;box-decoration-break:clone}}`}
     </style></head><body>
     <div class="toolbar"><button class="pbtn">พิมพ์ / บันทึก PDF</button></div>
     <div class="sheet"${isDraft?' style="position:relative"':""}>${isDraft?'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:120px;font-weight:700;color:rgba(188,33,34,.12);transform:rotate(-28deg)">ตัวอย่าง</div><div style="margin-bottom:14px;padding:8px 12px;border:1px solid #e6a59d;background:#fdeeee;color:#8a1f1d;font-size:13px;border-radius:6px">ตัวอย่างก่อนออกสลิป · ยอดอาจเปลี่ยน · ห้ามใช้เป็นหลักฐานการจ่ายเงิน</div>':""}
@@ -12448,7 +12454,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null, as
           <tr><td>เบี้ยขยัน</td><td class="num">—</td><td class="num">${money(l.attendanceBonus||0)}</td></tr>
           ${Number(l.otGross||0)?`<tr><td>ค่าล่วงเวลา (OT) · ${hrs(l.otMinutes)}</td><td class="num">${hrs(l.otMinutes)}</td><td class="num">${money(l.otGross)}</td></tr>`:""}
         </tbody></table>
-      <div class="totals">
+      <div class="totrow">${(x=>x?`<div class="totals pays">${x}</div>`:"")(slipTransfers(l.prepaid,isDraft,money,dateTh))}<div class="totals">
         <div><span>รวมรายได้ก่อนหัก</span><span>${money(gross)}</span></div>
         ${(l.advanceDetails||[]).map(d=>`<div class="ded" style="font-size:11px"><span>เงินเบิก งวด ${d.installment}/${d.installments} · คงเหลือ ${money(d.remaining)}</span><span>${money(d.amount)}</span></div>`).join('')}
         <div class="ded"><span>หักเงินเบิกล่วงหน้า</span><span>${adv?"-"+money(adv):money(0)}</span></div>
@@ -12456,10 +12462,9 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null, as
         ${wht?`<div class="ded"><span>${outsourceDoc?`หัก ณ ที่จ่าย ${l.whtRate??state.empById[l.employeeId]?.outsourceWhtRate??3}% (ภ.ง.ด.3)`:"ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)"}</span><span>-${money(wht)}</span></div>`:""}
         ${dedItems.map(i=>`<div class="ded"><span>${esc(i.label||"รายการหัก")}</span><span>-${money(i.amount)}</span></div>`).join("")}${otherRest>0?`<div class="ded"><span>รายการหักอื่น</span><span>-${money(otherRest)}</span></div>`:""}
         <div class="grand"><span>เงินได้สุทธิ</span><span>฿${money(net)}</span></div>
-        ${slipTransfers(l.prepaid,isDraft,money,dateTh)}
-      </div>
+      </div></div>
       ${ytd?`<div class="paysum" style="margin-top:20px;grid-template-columns:repeat(2,1fr)"><div><span>รายได้สะสมทั้งปี ${esc(String(Number(payYear)+543))} (${fmtInt(ytd.periods)} งวด)</span><b>฿${money(ytd.gross)}</b></div>${outsourceDoc?"":`<div><span>เงินสมทบประกันสังคมสะสม ${esc(String(Number(payYear)+543))}</span><b>฿${money(ytd.sso)}</b></div>`}</div>`:""}
-      <div class="note">${isInternal?"เอกสารแสดงรายละเอียดค่าจ้างตามข้อมูลที่บันทึกในระบบ ณ วันที่จัดทำ":`อ้างอิงการจ่ายเงิน: ${esc(period.paymentReference||"—")} · เอกสารฉบับนี้แสดงรายละเอียดรายได้ รายการหัก และยอดเงินสุทธิประจำงวด`}</div>
+      <div class="note">${isInternal?"เอกสารแสดงรายละเอียดค่าจ้างตามข้อมูลที่บันทึกในระบบ ณ วันที่จัดทำ":`${period.paymentReference?"อ้างอิงการจ่ายเงิน: "+esc(period.paymentReference)+" · ":""}เอกสารฉบับนี้แสดงรายละเอียดรายได้ รายการหัก และยอดเงินสุทธิประจำงวด`}</div>
       <div class="foot">
         <div class="recipient">ลงชื่อผู้รับเงิน</div>
         <div class="sign"><div class="line">ผู้จ่ายเงิน<br>${esc(issuer.name)}</div></div>
@@ -12504,7 +12509,7 @@ async function issueAllPayslips(data,win=null){
   if(!pages.length){ w.close(); return toast("ออกสลิปไม่สำเร็จ · "+failed.join(" · "),"bad"); }
   const style=(pages[0].match(/<style[\s\S]*?<\/style>/)||[""])[0];
   const bodyOf=h=>(h.match(/<body[^>]*>([\s\S]*)<\/body>/)||[,h])[1].replace(/<div class="tb">[\s\S]*?<\/div>/,"");
-  const doc=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${String(data.payrollId).startsWith("PAYO-")?"บิลค่าจ้างผู้รับเหมา":"สลิปเงินเดือน"} ${esc(data.payrollId)} (${pages.length} ใบ)</title>${style}<style>.slip-page{break-after:page;page-break-after:always}.slip-page:last-child{break-after:auto;page-break-after:auto}@media screen{.slip-page{margin-bottom:28px}}</style></head><body><div class="tb"><button class="pbtn">พิมพ์ทั้งหมด / บันทึก PDF (${pages.length} ใบ)</button></div>${pages.map(h=>'<section class="slip-page">'+bodyOf(h)+'</section>').join("")}</body></html>`;
+  const doc=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${String(data.payrollId).startsWith("PAYO-")?"บิลค่าจ้างผู้รับเหมา":"สลิปเงินเดือน"} ${esc(data.payrollId)} (${pages.length} ใบ)</title>${style}<style>@media print{.tb{display:none}}.slip-page{break-after:page;page-break-after:always}.slip-page:last-child{break-after:auto;page-break-after:auto}@media screen{.slip-page{margin-bottom:28px}}</style></head><body><div class="tb"><button class="pbtn">พิมพ์ทั้งหมด / บันทึก PDF (${pages.length} ใบ)</button></div>${pages.map(h=>'<section class="slip-page">'+bodyOf(h)+'</section>').join("")}</body></html>`;
   w.document.open(); w.document.write(doc); w.document.close(); wirePrintDoc(w);
   toast(`ออก${String(data.payrollId).startsWith("PAYO-")?"บิล":"สลิป"}แล้ว ${pages.length} ใบ${failed.length?" · ไม่สำเร็จ "+failed.length+": "+failed.join(" · "):""}`,failed.length?"bad":"good");
 }
@@ -12653,18 +12658,18 @@ async function printOutsourceBill(b){
     <style>${PRINT_FONTS}
       *{box-sizing:border-box} body{font-family:"Sarabun","TH Sarabun New","Tahoma",sans-serif;color:#182328;margin:0;padding:24px;background:#f0f1f2}
       .sheet{position:relative;max-width:720px;min-height:960px;margin:0 auto;background:#fff;padding:44px 48px;box-shadow:0 3px 14px rgba(33,45,51,.12)}
-      .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:2px solid #2e3b41;padding-bottom:20px}.issuer-brand{display:flex;align-items:flex-start;gap:16px;min-width:0}.issuer-logo{width:84px;height:84px;object-fit:contain}
-      .co-name{font-size:20px;font-weight:700;line-height:1.25;color:#2e3b41;margin:0}.co-en{font-size:12px;color:#48545b;margin:2px 0 8px}.co-line{font-size:12px;color:#48545b;line-height:1.55}
+      .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:2px solid #173a63;padding-bottom:20px}.issuer-brand{display:flex;align-items:flex-start;gap:16px;min-width:0}.issuer-logo{width:84px;height:84px;object-fit:contain}
+      .co-name{font-size:20px;font-weight:700;line-height:1.25;color:#173a63;margin:0}.co-en{font-size:12px;color:#48545b;margin:2px 0 8px}.co-line{font-size:12px;color:#48545b;line-height:1.55}
       .doc-title{flex:0 0 220px;text-align:right}.doc-title h1{font-size:25px;line-height:1.4;margin:0;color:#1b272d}.doc-title .sub{font-size:11px;letter-spacing:.7px;color:#677074}.doc-title .no{font-size:12px;color:#48545b;margin-top:6px}
       .meta{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px;padding:14px 0;border-bottom:1px solid #dfe2e5;font-size:13px;line-height:1.7}.meta .k{color:#737c80}
-      table{width:100%;border-collapse:collapse;margin-top:24px;font-size:14px}th{background:#4e7d1e;color:#fff;text-align:left;padding:10px 12px;font-weight:600}th.num,td.num{text-align:right}td{padding:10px 12px;border-bottom:1px solid #dfe2e5}
-      .totals{margin-top:18px;margin-left:auto;width:330px;font-size:14px}.totals div{display:flex;justify-content:space-between;gap:20px;padding:7px 4px}.totals .ded{color:#48545b}.totals .grand{border-top:2px solid #2e3b41;margin-top:5px;padding-top:10px;font-size:19px;font-weight:700;color:#1b272d}
+      table{width:100%;border-collapse:collapse;margin-top:24px;font-size:14px}th{background:#173a63;color:#fff;text-align:left;padding:10px 12px;font-weight:600}th.num,td.num{text-align:right}td{padding:10px 12px;border-bottom:1px solid #dfe2e5}
+      .totals{margin-top:18px;margin-left:auto;width:330px;font-size:14px}.totals div{display:flex;justify-content:space-between;gap:20px;padding:7px 4px}.totals .ded{color:#48545b}.totals .grand{border-top:2px solid #173a63;margin-top:5px;padding-top:10px;font-size:19px;font-weight:700;color:#1b272d}
       .note{margin-top:22px;padding:10px 12px;border-left:3px solid #2e3b41;background:#f6f7f8;font-size:12px;line-height:1.55;color:#58656c}
       .foot{margin-top:64px;display:flex;justify-content:space-between;font-size:13px;color:#48545b}.foot div{width:44%;border-top:1px solid #929b9f;padding-top:8px;text-align:center}
       .void{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:120px;font-weight:700;color:rgba(188,33,34,.14);transform:rotate(-24deg)}
       .toolbar{max-width:720px;margin:0 auto 14px;text-align:right}.pbtn{font:inherit;font-size:14px;padding:9px 18px;border:0;border-radius:8px;background:#2e3b41;color:#fff;cursor:pointer}
       @page{size:A4;margin:12mm}@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;min-height:0;padding:0}.toolbar{display:none}}
-    </style></head><body>
+      .sheet *{print-color-adjust:exact;-webkit-print-color-adjust:exact}</style></head><body>
     <div class="toolbar"><button class="pbtn">พิมพ์ / บันทึก PDF</button></div>
     <div class="sheet">${isVoid?'<div class="void">ยกเลิก</div>':""}
       <div class="top"><div class="issuer-brand">${printLogoMarkup(issuer)}<div><p class="co-name">${esc(issuer.name)}</p>${issuer.nameEn?`<p class="co-en">${esc(issuer.nameEn)}</p>`:""}<div class="co-line">${esc(issuer.address)}</div><div class="co-line">เลขประจำตัวผู้เสียภาษี ${esc(issuer.taxId)}</div></div></div>

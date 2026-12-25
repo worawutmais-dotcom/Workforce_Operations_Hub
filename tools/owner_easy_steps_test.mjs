@@ -94,3 +94,14 @@ console.log('OWNER_EASY_STEPS=PASS', n);
   check.match(plainPay('งวดปิดแล้ว · เปิดงวดกลับมาแก้ก่อน'), /ออกสลิปแล้ว · กด “แก้แล้วออกใหม่” ที่หน้ารอบจ่ายก่อน/);
   check.match(part('function prDrawCheck('), /← กลับไปรายชื่อ/);
 }
+
+// Customer 2026-12-25: pale blue slip, navy table head as on the earlier bills.
+{
+  const { readFileSync } = await import('node:fs');
+  const { default: check } = await import('node:assert/strict');
+  const src = readFileSync('admin_codex/src/app.js', 'utf8');
+  const slip = src.slice(src.indexOf('async function printPayslip('), src.indexOf('async function issueAllPayslips('));
+  check.match(slip, /outsourceDoc\?"":`[\s\S]*\.sheet\{background:#dbeaf8\}/);
+  check.match(slip, /th\{background:#173a63/);
+  check.match(slip, /print-color-adjust:exact/);
+}
