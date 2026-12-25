@@ -80,3 +80,17 @@ const issue = (employeeId, message) => ({ employeeId, message });
 assert.deepEqual([issue('B', '2026-11-03 ไม่มีค่าจ้างที่มีผล'), issue('B', '2026-11-02 ไม่มีค่าจ้างที่มีผล'), issue('A', '2026-11-02 ไม่มีค่าจ้างที่มีผล'), issue('B', 'อื่น')].reduce((a, x) => group(a, x), []),
   [{ id: 'B', why: 'ไม่มีค่าจ้างที่มีผล', dates: ['2026-11-02', '2026-11-03'] }, { id: 'A', why: 'ไม่มีค่าจ้างที่มีผล', dates: ['2026-11-02'] }, { id: 'B', why: 'อื่น', dates: [] }]);
 console.log('OWNER_EASY_STEPS=PASS', n);
+
+// Owner 2026-12-25: no draft, closed-period or paid/unpaid steps around pay.
+{
+  const { readFileSync } = await import('node:fs');
+  const { default: check } = await import('node:assert/strict');
+  const src = readFileSync('admin_codex/src/app.js', 'utf8');
+  const part = (a) => { const i = src.indexOf(a); check.ok(i > 0, a); return src.slice(i, src.indexOf('\n}\n', i)); };
+  for (const fn of ['function prDrawIssued(', 'function prDrawCheck(', 'function prDrawPart(', 'async function loadPayrollHistory(', 'async function prClose(', 'async function renderOutsourceBills('])
+    check.doesNotMatch(part(fn), /ร่าง|ปิดงวด|ปิดยอด|โอนครบ|รอโอน|ยังไม่จ่าย|admin_mark_payroll_paid/, fn);
+  const plainPay = new Function(part('function plainPay(') + '\n}\nreturn plainPay')();
+  check.equal(plainPay('มี OT รออนุมัติ — อนุมัติก่อนปิดงวด'), 'มี OT รออนุมัติ — อนุมัติก่อนออกสลิป');
+  check.match(plainPay('งวดปิดแล้ว · เปิดงวดกลับมาแก้ก่อน'), /ออกสลิปแล้ว · กด “แก้แล้วออกใหม่” ที่หน้ารอบจ่ายก่อน/);
+  check.match(part('function prDrawCheck('), /← กลับไปรายชื่อ/);
+}
