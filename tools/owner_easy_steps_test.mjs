@@ -107,3 +107,24 @@ console.log('OWNER_EASY_STEPS=PASS', n);
   check.match(slip, /print-color-adjust:exact/);
   check.doesNotMatch(src.slice(src.indexOf('PAY_DOC_BLUE=`'), src.indexOf('async function printPayslip(')), /background:(#fff|rgba\(255)/, 'no white boxes');
 }
+
+// Owner 2026-12-25: timesheet and slip from the review page and the calendar.
+{
+  const { readFileSync } = await import('node:fs');
+  const { default: check } = await import('node:assert/strict');
+  const src = readFileSync('admin_codex/src/app.js', 'utf8').replaceAll('\r\n', '\n');
+  const part = (a) => { const i = src.indexOf(a); check.ok(i > 0, a); return src.slice(i, src.indexOf('\n}\n', i)); };
+  for (const fn of ['function openAttendanceCalendar(', 'function pmRenderDetail(']) check.match(part(fn), /personDocButtons\(/, fn);
+  check.doesNotMatch(part('async function personSlipMenu('), /admin_lock_payroll/, 'a slip is never issued here for a round nobody checked');
+  check.match(part('async function printTimesheet('), /netWork\(d\.workedMinutes,hours\)/, 'printed hours leave the break out');
+  const rounds = new Function('api', 'prSettings', 'loadPayWeeklySetting', 'todayISO', 'prOutside', 'isOutsourceEmp', '_payWeeklyOn', 'payGroupsOn', 'prPeriods', 'prKey',
+    part('async function personRounds(') + '\n}\nreturn personRounds');
+  const weeks = [['2026-11-30', '2026-12-06'], ['2026-12-07', '2026-12-13'], ['2026-12-14', '2026-12-20'], ['2026-12-21', '2026-12-27'], ['2026-12-28', '2027-01-03']].map(([start, end]) => ({ start, end }));
+  const api = async (a, p) => a === 'admin_list_payrolls' ? { periods: [{ payrollId: 'W1', payGroup: 'daily', status: 'locked', startDate: '2026-11-30', endDate: '2026-12-06' }] }
+    : a === 'admin_get_payroll' ? { payrollId: p.payrollId, lines: [{ employeeId: 'A' }] } : { rules: [{ employeeId: 'A', payBasis: 'daily' }, { employeeId: 'B', payBasis: 'daily' }] };
+  const key = (r) => r.group + '|' + r.start + '|' + r.end;
+  const list = rounds(api, async () => ({}), async () => {}, () => '2026-12-25', () => ({ 'daily|2026-12-07|2026-12-13': '2026-12-08' }), () => false, true, () => true, (g) => { check.equal(g, 'daily'); return weeks; }, key);
+  const states = async (id) => (await list(id, { start: '2026-12-01', end: '2026-12-31' })).map((r) => r.start.slice(5) + ' ' + r.state);
+  check.deepEqual(await states('A'), ['12-21 early', '12-14 check', '12-07 hidden', '11-30 issued']);
+  check.deepEqual(await states('B'), ['12-21 early', '12-14 check', '12-07 hidden'], 'someone without a line in an issued round has no slip there');
+}

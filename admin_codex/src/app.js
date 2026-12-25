@@ -1631,7 +1631,9 @@ function openAttendanceCalendar(employeeId,month){
   const close=el(`<button class="btn sub">ปิด</button>`); close.onclick=closeModal;
   checkIn.onclick=()=>calLeave()&&calendarQuickClock(employeeId,"check_in",checkIn);
   checkOut.onclick=()=>calLeave()&&calendarQuickClock(employeeId,"check_out",checkOut);
-  openModal("เวลาทำงานรายคน", body, [el(`<div class="wt-save" id="calOtBar" aria-live="polite"></div>`),checkIn,checkOut,close]);
+  const span=()=>{ const y=_calMonth.getFullYear(), m=_calMonth.getMonth(), iso=d=>`${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`; return {start:iso(1),end:iso(new Date(y,m+1,0).getDate())}; };
+  const docs=personDocButtons(employeeId,span,()=>_calDirty?"บันทึก OT ก่อน":"",b=>showDoc(b,()=>personSheetHtml(employeeId,span())));
+  openModal("เวลาทำงานรายคน", body, [el(`<div class="wt-save" id="calOtBar" aria-live="polite"></div>`),...docs,checkIn,checkOut,close]);
   $("#modal").classList.add("employee-review-modal");
   const step=n=>{ if(!calLeave()) return; _calMonth=new Date(_calMonth.getFullYear(),_calMonth.getMonth()+n,1); calRender(); };
   body.querySelector("#calPrev").onclick=()=>step(-1);
@@ -1730,6 +1732,55 @@ async function calRender(){
   if(bar) drawBar();
   host.querySelectorAll("[data-cal-day]").forEach(b=>b.onclick=()=>{ if(!calLeave()) return; const iso=b.dataset.calDay, d=by[iso];
     openAttendanceRecordDialog(d?{...d,name:emp.name,workedMinutes:d.status==="complete"?netWork(d.workedMinutes,s):0}:{employeeId:id,name:emp.name,date:iso,checkIn:"",checkOut:"",status:"incomplete"},back,back); });
+}
+
+// Documents of one person, from ตรวจเวลา and from the calendar (owner 2026-12-25).
+// The window opens on the click itself, or the browser blocks it as a pop-up.
+async function showDoc(btn,make){
+  const w=openIssueWindow(); if(!w) return;
+  await withBtn(btn,async()=>{ try{ const html=await make(); w.document.open(); w.document.write(html); w.document.close(); wirePrintDoc(w); }
+    catch(err){ try{ w.close(); }catch(_){} toast(err.message||"เปิดเอกสารไม่สำเร็จ","bad"); } });
+}
+function personDocButtons(id,span,blocked,sheet){
+  const guard=fn=>b=>{ const why=blocked(); return why?toast(why,"bad"):fn(b); }, doc=isOutsourceEmp(id)?"บิล":"สลิป";
+  const make=(text,fn)=>{ const b=el(`<button type="button" class="btn sub person-doc">${text}</button>`); b.onclick=()=>guard(fn)(b); return b; };
+  const out=[make("พิมพ์ใบลงเวลา",sheet)];
+  if(allowedPages().includes("rounds")){ const b=make("ออก"+doc+" ▾",x=>personSlipMenu(x,id,span())); b.setAttribute("aria-haspopup","menu"); out.push(b); }
+  return out;
+}
+async function personSheetHtml(id,{start,end}){
+  const [att,pay,s]=await Promise.all([api("admin_attendance_days",{employeeId:id,startDate:start,endDate:end}),api("admin_preview_payroll",{startDate:start,endDate:end},30000).catch(()=>null),workRules()]);
+  const days=(att.days||[]).map(d=>({...d,base:d.status==="complete"&&d.checkIn&&pmHM(d.checkIn)>empLateMin(s,id,d.date)?"late":undefined}));
+  const line=(pay?.lines||[]).find(l=>l.employeeId===id);
+  return printTimesheet({employeeId:id,regularMinutes:line?.regularMinutes,otMinutes:line?.otMinutes||0},{start,end},days,{},true);
+}
+// Every pay round of this person that touches the days on screen. A slip is
+// issued with its whole round, so an ended round opens at this person instead.
+async function personRounds(id,{start,end}){
+  const [set,pl,rl]=await Promise.all([prSettings(),api("admin_list_payrolls"),api("admin_list_pay_rules"),loadPayWeeklySetting()]);
+  const basis=(rl.rules||[]).find(x=>x.employeeId===id)?.payBasis, today=todayISO(), outside=prOutside();
+  const group=isOutsourceEmp(id)?"outsource":_payWeeklyOn&&basis==="daily"?"daily":payGroupsOn()?"monthly":"all";
+  const touch=(a,b)=>a<=end&&b>=start, runs=pl.periods||[];
+  const issued=(await Promise.all(runs.filter(p=>String(p.status)==="locked"&&touch(p.startDate,p.endDate)).map(async p=>{ const data=await api("admin_get_payroll",{payrollId:p.payrollId}); return {start:p.startDate,end:p.endDate,state:"issued",data,line:(data.lines||[]).find(l=>l.employeeId===id)}; }))).filter(x=>x.line);
+  const cover=runs.filter(p=>group==="all"||(p.payGroup||"all")==="all"||p.payGroup===group);
+  const open=prPeriods(group,set,today).filter(p=>touch(p.start,p.end)&&p.start<=today&&!cover.some(c=>c.startDate<=p.start&&c.endDate>=p.end))
+    .map(p=>({...p,group,state:p.end>=today?"early":outside[prKey({...p,group})]?"hidden":"check"}));
+  return [...issued,...open].sort((a,b)=>b.start.localeCompare(a.start));
+}
+async function personSlipMenu(btn,id,range){
+  const doc=isOutsourceEmp(id)?"บิล":"สลิป"; let list=null;
+  await withBtn(btn,async()=>{ try{ list=await personRounds(id,range); }catch(err){ toast(err.message||"โหลดรอบจ่ายไม่สำเร็จ","bad"); } });
+  if(!list||!btn.isConnected) return;
+  if(!list.length) return toast("ช่วงนี้ไม่มีรอบจ่ายของคนนี้","bad");
+  const preview=async r=>{ const pv=await api("admin_preview_payroll",{startDate:r.start,endDate:r.end,...prArg(r.group)},30000); return {pv,line:(pv.lines||[]).find(l=>l.employeeId===id)}; };
+  const draft=r=>showDoc(btn,async()=>{ const {line}=await preview(r); if(!line) throw Error("คนนี้ยังไม่มียอดในรอบนี้"); return printPayslip(line,{start:r.start,end:r.end,draft:true},true,null,true); });
+  showButtonMenu(btn,list.map(r=>{ const when=fmtDate(r.start)+" – "+fmtDate(r.end);
+    if(r.state==="issued") return {label:`พิมพ์${doc} ${when}`,fn:()=>{ const win=openIssueWindow(); if(win) void withBtn(btn,()=>issueAllPayslips({...r.data,lines:[r.line]},win).catch(err=>{ win.close(); toast(err.message,"bad"); })); }};
+    if(r.state==="check") return {label:`ไปออก${doc} ${when}`,fn:()=>withBtn(btn,async()=>{ try{ const {pv,line}=await preview(r);
+      if(!line&&!(pv.incompleteDays||[]).some(d=>d.employeeId===id)) return toast("คนนี้ไม่มียอดในรอบนี้","bad");
+      _prSel=prKey(r); _prPick=""; _prSkip.clear(); _prWho=id; go("rounds"); }catch(err){ toast(err.message,"bad"); } })};
+    return {label:`ดูตัวอย่าง${doc} ${when} · ${r.state==="hidden"?"ตั้งไว้ว่าไม่ต้องทำรอบนี้":"ออกจริงได้ "+fmtDate(prAdd(r.end,1))}`,fn:()=>draft(r)};
+  }));
 }
 
 async function calendarQuickClock(employeeId,eventType,button){
@@ -3675,11 +3726,13 @@ async function printTimesheet(line,period,days,specialByDate={},asHtml=false){
     list=[...have.values()];
   }
   list.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  // Hours after the break, the same as the calendar and the pay use.
+  const hours=await workRules().catch(()=>null);
   let sumWorked=0, present=0, absent=0, late=0, holidayWork=0;
   const rows=list.map(d=>{
     const dt=new Date(String(d.date)+"T00:00:00+07:00"), dow=isNaN(dt)?0:dt.getDay();
     const special=specialByDate[d.date], premium=special?`×${special.multiplier}`:"";
-    const worked=Number(d.workedMinutes||0); sumWorked+=worked;
+    const worked=d.status==="complete"?netWork(d.workedMinutes,hours):Number(d.workedMinutes||0); sumWorked+=worked;
     const base=d.base||(d.status==="complete"?"present":d.status||"");
     let st,cls;
     if(base==="leave"){st="ลาอนุมัติ";cls="st-off";}
@@ -5259,7 +5312,7 @@ async function loadPersonMonth(){
       bindMenuButton(print,()=>{
         const m=pmModel.find(x=>x.e.id===ownerState.pmSel);
         return [
-          ...(m?[{label:"ใบเวลา "+esc(m.e.name||m.e.id),fn:clean(()=>pmPrintSheet(m,r),"ก่อนพิมพ์")}]:[]),
+          ...(m?[{label:"ใบเวลา "+esc(m.e.name||m.e.id),fn:clean(()=>showDoc(print,()=>pmPrintSheet(m,r)),"ก่อนพิมพ์")}]:[]),
           {label:"ใบเวลาหลายคน",fn:clean(()=>batchSheets(pmModel.map(x=>({...x.pl,employeeId:x.e.id})),r),"ก่อนพิมพ์")},
         ];
       });
@@ -5334,7 +5387,7 @@ function pmRenderMatrix(){
 function pmSelectEmployee(id){ if(!pmLeave())return; ownerState.pmSel=id; pmRenderMatrix(); pmRenderDetail(); }
 function pmPrintSheet(m,r){
   const days=m.cells.map(c=>({date:c.iso,checkIn:c.d?c.d.checkIn:"",checkOut:c.d?c.d.checkOut:"",workedMinutes:c.d?c.d.workedMinutes:0,status:c.d?c.d.status:"",base:c.base,holName:c.holName}));
-  printTimesheet({employeeId:m.e.id,role:m.e.role,regularMinutes:(m.pl.regularMinutes!=null?m.pl.regularMinutes:m.workedMin),otMinutes:(m.pl.otMinutes||0)},{start:r.start,end:r.end},days,{});
+  return printTimesheet({employeeId:m.e.id,role:m.e.role,regularMinutes:m.pl.regularMinutes,otMinutes:(m.pl.otMinutes||0)},{start:r.start,end:r.end},days,{},true);
 }
 function pmRenderDetail(){
   const host=$("#pmDetail"); if(!host) return;
@@ -5389,6 +5442,7 @@ function pmRenderDetail(){
       <button class="btn ${reviewed?"sub ":""}sm" id="markSheet" data-reviewed="${reviewed}" type="button" title="บันทึกผลตรวจของงวดนี้ · ยอดหรือเวลาเปลี่ยนต้องตรวจใหม่">${reviewed?"✓ ตรวจแล้ว · ยกเลิก":"ตรวจแล้ว ไปคนถัดไป"}</button>
     </div>
     <div class="pm-recent-label">${r.label} ${toggle}<span>${hint}</span></div>${bodyView}`;
+  $(".pm-detail-head",host).append(...personDocButtons(m.e.id,()=>({start:r.start,end:r.end}),()=>pmDirty()?"บันทึกเวลาก่อน":"",b=>showDoc(b,()=>pmPrintSheet(m,r))));
   { const fix=$("#payGapFix",host); if(fix) fix.onclick=()=>withBtn(fix,()=>fixPayGap(m)); }
   const advance=$("#sheetAdvance",host);
   if(advance)advance.onclick=()=>withBtn(advance,async()=>{
@@ -7283,11 +7337,12 @@ function closeRowMenu(){ const m=$(".ctxmenu"); if(m) m.remove(); }
 function bindMenuButton(btn, items){
   if(!btn) return;
   btn.setAttribute("aria-haspopup","menu");
-  btn.onclick=()=>{
-    const rect=btn.getBoundingClientRect(); openRowMenu(rect.left,rect.bottom+4,items());
-    const menu=$(".ctxmenu"); menu.querySelector("button")?.focus();
-    menu.onkeydown=e=>{ if(e.key==="Escape"){ e.stopPropagation(); closeRowMenu(); btn.focus(); } };
-  };
+  btn.onclick=()=>showButtonMenu(btn,items());
+}
+function showButtonMenu(btn, items){
+  const rect=btn.getBoundingClientRect(); openRowMenu(rect.left,rect.bottom+4,items);
+  const menu=$(".ctxmenu"); menu.querySelector("button")?.focus();
+  menu.onkeydown=e=>{ if(e.key==="Escape"){ e.stopPropagation(); closeRowMenu(); btn.focus(); } };
 }
 
 // Holiday work is deliberately owner-controlled.  Right-click is used here so

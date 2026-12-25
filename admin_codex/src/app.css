@@ -5962,3 +5962,4 @@ html:root:not([data-theme="dark"]) #app #page-rounds .pp-looks p{color:#5b3b00!i
 .payroll-return-bar .btn{min-height:44px;font-size:16px}
 #page-rounds .pp-back .btn.sub{background:#f2f7ea!important;border:1.5px solid #4e7d1e!important;color:#2f5410!important}
 :root[data-theme="dark"] #page-rounds .pp-back .btn.sub{background:#1d292f!important;border-color:#8dc63f!important;color:#c0daa7!important}
+@media(max-width:700px){html:root #page-owner .pm-detail-head>div:nth-child(2){min-width:150px}html:root #page-owner .pm-detail-head .person-doc{flex:1 1 40%}}
