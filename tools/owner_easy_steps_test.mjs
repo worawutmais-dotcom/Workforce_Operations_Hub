@@ -71,4 +71,7 @@ assert.equal(go('A', {}, '2026-11-03').length, 1);
 const people = new Function(cut('function prPeople', '\n}') + ';return prPeople')();
 const list = people([{ employeeId: 'A', reviewedAt: 'x' }, { employeeId: 'B' }, { employeeId: 'C', reviewedAt: 'x' }], [{ id: 'C' }, { id: 'D' }, { text: 'whole round' }]);
 assert.equal(list.map((x) => x.id + ':' + x.state).join(' '), 'C:ask D:ask B:ready A:ok');
+// Points to look at never count as questions, and never let a person look finished.
+const look = people([{ employeeId: 'A', reviewedAt: 'x' }, { employeeId: 'B', reviewedAt: 'x' }], [{ id: 'A', look: 'ค่าจ้างใหม่' }]);
+assert.equal(look.map((x) => x.id + ':' + x.state + ':' + x.open.length + ':' + x.looks.length).join(' '), 'A:ready:0:1 B:ok:0:0');
 console.log('OWNER_EASY_STEPS=PASS', n);
