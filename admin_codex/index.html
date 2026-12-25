@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-HDDc9MSM3heizx4hNQpNPG0enXh3XvBfklLhDxzqM1I=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-tNX+249mj9rSv4ipGcyCDM+rGaQN+CQoOAq71ErJYec=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -11114,7 +11114,7 @@ function otLimit(m,c){
   return Math.max(0,pmHM(c.d.checkOut)-Math.max(pmHM(c.d.checkIn),from));
 }
 // One dated rate only: moving its start earlier keeps the same pay.
-function payFixable(m){ return !!m.rule?.hasRule&&m.rule.history?.length===1&&allowedPages().includes("payrules"); }
+function payFixable(m){ const h=m.rule?.history||[]; /* same pay in every version: starting it earlier cannot pick a wrong rate */ return !!m.rule?.hasRule&&h.length>0&&h.every(v=>v.payBasis===m.rule.payBasis&&Number(v.baseRate)===Number(m.rule.baseRate))&&allowedPages().includes("payrules"); }
 function otGive(m,x){
   const c=m.cells.find(d=>d.iso===x.workDate); if(!c||c.noPay&&!payFixable(m)) return 0;
   const used=c.otReqs.filter(q=>q.status==="approved").reduce((n,q)=>n+Number(q.requestedMinutes||0),0);
@@ -11189,7 +11189,7 @@ function startPayEarlier(m){
   const first=from.slice(0,8)+"01", unit={monthly:"เดือน",daily:"วัน",hourly:"ชั่วโมง"}[r.payBasis]||"";
   return new Promise(done=>{
     let ok=false;
-    const body=el(`<div><p style="margin:0 0 10px;line-height:1.6"><b>${esc(m.e.name||m.e.id)}</b> มีเวลาทำงานตั้งแต่ ${fmtDate(from)} แต่ค่าจ้างเริ่ม ${fmtDate(r.history[0].effectiveFrom)}<br>ให้คิดค่าจ้าง <b>${fmtBaht(r.baseRate)} / ${unit}</b> ตั้งแต่วันไหน</p></div>`);
+    const body=el(`<div><p style="margin:0 0 10px;line-height:1.6"><b>${esc(m.e.name||m.e.id)}</b> มีเวลาทำงานตั้งแต่ ${fmtDate(from)} แต่ค่าจ้างเริ่ม ${fmtDate(r.history.map(v=>v.effectiveFrom||"").sort()[0])}<br>ให้คิดค่าจ้าง <b>${fmtBaht(r.baseRate)} / ${unit}</b> ตั้งแต่วันไหน</p></div>`);
     const save=(iso,b)=>withBtn(b,async()=>{ try{
       await api("admin_upsert_pay_rule",{employeeId:r.employeeId,payBasis:r.payBasis,baseRate:r.baseRate,standardHours:r.standardHours,otEnabled:r.otEnabled,otMultiplier:r.otMultiplier,otHourlyRate:r.otHourlyRate||0,premiumDate:r.premiumDate,premiumMultiplier:r.premiumMultiplier,otherDeduction:r.otherDeduction,daysPerMonth:r.daysPerMonth,effectiveFrom:iso,updatedBy:state.reviewer||"Admin"});
       ok=true; clearApiReadCache(); closeModal(); toast("ค่าจ้างเริ่ม "+fmtDate(iso)+" แล้ว","good");
@@ -13708,6 +13708,12 @@ function prCompare(l,p){
   const sign=n=>(n>0?"+":"−")+fmtBaht(Math.abs(n));
   return {was,diff,big:Math.abs(diff)>=Math.max(1000,was*0.4),text:sign(diff),why:why.slice(0,2).map(([k,d])=>k+" "+sign(d)).join(" · ")};
 }
+// The server reports one line per day; the same problem of one person is one question.
+function prGroupIssue(all,x){
+  const [,date="",why=""]=/^(\d{4}-\d{2}-\d{2})?\s*([\s\S]*)$/.exec(String(x.message||x))||[], g=all.find(y=>y.id===x.employeeId&&y.why===why);
+  if(g){ if(date) g.dates.push(date); g.dates.sort(); } else all.push({id:x.employeeId,why,dates:date?[date]:[]});
+  return all;
+}
 async function prDetail(r){
   const range={startDate:r.start,endDate:r.end};
   if(r.state==="issued"){ r.data=await api("admin_get_payroll",{payrollId:r.run.payrollId}); return r; }
@@ -13728,8 +13734,16 @@ async function prDetail(r){
   const older=r.state==="check"?_prRounds.find(x=>x.group===r.group&&x.state==="check"&&x.end<r.start):null;
   if(older) add({kind:"ack",older:prKey(older),yes:"ปิดรอบนี้ก่อน",key:["order",older.start,r.group,r.start,r.end].join("|"),text:"รอบ "+fmtDate(older.start)+" – "+fmtDate(older.end)+" ยังไม่ปิด · ควรปิดรอบเก่าก่อน เพราะเงินเบิกจะถูกหักในรอบที่ปิดก่อน"});
   const clash=pv.leaveClash||[];
-  clash.forEach(c=>add({kind:"clash",id:c.employeeId,date:c.date,req:c,text:"มีทั้งเวลาทำงานและใบ"+c.leaveType+" ในวันเดียวกัน · คิดเงินซ้ำได้ ต้องเลือกอย่างเดียว"}));
-  (pv.reviewIssues||[]).filter(x=>!clash.some(c=>c.employeeId===x.employeeId&&String(x.message).startsWith(c.date+" มีทั้ง"))).forEach(x=>add({kind:"block",id:x.employeeId,text:String(x.message||x)}));
+  // Every working day of the leave was worked: deleting the leave settles all of them.
+  const allWorked=c=>{ if(c.startDate<r.start||c.endDate>r.end) return 0; const on=new Set(clash.filter(y=>y.requestId===c.requestId).map(y=>y.date)), work=new Set(String(set.workdays||"1,2,3,4,5").split(",").map(v=>v.trim()));
+    for(let t=Date.parse(c.startDate);t<=Date.parse(c.endDate);t+=864e5){ const d=new Date(t); if(work.has(String(d.getUTCDay()))&&!on.has(d.toISOString().slice(0,10))) return 0; } return on.size; };
+  clash.forEach(c=>add({kind:"clash",worked:allWorked(c),id:c.employeeId,date:c.date,req:c,text:"มีทั้งเวลาทำงานและใบ"+c.leaveType+" ในวันเดียวกัน · คิดเงินซ้ำได้ ต้องเลือกอย่างเดียว"}));
+  (pv.reviewIssues||[]).filter(x=>!clash.some(c=>c.employeeId===x.employeeId&&String(x.message).startsWith(c.date+" มีทั้ง"))).reduce((all,x)=>prGroupIssue(all,x),[]).forEach(g=>{
+    const n=g.dates.length, span=n?prDay(g.dates[0])+(n>1?" ถึง "+prDay(g.dates[n-1])+" รวม "+fmtInt(n)+" วัน":""):"";
+    if(g.why!=="ไม่มีค่าจ้างที่มีผล") return add({kind:"block",id:g.id,text:(span?span+" · ":"")+g.why});
+    const from=(rules[g.id]?.history||[]).map(v=>v.effectiveFrom||"").sort()[0]||"";
+    add({kind:"block",fix:"pay",out:r.canHide&&state.role==="owner",dates:g.dates,id:g.id,text:"มีเวลาทำงาน "+span+(from?" · แต่ค่าจ้างเริ่ม "+fmtDate(from):" · แต่ยังไม่ได้ตั้งค่าจ้าง")});
+  });
   (pv.incompleteDays||[]).filter(d=>d.payrollTreatment!=="included"&&!(d.date===today&&d.issue==="no_checkout")).forEach(d=>{
     const day=dayOf(d.employeeId,d.date)||d;
     add({kind:"time",id:d.employeeId,date:d.date,curIn:day.checkIn||"",curOut:day.checkOut||"",sugIn:day.checkIn||shiftIn(d.employeeId,d.date),sugOut:day.checkIn&&day.checkOut?day.checkOut:day.checkOut||shiftEnd(d.employeeId,d.date),
@@ -13738,7 +13752,8 @@ async function prDetail(r){
   r.prev=Object.fromEntries((prev?.lines||[]).map(l=>[l.employeeId,l]));
   lines.filter(l=>!prMathOk(l)).forEach(l=>add({kind:"block",id:l.employeeId,text:"ตัวเลขไม่ลงตัว · รายได้หักรายการหักไม่เท่ากับยอดโอน",hint:"กดรีเฟรช ถ้ายังขึ้นอยู่ อย่าเพิ่งโอนเงินคนนี้"}));
   const pendLeave=pv.pendingLeave||[];
-  pendLeave.forEach(q=>add({kind:"leave",id:q.employeeId,req:q,text:"ขอ"+(q.leaveType||"ลา")+" "+prDay(q.startDate)+(q.endDate!==q.startDate?" ถึง "+prDay(q.endDate):"")+(q.reason?" · "+q.reason:"")+" · ถ้าไม่ตัดสินใจ จะถูกคิดเป็นวันที่ไม่ได้มาทำงาน"}));
+  const cameOn=q=>(byEmp[q.employeeId]||[]).filter(d=>(d.checkIn||d.checkOut)&&d.date>=q.startDate&&d.date<=q.endDate).map(d=>d.date).sort();
+  pendLeave.forEach(q=>add({kind:"leave",came:cameOn(q),part:cameOn(q).length<(Date.parse(q.endDate)-Date.parse(q.startDate))/864e5+1,id:q.employeeId,req:q,text:"ขอ"+(q.leaveType||"ลา")+" "+prDay(q.startDate)+(q.endDate!==q.startDate?" ถึง "+prDay(q.endDate):"")+(q.reason?" · "+q.reason:"")+(cameOn(q).length?" · แต่มีเวลาทำงานแล้ว "+cameOn(q).map(prDay).join(", "):" · ถ้าไม่ตัดสินใจ จะถูกคิดเป็นวันที่ไม่ได้มาทำงาน")}));
   const asksLeave=(id,date)=>pendLeave.some(q=>q.employeeId===id&&q.startDate<=date&&q.endDate>=date);
   const reqs=reviewRequests((tr.requests||[]).filter(x=>ids.has(x.employeeId)&&x.workDate>=r.start&&x.workDate<=r.end));
   (tr.requests||[]).filter(x=>x.requestType==="overtime"&&x.status==="pending"&&ids.has(x.employeeId)&&x.workDate>=r.start&&x.workDate<=r.end).forEach(q=>{
@@ -13772,7 +13787,7 @@ async function prDetail(r){
   });
   // A rate that starts in this round is shown with that person's amount.
   const unit={monthly:"/เดือน",daily:"/วัน",hourly:"/ชม."}, wage=v=>fmtBaht(v.baseRate)+(unit[v.payBasis]||"");
-  if(r.state==="check") lines.forEach(l=>{ const h=(rules[l.employeeId]?.history||[]).slice().sort((a,b)=>String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)));
+  if(r.state==="check") lines.forEach(l=>{ const h=(rules[l.employeeId]?.history||[]).slice().sort((a,b)=>String(a.effectiveFrom).localeCompare(String(b.effectiveFrom))).filter((v,k,all)=>!k||wage(v)!==wage(all[k-1]));
     const i=h.findLastIndex(v=>v.effectiveFrom&&v.effectiveFrom>=r.start&&v.effectiveFrom<=r.end); if(i<0) return;
     const now=(i?wage(h[i-1])+" → ":"")+wage(h[i]); add({kind:"ack",look:"ค่าจ้างใหม่",id:l.employeeId,yes:"ค่าจ้างถูกต้อง",key:["wage",l.employeeId,r.start,r.end,now].join("|"),text:(i?"เปลี่ยนค่าจ้าง ":"ค่าจ้างที่เพิ่งตั้ง ")+now+" ตั้งแต่ "+fmtDate(h[i].effectiveFrom)}); });
   const holOnly=r.state==="check"?lines.filter(l=>Number(l.holidayPayDays||0)&&!Number(l.workDays||0)&&!Number(l.paidLeaveDays||0)):[];
@@ -13803,9 +13818,11 @@ let _prPick="", _prSkip=new Set(), _prFocus=false, _prPaid=null;
 let _prWho="";
 function prAsk(x){
   const key=String(x.key||"").split("|")[0];
+  if(x.fix==="pay") return {q:"ช่วงนี้ต้องจ่ายค่าจ้างผ่านระบบไหม?",tip:"ถ้าต้องจ่าย ให้แก้วันเริ่มค่าจ้าง"+(x.out?" · ถ้าทั้งรอบจ่ายไปแล้วนอกระบบ กด “รอบนี้จ่ายนอกระบบแล้ว” ด้านล่าง":" · ถ้าไม่ต้องจ่าย ให้ลบเวลาที่ลงผิดในใบลงเวลา")};
   if(x.kind==="block") return {q:"ต้องแก้เรื่องนี้ก่อน จึงจะจ่ายรอบนี้ได้",tip:x.hint||""};
   if(x.kind==="clash") return {q:"วันนั้นมาทำงาน หรือลา?",tip:"เลือกได้อย่างเดียว ไม่อย่างนั้นจะคิดเงินซ้ำ"};
   if(x.kind==="time") return {q:x.curIn&&x.curOut?"เวลาที่ถูกต้องคือกี่โมง?":x.curIn?"ออกงานกี่โมง?":"เข้างานกี่โมง?",tip:"เวลาที่ใส่ไว้ให้มาจากเวลางานของคนนี้ ไม่ใช่เวลาที่บันทึกจริง ถามพนักงานแล้วแก้ให้ตรงก่อนกด"};
+  if(x.kind==="leave"&&x.came?.length) return {q:"วันที่ขอลามีเวลาทำงานแล้ว อนุมัติไหม?",tip:(x.part?"มาทำงานแค่บางวัน ถ้าไม่อนุมัติ วันที่เหลือในใบลาจะนับเป็นขาดงาน":"ถ้ามาทำงานจริง กดไม่อนุมัติ")+" · ถ้าลาจริง ให้ลบเวลาในใบลงเวลาก่อน ไม่อย่างนั้นจะปิดรอบไม่ได้"};
   if(x.kind==="leave") return {q:"อนุมัติให้ลาไหม?",tip:"ถ้าไม่อนุมัติ วันนั้นจะนับเป็นวันที่ไม่ได้มาทำงาน"};
   if(x.kind==="ot"){
     if(!x.out) return {q:"ให้ OT ไหม?",tip:"ยังไม่มีเวลาออก จึงเทียบกับเวลาจริงไม่ได้ ตรวจกับหัวหน้างานก่อน"};
@@ -13966,8 +13983,10 @@ function prDrawCheck(r,view){
   const who=x=>x.id?"<b>"+esc(prName(x.id))+"</b>":"<b>ทั้งรอบ</b>", when=x=>x.date?prDay(x.date)+" · ":"";
   const acts=(x,i)=>{
     const open2=x.id&&sheet?`<button type="button" class="btn sub" data-pr-sheet="${i}">เปิดใบลงเวลา</button>`:"";
+    if(x.fix==="pay") return (allowedPages().includes("payrules")?`<button type="button" class="btn" data-pr-payfix="${i}">แก้วันเริ่มค่าจ้าง</button>`:"")+open2;
     if(x.kind==="block") return open2+`<button type="button" class="btn sub" data-pr-full>เปิดแบบละเอียด</button><button type="button" class="btn sub" data-pr-again>ตรวจอีกครั้ง</button>`;
-    if(x.kind==="clash") return open2+(state.role==="owner"&&x.req.startDate===x.req.endDate?`<button type="button" class="btn" data-pr-clash="${i}">มาทำงาน ลบใบลา</button>`:'<span class="sub">ลาจริงให้ลบเวลาในใบลงเวลา · มาทำงานให้แก้ใบลา</span>');
+    if(x.kind==="clash") return open2+(state.role==="owner"&&x.worked?`<button type="button" class="btn" data-pr-clash="${i}">${x.worked>1?"มาทำงานทั้ง "+fmtInt(x.worked)+" วัน":"มาทำงาน"} ลบใบลา</button>`:'<span class="sub">ลาจริงให้ลบเวลาในใบลงเวลา · มาทำงานให้แก้ใบลา</span>');
+    if(x.kind==="leave"&&x.came?.length&&canTime) return open2+`<button type="button" class="btn ${x.part?"sub":""}" data-pr-leave="${i}" data-give="0">${x.part?"ไม่อนุมัติทั้งใบ":"มาทำงาน ไม่อนุมัติลา"}</button>`;
     if(x.kind==="leave") return canTime?`<button type="button" class="btn sub" data-pr-leave="${i}" data-give="0">ไม่อนุมัติ</button><button type="button" class="btn" data-pr-leave="${i}" data-give="1">อนุมัติลา</button>`:'<span class="sub">ให้เจ้าของหรือผู้จัดการตัดสินใจ</span>';
     if(x.kind==="advance") return `<button type="button" class="btn sub" data-pr-advance>เปิดหน้าเบิกเงิน</button><button type="button" class="btn" data-pr-ack="${i}">${esc(x.yes)}</button>`;
     const k=String(x.key||"").split("|")[0], other=x.older?`<button type="button" class="btn" data-pr-older>ไปรอบเก่าก่อน</button>`:k==="wage"&&allowedPages().includes("payrules")?'<button type="button" class="btn sub" data-pr-wage>ไปแก้ค่าจ้าง</button>':k==="stray"?'<button type="button" class="btn sub" data-pr-full>เปิดแบบละเอียด</button>':k==="idle"&&sheet?'<button type="button" class="btn sub" data-pr-sheets>เปิดหน้าตรวจเวลา</button>':"", came=canTime&&(k==="gap"||k==="idle")?`<button type="button" class="btn sub" data-pr-came="${i}">มาทำงาน เติมเวลาให้</button>`:"";
@@ -14045,6 +14064,10 @@ function prDrawCheck(r,view){
   on("[data-pr-undo]",b=>{ const x=done[b.dataset.prUndo]; if(x.look){ prAck(x.key,""); x.ack=""; return show(x.id); } prAck(x.key,""); x.ack=""; _prWho=x.id||"*"; _prPick=prId(x); _prFocus=true; prDrawCheck(r,view); });
   on("[data-pr-pick]",b=>{ _prPick=prId(open[b.dataset.prPick]); _prFocus=true; prDrawCheck(r,view); view.scrollIntoView({block:"nearest"}); });
   on("[data-pr-later]",()=>{ _prSkip.add(prId(cur)); _prPick=""; _prFocus=true; prDrawCheck(r,view); });
+  on("[data-pr-payfix]",async b=>{ const x=open[b.dataset.prPayfix], rule=(r.rules||[]).find(y=>y.employeeId===x.id); if(!rule) return toast("ไม่พบค่าจ้างของคนนี้","bad");
+    const m={e:{id:x.id,name:prName(x.id)},rule,pl:{},cells:x.dates.map(iso=>({iso,noPay:true,d:{}}))};
+    if(payFixable(m)){ if(await startPayEarlier(m)) await prReload(); return; }
+    payRuleDialog(rule); if($("#rEff")) $("#rEff").value=x.dates[0].slice(0,8)+"01"; modalCloseHook=()=>{ if(state.page==="rounds") void prReload(); }; });
   on("[data-pr-again]",b=>withBtn(b,()=>prReload()));
   on("[data-pr-older]",()=>{ _prSel=cur.older; _prWho=""; prCards(); void prShow(++_prVersion); });
   on("[data-pr-wage]",()=>go("payrules"));

@@ -124,8 +124,9 @@ ${cut('function otActualNote', '// OT queue')}${cut('function reviewOvertime', '
   assert.doesNotMatch(cell([req('pending')], {}, { ...d, checkOut: '' }), /data-ot-yes/);
   assert.match(cell([req('pending', 180)], { dayOff: true }), /data-ot-yes="q">อนุมัติ</, 'a day off counts the whole stay');
   assert.doesNotMatch(cell([req('pending')], { noPay: true }), /data-ot-yes/, 'no approval before pay starts');
-  assert.match(cell([req('pending')], { noPay: true, rule: { hasRule: true, history: [{ effectiveFrom: '2027-01-15' }] } }), /data-ot-yes/, 'one rate: approving asks for the start date first');
-  assert.doesNotMatch(cell([req('pending')], { noPay: true, rule: { hasRule: true, history: [{}, {}] } }), /data-ot-yes/);
+  assert.match(cell([req('pending')], { noPay: true, rule: { hasRule: true, payBasis: 'monthly', baseRate: 12000, history: [{ effectiveFrom: '2027-01-15', payBasis: 'monthly', baseRate: 12000 }] } }), /data-ot-yes/, 'one rate: approving asks for the start date first');
+  assert.doesNotMatch(cell([req('pending')], { noPay: true, rule: { hasRule: true, payBasis: 'monthly', baseRate: 12000, history: [{ payBasis: 'monthly', baseRate: 12000 }, { payBasis: 'monthly', baseRate: 11000 }] } }), /data-ot-yes/, 'two different rates: the owner picks');
+  assert.match(cell([req('pending')], { noPay: true, rule: { hasRule: true, payBasis: 'monthly', baseRate: 12000, history: [{ payBasis: 'monthly', baseRate: 12000 }, { payBasis: 'monthly', baseRate: 12000 }] } }), /data-ot-yes/, 'the same rate saved twice is still one rate');
   assert.match(cell([req('rejected')]), /ไม่อนุมัติ.*data-ot-add="60"/, 'a refusal can be changed');
   assert.match(cell([]), /data-ot-add="60"/, 'work past the shift without a request can be given');
   await ui.otDecide(req('pending', 90), true, 60);

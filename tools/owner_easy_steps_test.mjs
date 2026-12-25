@@ -74,4 +74,9 @@ assert.equal(list.map((x) => x.id + ':' + x.state).join(' '), 'C:ask D:ask B:rea
 // Points to look at never count as questions, and never let a person look finished.
 const look = people([{ employeeId: 'A', reviewedAt: 'x' }, { employeeId: 'B', reviewedAt: 'x' }], [{ id: 'A', look: 'ค่าจ้างใหม่' }]);
 assert.equal(look.map((x) => x.id + ':' + x.state + ':' + x.open.length + ':' + x.looks.length).join(' '), 'A:ready:0:1 B:ok:0:0');
+// One problem of one person is one question, however many days it covers.
+const group = new Function(cut('function prGroupIssue', '\n}') + ';return prGroupIssue')();
+const issue = (employeeId, message) => ({ employeeId, message });
+assert.deepEqual([issue('B', '2026-11-03 ไม่มีค่าจ้างที่มีผล'), issue('B', '2026-11-02 ไม่มีค่าจ้างที่มีผล'), issue('A', '2026-11-02 ไม่มีค่าจ้างที่มีผล'), issue('B', 'อื่น')].reduce((a, x) => group(a, x), []),
+  [{ id: 'B', why: 'ไม่มีค่าจ้างที่มีผล', dates: ['2026-11-02', '2026-11-03'] }, { id: 'A', why: 'ไม่มีค่าจ้างที่มีผล', dates: ['2026-11-02'] }, { id: 'B', why: 'อื่น', dates: [] }]);
 console.log('OWNER_EASY_STEPS=PASS', n);
