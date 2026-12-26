@@ -976,6 +976,11 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   // Customer 2026-12-25: a late arrival costs the month's attendance bonus, not
   // wages. Charging the late minutes too is opt-in (late_deduct_wage = "true").
   const lateCharged = lc(settings.late_deduct_wage) === "true";
+  // Customer 2026-12-26: a salary is not cut for absence or leave past the
+  // quota. Charging them is opt-in (absence_deduct_wage = "true"). The one case
+  // still unpaid is a whole month with no work and no leave at all.
+  const absenceCharged = lc(settings.absence_deduct_wage) === "true";
+  const wholeMonthRun = start.slice(8) === "01" && end === monthEnd(end.slice(0, 7));
   const lateAbsenceThreshold = Math.min(31, Math.max(1, Math.floor(num(settings.late_absence_days) || 4)));
   Object.values(byDay).forEach((it: any) => {
     if (!it.inTs || !it.outTs || it.outTs <= it.inTs) { incompleteByEmp[it.employeeId] = (incompleteByEmp[it.employeeId] || 0) + 1; return; }
@@ -1062,13 +1067,14 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     Object.keys(inPeriod).forEach((emp) => {
       const rule = ruleBy[emp]; if (!rule) return;
       const line = result[emp] || { employeeId: emp, regularMinutes: 0, workDays: 0, otMinutes: 0, baseGross: 0, otGross: 0, shortfallMinutes: 0, shortDays: 0, shortfallDeduction: 0, otTrimmedMinutes: 0, lateDays: 0, lateAbsenceDays: 0, lateAbsenceDeduction: 0 };
-      let paidDays = 0, unpaidDays = 0;
+      let paidDays = 0, unpaidDays = 0, kept = 0;
       for (const [type, dates] of Object.entries(inPeriod[emp])) {
         const { paid, unpaid } = classifyLeaveDays(dates, type as ReturnType<typeof leaveType>, settings, start, (date, eligible) => {
           const active = rate(emp,date);
           if (!active) return;
           if (active.pay_basis === "monthly") {
-            if (!eligible) {
+            if (!eligible && !absenceCharged) kept += 1;
+            else if (!eligible) {
               unpaidAmounts.set(emp,(unpaidAmounts.get(emp)||0)+monthlyDaily(active));
               unpaidCounts.set(emp,(unpaidCounts.get(emp)||0)+1);
             }
@@ -1078,8 +1084,8 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
         });
         paidDays += paid;
         unpaidDays += unpaid;
-
       }
+      paidDays += kept; unpaidDays -= kept;
       if (!paidDays && !unpaidDays) return;
       line.paidLeaveDays = (line.paidLeaveDays || 0) + paidDays;
       line.unpaidLeaveDays = (line.unpaidLeaveDays || 0) + unpaidDays;
@@ -1110,12 +1116,12 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
         if (iso >= today) continue;
         if (completeDaysByEmp[line.employeeId]?.has(iso) || incompleteDates[line.employeeId]?.has(iso) || leaveDatesByEmp[line.employeeId]?.has(iso)) continue;
         absent += 1; absentScheduled += 1;
-        absenceCost += monthlyDaily(active);
+        if (absenceCharged) absenceCost += monthlyDaily(active);
       }
       // Owner policy (2026-12-16): absent on every scheduled workday of the
       // period (no work, no leave, nothing incomplete) earns no base pay. The
       // per-day deduction alone would still pay the weekly days off.
-      if (scheduled > 0 && absentScheduled === scheduled) { absenceCost = Math.max(absenceCost, line.baseGross); line.wholePeriodAbsent = true; }
+      if (scheduled > 0 && absentScheduled === scheduled) { if (absenceCharged || wholeMonthRun) absenceCost = Math.max(absenceCost, line.baseGross); line.wholePeriodAbsent = true; }
       absent += unpaidCounts.get(line.employeeId)||0;
       const ded = Math.min(Math.max(0, line.baseGross), round(absenceCost));
       line.scheduledDays = scheduled;
@@ -1766,6 +1772,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       return reply(false, "กติกาเวลาทำงานไม่ครบไม่ถูกต้อง");
     if (Object.prototype.hasOwnProperty.call(inc, "late_deduct_wage") && !["true", "false"].includes(String(inc.late_deduct_wage)))
       return reply(false, "กติกามาสายไม่ถูกต้อง");
+    if (Object.prototype.hasOwnProperty.call(inc, "absence_deduct_wage") && !["true", "false"].includes(String(inc.absence_deduct_wage)))
+      return reply(false, "กติกาวันขาดไม่ถูกต้อง");
     if (Object.prototype.hasOwnProperty.call(inc, "late_absence_days")) {
       const n = Number(inc.late_absence_days);
       if (!Number.isInteger(n) || n < 1 || n > 31) return reply(false, "จำนวนวันมาสายสะสมต้องเป็นจำนวนเต็ม 1–31 วัน");

@@ -21,7 +21,7 @@ const pad=n=>String(n).padStart(2,"0");
 const weekdays=(y,m)=>{ const out=[]; const last=new Date(Date.UTC(y,m,0)).getUTCDate(); for(let d=1;d<=last;d++){ const dt=new Date(Date.UTC(y,m-1,d)); const w=dt.getUTCDay(); if(w>0&&w<6) out.push(`${y}-${pad(m)}-${pad(d)}`);} return out; };
 const shifts=(id,dates,inT="08:30",outT="17:30")=>dates.flatMap(date=>[["check_in",inT],["check_out",outT]].map(([event_type,t])=>({employee_id:id,validity:"accepted",event_type,event_time:`${date}T${t}:00+07:00`})));
 const rule=(rate,eff,extra={})=>({employee_id:"A",pay_basis:"monthly",base_rate:rate,standard_hours:8,days_per_month:30,ot_enabled:true,ot_multiplier:1.5,effective_from:eff,...extra});
-const baseSettings=[{key:"workdays",value:"1,2,3,4,5"},{key:"shift_start",value:"09:00"},{key:"shift_grace_min",value:"5"},{key:"sso_enabled",value:"false"},{key:"wht_enabled",value:"false"}];
+const baseSettings=[{key:"absence_deduct_wage",value:"true"},{key:"workdays",value:"1,2,3,4,5"},{key:"shift_start",value:"09:00"},{key:"shift_grace_min",value:"5"},{key:"sso_enabled",value:"false"},{key:"wht_enabled",value:"false"}];
 const allDays=["2026-10","2026-11","2026-12","2027-01"].flatMap(m=>weekdays(+m.slice(0,4),+m.slice(5)));
 const line=r=>r.lines.find(l=>l.employeeId==="A");
 const results=[];
@@ -64,6 +64,17 @@ check("absence 1 day = 500",()=>{ assert.equal(ded.absentDays,1); assert.equal(d
 check("late 30 min = 31.25",()=>assert.equal(ded.lateAbsenceDeduction,31.25));
 check("base after deductions = 14,468.75",()=>assert.equal(ded.baseGross,14468.75));
 check("OT 2 h ×1.5 = 200 (floor 100)",()=>assert.equal(ded.otGross,200));
+
+// ---- 4b. Customer 2026-12-26: by default a salary is not cut for absence, leave past the quota or lateness.
+const free=baseSettings.filter(x=>x.key!=="absence_deduct_wage");
+const freeCase=async(basis,logs,start="2027-01-01",end="2027-01-31",leave=[])=>{ records={payroll_rules:[rule(basis==="daily"?500:15000,"2026-01-01",{pay_basis:basis})],employees:[{employee_id:"A",status:"active"}],settings:[...free,{key:"quota_personal",value:"3"}],attendance_log:logs,leave_requests:leave};
+  return line(await previewPayroll(start,end)); };
+const some=shifts("A",weekdays(2027,1).slice(0,10),"09:40","17:00"), off4=[{employee_id:"A",leave_type:"ลากิจ",start_date:"2027-01-18",end_date:"2027-01-21",status:"approved"},{employee_id:"A",leave_type:"ลาอื่น",start_date:"2027-01-22",end_date:"2027-01-22",status:"approved"}];
+const kept=await freeCase("monthly",some,undefined,undefined,off4), keptWeek=await freeCase("monthly",some,"2027-01-18","2027-01-24"), ghost=await freeCase("monthly",[]), paidByDay=await freeCase("daily",some);
+check("monthly: late, absent and over-quota leave → full 15,000, days still counted, no bonus",()=>{ assert.equal(kept.baseGross,15000); assert.equal(kept.absenceDeduction,0); assert.equal(kept.lateAbsenceDeduction,0); assert.ok(kept.absentDays>0); assert.equal(kept.paidLeaveDays,5); assert.equal(kept.unpaidLeaveDays,0); assert.equal(kept.attendanceBonus||0,0); });
+check("monthly: a week away in a week's slip is paid too (7/31)",()=>assert.equal(keptWeek.baseGross,3387.09));
+check("monthly: no work and no leave all month → 0",()=>assert.equal(ghost.baseGross,0));
+check("daily: still paid for days worked only",()=>assert.equal(paidByDay.baseGross,5000));
 
 // ---- 5. Unpaid leave over quota: personal leave quota 3, 4 days taken → 1 day (500) deducted.
 records={payroll_rules:[rule(15000,"2026-01-01")],employees:[{employee_id:"A",status:"active"}],settings:[...baseSettings,{key:"quota_personal",value:"3"}],

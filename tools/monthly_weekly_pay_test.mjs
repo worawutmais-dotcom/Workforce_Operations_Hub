@@ -27,7 +27,7 @@ for (let wd = 0; wd < 7; wd++) for (let m = 1; m <= 12; m++) { const k = '2027-'
 const days = (from, to, off = []) => { const out = []; for (let t = Date.parse(from); t <= Date.parse(to); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (new Date(t).getUTCDay() && !off.includes(d)) out.push(d); } return out; };
 const setup = ({ until, off = [], sent = [], ot = [], plan = '2026-12', periods = [], lines = [], salary = 12000, perMonth = 30 }) => {
   records = { employees: [{ employee_id: 'A', name: 'A', status: 'active' }], payroll_rules: [{ employee_id: 'A', pay_basis: 'monthly', base_rate: salary, standard_hours: 8, ot_enabled: true, ot_multiplier: 1.5, days_per_month: perMonth, effective_from: '2026-01-01' }],
-    settings: [['workdays', '1,2,3,4,5,6'], ['shift_start', '08:30'], ['shift_end', '17:30'], ['sso_enabled', 'true'], ['daily_weekly_pay', 'true'], ['daily_pay_weekday', '1'], ...(plan ? [['payweek:A', plan]] : [])].map(([key, value]) => ({ key, value })),
+    settings: [['absence_deduct_wage', 'true'], ['workdays', '1,2,3,4,5,6'], ['shift_start', '08:30'], ['shift_end', '17:30'], ['sso_enabled', 'true'], ['daily_weekly_pay', 'true'], ['daily_pay_weekday', '1'], ...(plan ? [['payweek:A', plan]] : [])].map(([key, value]) => ({ key, value })),
     attendance_log: days('2026-12-01', until, off).flatMap((d) => [['check_in', '08:20'], ['check_out', '18:40']].map(([event_type, t]) => ({ employee_id: 'A', validity: 'accepted', event_type, event_time: `${d}T${t}:00+07:00` }))),
     time_requests: ot, salary_transfers: sent, payroll_periods: periods, payroll_lines: lines };
 };

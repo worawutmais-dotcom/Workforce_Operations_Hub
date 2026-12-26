@@ -120,6 +120,7 @@ console.log('OWNER_EASY_STEPS=PASS', n);
   check.doesNotMatch(src.slice(src.indexOf('function personDocButtons('), src.indexOf('async function calendarQuickClock(')), /ตัวอย่าง|draft:true/, 'no preview here');
   check.match(dialog, /admin_lock_payroll",\{startDate:span\.start,endDate:span\.end,employeeId:id,token:line\.reviewToken\}/, 'issues exactly the amount on screen');
   check.match(dialog, /go\.hidden=!line\|\|!!open\.length\|\|!prMathOk\(line\)/, 'open questions block the button');
+  check.match(src, /<span class="k">ตำแหน่ง<\/span> \$\{esc\(l\.role/, 'the slip has a position row');
   check.match(part('async function printTimesheet('), /\.sheet\{[^}]*background:#dbeaf8/);
   check.doesNotMatch(part('async function printTimesheet('), /#4e7d1e|background:#fff|#f7f9fb|#f6f7f8/i, 'timesheet uses the payslip colours');
   check.match(part('async function printTimesheet('), /netWork\(d\.workedMinutes,hours\)/, 'printed hours leave the break out');

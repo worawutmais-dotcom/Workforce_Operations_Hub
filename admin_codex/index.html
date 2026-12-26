@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-/dZU2/yVs+WSx3EWje8fX6+oCypGD+ED3iUmooqyRHY=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IKQd3rDKLafJ053QkrqfiPaiz8HIeWueYkVFMY6Ln+I=' 'sha256-2rZd3g2NphAkrzrQDEysjwjPRuhHpCSaNJSOSSXuEHA=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPP | ระบบจัดการพนักงาน</title>
 <script>try{if(localStorage.getItem('bvn_admin_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
@@ -8078,7 +8078,7 @@ async function renderPeople(){
     // 2026-12-24); it shows only for somebody who already has some on record.
     const leaveQuotaHtml=(u,q)=>{
       const tile=(name,used,limit)=>{ const n=Number(used||0),m=Number(limit||0),left=Math.max(0,m-n); return `<div class="${m&&!left?"is-out":""}"><b>${name}</b><strong>${m?`เหลือ ${fmtInt(left)} วัน`:`ใช้ ${fmtInt(n)} วัน`}</strong><span>${m?`ใช้ ${fmtInt(n)} จาก ${fmtInt(m)} วัน`:"ไม่ได้กำหนดโควตา"}</span></div>`; };
-      return `<section class="emp-sec"><h3>สิทธิการลาปี ${new Date().getFullYear()+543}<small>นับเฉพาะวันทำงาน</small></h3><div class="emp-leave">${tile("ลาป่วย",u.usedSick,q.sick)}${tile("ลากิจ",u.usedPersonal,q.personal)}${u.usedVacation?tile("ลาพักร้อน",u.usedVacation,q.vacation):""}</div>${(u.usedOther||0)>0?`<p class="emp-note">ลาอื่น ๆ (ไม่ได้รับค่าจ้าง) ${fmtInt(u.usedOther)} วัน</p>`:""}</section>`;
+      return `<section class="emp-sec"><h3>สิทธิการลาปี ${new Date().getFullYear()+543}<small>นับเฉพาะวันทำงาน</small></h3><div class="emp-leave">${tile("ลาป่วย",u.usedSick,q.sick)}${tile("ลากิจ",u.usedPersonal,q.personal)}${u.usedVacation?tile("ลาพักร้อน",u.usedVacation,q.vacation):""}</div>${(u.usedOther||0)>0?`<p class="emp-note">ลาอื่น ๆ (รายวันไม่ได้รับค่าจ้าง) ${fmtInt(u.usedOther)} วัน</p>`:""}</section>`;
     };
       // The detail card already has calendar and edit buttons, so its menu leaves them out.
       const menuFor=(id,inDetail=false)=>{ const emp=state.empById[id]; if(!emp) return []; return [
@@ -9304,7 +9304,7 @@ async function doPreview(){
           .map(v=>esc(r.name)+" · "+fmtDate(v.effectiveFrom)+" "+fmtBaht(v.baseRate)):[]);
       const overlapWarn=lockedPeriod?`<div class="notice blue">งวด ${esc(lockedPeriod.payrollId)} ปิดแล้ว · แสดงรายชื่อและยอดที่บันทึกเมื่อออกสลิป</div>`:lockedOverlap.length?`<div class="notice" style="border-color:#e6a59d;background:#fdeeee">⛔ ช่วงนี้ทับกับงวดที่ออกสลิปแล้ว: <b>${lockedOverlap.map(p=>`${esc(p.payrollId)} (${fmtDate(p.startDate)} – ${fmtDate(p.endDate)})`).join(" · ")}</b> — ยอดด้านล่างนับวันในงวดเดิมซ้ำ และจะออกสลิปงวดนี้ไม่ได้${nextFree&&nextFree<=endDate?` <button class="btn sub sm" id="pFixOverlap" type="button">เริ่มงวดใหม่ ${fmtDate(nextFree)}</button>`:""}</div>`:"";
       // Monthly staff: absent scheduled days (no attendance/leave, up to today) are deducted at salary ÷ days/month.
-      const absLines=(data.lines||[]).filter(l=>l.absentDays>0);
+      const absLines=(data.lines||[]).filter(l=>l.absentDays>0&&Number(l.absenceDeduction||0)>0);
       const absWarn=absLines.length?`<div class="notice blue">หักขาดงาน (พนักงานรายเดือน · เงินเดือน ÷ วัน/เดือน × วันขาด): ${absLines.map(l=>`<b>${esc(empName(l.employeeId))}</b> ขาด ${fmtInt(l.absentDays)} วัน จาก ${fmtInt(l.scheduledDays||0)} วันทำงาน = −${fmtBaht(l.absenceDeduction||0)}`).join(" · ")}</div>`:"";
       const rateWarn=changes.length?'<div class="notice blue">อัตราที่เริ่มใช้ระหว่างงวด · '+changes.join(" / ")+'</div>':"";
       const groupBasis=id=>{ const r=ruleByEmp[id]; const b=r&&(r.payBasis||r.history?.[0]?.payBasis); return b==="daily"?"daily":"monthly"; };
@@ -11954,6 +11954,7 @@ function settingsDialog(s){
     field("เวลาเข้างาน", `<input id="sShift" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(normaliseTime(s.shift_start,"09:00"))}">`),
     field("เวลาเลิกงาน", `<input id="sShiftEnd" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-time24="1" value="${esc(normaliseTime(s.shift_end,"18:00"))}">`),
     field("ผ่อนผันสาย (นาที)", `<input id="sGrace" type="number" min="0" step="1" value="${esc(s.shift_grace_min||"5")}">`),
+    field("รายเดือนขาดหรือลาเกินสิทธิ์", `<select id="sAbsent"><option value="false">ไม่หักเงินเดือน</option><option value="true"${String(s.absence_deduct_wage)==="true"?" selected":""}>หักเงินเดือนตามวันที่ขาด</option></select>`, "ขาดงานแล้วเดือนนั้นไม่ได้เบี้ยขยัน · ไม่มาทำงานเลยทั้งเดือน ไม่จ่ายเงินเดือน · รายวันได้ค่าจ้างเฉพาะวันที่มา"),
     field("เมื่อมาสาย", `<select id="sLate"><option value="false">ไม่หักค่าจ้าง ตัดที่เบี้ยขยัน</option><option value="true"${String(s.late_deduct_wage)==="true"?" selected":""}>หักค่าจ้างตามนาทีที่สาย และไม่ได้เบี้ยขยัน</option></select>`, "สายเกินเวลาผ่อนผันครั้งเดียว เดือนนั้นไม่ได้เบี้ยขยัน · รายชั่วโมงได้ค่าจ้างตามเวลาที่ทำจริงเหมือนเดิม"),
     field("พักเที่ยง (นาที)", `<input id="sLunch" type="number" min="0" step="5" value="${esc(s.lunch_break_min||"60")}">`),
     field("เริ่มคิด OT เมื่อเกิน (ชม.)", `<input id="sOtTh" type="number" min="1" max="24" step="0.5" value="${esc(s.ot_threshold_hours||"8")}">`),
@@ -11992,7 +11993,7 @@ function settingsDialog(s){
         daily_weekly_pay:String($("#sDailyWeekly").checked), daily_pay_weekday:$("#sDailyWeekday").value,
         sso_enabled:$("#sSso").checked, sso_daily_enabled:$("#sSsoDaily").checked, sso_rate:$("#sSsoRate").value, sso_cap:$("#sSsoCap").value, sso_cap_auto:$("#sSsoCapAuto").checked, min_wage_daily:$("#sMinWage").value.trim(),
         quota_sick:$("#sQSick").value, quota_personal:$("#sQPer").value,
-        shift_start:$("#sShift").value, shift_end:$("#sShiftEnd").value, shift_grace_min:$("#sGrace").value, lunch_break_min:$("#sLunch").value, ot_threshold_hours:$("#sOtTh").value, ot_rounding:$("#sOtRound").value, ot_cutoff_day:$("#sOtCut").value, holiday_ot_enabled:$("#sHolOt").checked, payroll_shortfall_policy:$("#sShort").value, late_deduct_wage:$("#sLate").value,
+        shift_start:$("#sShift").value, shift_end:$("#sShiftEnd").value, shift_grace_min:$("#sGrace").value, lunch_break_min:$("#sLunch").value, ot_threshold_hours:$("#sOtTh").value, ot_rounding:$("#sOtRound").value, ot_cutoff_day:$("#sOtCut").value, holiday_ot_enabled:$("#sHolOt").checked, payroll_shortfall_policy:$("#sShort").value, late_deduct_wage:$("#sLate").value, absence_deduct_wage:$("#sAbsent").value,
         remind_before_min:$("#sRemBef").value, remind_checkout_after_min:$("#sRemOut").value}});
       closeModal(); toast("บันทึกการตั้งค่าแล้ว","good"); renderOwner();
     }catch(err){ toast(err.message,"bad"); }
@@ -12573,7 +12574,7 @@ async function printPayslip(l, period, isInternal=false, issuerSnapshot=null, as
         <div class="doc-title"><h1>${documentTitle}</h1><div class="sub">${documentSub}</div><div class="document-id">เลขที่เอกสาร PAY-${esc(l.employeeId)}-${esc(String(period?.start||"").replaceAll("-",""))}</div></div>
       </div>
       <div class="meta">
-        <div><div><span class="k">พนักงาน</span> <strong>${esc(employeeName)}</strong></div><div><span class="k">รหัส</span> ${esc(l.employeeId)}${l.role?" · "+esc(l.role):""}${outsourceDoc&&state.empById[l.employeeId]?.taxId?" · เลขผู้เสียภาษี "+esc(state.empById[l.employeeId].taxId):""}</div>${nationalId?`<div><span class="k">ผู้ประกันตน</span> ${esc(nationalId)}</div>`:""}</div>
+        <div><div><span class="k">พนักงาน</span> <strong>${esc(employeeName)}</strong></div><div><span class="k">ตำแหน่ง</span> ${esc(l.role&&l.role!=="Employee"?l.role:"—")}</div><div><span class="k">รหัส</span> ${esc(l.employeeId)}${outsourceDoc&&state.empById[l.employeeId]?.taxId?" · เลขผู้เสียภาษี "+esc(state.empById[l.employeeId].taxId):""}</div>${nationalId?`<div><span class="k">ผู้ประกันตน</span> ${esc(nationalId)}</div>`:""}</div>
         <div style="text-align:right"><div><span class="k">งวดค่าจ้าง</span> <strong>${periodText}</strong></div><div><span class="k">${isInternal?"จัดทำเมื่อ":"วันที่จ่าย"}</span> ${isInternal?today:dateTh(period.paidAt||weeklyPayday(period,l)||period.lockedAt)}</div></div>
       </div>
       <div class="paysum"><div><span>วันทำงาน</span><b>${fmtInt(l.workDays)} วัน</b></div><div><span>ชั่วโมงปกติ</span><b>${hrs(l.regularMinutes)}</b></div><div><span>ล่วงเวลา (OT)</span><b>${Number(l.otMinutes||0)?hrs(l.otMinutes):"—"}</b></div></div>
@@ -13910,7 +13911,7 @@ async function prDetail(r){
     if(half.length) add({kind:"ack",look:"ทำงานไม่เต็มวัน "+fmtInt(half.length)+" วัน",id,yes:"ให้เต็มวัน",key:["half",id,...half.map(d=>d.date+d.checkIn+d.checkOut)].join("|"),text:"ทำงานไม่เต็มวันแต่ได้ค่าจ้างเต็มวัน "+half.map(d=>prDay(d.date)+" "+d.checkIn+"–"+d.checkOut).join(", ")+" · ถ้าจะจ่ายไม่เต็ม กด “เพิ่มหรือหักเงิน” ด้านล่าง"});
     if(leave&&hl&&!isOutsourceEmp(id)){
       const miss=reviewCalendarGaps(id,{start:r.start,end:r.end},ds,rules[id],set,hl.holidays||[],leave,today).filter(g=>g.status==="missing"&&!asksLeave(id,g.date));
-      if(miss.length) add({kind:"ack",id,yes:"ไม่ได้มาทำงาน",key:["gap",id,miss.map(g=>g.date).join(",")].join("|"),text:"ไม่มีบันทึกเวลา "+fmtInt(miss.length)+" วัน · "+miss.slice(0,4).map(g=>prDay(g.date)).join(", ")+(miss.length>4?" …":"")+(Number(l.absentDays||0)>0?" · หักขาดงานแล้ว "+fmtInt(l.absentDays)+" วัน":"")});
+      if(miss.length) add({kind:"ack",id,yes:"ไม่ได้มาทำงาน",key:["gap",id,miss.map(g=>g.date).join(",")].join("|"),text:"ไม่มีบันทึกเวลา "+fmtInt(miss.length)+" วัน · "+miss.slice(0,4).map(g=>prDay(g.date)).join(", ")+(miss.length>4?" …":"")+(Number(l.absenceDeduction||0)>0?" · หักขาดงานแล้ว "+fmtInt(l.absentDays)+" วัน":"")});
     }
     if(Number(l.uncollected||0)>0) add({kind:"ack",id,yes:"รับทราบ",key:["over-cut",id,r.start,r.end,l.uncollected].join("|"),text:"รายการหักมากกว่ารายได้ · อีก "+fmtBaht(l.uncollected)+" จะไม่ถูกหักในรอบนี้และไม่ยกไปรอบหน้า"});
     if(l.prepaid?.carryOut>0&&pv.lastWorkDays?.[id]&&pv.lastWorkDays[id]<=r.end) add({kind:"ack",id,yes:"รับทราบ",key:["leave-over",id,r.start,r.end,l.prepaid.carryOut].join("|"),text:"ลาออกแล้ว แต่จ่ายเกินไป "+fmtBaht(l.prepaid.carryOut)+" · ไม่มีเดือนหน้าให้หัก"});
@@ -13967,7 +13968,7 @@ function prAsk(x){
   if(x.kind==="over") return {q:"อยู่เกินเวลางาน จะให้ OT ไหม?",tip:"ให้เฉพาะถ้าสั่งให้อยู่ทำงานต่อ ถ้าไม่ให้ ค่าจ้างปกติยังเท่าเดิม"};
   if(x.kind==="advance") return {q:"จ่ายเงินเบิกก้อนนี้ให้พนักงานหรือยัง?",tip:"ถ้าจ่ายแล้ว ให้ไปบันทึกที่หน้าเบิกเงินก่อน ระบบจึงจะหักคืนให้"};
   return {
-    quiet:{q:"วันเหล่านี้ร้านหยุดหรือเปล่า?",tip:"ถ้าร้านหยุด ให้ไปเพิ่มเป็นวันหยุดที่หน้าตั้งค่าก่อน ไม่อย่างนั้นรายเดือนทุกคนจะถูกหักขาดงาน"},
+    quiet:{q:"วันเหล่านี้ร้านหยุดหรือเปล่า?",tip:"ถ้าร้านหยุด ให้ไปเพิ่มเป็นวันหยุดที่หน้าตั้งค่าก่อน ไม่อย่างนั้นทุกคนจะถูกนับว่าขาดงาน และไม่ได้เบี้ยขยัน"},
     "leave-over":{q:"ต้องเรียกเงินคืนเอง รับทราบไหม?",tip:"ตกลงวิธีคืนเงินกับพนักงานก่อนปิดเดือน"},
     order:{q:"มีรอบเก่ากว่านี้ที่ยังไม่ปิด",tip:"แนะนำให้ปิดรอบเก่าก่อน"},
     short:{q:"ทำงานสั้นแบบนี้ถูกต้องไหม?",tip:"ถ้าลงเวลาผิด ให้เปิดใบลงเวลาไปแก้"},
@@ -14001,7 +14002,7 @@ function prNote(l){
   if(Number(l.attendanceBonus||0)) n.push("เบี้ยขยัน "+fmtBaht(l.attendanceBonus));
   if(Number(l.holidayPayDays||0)) n.push("รวมค่าจ้างวันหยุด "+fmtInt(l.holidayPayDays)+" วัน "+fmtBaht(l.holidayPay));
   if(Number(l.paidLeaveDays||0)) n.push("ลาได้ค่าจ้าง "+fmtInt(l.paidLeaveDays)+" วัน");
-  if(Number(l.absentDays||0)) n.push("หักขาด "+fmtInt(l.absentDays)+" วันแล้ว");
+  if(Number(l.absentDays||0)) n.push(Number(l.absenceDeduction||0)>0?"หักขาด "+fmtInt(l.absentDays)+" วันแล้ว":"ขาด "+fmtInt(l.absentDays)+" วัน ไม่หักค่าจ้าง");
   if(Number(l.lateAbsenceDeduction||0)) n.push("สาย "+fmtInt(l.lateMinutes)+" นาที หัก "+fmtBaht(l.lateAbsenceDeduction)+" แล้ว");
   else if(Number(l.lateMinutes||0)) n.push("สาย "+fmtInt(l.lateMinutes)+" นาที ไม่หักค่าจ้าง");
   if(Number(l.sso||0)) n.push("ประกันสังคม "+fmtBaht(l.sso));
@@ -14062,7 +14063,7 @@ function prDrawPart(r,view){
   const row=(k,v)=>`<small>${k}${v===undefined?"":" "+(v<0?"− ":"")+fmtBaht(Math.abs(v))}</small>`;
   const how=x=>{ if(!due) return "ยังไม่ถึงวันจ่ายครั้งแรกของเดือน";
     const m=x.month, e=x.earned, sent=(x.paid?row("สั่งจ่ายไปแล้ว",-x.paid):"")+(x.carryIn?row("จ่ายเกินเดือนก่อน",-x.carryIn):"");
-    if(ahead) return `คิดเต็มเดือนถึง ${short(d.monthEnd)}`+row("ค่าจ้าง",m.base)+(m.absentDays?row("หักขาด "+fmtInt(m.absentDays)+" วันแล้ว"):"")+(m.ot?row("OT",m.ot):"")+(m.bonus?row("เบี้ยขยัน",m.bonus):"")+(m.sso?row("ประกันสังคม",-m.sso):"")+(m.wht?row("ภาษี",-m.wht):"")+(m.advance?row("หักเงินเบิก",-m.advance):"")+(m.other?row("หักอื่นๆ",-m.other):"")+sent;
+    if(ahead) return `คิดเต็มเดือนถึง ${short(d.monthEnd)}`+row("ค่าจ้าง",m.base)+(m.absentDays?row(m.absence?"หักขาด "+fmtInt(m.absentDays)+" วันแล้ว":"ขาด "+fmtInt(m.absentDays)+" วัน ไม่หักค่าจ้าง"):"")+(m.ot?row("OT",m.ot):"")+(m.bonus?row("เบี้ยขยัน",m.bonus):"")+(m.sso?row("ประกันสังคม",-m.sso):"")+(m.wht?row("ภาษี",-m.wht):"")+(m.advance?row("หักเงินเบิก",-m.advance):"")+(m.other?row("หักอื่นๆ",-m.other):"")+sent;
     return (e.wholeAbsent?"ไม่ได้มาทำงานเลยตั้งแต่ต้นเดือน":`${fmtInt(e.days)} วัน = ${fmtBaht(e.full)}`)+(e.absence&&!e.wholeAbsent?row("ขาด "+fmtInt(e.absentDays)+" วัน",-e.absence):"")+(e.late+e.short&&!e.wholeAbsent?row("สายหรือชั่วโมงไม่ครบ",-(e.late+e.short)):"")+(e.ot?row("OT "+fmtHours(e.otMinutes),e.ot):"")+sent+(x.capped?row("ลดยอดให้ไม่เกินเงินสุทธิของเดือนนี้"):""); };
   const act=x=>{ const last=x.transfers.filter(t=>due&&t.slot===due.cover)[0], amt=prPartAmount(r,x);
     if(last) return `<span class="badge good">สั่งจ่ายแล้ว ${fmtDate(last.paidOn)}</span><button type="button" class="pg-link" data-part-undo="${esc(last.id)}" data-who="${esc(x.name)}" data-amt="${last.amount}">ยกเลิก</button>`;
@@ -14074,7 +14075,7 @@ function prDrawPart(r,view){
       <p>${wait?(ahead?`ครั้งสุดท้ายของเดือน คิดถึงวันที่ ${short(d.monthEnd)}`:`วันจ่าย ${prDay(due.payday)} · คิดถึงวันที่ ${short(due.cover)}`):`ครั้งต่อไป วัน${day}ที่ ${fmtDate(d.next.payday)} · คิดถึงวันที่ ${short(d.next.cover)}`} · สลิปออกใบเดียวตอนสิ้นเดือน</p></div>
     ${wait&&due.last?`<label class="check part-ahead"><input type="checkbox" data-part-ahead ${_prAhead?"checked":""}> <span><b>จ่ายล่วงหน้าถึงสิ้นเดือน</b><small>ไม่ติ๊ก = จ่ายถึงวันที่ ${short(due.cover)} แล้วจ่ายที่เหลือตอนสิ้นเดือน</small></span></label>`:""}
     ${ahead&&wait?`<div class="part-days">${days}</div><div class="notice amber"><span><b>วันที่ ${Number((today>due.cover?today:prAdd(due.cover,1)).slice(8))}–${Number(d.monthEnd.slice(8))} เป็นยอดคิดล่วงหน้า</b> ถือว่ามาเต็มวันทุกวันรวมถึงวันนี้ ถ้าขาดจริง ส่วนที่จ่ายเกินจะไปหักการจ่ายครั้งแรกของเดือนหน้า · เบี้ยขยันคิดได้ตอนสิ้นเดือน</span></div>`:""}
-    ${(d.quietDays||[]).length?`<div class="notice amber"><span><b>ไม่มีใครลงเวลาเลย ${esc(d.quietDays.map(prDay).join(", "))}</b> ถ้าร้านหยุด ให้เพิ่มเป็นวันหยุดที่หน้าตั้งค่าก่อนโอน ไม่อย่างนั้นทุกคนจะถูกหักขาดงาน</span></div>`:""}
+    ${(d.quietDays||[]).length?`<div class="notice amber"><span><b>ไม่มีใครลงเวลาเลย ${esc(d.quietDays.map(prDay).join(", "))}</b> ถ้าร้านหยุด ให้เพิ่มเป็นวันหยุดที่หน้าตั้งค่าก่อนโอน ไม่อย่างนั้นทุกคนจะถูกนับว่าขาดงาน และไม่ได้เบี้ยขยัน</span></div>`:""}
     ${wait&&canAll.length>1?`<div class="pp-start"><button type="button" class="btn pg-go" data-part-all>สั่งจ่ายทุกคน ${fmtInt(canAll.length)} คน ${fmtBaht(canAll.reduce((a,x)=>a+prPartAmount(r,x),0))}</button></div>`:""}
     <div class="table-wrap"><table class="pr-table part-table"><thead><tr><th>ชื่อ</th><th>คิดอย่างไร</th><th class="num">จ่ายครั้งนี้</th><th></th></tr></thead><tbody>${d.people.map(x=>{ const done=x.transfers.find(t=>due&&t.slot===due.cover);
       return `<tr data-id="${esc(x.employeeId)}"><td><b>${esc(x.name)}</b><span class="sub">วันละ ${fmtBaht(x.dayRate)} · เดือนนี้สั่งจ่ายไป ${fmtBaht(x.paid)}</span></td><td class="part-how">${x.blocked?`<b class="part-bad">${esc(x.blocked)}</b>`:done?`คิดถึงวันที่ ${short(done.coverEnd)}`:how(x)}${!done&&x.notes.length?`<b class="part-bad">${esc(x.notes.join(" · "))} · แก้แล้วยอดจะเปลี่ยน</b>`:""}</td><td class="num"><b>${fmtBaht(done?done.amount:prPartAmount(r,x))}</b></td><td class="part-act">${act(x)}</td></tr>`; }).join("")}</tbody></table></div>

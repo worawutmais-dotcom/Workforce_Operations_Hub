@@ -41,7 +41,7 @@ assert.equal(jan.totalNet,500);
 console.log("Split payroll preview passed");
 records.payroll_rules[0].pay_basis="monthly";
 records.payroll_rules[0].base_rate=15000;
-records.settings=[{key:"ot_min_hourly",value:"0"},{key:"workdays",value:"1, 2, 3, 4, 5"},{key:"sso_enabled",value:"true"}];
+records.settings=[{key:"absence_deduct_wage",value:"true"},{key:"ot_min_hourly",value:"0"},{key:"workdays",value:"1, 2, 3, 4, 5"},{key:"sso_enabled",value:"true"}];
 records.holidays=[{date:"2027-01-01",name:"Company holiday"}];
 const logDays=Array.from({length:31},(_,i)=>new Date(Date.UTC(2027,0,i+1))).filter(d=>d.getUTCDay()>0&&d.getUTCDay()<6&&d.getUTCDate()>1);
 records.attendance_log=logDays.flatMap(d=>["check_in","check_out"].map((event_type,i)=>({
