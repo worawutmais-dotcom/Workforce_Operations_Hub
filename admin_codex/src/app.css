@@ -1254,7 +1254,7 @@
   #page-dashboard .team-cal-day{display:flex;flex-direction:column;min-height:56px;padding:6px 7px;border-radius:8px}
   #page-dashboard .team-cal-day .tcd-date{align-items:center}
   #page-dashboard .team-cal-day .tcd-n{font-size:14px;font-weight:600;color:var(--ink)}
-  #page-dashboard .team-cal-day.off .tcd-n{font-weight:400;color:#a0a7aa}
+  #page-dashboard .team-cal-day.off .tcd-n{font-weight:400;color:#6d777b}
   #page-dashboard .team-cal-day .tcd-today{font-size:13px;font-weight:600;color:#fff;background:var(--blue);padding:1px 5px;border-radius:7px;line-height:1.35}
   #page-dashboard .team-cal-day .tcd-foot{margin-top:auto;display:flex;flex-direction:column;gap:4px}
   #page-dashboard .team-cal-day .tcd-bar{height:3px;border-radius:999px;background:#eaecee;overflow:hidden}
@@ -2575,7 +2575,7 @@ button,.btn{box-shadow:none!important;font-weight:500!important}
   #page-owner .pm-ts-table{width:100%;border-collapse:collapse;font-size:13px}
   #page-owner .pm-ts-table thead th{position:sticky;top:0;background:#f1f3f4;color:#48555c;text-align:left;font-weight:500;font-size:13px;padding:6px 8px;z-index:1}
   #page-owner .pm-ts-table td{padding:4px 8px;border-top:1px solid #f1f3f4;vertical-align:middle}
-  #page-owner .pm-ts-date b{font-weight:600}#page-owner .pm-ts-date span{color:#969fa3;font-size:13px}
+  #page-owner .pm-ts-date b{font-weight:600}#page-owner .pm-ts-date span{color:#66717a;font-size:13px}
   #page-owner .pm-ts-table td.num{text-align:right;font-variant-numeric:tabular-nums}
   #page-owner .pm-ts-table input[type=time]{height:28px;padding:2px 6px;font-size:13px;width:116px;border:1px solid #d3d8db;border-radius:6px}
   #page-owner .pm-ts-st{display:inline-block;font-size:13px;padding:1px 8px;border-radius:999px}
@@ -4607,7 +4607,7 @@ html:root #page-dashboard .dash-cal-full .team-cal-day .tcd-today{font-size:13px
 html:root #page-dashboard .dash-cal-full .tcd-body{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start}
 html:root #page-dashboard .dash-cal-full .tcd-pill{display:inline-block;font-size:13px;line-height:1.2;padding:2px 7px;border-radius:5px;font-weight:500;white-space:nowrap}
 html:root #page-dashboard .tcd-pill.s-ok{background:#f2f7ea;color:#4e7d1e}html:root #page-dashboard .tcd-pill.s-warn{background:#fdf1df;color:#a45a08}html:root #page-dashboard .tcd-pill.s-run{background:#ecf0f3;color:#4e7d1e}html:root #page-dashboard .tcd-pill.s-leave{background:#e9eff1;color:#365c71}html:root #page-dashboard .tcd-pill.s-ot{background:#eaeef1;color:#365600}
-html:root #page-dashboard .dash-cal-full .tcd-note{font-size:13px;color:#919a9e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+html:root #page-dashboard .dash-cal-full .tcd-note{font-size:13px;color:#6d777b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 /* matrix */
 html:root #page-dashboard .team-matrix-wrap{overflow-x:auto}
 html:root #page-dashboard .team-matrix{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
@@ -5993,3 +5993,7 @@ html:root #page-payweek .pw-head h2{margin:0 auto 0 0;font-size:22px;line-height
   html:root #app #page-payweek .pw-table td{display:block;border:0;padding:2px 0!important;text-align:left;background:none!important}
   html:root #app #page-payweek .pw-table td.num .sub{display:inline}html:root #app #page-payweek .part-table td{background:none!important}
   #page-payweek .pw-table td[data-l]::before{content:attr(data-l) " ";color:var(--muted);font-size:14px}}
+/* Finance home: the dark banner needs light text in light mode too. */
+#page-dashboard .ops-hero h2,#page-dashboard .ops-hero .hero-kicker,#page-dashboard .ops-hero b,#page-dashboard .ops-hero strong{color:#fff!important}
+#page-dashboard .ops-hero p,#page-dashboard .ops-hero span,#page-dashboard .ops-hero small{color:#d5dcd8!important}
+#page-dashboard .finance-box{display:flex!important;flex-direction:column;align-items:flex-start;gap:2px}

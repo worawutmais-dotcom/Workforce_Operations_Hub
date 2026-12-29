@@ -700,7 +700,7 @@ async function attendanceBefore(cutoff: string) {
   const rows: any[] = [];
   const pageSize = 1000;
   for (let start = 0; start < 50000; start += pageSize) {
-    const { data, error } = await db.from("attendance_log").select("employee_id,event_type,event_time,latitude,longitude,accuracy,source,validity,review_status,reviewer,reviewed_at,note")
+    const { data, error } = await db.from("attendance_log").select("employee_id,event_type,event_time,latitude,longitude,accuracy,source,validity,review_status,note")
       .lt("event_time", cutoff).order("event_time", { ascending: true }).range(start, start + pageSize - 1);
     if (error) throw error;
     rows.push(...(data || []));
@@ -1914,12 +1914,22 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   // Finance may review a Timesheet but must not receive or edit all owner
   // settings.  Return only the public payroll policy used to explain ×N.
   async admin_get_ot_policy(p) {
-    await verify(p.adminToken, FIN);
+    const who = await verify(p.adminToken);
     const s = await settingsMap();
+    // Operations keeps the clock, not the pay: work times only.
+    if (who.role === "operations") {
+      const policy: Record<string, string> = {};
+      Object.keys(s).filter((k) => ["shift_start", "shift_end", "shift_grace_min", "lunch_break_min", "workdays"].includes(k) || k.startsWith("shift:")).forEach((k) => (policy[k] = s[k]));
+      return reply(true, "Work times loaded", { policy });
+    }
     const keys = ["ot_auto_apply", "ot_multiplier", "ot_sunday_multiplier", "ot_saturday_enabled", "ot_saturday_multiplier", "holiday_multiplier", "daily_weekly_pay", "daily_pay_weekday",
       "shift_start", "shift_end", "shift_grace_min", "lunch_break_min", "ot_threshold_hours", "ot_min_hourly", "sso_enabled", "sso_rate", "workdays", "ot_rounding", "pay_frequency", "pay_day_1", "pay_day_2"];
     const policy: Record<string, string> = {}; keys.forEach((k) => (policy[k] = s[k] || ""));
-    Object.keys(s).filter((k) => k.startsWith("shift:")).forEach((k) => (policy[k] = s[k]));
+    // Managers and finance open the same time and pay pages as the owner, so they
+    // see the same pay rules. Sent only when set: a missing rule has its own default.
+    ["absence_deduct_wage", "late_deduct_wage", "late_absence_days", "payroll_shortfall_policy", "sso_cap", "sso_daily_enabled", "min_wage_daily", "holiday_ot_enabled", "ot_cutoff_day", "quota_sick", "quota_personal"]
+      .forEach((k) => { if (s[k] !== undefined) policy[k] = s[k]; });
+    Object.keys(s).filter((k) => /^(shift|sso|payweek):/.test(k)).forEach((k) => (policy[k] = s[k]));
     return reply(true, "OT policy loaded", { policy });
   },
   // The console sends a compressed data URL.  Keep the upload inside the trusted
