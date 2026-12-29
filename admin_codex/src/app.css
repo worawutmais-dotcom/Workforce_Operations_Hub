@@ -5499,8 +5499,8 @@ html:root[data-theme="dark"] #modal .secretbox{background:#172228!important;bord
 html:root[data-theme="dark"] #modal .secretbox b{color:#f2bd72!important}html:root[data-theme="dark"] #modal .secretbox .v{color:#fff!important}
 html:root[data-theme="dark"] #page-dashboard .payday-alert{background:var(--card)!important;border-color:var(--line)!important}
 html:root[data-theme="dark"] #page-dashboard .payday-alert .pa-ico{background:transparent!important}
-/* An old dark-mode rule pushed this card into a second column on narrow screens. */
-html:root[data-theme="dark"] #page-dashboard .dash-bento .bento-alert.focused-attention{grid-column:alert!important}
+/* Old rules in both themes pushed this card into a second column on narrow screens. */
+html:root #page-dashboard .dash-bento .bento-alert.focused-attention{grid-column:alert!important}
 .side .brand small{white-space:nowrap}
 #page-rounds .pr-hidden .pr-done{margin-top:14px;border:1px solid var(--line);border-radius:6px;background:var(--panel,transparent)}
 /* Bonus level badge: same colours as the employee app */
