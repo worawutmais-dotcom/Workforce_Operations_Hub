@@ -5654,6 +5654,10 @@ html:root #app #page-dashboard .dash-cal-full .team-cal-day .tcd-pill{white-spac
 html:root #app #page-dashboard .dash-cal-full .team-cal-day .tcd-date{flex-wrap:wrap}
 html:root #app #page-dashboard .dash-cal-full .team-cal-day :is(.tcd-n,.tcd-today){white-space:nowrap}
 @media(max-width:560px){html:root #app #page-dashboard .dash-cal-full .team-cal-day{padding-inline:1px!important}}
+@media(max-width:560px){html:root #app #page-dashboard .dash-cal-full .team-cal-month{padding-inline:4px!important}}
+/* The month's leave heading kept its layout in light mode only */
+html:root[data-theme="dark"] #page-dashboard .calendar-event-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+html:root[data-theme="dark"] #app #page-dashboard .dash-cal-full .team-cal-month{border-right:0!important}
 /* When the bonus card is narrow, the name column gets the space: the step bars and status shrink to what they need. */
 #page-dashboard .bonus-list{container:bonuslist/inline-size}
 @container bonuslist (min-width:380px) and (max-width:600px){
