@@ -17,7 +17,7 @@ const db = { rpc: async () => ({ data: '', error: null }), from(table) {
   } });
   return q;
 } };
-const api = new Function('db', 'clock', stripTypeScriptTypes(core) + '\nreturn {transferSlots,salaryTransfers,previewPayroll,payrollMathError}')(db, () => today);
+const api = new Function('db', 'clock', stripTypeScriptTypes(core) + '\nreturn {transferSlots,salaryTransfers,salaryLedger,previewPayroll,payrollMathError}')(db, () => today);
 
 assert.deepEqual(api.transferSlots('2026-12', 1).map((s) => [s.cover, s.payday, s.last]), [['2026-12-06', '2026-12-07', false], ['2026-12-13', '2026-12-14', false], ['2026-12-20', '2026-12-21', false], ['2026-12-27', '2026-12-28', true]]);
 assert.equal(api.transferSlots('2027-01', 1).at(-1).payday, '2027-01-25', 'a Sunday on the last day belongs to the close');
@@ -62,6 +62,16 @@ assert.match((await who('2027-01-04', { sent: paid })).blocked, /ธันวา
 const closed = { periods: [{ payroll_id: 'P', start_date: '2026-12-01', end_date: '2026-12-31', pay_group: 'monthly', status: 'locked' }], lines: [{ payroll_id: 'P', employee_id: 'A', breakdown: { prepaid: { carryOut: 380 } } }] };
 p = await who('2027-01-04', { sent: paid, ...closed });
 assert.deepEqual([p.blocked, p.amount], ['', 820]);
+
+// The slip is the whole month; what is owed lives on the weekly pay page (owner 2026-12-29).
+const ledger = async (net, carryIn, sent, kept = [], locked = true) => { today = '2027-01-05'; setup({ until: '2026-12-31', sent, periods: locked ? closed.periods : [], lines: [{ payroll_id: 'P', employee_id: 'A', net_pay: net, breakdown: { prepaid: { carryIn, transfers: kept.map((id) => ({ id })) } } }] }); const [x] = await api.salaryLedger(); return [x.net, x.paid, x.left, x.over, x.transfers.map((t) => t.canUndo)]; };
+const wIds = w.map((x) => x.transfer_id), end = { ...tr('close-1', 3400), cover_end: '2026-12-31' };
+assert.deepEqual(await ledger(11400, 0, w, wIds), [11400, 8000, 3400, 0, [false, false, false]]);
+assert.deepEqual(await ledger(11400, 0, [...w, end], wIds), [11400, 11400, 0, 0, [false, false, false, true]], 'only the payment made after the slip can be undone');
+assert.deepEqual((await ledger(11400, 380, w, wIds)).slice(1, 4), [8000, 3020, 0], 'last month overpaid');
+assert.deepEqual((await ledger(7900, 0, w, wIds)).slice(1, 4), [8000, 0, 100], 'this month overpaid');
+assert.deepEqual((await ledger(0, 0, w, [], false)).slice(0, 3), [null, 8000, null], 'nothing is owed before the slip is out');
+assert.ok(!/slipTransfers|โอนแล้ว "/.test(fs.readFileSync('admin_codex/src/app.js', 'utf8')), 'no transfers on the slip');
 
 assert.match(src, /unique key refuses a second record/);
 assert.match(fs.readFileSync('supabase/migrations/20261224200000_salary_transfers.sql', 'utf8'), /unique \(employee_id, month_start, slot\)/);

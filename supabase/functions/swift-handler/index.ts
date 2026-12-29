@@ -1486,6 +1486,34 @@ async function salaryTransfers() {
   return { ...head, quietDays: (part || full).quietDays, people };
 }
 
+// Weekly-paid monthly staff, month by month: the slip's net, what was ordered
+// and what is still owed. Always worked out from the records, never stored.
+async function salaryLedger() {
+  const from = nextISO(todayISO(), -190).slice(0, 7) + "-01", sent: any[] = [], lines: any[] = [];
+  for (;;) {
+    const { data, error } = await db.from("salary_transfers").select("transfer_id,employee_id,month_start,slot,cover_end,amount,paid_on").gte("month_start", from).order("paid_on").order("transfer_id").range(sent.length, sent.length + 499);
+    if (error) throw new Error("โหลดรายการสั่งจ่ายไม่สำเร็จ · " + error.message);
+    sent.push(...(data || [])); if (!data || data.length < 500) break;
+  }
+  const per = await db.from("payroll_periods").select("payroll_id,start_date,end_date,pay_group,status").eq("status", "locked").gte("start_date", from);
+  if (per.error) throw new Error("โหลดสลิปไม่สำเร็จ · " + per.error.message);
+  const runs = new Map((per.data || []).filter((x: any) => !["daily", "outsource"].includes(x.pay_group || "all") && String(x.start_date).endsWith("-01") && x.end_date === monthEnd(String(x.start_date).slice(0, 7))).map((x: any) => [x.payroll_id, x]));
+  while (runs.size) {
+    const { data, error } = await db.from("payroll_lines").select("payroll_id,employee_id,net_pay,breakdown").in("payroll_id", [...runs.keys()]).order("payroll_id").order("employee_id").range(lines.length, lines.length + 499);
+    if (error) throw new Error("โหลดยอดสลิปไม่สำเร็จ · " + error.message);
+    lines.push(...(data || [])); if (!data || data.length < 500) break;
+  }
+  const names = await nameMap(), rows = new Map<string, any>();
+  const row = (id: string, month: string) => { const k = id + "|" + month; if (!rows.has(k)) rows.set(k, { employeeId: id, name: names[id]?.name || id, month, payrollId: "", net: null, carryIn: 0, transfers: [] as any[], fixed: [] as string[] }); return rows.get(k); };
+  for (const l of lines) if (l.breakdown?.prepaid) Object.assign(row(l.employee_id, String((runs.get(l.payroll_id) as any).start_date).slice(0, 7)), { payrollId: l.payroll_id, net: round(num(l.net_pay)), carryIn: round(num(l.breakdown.prepaid.carryIn)), fixed: (l.breakdown.prepaid.transfers || []).map((t: any) => t.id) });
+  for (const t of sent) row(t.employee_id, String(t.month_start).slice(0, 7)).transfers.push({ id: t.transfer_id, slot: t.slot, coverEnd: t.cover_end, paidOn: t.paid_on, amount: num(t.amount) });
+  return [...rows.values()].map(({ fixed, ...x }) => {
+    const paid = round(x.transfers.reduce((s: number, t: any) => s + t.amount, 0)), rest = x.payrollId ? round(x.net - x.carryIn - paid) : null;
+    // A record the slip was worked out from can only change with the slip.
+    return { ...x, paid, left: rest === null ? null : Math.max(0, rest), over: rest === null ? 0 : Math.max(0, -rest), transfers: x.transfers.map((t: any) => ({ ...t, canUndo: !x.payrollId || !fixed.includes(t.id) })) };
+  }).sort((a, b) => b.month.localeCompare(a.month) || a.name.localeCompare(b.name, "th"));
+}
+
 // ---------- action handlers ----------
 const H: Record<string, (p: any) => Promise<Response>> = {
   async version() {
@@ -2422,7 +2450,8 @@ const H: Record<string, (p: any) => Promise<Response>> = {
 
   async admin_salary_transfers(p) {
     await verify(p.adminToken, FIN);
-    return reply(true, "ok", await salaryTransfers());
+    const [now, ledger] = await Promise.all([salaryTransfers(), salaryLedger()]);
+    return reply(true, "ok", { ...now, ledger });
   },
   async admin_save_pay_schedule(p) {
     const a = await verify(p.adminToken, FIN);
@@ -2462,6 +2491,18 @@ const H: Record<string, (p: any) => Promise<Response>> = {
   async admin_save_salary_transfer(p) {
     const a = await verify(p.adminToken, FIN);
     const id = String(p.employeeId || "").trim().toUpperCase(), ahead = p.ahead === true;
+    // What is left once the month's slip is out: that month's net less every order.
+    if (p.month) {
+      const month = String(p.month), own = (await salaryLedger()).find((x) => x.employeeId === id && x.month === month);
+      if (!own?.payrollId) return reply(false, "เดือนนี้ยังไม่ออกสลิป · ออกสลิปก่อนจึงจะรู้ยอดที่เหลือ");
+      if (!(own.left > 0)) return reply(false, "เดือนนี้จ่ายครบแล้ว");
+      if (round(num(p.expectedAmount)) !== own.left) return reply(false, "ยอดเปลี่ยนจากที่เห็นบนหน้าจอ · กดรีเฟรชแล้วตรวจอีกครั้งก่อนโอน");
+      let n = 1; while (own.transfers.some((t: any) => t.slot === "close-" + n)) n++;
+      const { error } = await db.from("salary_transfers").insert({ employee_id: id, month_start: month + "-01", slot: "close-" + n, cover_end: monthEnd(month), amount: own.left, paid_on: todayISO(), recorded_by: a.display_name });
+      if (error) return reply(false, String((error as any).code) === "23505" ? "ยอดนี้สั่งจ่ายไปแล้ว" : "บันทึกการสั่งจ่ายไม่สำเร็จ: " + error.message);
+      await audit(a.display_name, "salary_transfer_saved", id, `${own.left} บาท · ส่วนที่เหลือของเดือน ${month}`);
+      return reply(true, "สั่งจ่ายแล้ว", { amount: own.left });
+    }
     const now = await salaryTransfers(), who = now.people.find((x: any) => x.employeeId === id);
     if (!who || !now.due || now.due.cover !== String(p.slot || "")) return reply(false, "รอบนี้เปลี่ยนไปแล้ว · กดรีเฟรชแล้วตรวจอีกครั้ง");
     if (who.done) return reply(false, "รอบนี้บันทึกว่าโอนแล้ว");
@@ -2481,7 +2522,9 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (error) return reply(false, error.message);
     if (!row) return reply(false, "ไม่พบรายการโอนนี้");
     const locked = await lockedPayrollForDate(row.month_start, row.employee_id, monthEnd(String(row.month_start).slice(0, 7)));
-    if (locked) return reply(false, `งวด ${locked} ปิดแล้ว · เปิดงวดกลับมาแก้ก่อน`);
+    // Paid after the slip was issued: the slip does not depend on it.
+    const after = locked && String(row.slot).startsWith("close-") && (await salaryLedger()).some((x) => x.transfers.some((t: any) => t.id === row.transfer_id && t.canUndo));
+    if (locked && !after) return reply(false, "ออกสลิปเดือนนี้แล้ว · กด “แก้แล้วออกใหม่” ที่สลิปก่อน จึงยกเลิกรายการนี้ได้");
     const { error: gone } = await db.from("salary_transfers").delete().eq("transfer_id", row.transfer_id);
     if (gone) return reply(false, gone.message);
     await audit(a.display_name, "salary_transfer_deleted", row.employee_id, `${num(row.amount)} บาท · บันทึกเมื่อ ${row.paid_on} โดย ${row.recorded_by}`);
