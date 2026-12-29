@@ -65,14 +65,14 @@ check("late 30 min = 31.25",()=>assert.equal(ded.lateAbsenceDeduction,31.25));
 check("base after deductions = 14,468.75",()=>assert.equal(ded.baseGross,14468.75));
 check("OT 2 h ×1.5 = 200 (floor 100)",()=>assert.equal(ded.otGross,200));
 
-// ---- 4b. Customer 2026-12-26: by default a salary is not cut for absence, leave past the quota or lateness.
+// ---- 4b. Customer 2026-12-29: by default an absent day costs a salary half a day; leave and lateness cost nothing.
 const free=baseSettings.filter(x=>x.key!=="absence_deduct_wage");
 const freeCase=async(basis,logs,start="2027-01-01",end="2027-01-31",leave=[])=>{ records={payroll_rules:[rule(basis==="daily"?500:15000,"2026-01-01",{pay_basis:basis})],employees:[{employee_id:"A",status:"active"}],settings:[...free,{key:"quota_personal",value:"3"}],attendance_log:logs,leave_requests:leave};
   return line(await previewPayroll(start,end)); };
 const some=shifts("A",weekdays(2027,1).slice(0,10),"09:40","17:00"), off4=[{employee_id:"A",leave_type:"ลากิจ",start_date:"2027-01-18",end_date:"2027-01-21",status:"approved"},{employee_id:"A",leave_type:"ลาอื่น",start_date:"2027-01-22",end_date:"2027-01-22",status:"approved"}];
 const kept=await freeCase("monthly",some,undefined,undefined,off4), keptWeek=await freeCase("monthly",some,"2027-01-18","2027-01-24"), ghost=await freeCase("monthly",[]), paidByDay=await freeCase("daily",some);
-check("monthly: late, absent and over-quota leave → full 15,000, days still counted, no bonus",()=>{ assert.equal(kept.baseGross,15000); assert.equal(kept.absenceDeduction,0); assert.equal(kept.lateAbsenceDeduction,0); assert.ok(kept.absentDays>0); assert.equal(kept.paidLeaveDays,5); assert.equal(kept.unpaidLeaveDays,0); assert.equal(kept.attendanceBonus||0,0); });
-check("monthly: a week away in a week's slip is paid too (7/31)",()=>assert.equal(keptWeek.baseGross,3387.09));
+check("monthly: 6 absent days = 6 x 250, late and over-quota leave free, no bonus",()=>{ assert.equal(kept.absentDays,6); assert.equal(kept.baseGross,13500); assert.equal(kept.absenceDeduction,1500); assert.equal(kept.absenceHalf,true); assert.equal(kept.lateAbsenceDeduction,0); assert.ok(kept.absentDays>0); assert.equal(kept.paidLeaveDays,5); assert.equal(kept.unpaidLeaveDays,0); assert.equal(kept.attendanceBonus||0,0); });
+check("monthly: a week away in a week's slip = 7/31 less 5 half days",()=>assert.equal(keptWeek.baseGross,2137.09));
 check("monthly: no work and no leave all month → 0",()=>assert.equal(ghost.baseGross,0));
 check("daily: still paid for days worked only",()=>assert.equal(paidByDay.baseGross,5000));
 

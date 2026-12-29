@@ -514,7 +514,7 @@ async function advanceBlock(employeeId: string) {
 // What the payslip needs to explain base pay deductions (absence, lateness,
 // short hours) after the run is locked. Stored in payroll_lines.breakdown.
 function slipBreakdown(l: any) {
-  return { absentDays: l.absentDays || 0, absenceDeduction: round(num(l.absenceDeduction)), lateMinutes: Math.round(num(l.lateMinutes)), lateAbsenceDeduction: round(num(l.lateAbsenceDeduction)), shortfallMinutes: Math.round(num(l.shortfallMinutes)), shortfallDeduction: round(num(l.shortfallDeduction)), unpaidLeaveDays: l.unpaidLeaveDays || 0, paidLeaveDays: l.paidLeaveDays || 0, holidayPayDays: l.holidayPayDays || 0, holidayPay: round(num(l.holidayPay)), adjustmentItems: l.adjustmentItems || [], adjustmentEarnings: round(num(l.adjustmentEarnings)), adjustmentDeductions: round(num(l.adjustmentDeductions)), payBasis: l.payBasis || "", employmentType: l.employmentType || "employee", whtRate: l.whtRate ?? null, ...(l.prepaid ? { prepaid: l.prepaid } : {}) };
+  return { absentDays: l.absentDays || 0, absenceDeduction: round(num(l.absenceDeduction)), ...(l.absenceHalf ? { absenceHalf: true } : {}), lateMinutes: Math.round(num(l.lateMinutes)), lateAbsenceDeduction: round(num(l.lateAbsenceDeduction)), shortfallMinutes: Math.round(num(l.shortfallMinutes)), shortfallDeduction: round(num(l.shortfallDeduction)), unpaidLeaveDays: l.unpaidLeaveDays || 0, paidLeaveDays: l.paidLeaveDays || 0, holidayPayDays: l.holidayPayDays || 0, holidayPay: round(num(l.holidayPay)), adjustmentItems: l.adjustmentItems || [], adjustmentEarnings: round(num(l.adjustmentEarnings)), adjustmentDeductions: round(num(l.adjustmentDeductions)), payBasis: l.payBasis || "", employmentType: l.employmentType || "employee", whtRate: l.whtRate ?? null, ...(l.prepaid ? { prepaid: l.prepaid } : {}) };
 }
 // Monthly staff paid every week (customer 2026-12-24). Settings key
 // "payweek:<id>" = first month (YYYY-MM) paid this way, "off" once stopped. The
@@ -976,10 +976,11 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   // Customer 2026-12-25: a late arrival costs the month's attendance bonus, not
   // wages. Charging the late minutes too is opt-in (late_deduct_wage = "true").
   const lateCharged = lc(settings.late_deduct_wage) === "true";
-  // Customer 2026-12-26: a salary is not cut for absence or leave past the
-  // quota. Charging them is opt-in (absence_deduct_wage = "true"). The one case
-  // still unpaid is a whole month with no work and no leave at all.
-  const absenceCharged = lc(settings.absence_deduct_wage) === "true";
+  // Customer 2026-12-29: each day a salaried person is absent costs half a
+  // day's pay; approved leave of any kind costs nothing. absence_deduct_wage
+  // "true" charges whole days and leave past the quota, "false" charges nothing.
+  // A whole month with no work and no leave at all is still unpaid.
+  const absenceCharged = lc(settings.absence_deduct_wage) === "true", absenceHalf = !absenceCharged && lc(settings.absence_deduct_wage) !== "false";
   const wholeMonthRun = start.slice(8) === "01" && end === monthEnd(end.slice(0, 7));
   const lateAbsenceThreshold = Math.min(31, Math.max(1, Math.floor(num(settings.late_absence_days) || 4)));
   Object.values(byDay).forEach((it: any) => {
@@ -1116,7 +1117,8 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
         if (iso >= today) continue;
         if (completeDaysByEmp[line.employeeId]?.has(iso) || incompleteDates[line.employeeId]?.has(iso) || leaveDatesByEmp[line.employeeId]?.has(iso)) continue;
         absent += 1; absentScheduled += 1;
-        if (absenceCharged) absenceCost += monthlyDaily(active);
+        // Half days are rounded one by one, so slips for parts of a month add up.
+        absenceCost += absenceCharged ? monthlyDaily(active) : absenceHalf ? round(monthlyDaily(active) / 2) : 0;
       }
       // Owner policy (2026-12-16): absent on every scheduled workday of the
       // period (no work, no leave, nothing incomplete) earns no base pay. The
@@ -1127,6 +1129,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
       line.scheduledDays = scheduled;
       line.absentDays = absent;
       line.absenceDeduction = ded;
+      line.absenceHalf = absenceHalf && ded > 0 && !(line.wholePeriodAbsent && wholeMonthRun);
       line.baseGross -= ded;
     });
   }
@@ -1477,7 +1480,7 @@ async function salaryTransfers() {
     const amount = earned ? Math.min(rest, round(Math.max(0, earned.total - sent.paid - sent.carryIn))) : 0;
     return { employeeId: id, name: names[id]?.name || id, dayRate: round(num(rateOn(timeline, due?.cover || today)?.base_rate) / 30), earned, paid: sent.paid, carryIn: sent.carryIn, transfers: sent.transfers,
       done: !!due && sent.transfers.some((t: any) => t.slot === due.cover), blocked: sent.blocked || issue, amount, capped: !!earned && amount === rest && earned.total - sent.paid - sent.carryIn > rest + 0.004, aheadAmount: due?.last ? rest : 0,
-      month: { base: line.baseGross, absentDays: line.absentDays || 0, absence: line.absenceDeduction || 0, late: round(num(line.lateAbsenceDeduction) + num(line.shortfallDeduction)), ot: line.otGross, bonus: line.attendanceBonus, sso: line.sso, wht: line.wht, other: line.otherDeduction, advance: line.advanceDeduction, net: line.netPay },
+      month: { base: line.baseGross, absentDays: line.absentDays || 0, absence: line.absenceDeduction || 0, absenceHalf: !!line.absenceHalf, late: round(num(line.lateAbsenceDeduction) + num(line.shortfallDeduction)), ot: line.otGross, bonus: line.attendanceBonus, sso: line.sso, wht: line.wht, other: line.otherDeduction, advance: line.advanceDeduction, net: line.netPay },
       notes: [...count((part || full).incompleteDays.filter((d: any) => d.employeeId === id && d.date < today).length, "เวลาไม่ครบ # วัน"), ...count((ot.data || []).filter((x: any) => x.employee_id === id).length, "OT รออนุมัติ # รายการ"), ...count((part || full).pendingLeave.filter((x: any) => x.employeeId === id).length, "ใบลารออนุมัติ # รายการ")] };
   }))).filter(Boolean) as any[];
   return { ...head, quietDays: (part || full).quietDays, people };
@@ -1772,7 +1775,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       return reply(false, "กติกาเวลาทำงานไม่ครบไม่ถูกต้อง");
     if (Object.prototype.hasOwnProperty.call(inc, "late_deduct_wage") && !["true", "false"].includes(String(inc.late_deduct_wage)))
       return reply(false, "กติกามาสายไม่ถูกต้อง");
-    if (Object.prototype.hasOwnProperty.call(inc, "absence_deduct_wage") && !["true", "false"].includes(String(inc.absence_deduct_wage)))
+    if (Object.prototype.hasOwnProperty.call(inc, "absence_deduct_wage") && !["half", "true", "false"].includes(String(inc.absence_deduct_wage)))
       return reply(false, "กติกาวันขาดไม่ถูกต้อง");
     if (Object.prototype.hasOwnProperty.call(inc, "late_absence_days")) {
       const n = Number(inc.late_absence_days);
