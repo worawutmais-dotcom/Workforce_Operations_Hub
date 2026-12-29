@@ -103,7 +103,7 @@ async function notifyAdminRealtime(): Promise<void> {
 }
 
 const REALTIME_MUTATIONS = new Set([
-  "admin_review_sheet", "admin_set_advance_skip", "admin_review_time_requests_bulk", "admin_update_time_request", "admin_delete_time_request", "admin_upsert_employee", "admin_save_shift", "admin_save_pay_schedule", "admin_save_salary_transfer", "admin_delete_salary_transfer", "admin_delete_employee", "admin_review_identity_request", "admin_save_settings",
+  "admin_review_sheet", "admin_set_advance_skip", "admin_review_time_requests_bulk", "admin_update_time_request", "admin_delete_time_request", "admin_upsert_employee", "admin_save_shift", "admin_save_pay_ahead", "admin_delete_salary_transfer", "admin_delete_employee", "admin_review_identity_request", "admin_save_settings",
   "admin_confirm_factory_reset", "admin_save_holiday", "admin_delete_holiday",
   "admin_record_attendance", "admin_record_attendance_correction", "admin_void_attendance_day", "admin_set_attendance_time",
   "admin_review_leave", "admin_review_time_request", "admin_add_overtime", "admin_upsert_pay_rule",
@@ -516,27 +516,13 @@ async function advanceBlock(employeeId: string) {
 function slipBreakdown(l: any) {
   return { absentDays: l.absentDays || 0, absenceDeduction: round(num(l.absenceDeduction)), ...(l.absenceHalf ? { absenceHalf: true } : {}), lateMinutes: Math.round(num(l.lateMinutes)), lateAbsenceDeduction: round(num(l.lateAbsenceDeduction)), shortfallMinutes: Math.round(num(l.shortfallMinutes)), shortfallDeduction: round(num(l.shortfallDeduction)), unpaidLeaveDays: l.unpaidLeaveDays || 0, paidLeaveDays: l.paidLeaveDays || 0, holidayPayDays: l.holidayPayDays || 0, holidayPay: round(num(l.holidayPay)), adjustmentItems: l.adjustmentItems || [], adjustmentEarnings: round(num(l.adjustmentEarnings)), adjustmentDeductions: round(num(l.adjustmentDeductions)), payBasis: l.payBasis || "", employmentType: l.employmentType || "employee", whtRate: l.whtRate ?? null, ...(l.prepaid ? { prepaid: l.prepaid } : {}) };
 }
-// Monthly staff paid every week (customer 2026-12-24). Settings key
-// "payweek:<id>" = first month (YYYY-MM) paid this way, "off" once stopped. The
-// month is still one run and one slip; salary_transfers holds what was sent
-// before the close. Pay is always counted from the 1st, minus what was sent, so
-// a later time or OT correction settles itself in the next transfer.
+// Pay ahead of the month-end slip (owner 2026-12-29). The month is one run and
+// one slip; salary_transfers holds what an admin ordered paid before it. Pay is
+// always counted from the 1st, minus what was sent, so a later time or OT
+// correction settles itself in the next order.
 const monthEnd = (month: string) => { const [y, m] = month.split("-").map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
 const monthTH = (month: string) => new Date(month.slice(0, 7) + "-01T00:00:00Z").toLocaleDateString("th-TH-u-ca-buddhist", { month: "long", year: "numeric", timeZone: "UTC" });
 const nextISO = (iso: string, n = 1) => new Date(Date.parse(iso + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
-const payWeekOn = (s: Record<string, string>, id: string, month: string) => /^\d{4}-\d{2}$/.test(s["payweek:" + id] || "") && s["payweek:" + id] <= month;
-// Rounds of a month: each counts up to a Sunday and is paid on the next payday.
-// A round whose payday falls after the month is paid by the month's own close.
-function transferSlots(month: string, weekday: number): { cover: string; payday: string; last: boolean }[] {
-  const out: { cover: string; payday: string; last: boolean }[] = [], end = monthEnd(month);
-  for (let d = month + "-01"; d < end; d = nextISO(d)) {
-    if (weekdayOf(d) !== 0) continue;
-    const payday = nextISO(d, ((weekday + 6) % 7) + 1);
-    if (payday <= end) out.push({ cover: d, payday, last: false });
-  }
-  if (out.length) out[out.length - 1].last = true;
-  return out;
-}
 // Pay earned up to a mid-month day: salary / 30 per calendar day, less the same
 // absence, late and short-hour deductions as the month's run, plus approved OT.
 function earnedSoFar(line: any, timeline: any[], start: string, end: string, lastDay = "") {
@@ -559,16 +545,22 @@ async function personRuns(start: string, end: string): Promise<{ employeeId: str
   return (data || []).filter((x: any) => x.pay_group === "one").map((x: any) => ({ employeeId: personOfRun(x.payroll_id), payrollId: x.payroll_id, startDate: String(x.start_date), endDate: String(x.end_date) }));
 }
 // Transfers of one month per person, and what an earlier month overpaid.
-async function prepaidFor(settings: Record<string, string>, start: string, end: string) {
-  const out = new Map<string, { active: boolean; transfers: any[]; paid: number; carryIn: number; blocked: string }>();
+async function prepaidFor(start: string, end: string) {
+  const out = new Map<string, { transfers: any[]; paid: number; carryIn: number; blocked: string }>();
   const month = start.slice(0, 7);
   if (start !== month + "-01" || end !== monthEnd(month)) return out;
-  const ids = Object.keys(settings).filter((k) => k.startsWith("payweek:")).map((k) => k.slice(8));
+  // An overpaid month is carried by the next slips, so look back half a year.
+  const all: any[] = [], since = nextISO(start, -100).slice(0, 7) + "-01";
+  for (;;) {
+    const { data, error } = await db.from("salary_transfers").select("transfer_id,employee_id,month_start,slot,cover_end,amount,paid_on").gte("month_start", nextISO(start, -200).slice(0, 7) + "-01").lte("month_start", start).order("paid_on").order("created_at").order("transfer_id").range(all.length, all.length + 499);
+    if (error) throw new Error("โหลดยอดที่สั่งจ่ายไปแล้วไม่สำเร็จ · " + error.message);
+    all.push(...(data || [])); if (!data || data.length < 500) break;
+  }
+  const ids = [...new Set(all.map((x: any) => String(x.employee_id)))], sent = { data: all.filter((x: any) => x.month_start >= since) };
   if (!ids.length) return out;
-  const [sent, per] = await Promise.all([
-    db.from("salary_transfers").select("transfer_id,employee_id,month_start,slot,cover_end,amount,paid_on").in("employee_id", ids).gte("month_start", nextISO(start, -100).slice(0, 7) + "-01").lte("month_start", start).order("paid_on"),
-    db.from("payroll_periods").select("payroll_id,start_date,end_date,pay_group,status").eq("status", "locked").lt("end_date", start).gte("end_date", nextISO(start, -200)).order("end_date", { ascending: false })]);
-  if (sent.error || per.error) throw new Error("โหลดยอดที่โอนไปแล้วไม่สำเร็จ · " + (sent.error || per.error)!.message);
+  const per = await (
+    db.from("payroll_periods").select("payroll_id,start_date,end_date,pay_group,status").eq("status", "locked").lt("end_date", start).gte("end_date", nextISO(start, -200)).order("end_date", { ascending: false }));
+  if (per.error) throw new Error("โหลดงวดก่อนไม่สำเร็จ · " + per.error.message);
   const usable = (per.data || []).filter((x: any) => !["daily", "outsource"].includes(x.pay_group || "all"));
   const runs = [...usable.filter((x: any) => x.pay_group !== "one").slice(0, 8), ...usable.filter((x: any) => x.pay_group === "one" && ids.includes(personOfRun(x.payroll_id)))]
     .sort((a: any, b: any) => String(b.end_date).localeCompare(String(a.end_date)));
@@ -581,7 +573,7 @@ async function prepaidFor(settings: Record<string, string>, start: string, end: 
     const line = runs.map((x: any) => (lines.data || []).find((l: any) => l.payroll_id === x.payroll_id && l.employee_id === id)).find(Boolean);
     const carryIn = round(num((line as any)?.breakdown?.prepaid?.carryOut));
     const open = mine.find((x: any) => x.month_start < start && !closed(id, x.month_start))?.month_start || (carryIn > 0 && !closed(id, previous) ? previous : "");
-    out.set(id, { active: payWeekOn(settings, id, month), carryIn, paid: round(now.reduce((t: number, x: any) => t + num(x.amount), 0)),
+    out.set(id, { carryIn, paid: round(now.reduce((t: number, x: any) => t + num(x.amount), 0)),
       transfers: now.map((x: any) => ({ id: x.transfer_id, slot: x.slot, coverEnd: x.cover_end, paidOn: x.paid_on, amount: num(x.amount) })),
       blocked: open ? monthTH(open) + " ยังไม่ปิด · ปิดเดือนนั้นก่อน จึงจะรู้ยอดที่ต้องหักหรือจ่ายเพิ่ม" : "" });
   }
@@ -1351,7 +1343,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     }
   });
   for(const id of Object.keys(result)) if(!activeEmp.has(id)&&!issues.some(i=>i.employeeId===id)) flag(id,"ปิดใช้งาน · ตรวจวันสิ้นสุดงาน");
-  const prepaidBy = await prepaidFor(settings, start, end);
+  const prepaidBy = await prepaidFor(start, end);
   // Money already sent to somebody this run would leave out must not vanish.
   for (const [id, sent] of prepaidBy) if (sent.paid > 0 && inGroup(id) && !activeEmp.has(id) && !issues.some((i) => i.employeeId === id)) flag(id, "โอนเงินเดือนนี้ไปแล้ว " + sent.paid.toLocaleString("th-TH") + " บาท แต่ถูกปิดใช้งาน · เปิดใช้งานแล้วใส่วันทำงานวันสุดท้ายก่อน");
   // Past workdays on which nobody at all clocked in: usually a shop holiday
@@ -1412,7 +1404,7 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
     const adv = calculatedAdv;
     const net = round(Math.max(0, gross - adv - sso - other - wht));
     const sent = prepaidBy.get(line.employeeId);
-    const prepaid = sent && (sent.active || sent.transfers.length || sent.carryIn > 0) ? { active: sent.active, transfers: sent.transfers, paid: sent.paid, carryIn: sent.carryIn,
+    const prepaid = sent && (sent.transfers.length || sent.carryIn > 0) ? { transfers: sent.transfers, paid: sent.paid, carryIn: sent.carryIn,
       due: round(Math.max(0, net - sent.paid - sent.carryIn)), carryOut: round(Math.max(0, sent.paid + sent.carryIn - net)), ...(sent.blocked ? { blocked: sent.blocked } : {}) } : null;
     const advanceDue = round((outstanding[line.employeeId] || []).reduce((t, it) => t + it.amount, 0));
     const advanceOwed = round((outstanding[line.employeeId] || []).reduce((t, it) => t + it.amount + it.remaining, 0));
@@ -1453,65 +1445,35 @@ async function previewPayroll(start: string, end: string, settleIds: string[] = 
   };
 }
 
-// What each weekly-paid monthly person should be sent now. Only the latest due
-// round is offered: it already includes any earlier one that was missed.
-async function salaryTransfers() {
+// Monthly staff and what each could be paid today, before the month-end slip:
+// earned up to yesterday, less what was sent, never more than the month leaves.
+async function payAhead() {
   const today = todayISO(), month = today.slice(0, 7), start = month + "-01", end = monthEnd(month), settings = await settingsMap();
   const weekday = Math.min(6, Math.max(0, Math.floor(num(settings.daily_pay_weekday || "1"))));
-  const slots = transferSlots(month, weekday), due = slots.filter((x) => x.payday <= today).pop() || null;
-  const next = slots.find((x) => x.payday > today) || transferSlots(nextISO(end).slice(0, 7), weekday)[0];
-  const head = { weekday, monthStart: start, monthEnd: end, due, next };
-  const ids = Object.keys(settings).filter((k) => k.startsWith("payweek:")).map((k) => k.slice(8)).filter((id) => payWeekOn(settings, id, month));
-  if (!ids.length) return { ...head, people: [] as any[] };
+  const payday = nextISO(today, -((weekdayOf(today) - weekday + 7) % 7)), yesterday = nextISO(today, -1), cover = yesterday < start ? "" : yesterday;
+  const head = { monthStart: start, monthEnd: end, today, cover, payday, nextPayday: nextISO(payday, 7) };
+  // Two or more slips a month: each slip already pays its own part.
+  if (["semimonthly", "weekly"].includes(settings.pay_frequency)) return { ...head, off: true, quietDays: [] as string[], people: [] as any[] };
   const group = payGroupFor("monthly", settings);
-  const [full, part, state, rules, ot, names] = await Promise.all([previewPayroll(start, end, [], {}, group), due ? previewPayroll(start, due.cover, [], {}, group) : null, prepaidFor(settings, start, end),
-    db.from("payroll_rules").select("*").in("employee_id", ids), db.from("time_requests").select("employee_id").eq("request_type", "overtime").eq("status", "pending").in("employee_id", ids).gte("work_date", start).lte("work_date", due?.cover || end), nameMap()]);
-  if (rules.error || ot.error) throw new Error("โหลดข้อมูลค่าจ้างไม่สำเร็จ");
-  const people = (await Promise.all(ids.map(async (id) => {
-    const line: any = full.lines.find((l: any) => l.employeeId === id), sent = state.get(id)!;
-    if (!line || line.payBasis !== "monthly" || line.employmentType === "outsource") return null;
-    const locked = await lockedPayrollForDate(start, id, end);
-    if (locked) return null;
-    const timeline = payTimeline((rules.data || []).find((x: any) => x.employee_id === id));
-    const earned = due && part ? earnedSoFar(part.lines.find((l: any) => l.employeeId === id), timeline, start, due.cover, full.lastWorkDays?.[id] || "") : null;
-    const issue = (due ? part : full)?.reviewIssues.find((x: any) => x.employeeId === id)?.message || "";
-    const rest = line.prepaid.due, count = (n: number, t: string) => n ? [t.replace("#", String(n))] : [];
-    // Never send more than the month is expected to leave after its deductions.
-    const amount = earned ? Math.min(rest, round(Math.max(0, earned.total - sent.paid - sent.carryIn))) : 0;
-    return { employeeId: id, name: names[id]?.name || id, dayRate: round(num(rateOn(timeline, due?.cover || today)?.base_rate) / 30), earned, paid: sent.paid, carryIn: sent.carryIn, transfers: sent.transfers,
-      done: !!due && sent.transfers.some((t: any) => t.slot === due.cover), blocked: sent.blocked || issue, amount, capped: !!earned && amount === rest && earned.total - sent.paid - sent.carryIn > rest + 0.004, aheadAmount: due?.last ? rest : 0,
-      month: { base: line.baseGross, absentDays: line.absentDays || 0, absence: line.absenceDeduction || 0, absenceHalf: !!line.absenceHalf, late: round(num(line.lateAbsenceDeduction) + num(line.shortfallDeduction)), ot: line.otGross, bonus: line.attendanceBonus, sso: line.sso, wht: line.wht, other: line.otherDeduction, advance: line.advanceDeduction, net: line.netPay },
+  const [full, part, state, rules, ot, names, before] = await Promise.all([previewPayroll(start, end, [], {}, group), cover ? previewPayroll(start, cover, [], {}, group) : null, prepaidFor(start, end), db.from("payroll_rules").select("*"),
+    db.from("time_requests").select("employee_id").eq("request_type", "overtime").eq("status", "pending").gte("work_date", start).lte("work_date", cover || end), nameMap(), db.from("salary_transfers").select("employee_id,paid_on,slot").gte("paid_on", nextISO(today, -45)).order("paid_on", { ascending: false }).limit(1000)]);
+  if (rules.error || ot.error || before.error) throw new Error("โหลดข้อมูลค่าจ้างไม่สำเร็จ");
+  const count = (n: number, t: string) => n ? [t.replace("#", String(n))] : [];
+  const people = (await Promise.all(full.lines.filter((l: any) => l.payBasis === "monthly" && l.employmentType !== "outsource").map(async (line: any) => {
+    const id = line.employeeId;
+    if (await lockedPayrollForDate(start, id, end)) return null;
+    const sent = state.get(id) || { paid: 0, carryIn: 0, transfers: [] as any[], blocked: "" };
+    const earned = cover && part ? earnedSoFar(part.lines.find((l: any) => l.employeeId === id), payTimeline((rules.data || []).find((x: any) => x.employee_id === id)), start, cover, full.lastWorkDays?.[id] || "") : null;
+    const left = line.prepaid ? line.prepaid.due : line.netPay, due = earned ? round(Math.max(0, earned.total - sent.paid - sent.carryIn)) : 0, amount = Math.min(left, due);
+    const last = (before.data || []).find((x: any) => x.employee_id === id && !String(x.slot).startsWith("close-"))?.paid_on || "";
+    const blocked = sent.blocked || full.reviewIssues.find((x: any) => x.employeeId === id)?.message || "";
+    return { employeeId: id, name: names[id]?.name || id, net: line.netPay, left, paid: sent.paid, carryIn: sent.carryIn, transfers: sent.transfers, earned, amount, capped: due > left, blocked,
+      // Ticked for the admin: paid this way lately and not yet since the last payday.
+      usual: !!last, suggest: !!last && last < payday && payday >= start && !blocked && amount > 0,
       notes: [...count((part || full).incompleteDays.filter((d: any) => d.employeeId === id && d.date < today).length, "เวลาไม่ครบ # วัน"), ...count((ot.data || []).filter((x: any) => x.employee_id === id).length, "OT รออนุมัติ # รายการ"), ...count((part || full).pendingLeave.filter((x: any) => x.employeeId === id).length, "ใบลารออนุมัติ # รายการ")] };
   }))).filter(Boolean) as any[];
-  return { ...head, quietDays: (part || full).quietDays, people };
-}
-
-// Weekly-paid monthly staff, month by month: the slip's net, what was ordered
-// and what is still owed. Always worked out from the records, never stored.
-async function salaryLedger() {
-  const from = nextISO(todayISO(), -190).slice(0, 7) + "-01", sent: any[] = [], lines: any[] = [];
-  for (;;) {
-    const { data, error } = await db.from("salary_transfers").select("transfer_id,employee_id,month_start,slot,cover_end,amount,paid_on").gte("month_start", from).order("paid_on").order("transfer_id").range(sent.length, sent.length + 499);
-    if (error) throw new Error("โหลดรายการสั่งจ่ายไม่สำเร็จ · " + error.message);
-    sent.push(...(data || [])); if (!data || data.length < 500) break;
-  }
-  const per = await db.from("payroll_periods").select("payroll_id,start_date,end_date,pay_group,status").eq("status", "locked").gte("start_date", from);
-  if (per.error) throw new Error("โหลดสลิปไม่สำเร็จ · " + per.error.message);
-  const runs = new Map((per.data || []).filter((x: any) => !["daily", "outsource"].includes(x.pay_group || "all") && String(x.start_date).endsWith("-01") && x.end_date === monthEnd(String(x.start_date).slice(0, 7))).map((x: any) => [x.payroll_id, x]));
-  while (runs.size) {
-    const { data, error } = await db.from("payroll_lines").select("payroll_id,employee_id,net_pay,breakdown").in("payroll_id", [...runs.keys()]).order("payroll_id").order("employee_id").range(lines.length, lines.length + 499);
-    if (error) throw new Error("โหลดยอดสลิปไม่สำเร็จ · " + error.message);
-    lines.push(...(data || [])); if (!data || data.length < 500) break;
-  }
-  const names = await nameMap(), rows = new Map<string, any>();
-  const row = (id: string, month: string) => { const k = id + "|" + month; if (!rows.has(k)) rows.set(k, { employeeId: id, name: names[id]?.name || id, month, payrollId: "", net: null, carryIn: 0, transfers: [] as any[], fixed: [] as string[] }); return rows.get(k); };
-  for (const l of lines) if (l.breakdown?.prepaid) Object.assign(row(l.employee_id, String((runs.get(l.payroll_id) as any).start_date).slice(0, 7)), { payrollId: l.payroll_id, net: round(num(l.net_pay)), carryIn: round(num(l.breakdown.prepaid.carryIn)), fixed: (l.breakdown.prepaid.transfers || []).map((t: any) => t.id) });
-  for (const t of sent) row(t.employee_id, String(t.month_start).slice(0, 7)).transfers.push({ id: t.transfer_id, slot: t.slot, coverEnd: t.cover_end, paidOn: t.paid_on, amount: num(t.amount) });
-  return [...rows.values()].map(({ fixed, ...x }) => {
-    const paid = round(x.transfers.reduce((s: number, t: any) => s + t.amount, 0)), rest = x.payrollId ? round(x.net - x.carryIn - paid) : null;
-    // A record the slip was worked out from can only change with the slip.
-    return { ...x, paid, left: rest === null ? null : Math.max(0, rest), over: rest === null ? 0 : Math.max(0, -rest), transfers: x.transfers.map((t: any) => ({ ...t, canUndo: !x.payrollId || !fixed.includes(t.id) })) };
-  }).sort((a, b) => b.month.localeCompare(a.month) || a.name.localeCompare(b.name, "th"));
+  people.sort((a, b) => Number(b.usual) - Number(a.usual) || a.name.localeCompare(b.name, "th"));
+  return { ...head, off: false, quietDays: (part || full).quietDays, people };
 }
 
 // ---------- action handlers ----------
@@ -1731,9 +1693,9 @@ const H: Record<string, (p: any) => Promise<Response>> = {
       db.from("leave_requests").select("request_id", { count: "exact", head: true }).eq("employee_id", id),
       db.from("time_requests").select("request_id", { count: "exact", head: true }).eq("employee_id", id),
       db.from("advances").select("advance_id", { count: "exact", head: true }).eq("employee_id", id),
-      ...((await settingsMap())["payweek:" + id] ? [db.from("salary_transfers").select("transfer_id", { count: "exact", head: true }).eq("employee_id", id)] : []),
+      db.from("salary_transfers").select("transfer_id", { count: "exact", head: true }).eq("employee_id", id),
     ]);
-    const labels = ["รายการเงินเดือน", "คำขอลา", "รายการ OT", "คำขอเบิกเงิน", "ยอดโอนระหว่างเดือน"];
+    const labels = ["รายการเงินเดือน", "คำขอลา", "รายการ OT", "คำขอเบิกเงิน", "รายการสั่งจ่ายล่วงหน้า"];
     const history = checks.map((r, i) => ({ label: labels[i], count: r.count || 0, error: r.error })).filter((r) => r.count > 0 || r.error);
     if (history.length) {
       if (history.some((r) => r.error)) return reply(false, "ตรวจสอบประวัติพนักงานไม่สำเร็จ จึงไม่อนุญาตให้ลบถาวร");
@@ -2418,7 +2380,7 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const out = Object.keys(names).map((id) => {
       const history = payTimeline(by[id]);
       const r = rateOn(history, todayISO());
-      return { employeeId: id, name: names[id].name, role: names[id].role, status: names[id].status, payWeeklyFrom: /^\d{4}-\d{2}$/.test(s["payweek:" + id] || "") ? s["payweek:" + id] : "", hasRule: !!r, history: history.map(v=>({effectiveFrom:v.effective_from||"",baseRate:num(v.base_rate),payBasis:v.pay_basis})),
+      return { employeeId: id, name: names[id].name, role: names[id].role, status: names[id].status, hasRule: !!r, history: history.map(v=>({effectiveFrom:v.effective_from||"",baseRate:num(v.base_rate),payBasis:v.pay_basis})),
         payBasis: r ? r.pay_basis : "", baseRate: r ? num(r.base_rate) : null, standardHours: r ? num(r.standard_hours) : 8,
         otEnabled: r ? !!r.ot_enabled : false, otMultiplier: r ? num(r.ot_multiplier) : 1.5, otHourlyRate: r && num(r.ot_hourly_rate) > 0 ? num(r.ot_hourly_rate) : null, premiumDate: r ? r.premium_date || "" : "",
         premiumMultiplier: r ? num(r.premium_multiplier) : 1, otherDeduction: r ? num(r.other_deduction) : 0, daysPerMonth: r ? num(r.days_per_month) : 30,
@@ -2433,7 +2395,11 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     if (!["daily", "hourly", "monthly"].includes(basis)) return reply(false, "รูปแบบค่าจ้างไม่ถูกต้อง");
     if (num(p.baseRate) < 0 || num(p.standardHours) <= 0 || num(p.standardHours) > 24 || num(p.otMultiplier) < 0 || num(p.premiumMultiplier) < 0 || num(p.otHourlyRate) < 0) return reply(false, "ตั้งค่าอัตราค่าจ้างไม่ถูกต้อง");
     const row = { employee_id: id, pay_basis: basis, base_rate: num(p.baseRate), standard_hours: num(p.standardHours) || 8, ot_enabled: p.otEnabled === true, ot_hourly_rate: num(p.otHourlyRate) > 0 ? round(num(p.otHourlyRate)) : null, ot_multiplier: num(p.otMultiplier) || 1.5, premium_date: String(p.premiumDate || ""), premium_multiplier: num(p.premiumMultiplier) || 1, other_deduction: num(p.otherDeduction), days_per_month: num(p.daysPerMonth) || 30, updated_at: nowISO(), updated_by: a.display_name };
-    if (basis !== "monthly" && /^\d{4}-\d{2}$/.test((await settingsMap())["payweek:" + id] || "")) return reply(false, "คนนี้ตั้งให้รับเงินเดือนทุกสัปดาห์อยู่ · เปลี่ยนเป็นจ่ายสิ้นเดือนครั้งเดียวก่อน แล้วค่อยเปลี่ยนรูปแบบค่าจ้าง");
+    if (basis !== "monthly") {
+      const { data: rows, error } = await db.from("salary_transfers").select("month_start").eq("employee_id", id).order("month_start", { ascending: false }).limit(1);
+      if (error) return reply(false, error.message);
+      if (rows?.length && !(await lockedPayrollForDate(rows[0].month_start, id, monthEnd(String(rows[0].month_start).slice(0, 7))))) return reply(false, monthTH(String(rows[0].month_start)) + " สั่งจ่ายล่วงหน้าให้คนนี้ไปแล้ว · ออกสลิปเดือนนั้นก่อน แล้วค่อยเปลี่ยนรูปแบบค่าจ้าง");
+    }
     const eff = String(p.effectiveFrom || todayISO());
     if (!/^\d{4}-\d{2}-\d{2}$/.test(eff) || !Number.isFinite(Date.parse(eff)) || new Date(eff).toISOString().slice(0,10)!==eff) return reply(false,"วันที่มีผลไม่ถูกต้อง");
     if (row.base_rate <= 0 || row.days_per_month < 1 || row.days_per_month > 31) return reply(false,"ตรวจสอบค่าจ้างและจำนวนวันต่อเดือน");
@@ -2458,87 +2424,45 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     return reply(true, "บันทึกค่าจ้างแล้ว", { employeeId: id });
   },
 
-  async admin_salary_transfers(p) {
+  async admin_pay_ahead(p) {
     await verify(p.adminToken, FIN);
-    const [now, ledger] = await Promise.all([salaryTransfers(), salaryLedger()]);
-    return reply(true, "ok", { ...now, ledger });
+    return reply(true, "ok", await payAhead());
   },
-  async admin_save_pay_schedule(p) {
+  // Orders one or many people in one write: all of it is stored or none. Each
+  // amount is checked against a fresh count, and `paid` must be the total the
+  // admin saw, so a repeated press or a second device cannot order twice.
+  async admin_save_pay_ahead(p) {
     const a = await verify(p.adminToken, FIN);
-    const id = String(p.employeeId || "").trim().toUpperCase(), key = "payweek:" + id, month = todayISO().slice(0, 7), next = nextISO(monthEnd(month)).slice(0, 7);
-    const s = await settingsMap(), first = month + "-01";
-    const { data: rule } = await db.from("payroll_rules").select("*").eq("employee_id", id).maybeSingle();
-    if (!rule) return reply(false, "ตั้งค่าจ้างของพนักงานคนนี้ก่อน");
-    if (p.weekly !== true) {
-      const { data: rows, error } = await db.from("salary_transfers").select("month_start").eq("employee_id", id).order("month_start", { ascending: false }).limit(1);
-      if (error) return reply(false, error.message);
-      if (rows?.length && !(await lockedPayrollForDate(rows[0].month_start, id))) return reply(false, "เดือนนี้โอนให้คนนี้ไปแล้วบางส่วน · ปิดเดือนก่อน แล้วค่อยเปลี่ยนเป็นจ่ายสิ้นเดือน");
-      if (s[key]) { const { error: e } = await db.from("settings").upsert([{ key, value: "off" }], { onConflict: "key" }); if (e) return reply(false, e.message); }
-      await audit(a.display_name, "pay_schedule_saved", id, "จ่ายสิ้นเดือนครั้งเดียว");
-      return reply(true, "บันทึกแล้ว จ่ายสิ้นเดือนครั้งเดียว");
+    const items = Array.isArray(p.items) ? p.items : [];
+    if (!items.length || items.length > 300) return reply(false, "เลือกคนที่จะสั่งจ่ายก่อน");
+    const now = await payAhead(), rows: any[] = [], seen = new Set<string>();
+    for (const item of items) {
+      const id = String(item?.employeeId || "").trim().toUpperCase(), who = now.people.find((x: any) => x.employeeId === id), amount = Number(item?.amount);
+      if (!who || seen.has(id)) return reply(false, "รายชื่อเปลี่ยนไปแล้ว · กดรีเฟรชแล้วตรวจอีกครั้ง ยังไม่ได้สั่งจ่าย");
+      seen.add(id);
+      if (who.blocked) return reply(false, who.name + " · " + who.blocked);
+      if (typeof item.paid !== "number" || round(item.paid) !== who.paid) return reply(false, who.name + " มีการสั่งจ่ายหรือยกเลิกไปแล้วจากที่อื่น · กดรีเฟรชแล้วตรวจอีกครั้ง ยังไม่ได้สั่งจ่าย");
+      if (!Number.isFinite(amount) || amount <= 0 || Math.abs(round(amount) - amount) > 1e-9) return reply(false, who.name + " · ใส่ยอดเงินมากกว่า 0 และทศนิยมไม่เกิน 2 ตำแหน่ง");
+      if (round(amount) > who.amount) return reply(false, who.name + " จ่ายได้ไม่เกิน " + who.amount.toLocaleString("th-TH") + " บาทในวันนี้ · กดรีเฟรชแล้วตรวจอีกครั้ง ยังไม่ได้สั่งจ่าย");
+      const n = Math.max(0, ...who.transfers.map((t: any) => Number(/^ahead-(\d+)$/.exec(String(t.slot))?.[1] || 0))) + 1;
+      rows.push({ employee_id: id, month_start: now.monthStart, slot: "ahead-" + n, cover_end: now.cover, amount: round(amount), paid_on: now.today, recorded_by: a.display_name });
     }
-    const from = String(p.fromMonth || ""), before = round(num(p.paidBefore));
-    if (!/^\d{4}-\d{2}$/.test(from) || lc(rateOn(payTimeline(rule), monthEnd(from))?.pay_basis) !== "monthly") return reply(false, "จ่ายแบบนี้ใช้ได้เฉพาะพนักงานรายเดือน");
-    const { data: emp } = await db.from("employees").select("employment_type").eq("employee_id", id).maybeSingle();
-    if (lc(emp?.employment_type) === "outsource") return reply(false, "ผู้รับเหมาใช้รอบจ่ายของผู้รับเหมา");
-    if (["semimonthly", "weekly"].includes(s.pay_frequency)) return reply(false, "ร้านตั้งรอบจ่ายรายเดือนไว้มากกว่าเดือนละครั้ง · เปลี่ยนเป็นเดือนละครั้งในหน้าตั้งค่าก่อน");
-    if (from !== month && from !== next) return reply(false, "เลือกเริ่มเดือนนี้หรือเดือนหน้า");
-    if (from === month && await lockedPayrollForDate(first, id, monthEnd(month))) return reply(false, "เดือนนี้ปิดยอดไปแล้ว · เลือกเริ่มเดือนหน้า");
-    if (before < 0 || before > num(rule.base_rate)) return reply(false, "ยอดที่จ่ายไปแล้วต้องอยู่ระหว่าง 0 ถึงเงินเดือนเต็ม");
-    if (p.paidBefore != null && from === month) {
-      const q = before > 0
-        ? await db.from("salary_transfers").upsert({ employee_id: id, month_start: first, slot: "before", cover_end: todayISO(), amount: before, paid_on: todayISO(), recorded_by: a.display_name }, { onConflict: "employee_id,month_start,slot" })
-        : await db.from("salary_transfers").delete().eq("employee_id", id).eq("month_start", first).eq("slot", "before");
-      if (q.error) return reply(false, "บันทึกยอดที่จ่ายไปแล้วไม่สำเร็จ: " + q.error.message);
-    }
-    const { error } = await db.from("settings").upsert([{ key, value: from }], { onConflict: "key" });
-    if (error) return reply(false, error.message);
-    await audit(a.display_name, "pay_schedule_saved", id, "จ่ายทุกสัปดาห์ เริ่ม " + from + (before > 0 && from === month ? " · จ่ายไปแล้วก่อนใช้ระบบ " + before : ""));
-    return reply(true, "บันทึกแล้ว จ่ายทุกสัปดาห์");
-  },
-  // Records one transfer. The amount is counted again here and must equal the
-  // one on screen; the unique key refuses a second record of the same round.
-  async admin_save_salary_transfer(p) {
-    const a = await verify(p.adminToken, FIN);
-    const id = String(p.employeeId || "").trim().toUpperCase(), ahead = p.ahead === true;
-    // What is left once the month's slip is out: that month's net less every order.
-    if (p.month) {
-      const month = String(p.month), own = (await salaryLedger()).find((x) => x.employeeId === id && x.month === month);
-      if (!own?.payrollId) return reply(false, "เดือนนี้ยังไม่ออกสลิป · ออกสลิปก่อนจึงจะรู้ยอดที่เหลือ");
-      if (!(own.left > 0)) return reply(false, "เดือนนี้จ่ายครบแล้ว");
-      if (round(num(p.expectedAmount)) !== own.left) return reply(false, "ยอดเปลี่ยนจากที่เห็นบนหน้าจอ · กดรีเฟรชแล้วตรวจอีกครั้งก่อนโอน");
-      let n = 1; while (own.transfers.some((t: any) => t.slot === "close-" + n)) n++;
-      const { error } = await db.from("salary_transfers").insert({ employee_id: id, month_start: month + "-01", slot: "close-" + n, cover_end: monthEnd(month), amount: own.left, paid_on: todayISO(), recorded_by: a.display_name });
-      if (error) return reply(false, String((error as any).code) === "23505" ? "ยอดนี้สั่งจ่ายไปแล้ว" : "บันทึกการสั่งจ่ายไม่สำเร็จ: " + error.message);
-      await audit(a.display_name, "salary_transfer_saved", id, `${own.left} บาท · ส่วนที่เหลือของเดือน ${month}`);
-      return reply(true, "สั่งจ่ายแล้ว", { amount: own.left });
-    }
-    const now = await salaryTransfers(), who = now.people.find((x: any) => x.employeeId === id);
-    if (!who || !now.due || now.due.cover !== String(p.slot || "")) return reply(false, "รอบนี้เปลี่ยนไปแล้ว · กดรีเฟรชแล้วตรวจอีกครั้ง");
-    if (who.done) return reply(false, "รอบนี้บันทึกว่าโอนแล้ว");
-    if (who.blocked) return reply(false, who.blocked);
-    if (ahead && !now.due.last) return reply(false, "จ่ายล่วงหน้าได้เฉพาะครั้งสุดท้ายของเดือน");
-    const amount = ahead ? who.aheadAmount : who.amount;
-    if (!(amount > 0)) return reply(false, "รอบนี้ไม่มียอดต้องโอน");
-    if (round(num(p.expectedAmount)) !== amount) return reply(false, "ยอดเปลี่ยนจากที่เห็นบนหน้าจอ · กดรีเฟรชแล้วตรวจอีกครั้งก่อนโอน");
-    const { error } = await db.from("salary_transfers").insert({ employee_id: id, month_start: now.monthStart, slot: now.due.cover, cover_end: ahead ? now.monthEnd : now.due.cover, amount, paid_on: todayISO(), recorded_by: a.display_name });
-    if (error) return reply(false, String((error as any).code) === "23505" ? "รอบนี้บันทึกว่าโอนแล้ว" : "บันทึกการโอนไม่สำเร็จ: " + error.message);
-    await audit(a.display_name, "salary_transfer_saved", id, `${amount} บาท · ถึงวันที่ ${ahead ? now.monthEnd : now.due.cover}`);
-    return reply(true, "บันทึกการโอนแล้ว", { amount });
+    const { error } = await db.from("salary_transfers").insert(rows);
+    if (error) return reply(false, String((error as any).code) === "23505" ? "มีการสั่งจ่ายไปแล้วจากที่อื่น · กดรีเฟรชแล้วตรวจอีกครั้ง" : "บันทึกการสั่งจ่ายไม่สำเร็จ: " + error.message);
+    for (const r of rows) await audit(a.display_name, "salary_transfer_saved", r.employee_id, `${r.amount} บาท · สั่งจ่ายล่วงหน้า คิดถึงวันที่ ${r.cover_end}`);
+    return reply(true, "สั่งจ่ายแล้ว", { count: rows.length, total: round(rows.reduce((t, r) => t + r.amount, 0)) });
   },
   async admin_delete_salary_transfer(p) {
     const a = await verify(p.adminToken, FIN);
     const { data: row, error } = await db.from("salary_transfers").select("*").eq("transfer_id", String(p.transferId || "")).maybeSingle();
     if (error) return reply(false, error.message);
-    if (!row) return reply(false, "ไม่พบรายการโอนนี้");
+    if (!row) return reply(false, "ไม่พบรายการสั่งจ่ายนี้");
     const locked = await lockedPayrollForDate(row.month_start, row.employee_id, monthEnd(String(row.month_start).slice(0, 7)));
-    // Paid after the slip was issued: the slip does not depend on it.
-    const after = locked && String(row.slot).startsWith("close-") && (await salaryLedger()).some((x) => x.transfers.some((t: any) => t.id === row.transfer_id && t.canUndo));
-    if (locked && !after) return reply(false, "ออกสลิปเดือนนี้แล้ว · กด “แก้แล้วออกใหม่” ที่สลิปก่อน จึงยกเลิกรายการนี้ได้");
+    if (locked) return reply(false, "ออกสลิปเดือนนี้แล้ว · กด “แก้แล้วออกใหม่” ที่สลิปก่อน จึงยกเลิกรายการนี้ได้");
     const { error: gone } = await db.from("salary_transfers").delete().eq("transfer_id", row.transfer_id);
     if (gone) return reply(false, gone.message);
     await audit(a.display_name, "salary_transfer_deleted", row.employee_id, `${num(row.amount)} บาท · บันทึกเมื่อ ${row.paid_on} โดย ${row.recorded_by}`);
-    return reply(true, "ยกเลิกรายการโอนแล้ว");
+    return reply(true, "ยกเลิกการสั่งจ่ายแล้ว");
   },
   async admin_review_sheet(p) {
     const a=await verify(p.adminToken,FIN);
@@ -2570,7 +2494,12 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const whatIf = p.whatIfEmployeeId && p.whatIfLastWorkDate ? { [String(p.whatIfEmployeeId).toUpperCase()]: String(p.whatIfLastWorkDate) } : {};
     const group: PayGroup = p.payGroup ? payGroupFor(p.payGroup, await settingsMap()) : "all";
     const data = await previewPayroll(String(p.startDate), String(p.endDate), [], whatIf, group, [], { only: String(p.employeeId || "").trim(), forRun: p.forRun === true });
-    if (p.employeeId) return reply(true, "ok", { ...data, paidIn: await lockedPayrollForDate(String(p.startDate), String(p.employeeId).trim(), String(p.endDate)) });
+    let aheadPaid = 0;
+    if (p.employeeId && !(String(p.startDate).endsWith("-01") && String(p.endDate) === monthEnd(String(p.startDate).slice(0, 7)))) for (const month of new Set([String(p.startDate).slice(0, 7), String(p.endDate).slice(0, 7)])) {
+      const x = (await prepaidFor(month + "-01", monthEnd(month))).get(String(p.employeeId).trim());
+      if (x && data.lines[0]?.payBasis === "monthly") aheadPaid = round(aheadPaid + x.paid + x.carryIn);
+    }
+    if (p.employeeId) return reply(true, "ok", { ...data, aheadPaid, paidIn: await lockedPayrollForDate(String(p.startDate), String(p.employeeId).trim(), String(p.endDate)) });
     return reply(true, "ok", data);
   },
   // Skip or restore this run's advance installment for one employee.
@@ -2669,8 +2598,11 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     const held = data.lines.find((l: any) => l.prepaid?.blocked);
     if (held) return reply(false, held.employeeId + " · " + held.prepaid.blocked);
     if (String(p.startDate).slice(8) !== "01" || end !== monthEnd(String(p.startDate).slice(0, 7))) {
-      const sets = await settingsMap(), weekly = data.lines.find((l: any) => l.payBasis === "monthly" && payWeekOn(sets, l.employeeId, end.slice(0, 7)));
-      if (weekly) return reply(false, weekly.employeeId + " รับเงินทุกสัปดาห์และออกสลิปสิ้นเดือน · งวดนี้ต้องเป็นวันที่ 1 ถึงสิ้นเดือน");
+      // Only a whole-month slip takes off what was paid ahead.
+      for (const month of new Set([String(p.startDate).slice(0, 7), end.slice(0, 7)])) {
+        const state = await prepaidFor(month + "-01", monthEnd(month)), held = data.lines.find((l: any) => { const x = state.get(l.employeeId); return l.payBasis === "monthly" && x && (x.paid > 0 || x.carryIn > 0); });
+        if (held) return reply(false, held.employeeId + " มียอดสั่งจ่ายล่วงหน้าที่ต้องหัก · ออกสลิปเต็มเดือน วันที่ 1 ถึงสิ้นเดือน หรือยกเลิกการสั่งจ่ายก่อน");
+      }
     }
     const mathError = payrollMathError(data.lines);
     if (mathError) return reply(false, "ตัวเลขไม่ลงตัว ยังไม่ได้ปิดงวด · " + mathError);
@@ -2739,6 +2671,23 @@ const H: Record<string, (p: any) => Promise<Response>> = {
     // One-person slips are listed apart: they never stand for a whole round.
     const row = (r: any) => ({ payrollId: r.payroll_id, payGroup: r.pay_group || "all", startDate: r.start_date, endDate: r.end_date, status: r.status, lockedAt: r.locked_at, lockedBy: r.locked_by, paymentStatus: r.payment_status || "unpaid", paidAt: r.paid_at || "", paymentReference: r.payment_reference || "" });
     return reply(true, "ok", { periods: (data || []).filter((r: any) => r.pay_group !== "one").map(row), personRuns: (data || []).filter((r: any) => r.pay_group === "one").map((r: any) => ({ ...row(r), employeeId: personOfRun(r.payroll_id) })) });
+  },
+  // Issued slips of one month, one row per person, for finding and reprinting.
+  async admin_list_slips(p) {
+    await verify(p.adminToken, FIN);
+    const month = String(p.month || "");
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return reply(false, "เลือกเดือนก่อน");
+    const per = await db.from("payroll_periods").select("payroll_id,start_date,end_date,pay_group,locked_at,payment_status").eq("status", "locked").gte("end_date", month + "-01").lte("end_date", monthEnd(month)).order("end_date", { ascending: false }).order("payroll_id");
+    if (per.error) return reply(false, per.error.message);
+    const ids = (per.data || []).map((x: any) => x.payroll_id), lines: any[] = [];
+    while (ids.length) {
+      const { data, error } = await db.from("payroll_lines").select("payroll_id,employee_id,net_pay").in("payroll_id", ids).order("payroll_id").order("employee_id").range(lines.length, lines.length + 499);
+      if (error) return reply(false, error.message);
+      lines.push(...(data || [])); if (!data || data.length < 500) break;
+    }
+    const names = await nameMap();
+    return reply(true, "ok", { runs: (per.data || []).map((x: any) => ({ payrollId: x.payroll_id, payGroup: x.pay_group || "all", startDate: x.start_date, endDate: x.end_date, lockedAt: x.locked_at, paymentStatus: x.payment_status || "unpaid",
+      people: lines.filter((l) => l.payroll_id === x.payroll_id).map((l) => ({ employeeId: l.employee_id, name: names[l.employee_id]?.name || l.employee_id, net: num(l.net_pay) })).sort((m, n) => m.name.localeCompare(n.name, "th")) })) });
   },
   async admin_get_payroll(p) {
     await verify(p.adminToken, FIN);

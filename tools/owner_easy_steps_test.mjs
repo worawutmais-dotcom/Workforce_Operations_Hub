@@ -87,11 +87,11 @@ console.log('OWNER_EASY_STEPS=PASS', n);
   const { default: check } = await import('node:assert/strict');
   const src = readFileSync('admin_codex/src/app.js', 'utf8');
   const part = (a) => { const i = src.indexOf(a); check.ok(i > 0, a); return src.slice(i, src.indexOf('\n}\n', i)); };
-  for (const fn of ['function prDrawIssued(', 'function prDrawCheck(', 'function prDrawPart(', 'async function loadPayrollHistory(', 'async function prClose(', 'async function renderOutsourceBills('])
+  for (const fn of ['function prDrawIssued(', 'function prDrawCheck(', 'function ahDraw(', 'function ahPayDialog(', 'async function loadPayrollHistory(', 'async function prClose(', 'async function renderOutsourceBills('])
     check.doesNotMatch(part(fn), /ร่าง|ปิดงวด|ปิดยอด|โอนครบ|รอโอน|ยังไม่จ่าย|admin_mark_payroll_paid/, fn);
   const plainPay = new Function(part('function plainPay(') + '\n}\nreturn plainPay')();
   check.equal(plainPay('มี OT รออนุมัติ — อนุมัติก่อนปิดงวด'), 'มี OT รออนุมัติ — อนุมัติก่อนออกสลิป');
-  check.match(plainPay('งวดปิดแล้ว · เปิดงวดกลับมาแก้ก่อน'), /ออกสลิปแล้ว · กด “แก้แล้วออกใหม่” ที่หน้ารอบจ่ายก่อน/);
+  check.match(plainPay('งวดปิดแล้ว · เปิดงวดกลับมาแก้ก่อน'), /ออกสลิปแล้ว · กด “แก้แล้วออกใหม่” ที่หน้าจ่ายเงินและสลิปก่อน/);
   check.match(part('function prDrawCheck('), /← กลับไปรายชื่อ/);
 }
 
