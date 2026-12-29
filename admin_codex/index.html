@@ -5666,6 +5666,21 @@ html:root[data-theme="dark"] #page-settings .settings-section-nav button>span{gr
 @media screen and (max-width:1500px){html:root #app #page-dashboard .dash-cal-full .team-cal-day .tcd-pill{padding-inline:0!important;font-size:13px!important}}
 /* In a narrow day cell the count drops to a second line instead of running into the next day. */
 html:root #app #page-dashboard .dash-cal-full .team-cal-day .tcd-pill{white-space:normal!important;overflow-wrap:normal}
+html:root #app #page-dashboard .dash-cal-full .team-cal-day .tcd-date{flex-wrap:wrap}
+html:root #app #page-dashboard .dash-cal-full .team-cal-day :is(.tcd-n,.tcd-today){white-space:nowrap}
+@media(max-width:560px){html:root #app #page-dashboard .dash-cal-full .team-cal-day{padding-inline:1px!important}}
+/* When the bonus card is narrow, the name column gets the space: the step bars and status shrink to what they need. */
+#page-dashboard .bonus-list{container:bonuslist/inline-size}
+@container bonuslist (min-width:380px) and (max-width:600px){
+  html:root #app #page-dashboard .bonus-list :is(th,td){padding-inline:4px!important}
+  html:root #app #page-dashboard .bonus-list :is(th,td):nth-child(2){width:76px;text-overflow:clip}
+  html:root #app #page-dashboard .bonus-list :is(th,td):nth-child(3){width:68px}
+  html:root #app #page-dashboard .bonus-list :is(th,td):nth-child(4){width:106px}
+  html:root #app #page-dashboard .bonus-list :is(th,td):nth-child(5){width:60px}
+  html:root #app #page-dashboard .bonus-list th:nth-child(3){white-space:normal}
+  html:root #app #page-dashboard .bonus-list td:first-child b{white-space:normal}
+}
+@media(max-width:560px){html:root #app #page-dashboard .bonus-list td .badge{white-space:normal}html:root #app #page-dashboard .bonus-list td:nth-child(2){text-overflow:clip}}
 @media screen and (min-width:761px) and (max-width:1200px){
   html:root #app #asof{display:none!important}
   html:root #app .side .brand small{font-size:13px;letter-spacing:0;white-space:normal}
